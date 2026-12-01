@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { BellRing, Lock } from 'lucide-react';
 import { Badge } from '@skylab-kulubu/skylcn-ui';
+import { ToneBadge } from '@/components/common/ToneBadge';
 import { formatClubTime } from '@/lib/format';
 import { notificationTypeLine, type NotificationTypeSummary } from '@/lib/notification-types';
 import {
@@ -12,12 +13,12 @@ import {
   type TemplateActions,
   type TemplateRow,
 } from '@/lib/templates';
+import { DraftIndicator } from './DraftIndicator';
 
 /**
- * The name, the System and Arşivli tags beside it, and under it the Template
- * key and either why a System template is never archived or when the template
- * was archived. Written out, not in a tooltip, so it reads on a phone and to a
- * keyboard.
+ * The name, and the Sistem and Arşivli tags beside it; under it, the
+ * template's Notification type when it has one. The Template key and the
+ * Main source are the template's page's to show.
  */
 export function TemplateName({
   row,
@@ -39,15 +40,9 @@ export function TemplateName({
         ) : (
           <span className="font-medium break-words text-secondary-foreground">{row.name}</span>
         )}
-        {row.system ? <Badge tone="brand" size="xs">System</Badge> : null}
+        {row.system ? <Badge tone="brand" size="xs">Sistem</Badge> : null}
         {row.archivedAt ? <Badge tone="neutral" size="xs">Arşivli</Badge> : null}
       </div>
-      {row.key ? (
-        <p className="text-2xs mt-0.5 font-mono break-all text-muted-foreground">
-          <span className="sr-only">Template key: </span>
-          {row.key}
-        </p>
-      ) : null}
       {notification ? (
         <p className="mt-0.5 flex items-start gap-1.5 text-xs text-secondary-foreground">
           <BellRing className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
@@ -56,24 +51,43 @@ export function TemplateName({
           </span>
         </p>
       ) : null}
-      {actions.systemNote ? (
-        <p className="mt-0.5 flex items-start gap-1.5 text-xs text-subtle-foreground">
-          <Lock className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-          {SYSTEM_TEMPLATE_NOTE}
-        </p>
-      ) : null}
-      {row.archivedAt ? (
-        <p className="mt-0.5 text-xs text-subtle-foreground">Arşivlendi: {formatClubTime(row.archivedAt)}</p>
-      ) : null}
     </div>
   );
 }
 
-/** The Authoring mode of the Main source: what the template sends is written in it. */
+/**
+ * How the template stands: Yayında, with whoever has a draft in progress
+ * under it; Arşivli with when; or Yayımlanmamış when nothing is sent.
+ */
+export function TemplateStatus({ row }: { row: TemplateRow }) {
+  if (row.archivedAt) {
+    return <span className="text-xs text-subtle-foreground">Arşivlendi: {formatClubTime(row.archivedAt)}</span>;
+  }
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-1.5">
+      <ToneBadge tone={row.published ? 'good' : 'idle'} label={row.published ? 'Yayında' : 'Yayımlanmamış'} />
+      {row.drafts ? <DraftIndicator drafts={row.drafts} /> : null}
+    </div>
+  );
+}
+
+/** Where Arşivle would be on a System template's row: why there is none. */
+export function SystemNote() {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs text-subtle-foreground" title={SYSTEM_TEMPLATE_NOTE}>
+      <Lock className="h-3 w-3 shrink-0" aria-hidden />
+      Arşivlenemez
+      <span className="sr-only">: {SYSTEM_TEMPLATE_NOTE}</span>
+    </span>
+  );
+}
+
+/** The Authoring mode of the source a version sends. */
 export function MainSource({ mode }: { mode: AuthoringMode | null }) {
   if (!mode) return <span className="text-subtle-foreground">{mainSourceLabel(null)}</span>;
   return (
     <span className="text-2xs inline-flex rounded border border-border bg-card px-1.5 py-0.5 font-mono text-secondary-foreground">
+      <span className="sr-only">Gönderilen kaynak: </span>
       {mainSourceLabel(mode)}
     </span>
   );

@@ -129,7 +129,7 @@ describe("a row of the Mail template list", () => {
 
   it("names the Authoring modes as the glossary does, and nothing it cannot name", () => {
     assert.equal(mainSourceLabel("jsx"), "JSX");
-    assert.equal(mainSourceLabel("visual"), "Visual");
+    assert.equal(mainSourceLabel("visual"), "Görsel");
     assert.equal(mainSourceLabel("html"), "HTML");
     assert.equal(mainSourceLabel(null), "—");
   });
@@ -157,6 +157,14 @@ describe("a row of the Mail template list", () => {
     assert.equal(row.mainSource, null);
     assert.equal(row.drafts, null);
     assert.equal(row.name, "Aylık bülten");
+  });
+
+  it("says whether something is published, and when the row last changed", () => {
+    const row = toTemplateRow(template({ published_version_id: null, updated_at: "2026-09-21T10:00:00Z" }), VIEWER);
+
+    assert.equal(row.published, false);
+    assert.equal(row.updatedAt, "2026-09-21T10:00:00Z");
+    assert.equal(toTemplateRow(template(), VIEWER).published, true);
   });
 
   it("carries the time an archived template was archived", () => {
@@ -533,7 +541,7 @@ describe("whether a template's sends show their content", () => {
     assert.equal(contentVisibility({}), null);
     assert.deepEqual(
       { ...contentVisibility({ content_sensitive: false, content_sensitive_locked: false }), text: "" },
-      { shown: true, locked: false, text: "" },
+      { shown: true, locked: false, summary: "Maskesiz", text: "" },
     );
     assert.equal(contentVisibility({ content_sensitive: true, content_sensitive_locked: false })?.shown, false);
     assert.match(contentVisibility({ content_sensitive: null, content_sensitive_locked: false })?.text ?? "", /Ayarlanmadı/);

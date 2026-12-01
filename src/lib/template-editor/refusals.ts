@@ -48,7 +48,7 @@ export function versionProblem(error: unknown): VersionProblem {
   if (refusal.code === "template.required_variables_missing") {
     return {
       kind: "missing-variables",
-      message: "Gövde, bu template'in Required variable'larından bazılarına artık başvurmuyor.",
+      message: "Gövde, bu şablonun zorunlu değişkenlerinden bazılarına artık başvurmuyor.",
       missing: missingVariables(refusal.params?.missing),
     };
   }
@@ -57,7 +57,7 @@ export function versionProblem(error: unknown): VersionProblem {
     const detail = typeof refusal.params?.error === "string" ? refusal.params.error : "";
     return {
       kind: "unparseable",
-      message: `${PART_LABEL.get(part) ?? "Konu ya da gövde"}, mailer'ın okuyabileceği bir Go template değil.`,
+      message: `${PART_LABEL.get(part) ?? "Konu ya da gövde"}, Notify'ın okuyabileceği biçimde değil.`,
       detail,
     };
   }

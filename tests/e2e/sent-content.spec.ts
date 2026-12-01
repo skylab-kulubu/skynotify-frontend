@@ -238,6 +238,8 @@ test("the template editor's switch shows or hides a template's content, after as
   const panel = page.getByRole("region", { name: "Gönderilen içerik" });
   const toggle = panel.getByRole("switch", { name: /İçerik panelde maskesiz görünsün/ });
   await expect(panel).toContainText("Ayarlanmadı");
+  // Closed until asked for.
+  await panel.locator("summary").click();
   await expect(toggle).not.toBeChecked();
 
   // Asked first; cancelling writes nothing.
@@ -275,5 +277,6 @@ test("the template editor's switch shows or hides a template's content, after as
   await page.goto(`/templates/edit/${resetId}`);
   const locked = page.getByRole("region", { name: "Gönderilen içerik" });
   await expect(locked).toContainText("her zaman maskeli açılır");
+  await locked.locator("summary").click();
   await expect(locked.getByRole("switch", { name: /İçerik panelde maskesiz görünsün/ })).toBeDisabled();
 });

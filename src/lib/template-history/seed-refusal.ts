@@ -16,14 +16,14 @@ import type { SeedConflictRule, SeedRefusal } from "../templates";
 
 // A Map: the rule comes from the answer, and "constructor" must not find what every object inherits.
 const RULE_TEXT: ReadonlyMap<string, string> = new Map<SeedConflictRule, string>([
-  ["published_by_operator", "Gönderilen sürümü son Template seed değil, bir operatör yayımladı."],
+  ["published_by_operator", "Gönderilen sürümü depodaki sürüm değil, bir operatör yayımladı."],
   [
     "newer_operator_version",
-    "Son Template seed'den sonra bir operatör yeni bir sürüm yazdı; yayımlanmamış bir taslak da sayılır.",
+    "Depodaki sürüm son uygulandıktan sonra bir operatör yeni bir sürüm yazdı; yayımlanmamış taslak da sayılır.",
   ],
   // After the migration the seed cannot tell an operator's subject from an
   // older repo one; the API errs on the operator's side, and so do the words.
-  ["operator_subject", "Gönderilen konuyu bir operatör değiştirdi; seed onun yerine repodaki konuyu yazacaktı."],
+  ["operator_subject", "Gönderilen konuyu bir operatör değiştirdi; depodaki sürüm onun yerine kendi konusunu yazacaktı."],
 ]);
 
 /** One conflict rule in plain Turkish; one the panel has no words for is named as it came. */
@@ -56,13 +56,13 @@ export function seedRefusalText(refusal: SeedRefusal | null | undefined, key: st
   if (!refusal) return null;
   const when = refusedAt(refusal);
   return {
-    headline: `${when ? `${when} tarihinde bir` : "Bir"} Template seed, bir operatör değişikliği yüzünden reddedildi; bu template'e hiçbir şey yazılmadı. Repodaki bir değişiklik karar bekliyor.`,
+    headline: `${when ? `${when} tarihinde depodaki` : "Depodaki"} sürüm uygulanmadı: bir operatör şablonu değiştirmiş. Şablona hiçbir şey yazılmadı.`,
     reasons: refusal.rules.map(seedRuleText),
-    forcing: `Zorlamak, bir geliştiricinin Template seed'i repodan zorla bayrağıyla (--force=${key ?? "<key>"}) yeniden koşması demek: bu template'teki operatör içeriğinin yerine repodaki geçer ve gönderilen mail değişir. Operatörlerin sürümleri silinmez; bu geçmişte kalır, karşılaştırılıp geri getirilebilir. Süren taslaklar bayatlar.`,
+    forcing: `Zorlamak için bir geliştirici depodaki sürümü zorla bayrağıyla (--force=${key ?? "<key>"}) yeniden koşar: operatörün içeriğinin yerine depodaki geçer ve gönderilen posta değişir. Operatörlerin sürümleri geçmişte kalır ve geri getirilebilir; süren taslaklar bayatlar.`,
     whatToDo: [
       "Panelde yapman gereken bir şey yok.",
-      "Repodaki hâli istiyorsan bir geliştiriciden seed'i bu template için zorlamasını iste.",
-      "Kendi içeriğini tutmak istiyorsan bir şey yapma: biri zorlayana kadar gönderilen mail değişmez. Repo, gönderilen içeriği aynen tutarsa sonraki seed çakışmadan geçer.",
+      "Depodaki hâli istiyorsan bir geliştiriciden bu şablon için zorlamasını iste.",
+      "Kendi içeriğini tutmak istiyorsan bir şey yapma; biri zorlayana kadar gönderilen posta değişmez.",
     ],
   };
 }
@@ -71,5 +71,5 @@ export function seedRefusalText(refusal: SeedRefusal | null | undefined, key: st
 export function seedRefusalBadge(refusal: SeedRefusal | null | undefined): string | null {
   if (!refusal) return null;
   const when = refusedAt(refusal);
-  return when ? `Template seed reddedildi · ${when}` : "Template seed reddedildi";
+  return when ? `Depodaki sürüm uygulanmadı · ${when}` : "Depodaki sürüm uygulanmadı";
 }

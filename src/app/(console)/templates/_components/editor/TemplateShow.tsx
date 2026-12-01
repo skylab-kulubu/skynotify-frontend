@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * A Mail template for someone who may read it (`/templates/show/<id>`): the
+ * A template for someone who may read it (`/templates/show/<id>`): the
  * published version — what is sent — previewed in both themes, its subject,
  * the Authoring mode of its Main source, and its sources read-only. Nothing
  * here saves or publishes; someone who may write is sent to the editor.
@@ -25,7 +25,6 @@ import {
   type MailTemplate,
   type TemplateVersion,
 } from '@/lib/templates';
-import { TemplateKey } from './EditorParts';
 import { PreviewPane, useSample } from './PreviewPane';
 import { RequiredVariablesPanel } from './RequiredVariablesPanel';
 import { SourcePanel, SourceTabs } from './SourcePane';
@@ -38,7 +37,7 @@ export function TemplateShow({ id }: { id: string }) {
   useEffect(() => {
     if (canWrite) router.replace(templateHref.edit(id));
   }, [canWrite, id, router]);
-  if (canWrite) return <StateCard loading title="Editör açılıyor" />;
+  if (canWrite) return <StateCard loading title="Düzenleyici açılıyor" />;
   return <ShowLoader id={id} />;
 }
 
@@ -49,10 +48,10 @@ function ShowLoader({ id }: { id: string }) {
     return { template, version };
   }, id);
 
-  if (state.status === 'loading') return <StateCard loading title="Mail template yükleniyor" />;
+  if (state.status === 'loading') return <StateCard loading title="Şablon yükleniyor" />;
   if (state.status === 'error') return <TemplateLoadFailure error={state.error} onRetry={() => void state.reload()} />;
   if (!state.data.version) {
-    return <StateCard icon={FileWarning} tone="warning" title="Bu template'in yayımlanmış bir sürümü yok" />;
+    return <StateCard icon={FileWarning} tone="warning" title="Bu şablonun yayımlanmış bir sürümü yok" />;
   }
   return <Show template={state.data.template} version={state.data.version} />;
 }
@@ -69,22 +68,20 @@ function Show({ template, version }: { template: MailTemplate; version: Template
     <div className="space-y-5">
       <PageHeader
         title={template.name}
-        description={`Gönderilen sürüm ${versionLine(version, user.sub ?? null)}. Main source: ${AUTHORING_MODE_LABEL[stored.mainMode]}.`}
+        description={`Gönderilen sürüm ${versionLine(version, user.sub ?? null)}`}
         meta={
           <>
-            {template.system ? <Badge tone="brand" size="xs">System</Badge> : null}
+            {template.system ? <Badge tone="brand" size="xs">Sistem</Badge> : null}
+            {template.key ? <span className="font-mono text-xs break-all text-muted-foreground">{template.key}</span> : null}
             <HistoryLinks template={template} />
           </>
         }
       />
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-secondary-foreground">Konu</p>
-          <p className="rounded-md border border-border-subtle bg-card px-3 py-1.5 font-mono text-xs break-words text-secondary-foreground">
-            {stored.subject}
-          </p>
-        </div>
-        <TemplateKey template={template} />
+      <div className="space-y-1.5">
+        <p className="text-xs font-medium text-secondary-foreground">Konu</p>
+        <p className="rounded-md border border-border-subtle bg-card px-3 py-1.5 font-mono text-xs break-words text-secondary-foreground">
+          {stored.subject}
+        </p>
       </div>
       <RequiredVariablesPanel template={template} />
       <div className="grid gap-6 xl:grid-cols-2">
@@ -99,7 +96,7 @@ function Show({ template, version }: { template: MailTemplate; version: Template
           <div role="tabpanel" id="show-panel" aria-labelledby={`show-tab-${active}`} className="pt-3">
             {source === undefined ? (
               <p className="rounded-lg border border-dashed border-border-strong px-4 py-8 text-center text-sm text-muted-foreground">
-                Bu template&apos;in {AUTHORING_MODE_LABEL[active]} kaynağı yok.
+                Bu şablonun {AUTHORING_MODE_LABEL[active]} kaynağı yok.
               </p>
             ) : active === 'visual' ? (
               <SourcePanel

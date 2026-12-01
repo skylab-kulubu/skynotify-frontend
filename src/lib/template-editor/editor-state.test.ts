@@ -204,7 +204,7 @@ describe("a save", () => {
     assert.equal(plan.ok, false);
     assert.ok(!plan.ok && plan.blockers.length === 1);
     assert.equal(!plan.ok && plan.blockers[0].mode, "jsx");
-    assert.match((!plan.ok && plan.blockers[0].message) || "", /JSX kaynağı render edilemedi: Kod derlenemedi/);
+    assert.match((!plan.ok && plan.blockers[0].message) || "", /JSX kaynağı oluşturulamadı: Kod derlenemedi/);
   });
 
   it("never writes another source that was edited and does not render either", async () => {
@@ -243,7 +243,7 @@ describe("a save", () => {
     const plan = planSave({ editing: { ...contentOf(stored), name: " ", subject: "" }, renders: { jsx: await render("jsx", JSX) }, stored });
     assert.deepEqual(
       !plan.ok && plan.blockers.map((blocker) => blocker.message),
-      ["Template adı boş olamaz.", "Konu boş olamaz."],
+      ["Şablon adı boş olamaz.", "Konu boş olamaz."],
     );
   });
 
@@ -269,7 +269,7 @@ describe("a save", () => {
       stored,
     });
     assert.equal(!plan.ok && plan.blockers.map((blocker) => blocker.mode).join(), "visual");
-    assert.match((!plan.ok && plan.blockers[0].message) || "", /Visual kaynağı render edilemedi/);
+    assert.match((!plan.ok && plan.blockers[0].message) || "", /Görsel kaynağı oluşturulamadı/);
   });
 });
 
@@ -398,7 +398,7 @@ describe("creating a template", () => {
   it("never creates from a source with no render of its own", async () => {
     const failed = await render("jsx", BROKEN_JSX);
     const plan = planCreate({ name: "Duyuru", subject: "Merhaba", mode: "jsx", source: BROKEN_JSX }, failed);
-    assert.match((!plan.ok && plan.blockers[0].message) || "", /render edilemedi/);
+    assert.match((!plan.ok && plan.blockers[0].message) || "", /oluşturulamadı/);
     const stale = planCreate({ name: "Duyuru", subject: "Merhaba", mode: "jsx", source: JSX_EDITED }, await render("jsx", JSX));
     assert.equal(stale.ok, false);
     assert.equal(planCreate({ name: "Duyuru", subject: "Merhaba", mode: "jsx", source: JSX }, null).ok, false);
@@ -406,7 +406,7 @@ describe("creating a template", () => {
 
   it("needs a name and a subject", async () => {
     const plan = planCreate({ name: "", subject: " ", mode: "html", source: HTML }, await render("html", HTML));
-    assert.deepEqual(!plan.ok && plan.blockers.map((blocker) => blocker.message), ["Template adı boş olamaz.", "Konu boş olamaz."]);
+    assert.deepEqual(!plan.ok && plan.blockers.map((blocker) => blocker.message), ["Şablon adı boş olamaz.", "Konu boş olamaz."]);
   });
 });
 

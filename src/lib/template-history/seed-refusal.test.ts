@@ -26,26 +26,26 @@ describe("a refused Template seed", () => {
     const text = seedRefusalText(refusal(["published_by_operator"]), "core.welcome");
     assert.equal(
       text?.headline,
-      "23 Eyl 2026 00:10 tarihinde bir Template seed, bir operatör değişikliği yüzünden reddedildi; bu template'e hiçbir şey yazılmadı. Repodaki bir değişiklik karar bekliyor.",
+      "23 Eyl 2026 00:10 tarihinde depodaki sürüm uygulanmadı: bir operatör şablonu değiştirmiş. Şablona hiçbir şey yazılmadı.",
     );
   });
 
   it("names each rule that held, in the order the API lists them", () => {
     const text = seedRefusalText(refusal(["published_by_operator", "newer_operator_version", "operator_subject"]), "core.welcome");
     assert.deepEqual(text?.reasons, [
-      "Gönderilen sürümü son Template seed değil, bir operatör yayımladı.",
-      "Son Template seed'den sonra bir operatör yeni bir sürüm yazdı; yayımlanmamış bir taslak da sayılır.",
-      "Gönderilen konuyu bir operatör değiştirdi; seed onun yerine repodaki konuyu yazacaktı.",
+      "Gönderilen sürümü depodaki sürüm değil, bir operatör yayımladı.",
+      "Depodaki sürüm son uygulandıktan sonra bir operatör yeni bir sürüm yazdı; yayımlanmamış taslak da sayılır.",
+      "Gönderilen konuyu bir operatör değiştirdi; depodaki sürüm onun yerine kendi konusunu yazacaktı.",
     ]);
   });
 
   it("says each rule on its own", () => {
-    assert.equal(seedRuleText("published_by_operator"), "Gönderilen sürümü son Template seed değil, bir operatör yayımladı.");
+    assert.equal(seedRuleText("published_by_operator"), "Gönderilen sürümü depodaki sürüm değil, bir operatör yayımladı.");
     assert.equal(
       seedRuleText("newer_operator_version"),
-      "Son Template seed'den sonra bir operatör yeni bir sürüm yazdı; yayımlanmamış bir taslak da sayılır.",
+      "Depodaki sürüm son uygulandıktan sonra bir operatör yeni bir sürüm yazdı; yayımlanmamış taslak da sayılır.",
     );
-    assert.equal(seedRuleText("operator_subject"), "Gönderilen konuyu bir operatör değiştirdi; seed onun yerine repodaki konuyu yazacaktı.");
+    assert.equal(seedRuleText("operator_subject"), "Gönderilen konuyu bir operatör değiştirdi; depodaki sürüm onun yerine kendi konusunu yazacaktı.");
   });
 
   // A rule a newer backend adds is still shown, not dropped or blanked.
@@ -59,7 +59,7 @@ describe("a refused Template seed", () => {
     const text = seedRefusalText(refusal(["newer_operator_version"]), "core.welcome");
     assert.equal(
       text?.forcing,
-      "Zorlamak, bir geliştiricinin Template seed'i repodan zorla bayrağıyla (--force=core.welcome) yeniden koşması demek: bu template'teki operatör içeriğinin yerine repodaki geçer ve gönderilen mail değişir. Operatörlerin sürümleri silinmez; bu geçmişte kalır, karşılaştırılıp geri getirilebilir. Süren taslaklar bayatlar.",
+      "Zorlamak için bir geliştirici depodaki sürümü zorla bayrağıyla (--force=core.welcome) yeniden koşar: operatörün içeriğinin yerine depodaki geçer ve gönderilen posta değişir. Operatörlerin sürümleri geçmişte kalır ve geri getirilebilir; süren taslaklar bayatlar.",
     );
   });
 
@@ -71,18 +71,18 @@ describe("a refused Template seed", () => {
     const text = seedRefusalText(refusal(["operator_subject"]), "core.welcome");
     assert.deepEqual(text?.whatToDo, [
       "Panelde yapman gereken bir şey yok.",
-      "Repodaki hâli istiyorsan bir geliştiriciden seed'i bu template için zorlamasını iste.",
-      "Kendi içeriğini tutmak istiyorsan bir şey yapma: biri zorlayana kadar gönderilen mail değişmez. Repo, gönderilen içeriği aynen tutarsa sonraki seed çakışmadan geçer.",
+      "Depodaki hâli istiyorsan bir geliştiriciden bu şablon için zorlamasını iste.",
+      "Kendi içeriğini tutmak istiyorsan bir şey yapma; biri zorlayana kadar gönderilen posta değişmez.",
     ]);
   });
 
   it("is short enough to stand in the template's header", () => {
-    assert.equal(seedRefusalBadge(refusal(["operator_subject"])), "Template seed reddedildi · 23 Eyl 2026 00:10");
+    assert.equal(seedRefusalBadge(refusal(["operator_subject"])), "Depodaki sürüm uygulanmadı · 23 Eyl 2026 00:10");
   });
 
   it("says a refusal with no valid time without losing it", () => {
     const text = seedRefusalText({ ...refusal(["operator_subject"]), refused_at: "" }, "core.welcome");
-    assert.match(text?.headline ?? "", /^Bir Template seed, bir operatör değişikliği yüzünden reddedildi;/);
-    assert.equal(seedRefusalBadge({ ...refusal([]), refused_at: "yok" }), "Template seed reddedildi");
+    assert.match(text?.headline ?? "", /^Depodaki sürüm uygulanmadı: bir operatör şablonu değiştirmiş\./);
+    assert.equal(seedRefusalBadge({ ...refusal([]), refused_at: "yok" }), "Depodaki sürüm uygulanmadı");
   });
 });

@@ -76,7 +76,7 @@ export type CreatePlan = { ok: true; body: CreateBody } | { ok: false; blockers:
  * The API takes the field as a JSX source only when code is left once its
  * comments are removed; a comment alone makes the HTML the Main source.
  */
-export const NO_JSX_SOURCE = "// Bu Mail template HTML modunda yazıldı; JSX kaynağı yok.\n";
+export const NO_JSX_SOURCE = "// Bu şablon HTML ile yazıldı; JSX kaynağı yok.\n";
 
 /**
  * Where a new JSX source starts: the club's own mail components, which the
@@ -197,7 +197,7 @@ function notRendered(mode: EditableMode, source: string, render: SourceRender | 
   const label = AUTHORING_MODE_LABEL[mode];
   const current = renderOf(render, { mode, source });
   if (current && !current.ok) {
-    return { mode, message: `${label} kaynağı render edilemedi: ${current.message}` };
+    return { mode, message: `${label} kaynağı oluşturulamadı: ${current.message}` };
   }
   return { mode, message: `${label} kaynağının önizlemesi henüz hazır değil; bir an bekle.` };
 }
@@ -222,7 +222,7 @@ export function mainBody(state: EditorState): { html: string; plainText: string 
 
 function wordingBlockers({ name, subject }: { name: string; subject: string }): Blocker[] {
   const blockers: Blocker[] = [];
-  if (name.trim() === "") blockers.push({ mode: null, message: "Template adı boş olamaz." });
+  if (name.trim() === "") blockers.push({ mode: null, message: "Şablon adı boş olamaz." });
   if (subject.trim() === "") blockers.push({ mode: null, message: "Konu boş olamaz." });
   return blockers;
 }
@@ -253,7 +253,7 @@ export function planSave(state: EditorState): SavePlan {
     blockers.push(
       isEditableMode(mode) && source !== undefined
         ? notRendered(mode, source, renders[mode])
-        : { mode: null, message: `Main source ${AUTHORING_MODE_LABEL[mode]} modunda ama o modda kaynak yok.` },
+        : { mode: null, message: `Gönderilen kaynak ${AUTHORING_MODE_LABEL[mode]}, ama bu şablonun ${AUTHORING_MODE_LABEL[mode]} kaynağı yok.` },
     );
   }
   if (blockers.length > 0 || !main) return { ok: false, blockers };
@@ -270,11 +270,11 @@ export function planMainChange(candidate: EditableMode, state: EditorState): Sav
   const { editing, renders, stored } = state;
   const label = AUTHORING_MODE_LABEL[candidate];
   if (candidate === editing.mainMode) {
-    return { ok: false, blockers: [{ mode: candidate, message: `${label} kaynağı zaten Main source.` }] };
+    return { ok: false, blockers: [{ mode: candidate, message: `${label} kaynağı zaten gönderilen kaynak.` }] };
   }
   const source = editing.sources[candidate];
   if (source === undefined) {
-    return { ok: false, blockers: [{ mode: candidate, message: `Bu template'in ${label} kaynağı yok.` }] };
+    return { ok: false, blockers: [{ mode: candidate, message: `Bu şablonun ${label} kaynağı yok.` }] };
   }
   const render = currentRender(state, candidate);
   if (!render) return { ok: false, blockers: [notRendered(candidate, source, renders[candidate])] };

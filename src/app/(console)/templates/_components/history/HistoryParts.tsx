@@ -77,7 +77,7 @@ export function SeedRefusalNotice({ template }: { template: Pick<MailTemplate, '
     <section aria-labelledby="seed-refusal-title">
       <Notice tone="warning">
         <h2 id="seed-refusal-title" className="font-medium text-warning">
-          Template seed reddedildi
+          Depodaki sürüm uygulanmadı
         </h2>
         <p className="mt-1">{text.headline}</p>
         {text.reasons.length > 0 ? (

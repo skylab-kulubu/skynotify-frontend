@@ -321,7 +321,7 @@ describe("marking and releasing through the API", () => {
     params: { missing: entries },
   });
   const PUBLISH_FIRST =
-    "SkyNotify yalnız yayımlanmış gövdenin başvurduğu değişkeni zorunlu işaretler; ona başvuran taslağı yayımladıktan sonra işaretleyebilirsin.";
+    "Yalnız yayımlanmış gövdedeki bir değişken zorunlu işaretlenebilir; ona başvuran taslağı yayımladıktan sonra işaretle.";
 
   it("says in Turkish that a contract variable cannot be released", async () => {
     const error = await releaseRefused("link", 409, { code: "template.required_variable_in_contract", params: { name: "link" } });
@@ -334,7 +334,7 @@ describe("marking and releasing through the API", () => {
   it("says a variable the published body does not reference can be marked after publishing", async () => {
     const error = await markRefused("EventUrl", 422, missing({ name: "EventUrl", source: "operator", reason: null }));
     assert.deepEqual(requiredVariableProblem(error, "EventUrl"), {
-      text: `{{.EventUrl}} gönderilen mailde geçmiyor. ${PUBLISH_FIRST}`,
+      text: `{{.EventUrl}} gönderilen postada geçmiyor. ${PUBLISH_FIRST}`,
       blockers: [],
     });
     // Not the save refusal's sentence, which is about a body that dropped a variable.
@@ -345,7 +345,7 @@ describe("marking and releasing through the API", () => {
     // The server checks the whole set against the published body, the new one included.
     const error = await markRefused("username", 422, missing({ name: "link", source: "contract", reason: RESET_REASON }));
     assert.deepEqual(requiredVariableProblem(error, "username"), {
-      text: "{{.username}} işaretlenemedi: SkyNotify her işaretlemede bütün Required variable'ları gönderilen maile karşı denetler, ve gönderilen mail şunlara başvurmuyor. Önce onlara başvuran bir sürümü yayımla.",
+      text: "{{.username}} işaretlenemedi: gönderilen posta şunlara başvurmuyor. Önce onlara başvuran bir sürümü yayımla.",
       blockers: [{ name: "link", source: "contract", why: RESET_REASON }],
     });
   });
@@ -357,7 +357,7 @@ describe("marking and releasing through the API", () => {
       missing({ name: "EventUrl", source: "operator", reason: null }, { name: "link", source: "contract", reason: null }),
     );
     assert.deepEqual(requiredVariableProblem(error, "EventUrl"), {
-      text: `{{.EventUrl}} gönderilen mailde geçmiyor. ${PUBLISH_FIRST} Gönderilen mail şunlara da başvurmuyor:`,
+      text: `{{.EventUrl}} gönderilen postada geçmiyor. ${PUBLISH_FIRST} Gönderilen posta şunlara da başvurmuyor:`,
       blockers: [{ name: "link", source: "contract", why: "Gönderen servisin sözleşmesi bu değişkeni istiyor." }],
     });
   });
@@ -365,7 +365,7 @@ describe("marking and releasing through the API", () => {
   it("blames no one when the refusal names nothing it can read", async () => {
     const error = await markRefused("EventUrl", 422, { code: "template.required_variables_missing" });
     assert.deepEqual(requiredVariableProblem(error, "EventUrl"), {
-      text: "{{.EventUrl}} işaretlenemedi: gönderilen mail bu template'in Required variable'larının hepsine başvurmuyor.",
+      text: "{{.EventUrl}} işaretlenemedi: gönderilen posta bu şablonun bütün zorunlu değişkenlerine başvurmuyor.",
       blockers: [],
     });
   });
@@ -373,7 +373,7 @@ describe("marking and releasing through the API", () => {
   it("says a published body the mailer cannot parse has no variables to mark", async () => {
     const error = await markRefused("link", 422, { code: "template.unparseable", params: { part: "html", error: "x" } });
     assert.deepEqual(requiredVariableProblem(error, "link"), {
-      text: "Gönderilen gövde mailer'ın okuyabileceği bir Go template değil; SkyNotify değişkenlerini okuyamadığı için zorunlu işaretleyemiyor.",
+      text: "Gönderilen gövde okunamıyor; değişkenleri zorunlu işaretlenemez.",
       blockers: [],
     });
   });

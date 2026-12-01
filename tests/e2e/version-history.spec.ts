@@ -47,15 +47,15 @@ test("two versions compare side by side, and restoring one opens a new draft whi
 
   // The editor's header says a seed is waiting, and leads to the history.
   await page.goto(`/templates/edit/${id}`);
-  await expect(page.getByText("Template seed reddedildi · 23 Eyl 2026 00:10")).toBeVisible();
+  await expect(page.getByText("Depodaki sürüm uygulanmadı · 23 Eyl 2026 00:10")).toBeVisible();
   await page.getByRole("link", { name: "Sürüm geçmişi" }).click();
   await expect(page.getByRole("heading", { name: "Sürüm geçmişi", level: 1 })).toBeVisible();
 
-  const refusal = page.getByRole("region", { name: "Template seed reddedildi" });
-  await expect(refusal).toContainText("23 Eyl 2026 00:10 tarihinde bir Template seed, bir operatör değişikliği yüzünden reddedildi");
-  await expect(refusal).toContainText("Gönderilen sürümü son Template seed değil, bir operatör yayımladı.");
-  await expect(refusal).toContainText("Son Template seed'den sonra bir operatör yeni bir sürüm yazdı");
-  await expect(refusal).toContainText("zorla bayrağıyla (--force=club.event-announcement) yeniden koşması demek");
+  const refusal = page.getByRole("region", { name: "Depodaki sürüm uygulanmadı" });
+  await expect(refusal).toContainText("23 Eyl 2026 00:10 tarihinde depodaki sürüm uygulanmadı: bir operatör şablonu değiştirmiş");
+  await expect(refusal).toContainText("Gönderilen sürümü depodaki sürüm değil, bir operatör yayımladı.");
+  await expect(refusal).toContainText("Depodaki sürüm son uygulandıktan sonra bir operatör yeni bir sürüm yazdı");
+  await expect(refusal).toContainText("zorla bayrağıyla (--force=club.event-announcement) yeniden koşar");
   await expect(refusal).toContainText("Panelde yapman gereken bir şey yok.");
 
   // Newest first: who wrote each, and how it stands.
@@ -65,7 +65,7 @@ test("two versions compare side by side, and restoring one opens a new draft whi
   await expect(item(page, 3)).toContainText("Gönderilen");
   await expect(item(page, 3)).toContainText("Mehmet'in konusu");
   await expect(item(page, 2)).toContainText("Yayımlanmış");
-  await expect(item(page, 2)).toContainText("Template seed");
+  await expect(item(page, 2)).toContainText("Depodan");
   await expect(item(page, 1)).toContainText("Adı bilinmeyen operatör");
   await expect(item(page, 1)).toContainText("Sürüm geçmişi tutulmadan önceki içerik");
   await expect(item(page, 1)).toContainText("HTML");
@@ -77,7 +77,7 @@ test("two versions compare side by side, and restoring one opens a new draft whi
   await expect(page).toHaveURL(/\?state=draft$/);
   await expect(versions(page)).toHaveCount(1);
   await expect(item(page, 4)).toBeVisible();
-  await page.getByRole("group", { name: "Gösterilen sürümler" }).getByRole("button", { name: "Hepsi" }).click();
+  await page.getByRole("group", { name: "Gösterilen sürümler" }).getByRole("button", { name: "Tümü" }).click();
 
   // Any two, side by side as rendered mail, the older first.
   await page.getByRole("checkbox", { name: "Karşılaştırmak için seç: sürüm #3" }).check();
@@ -94,7 +94,7 @@ test("two versions compare side by side, and restoring one opens a new draft whi
   await expect(differences.getByRole("row", { name: /^Ad / })).toContainText("Aynı: “Etkinlik duyurusu”");
   await expect(differences.getByRole("row", { name: /^Konu / })).toContainText("#1 “Bu hafta SKY LAB'de”");
   await expect(differences.getByRole("row", { name: /^Konu / })).toContainText("#3 “Mehmet'in konusu”");
-  await expect(differences.getByRole("row", { name: /^Main source / })).toContainText("Aynı: HTML");
+  await expect(differences.getByRole("row", { name: /^Gönderilen kaynak / })).toContainText("Aynı: HTML");
   await expect(differences.getByRole("row", { name: /^Gövde / })).toContainText("Farklı");
   await expect(comparison.locator("iframe").first()).toHaveAttribute("title", "Sürüm #1");
 
@@ -107,17 +107,17 @@ test("two versions compare side by side, and restoring one opens a new draft whi
   await expect(comparison.getByRole("button", { name: "Geri getir: sürüm #3" })).toHaveCount(0);
   await comparison.getByRole("button", { name: "Geri getir: sürüm #1" }).click();
   const confirm = page.getByRole("dialog", { name: "Sürümü geri getir" });
-  await expect(confirm).toContainText("Gönderilen mail değişmez");
+  await expect(confirm).toContainText("Yayımlayana kadar gönderilen posta değişmez");
   await confirm.getByRole("button", { name: "Taslak olarak geri getir" }).click();
 
   // The editor opens that draft, and says what happened.
   await expect(page).toHaveURL(new RegExp(`/templates/edit/${id}$`));
   await expect(
-    page.getByRole("status").filter({ hasText: "Sürüm #1 yeni bir taslak olarak geri getirildi (#5). Canlı mail değişmedi" }),
+    page.getByRole("status").filter({ hasText: "Sürüm #1 yeni bir taslak olarak geri getirildi (#5). Yayımlayana kadar gönderilen posta değişmez" }),
   ).toBeVisible();
   await expect(page.getByText("Taslağını düzenliyorsun: #5")).toBeVisible();
   await expect(page.getByLabel("Konu", { exact: true })).toHaveValue("Bu hafta SKY LAB'de");
-  await expect(preview(page, "Mail önizlemesi")).toContainText("İlk metin");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("İlk metin");
 
   // One restore, nothing published; the row still sends Mehmet's version.
   expect(skynotify.writes().map((request) => [request.method, request.path])).toEqual([
@@ -253,11 +253,11 @@ test("a reader pages through the history, compares across pages, and is offered 
   await page.goto(`/templates/show/${id}`);
   await expect(page.getByRole("heading", { name: "Hoş geldin" })).toBeVisible();
   // No seed is refused: nothing says one was.
-  await expect(page.getByText("Template seed reddedildi")).toHaveCount(0);
+  await expect(page.getByText("Depodaki sürüm uygulanmadı")).toHaveCount(0);
   await page.getByRole("link", { name: "Sürüm geçmişi" }).click();
 
   await expect(page.getByText("22 sürüm")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Template seed reddedildi" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Depodaki sürüm uygulanmadı" })).toHaveCount(0);
   await expect(item(page, 22)).toContainText("Gönderilen");
   await expect(page.getByRole("button", { name: /^Geri getir/ })).toHaveCount(0);
 

@@ -24,14 +24,14 @@ export default function Duyuru() {
 `;
 
 /** The document's text area. */
-const textbox = (page: Page) => page.getByRole("textbox", { name: "Visual kaynağı" });
+const textbox = (page: Page) => page.getByRole("textbox", { name: "Görsel kaynağı" });
 
 const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Visual editör araçları" });
 
 async function insertVariable(page: Page, name: string, how: "known" | "typed") {
   await toolbar(page).getByRole("button", { name: "Değişken ekle" }).click();
   if (how === "known") {
-    await page.getByRole("group", { name: "Bu template'in bildiği değişkenler" }).getByRole("button", { name }).click();
+    await page.getByRole("group", { name: "Bu şablonun bildiği değişkenler" }).getByRole("button", { name }).click();
   } else {
     await page.getByLabel("Başka bir değişken").fill(name);
     await page.getByRole("button", { name: "Ekle", exact: true }).click();
@@ -48,9 +48,9 @@ async function typeWith(page: Page, mark: "Kalın" | "İtalik", text: string) {
 }
 
 async function addVisualSource(page: Page) {
-  await page.getByRole("tab", { name: /Visual/ }).click();
-  await expect(page.getByRole("tabpanel")).toContainText("JSX ya da HTML kaynağından dönüştürülmez");
-  await page.getByRole("button", { name: "Visual kaynağı ekle" }).click();
+  await page.getByRole("tab", { name: /Görsel/ }).click();
+  await expect(page.getByRole("tabpanel")).toContainText("öteki kaynaklardan dönüştürülmez");
+  await page.getByRole("button", { name: "Görsel kaynağı ekle" }).click();
   await expect(textbox(page)).toBeVisible();
 }
 
@@ -69,7 +69,7 @@ test("a Visual source is written from blocks and made the Main source, the JSX s
   });
 
   await page.goto(`/templates/edit/${id}`);
-  await expect(preview(page, "Mail önizlemesi")).toContainText("JSX ile yazılmış metin");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("JSX ile yazılmış metin");
 
   // A new Visual source starts empty, and says it converts nothing.
   await addVisualSource(page);
@@ -130,17 +130,17 @@ test("a Visual source is written from blocks and made the Main source, the JSX s
   await whenUnset.getByLabel("Ne zaman görünsün").selectOption("unset");
   await expect(whenUnset).toContainText("Venue boşsa görünür");
 
-  await expect(preview(page, "Mail önizlemesi")).toContainText("Bilete git");
-  await expect(preview(page, "Mail önizlemesi")).toContainText("Yer yakında duyurulacak.");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("Bilete git");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("Yer yakında duyurulacak.");
 
   // Made main after the dialog shows what will be sent.
-  await page.getByRole("button", { name: "Bu kaynağı Main source yap" }).click();
-  const dialog = page.getByRole("dialog", { name: "Visual kaynağını Main source yap" });
-  await expect(preview(page, "Main source adayı")).toContainText("Yer yakında duyurulacak.");
-  await expect(dialog).toContainText("JSX kaynağı olduğu gibi korunur");
+  await page.getByRole("button", { name: "Gönderilen kaynak yap" }).click();
+  const dialog = page.getByRole("dialog", { name: "Görsel kaynağını gönderilen kaynak yap" });
+  await expect(preview(page, "Gönderilecek posta")).toContainText("Yer yakında duyurulacak.");
+  await expect(dialog).toContainText("JSX kaynağı olduğu gibi kalır");
   expect(skynotify.writes()).toHaveLength(0);
-  await dialog.getByRole("button", { name: "Main source yap" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Main source artık Visual" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Gönderilen kaynak yap" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Gönderilen kaynak artık Görsel" })).toBeVisible();
 
   // One draft: the document itself and its render, the JSX source left for the API to keep.
   const [change] = skynotify.writes();
@@ -209,7 +209,7 @@ test("a Visual source is written from blocks and made the Main source, the JSX s
 
   // Opened again: the document as the API keeps it (jsonb, keys in its own order) is no unsaved change.
   await page.reload();
-  await expect(page.getByRole("tab", { name: /Visual/ })).toContainText("Main source");
+  await expect(page.getByRole("tab", { name: /Görsel/ })).toContainText("Gönderilen");
   await expect(textbox(page)).toContainText("GECEKODU başvuruları açıldı.");
   await expect(page.getByRole("group", { name: "Buton" }).getByLabel("Etiket")).toHaveValue("Bilete git");
   await expect(page.getByText("Kaydedilmemiş değişiklikler var.")).toHaveCount(0);
@@ -269,9 +269,9 @@ test("an SVG image is refused, and the save with it; the club CDN's image is tak
 
   await address.fill("https://cdn.yildizskylab.com/images/afis.svg");
   await expect(image).toContainText("SVG kabul edilmez");
-  await expect(page.getByRole("alert").filter({ hasText: "Render edilemedi" })).toContainText("SVG kabul edilmez");
+  await expect(page.getByRole("alert").filter({ hasText: "Önizleme oluşturulamadı" })).toContainText("SVG kabul edilmez");
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Kaydedilmedi" })).toContainText("Visual kaynağı render edilemedi");
+  await expect(page.getByRole("alert").filter({ hasText: "Kaydedilmedi" })).toContainText("Görsel kaynağı oluşturulamadı");
   expect(skynotify.writes()).toHaveLength(0);
 
   await address.fill("https://example.com/afis.webp");
@@ -281,7 +281,7 @@ test("an SVG image is refused, and the save with it; the club CDN's image is tak
   const cdn = "https://cdn.yildizskylab.com/images/3f9b6c2e-8d41-4a7e-b5c0-1e2d7a9f4c68";
   await address.fill(cdn);
   await expect(image.getByRole("group", { name: "Görsel iki temada" })).toContainText("Koyu tema");
-  await expect(preview(page, "Mail önizlemesi").locator(`img[src="${cdn}"]`)).toHaveCount(1);
+  await expect(preview(page, "Posta önizlemesi").locator(`img[src="${cdn}"]`)).toHaveCount(1);
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Taslak kaydedildi" })).toBeVisible();
   const saved = skynotify.versionsOf(id)[0];
@@ -295,21 +295,21 @@ test("an SVG image is refused, and the save with it; the club CDN's image is tak
 test("a template started in Visual is created with the plain starter and opens on an empty Visual document", async ({ page, skynotify, signIn }) => {
   await signIn("writer");
   await page.goto("/templates/create");
-  await page.getByLabel("Template adı").fill("Bülten");
+  await page.getByLabel("Şablon adı").fill("Bülten");
   await page.getByLabel("Konu").fill("Eylül bülteni");
-  await page.getByRole("group", { name: "İlk kaynağın Authoring mode'u" }).getByRole("button", { name: "Visual ile başla" }).click();
+  await page.getByRole("group", { name: "İlk kaynağın düzenleme biçimi" }).getByRole("button", { name: "Görsel ile başla" }).click();
   const explained = page.getByRole("region", { name: "İlk kaynak" });
-  await expect(explained).toContainText("ilk yayımlanan sürüm sade bir HTML başlangıcıdır");
-  await expect(explained).toContainText("Main source yap");
-  await expect(preview(page, "Mail önizlemesi")).toContainText("Mailin metnini buraya yaz.");
+  await expect(explained).toContainText("İlk sürüm sade bir HTML başlangıcı olarak yayımlanır");
+  await expect(explained).toContainText("Gönderilen kaynak yap");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("Mailin metnini buraya yaz.");
 
   await page.getByRole("button", { name: "Oluştur ve yayımla" }).click();
   await expect(textbox(page)).toBeVisible();
   await expect(page).toHaveURL(/\/templates\/edit\/[^/?]+\?start=visual$/);
-  await expect(page.getByRole("tab", { name: /Visual/ })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tab", { name: /HTML/ })).toContainText("Main source");
+  await expect(page.getByRole("tab", { name: /Görsel/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: /HTML/ })).toContainText("Gönderilen");
   await expect(textbox(page)).toHaveText("");
-  await expect(page.getByRole("status").filter({ hasText: "sade bir HTML başlangıcı" })).toContainText("Main source yap");
+  await expect(page.getByRole("status").filter({ hasText: "sade bir HTML başlangıcı" })).toContainText("Gönderilen kaynak yap");
 
   const [created] = skynotify.writes();
   expect(created.path).toBe("/templates");
