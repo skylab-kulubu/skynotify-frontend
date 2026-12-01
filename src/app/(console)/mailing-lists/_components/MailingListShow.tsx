@@ -208,6 +208,7 @@ function Recipients({ list, external, editable }: { list: MailingList; external:
         <>
           <DataTable
             fill
+            label="Alıcılar"
             data={state.data.recipients}
             columns={columns}
             emptyText={external ? 'Bu grupta e-posta adresi olan üye yok.' : 'Bu listede henüz alıcı yok.'}

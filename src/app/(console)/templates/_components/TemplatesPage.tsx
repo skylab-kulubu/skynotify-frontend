@@ -167,6 +167,7 @@ export function TemplatesPage() {
         <>
           <ResponsiveTable
             fill
+            label="Şablonlar"
             rows={rows}
             columns={columns}
             emptyText={EMPTY_TEXT[view.lifecycle]}
