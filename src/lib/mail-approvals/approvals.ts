@@ -270,9 +270,6 @@ export async function waitingCount(api: ApiClient, viewer: Viewer, signal?: Abor
   return page.total;
 }
 
-/** What the list calls itself: an approver's Onaylar, anyone else's Onaya sunduklarım. */
-export const approvalListTitle = ({ approver }: Viewer) => (approver ? "Onaylar" : "Onaya sunduklarım");
-
 /**
  * What a request is about, as the list and its page name it: the subject the
  * submitter wrote (a free send's `Subject`), else its template's name.
@@ -316,11 +313,6 @@ export function fetchApprovalPage(
     },
     signal,
   });
-}
-
-/** The viewer's own latest `count` requests, in the list's order: the home screen of one who does not read the send list. */
-export function fetchOwnApprovals(api: ApiClient, count: number, signal?: AbortSignal): Promise<ApiPage<ApprovalItem>> {
-  return api.getPage<ApprovalItem>("/mail_approvals", { query: { mine: true, ...pageRange(1, count) }, signal });
 }
 
 /** How many requests wait for an approver: the pending list's total, null when the answer does not say. */

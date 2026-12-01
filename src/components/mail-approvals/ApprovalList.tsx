@@ -6,16 +6,18 @@
 // the page live in the address (`?state=all&mine=true&page=2`); an older link
 // to one state (`?state=rejected`) still narrows the list, shown as a filter
 // to take off. Five columns at most: what it is about, to whom, who asked
-// (when-asked for one's own), how long is left, and its state.
+// (when-asked for one's own), how long is left, and its state. One who only
+// submits knows the page as Onaya sunduklarım (approvalsLabel): it is their
+// home, with a new send at hand.
 
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowRight } from 'lucide-react';
+import { useEffect } from 'react';
+import { Plus } from 'lucide-react';
 import { ActiveFilters, Button, DataList, FilterPills, Pagination, StateCard, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Audience } from '@/components/sends/Audience';
-import { isApprover } from '@/lib/access';
+import { approvalsLabel, isApprover, seesOwnRequestsOnly } from '@/lib/access';
 import { useApiLoad } from '@/lib/api/react';
 import { knownPageCount } from '@/lib/list-view';
 import { formatClubTime } from '@/lib/format';
@@ -25,7 +27,6 @@ import {
   approvalAudience,
   approvalHref,
   approvalListHref,
-  approvalListTitle,
   approvalSubject,
   approvalTabOf,
   approvalTabs,
@@ -41,6 +42,10 @@ import {
   type ApprovalListView,
   type ApprovalTab,
 } from '@/lib/mail-approvals/approvals';
+import { NavButton } from '@/components/common/NavButton';
+import { TEAM_SEAT_SEND_LABEL } from '@/lib/chrome-breadcrumbs';
+import { sendAccess } from '@/lib/send-form/access';
+import { composeHref } from '@/lib/sends';
 import { useLastPage } from '@/lib/ui/use-last-page';
 import { ApprovalStateBadge } from './ApprovalParts';
 import { loadFailureArt } from '@/components/common/load-failure';
@@ -61,8 +66,16 @@ function remaining(item: Pick<ApprovalItem, 'state' | 'deadline_at'>, now: Date)
 
 export function ApprovalList() {
   const router = useRouter();
-  const { roles } = useConsole();
+  const { roles, teamSeat } = useConsole();
   const viewer = { approver: isApprover(roles) };
+  const title = approvalsLabel(roles);
+  const ownOnly = seesOwnRequestsOnly(roles);
+  // One who only submits lands here (their home): a new send starts here, as in their menu.
+  const canCompose = ownOnly && (sendAccess(roles).people || teamSeat !== null);
+  // The address names the page for everyone; one who only submits calls it by their menu's name.
+  useEffect(() => {
+    if (ownOnly) document.title = `${title} | SKY LAB Notify`;
+  }, [ownOnly, title]);
   const view = readApprovalListView(useSearchParams(), viewer);
   const tab = approvalTabOf(view, viewer);
   const state = useApiLoad(
@@ -140,7 +153,17 @@ export function ApprovalList() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={approvalListTitle(viewer)} />
+      <PageHeader
+        title={title}
+        actions={
+          canCompose ? (
+            <NavButton variant="primary" href={composeHref()}>
+              <Plus aria-hidden />
+              {teamSeat ? TEAM_SEAT_SEND_LABEL : 'Yeni gönderim'}
+            </NavButton>
+          ) : undefined
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <FilterPills<ApprovalTab | 'none'>
@@ -173,7 +196,7 @@ export function ApprovalList() {
       ) : (
         <div className="space-y-2">
           <DataList<ApprovalItem>
-            aria-label={approvalListTitle(viewer)}
+            aria-label={title}
             rows={state.status === 'success' ? state.data.items : []}
             loading={state.status === 'loading'}
             columns={columns}
@@ -215,35 +238,5 @@ function StateCell({ item, now }: { item: ApprovalItem; now: Date }) {
       <ApprovalStateBadge state={effectiveState(item, now)} />
       {reason ? <span className="text-2xs line-clamp-2 hidden whitespace-normal text-subtle-foreground sm:block">“{reason}”</span> : null}
     </span>
-  );
-}
-
-/** One request as the home screen lists it: what it is about, its state, to whom and how long is left. */
-export function ApprovalRow({ item, now }: { item: ApprovalItem; now: Date }) {
-  const href = approvalHref(item.id);
-  const left = remaining(item, now);
-  return (
-    <li className="group/row relative transition-colors hover:bg-accent">
-      {/* The whole row opens the request; the links inside it sit above this one. */}
-      <Link href={href} className="absolute inset-0 z-0" aria-hidden tabIndex={-1} />
-      <div className="flex items-start gap-3 px-3.5 py-3">
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex items-start justify-between gap-3">
-            <Link href={href} className="relative z-10 min-w-0 truncate text-sm font-medium text-secondary-foreground group-hover/row:text-foreground-strong">
-              {approvalSubject(item)}
-            </Link>
-            <span className="shrink-0">
-              <ApprovalStateBadge state={effectiveState(item, now)} />
-            </span>
-          </div>
-          <Audience audience={approvalAudience(item)} className="text-xs" />
-          <p className="text-2xs text-subtle-foreground tabular-nums">
-            {formatClubTime(item.submitted_at)}
-            {left ? ` · ${left} kaldı` : ''}
-          </p>
-        </div>
-        <ArrowRight className="mt-1 h-3.5 w-3.5 shrink-0 text-faint-foreground group-hover/row:text-muted-foreground" aria-hidden />
-      </div>
-    </li>
   );
 }

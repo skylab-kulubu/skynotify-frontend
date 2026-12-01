@@ -228,7 +228,7 @@ test("one person goes for approval among the recipients too, and a missing role 
   await page.getByRole("button", { name: "Onaya sun…" }).click();
   await expect(dialog(page, "Onaya sun")).toContainText("Ali Can <ali@ornek.com>");
   await dialog(page, "Onaya sun").getByRole("button", { name: "Onaya sun", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "onaya sunulamadı" })).toContainText("Onaya sunmak için skynotify:templates:read rolü gerekiyor.");
+  await expect(page.getByRole("alert").filter({ hasText: "onaya sunulamadı" })).toContainText("Bu hesap şablonları okuyamadığı için onaya sunamaz. Erişim için kulüp yönetimine başvur.");
 
   await page.getByRole("button", { name: "Onaya sun…" }).click();
   await dialog(page, "Onaya sun").getByRole("button", { name: "Onaya sun", exact: true }).click();
