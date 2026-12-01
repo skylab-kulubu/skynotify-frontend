@@ -56,9 +56,9 @@ function forbiddenSubmission(error: ApiError): string {
   const roles = missingRoles(error);
   if (roles.length === 0) return error.message;
   if (roles.length === 1 && roles[0] === ROLE.listsRead) {
-    return `Bu hesap mail listesine onaya sunamaz; kişilere onaya sunabilirsin.`;
+    return `Bu hesap listeye onaya sunamaz; kişilere onaya sunabilirsin.`;
   }
-  if (roles.includes(ROLE.templatesRead)) return "Bu hesap Mail template okuyamadığı için onaya sunamaz. Erişime ihtiyacın varsa kulüp yönetimine başvur.";
+  if (roles.includes(ROLE.templatesRead)) return "Bu hesap şablonları okuyamadığı için onaya sunamaz. Erişim için kulüp yönetimine başvur.";
   return "Onaya sunma yetkin yok. Erişime ihtiyacın varsa kulüp yönetimine başvur.";
 }
 
@@ -79,17 +79,17 @@ function recipientIndex(field: unknown): number | null {
 /** What a 400 to a submission says of its audience, in words; null when it is about something else. */
 function invalidSubmission(error: ApiError): string | null {
   const errors = fieldErrors(error);
-  if (errors.some((entry) => recipientIndex(entry.field) !== null)) return "SkyNotify bazı adresleri kabul etmedi.";
+  if (errors.some((entry) => recipientIndex(entry.field) !== null)) return "Bazı adresler kabul edilmedi.";
   const found = (field: string, code: string) => errors.find((entry) => entry.field === field && entry.code === code);
   const tooMany = found("recipients", "max_length");
   if (tooMany) {
     const limit = Number(tooMany.params?.limit) || APPROVAL_PEOPLE_LIMIT;
-    return `Onaya en çok ${limit} kişi sunulur; daha kalabalık bir gönderim bir mail listesine gider.`;
+    return `Onaya en çok ${limit} kişi sunulur; daha kalabalık bir gönderim bir listeye gider.`;
   }
   if (found("recipients", "duplicate")) {
-    return "SkyNotify aynı adresi iki kez buldu; büyük ve küçük harfle yazılmışı da aynı adres sayılır. Her adresi bir kez yaz.";
+    return "Aynı adres iki kez var (büyük-küçük harf fark etmez). Her adresi bir kez yaz.";
   }
-  if (found("mail_list_id", "exactly_one_of") || found("team_ids", "exactly_one_of")) return "Onaya ya bir mail listesi, ya kişiler ya da ekipler sunulur: birini seç.";
+  if (found("mail_list_id", "exactly_one_of") || found("team_ids", "exactly_one_of")) return "Onaya ya bir liste, ya kişiler ya da ekipler sunulur: birini seç.";
   const manyTeams = found("team_ids", "max_length");
   if (manyTeams) return `Bir istekte en çok ${Number(manyTeams.params?.max) || 50} ekip olur.`;
   return null;
@@ -142,7 +142,7 @@ export function submissionRefusal(thrown: unknown, action: "submit" | "resubmit"
       ...(teamIds.length > 0 ? { teamIds } : {}),
     };
   }
-  return { text: "SkyNotify bazı adresleri kabul etmedi: işaretli kişileri düzelt.", reload: false, addresses };
+  return { text: "Bazı adresler kabul edilmedi: işaretli kişileri düzelt.", reload: false, addresses };
 }
 
 /**
@@ -158,9 +158,9 @@ export function refusalNow(refusal: SubmissionRefusal, rows: readonly PersonRow[
     const found = sent.has(index) ? addresses.get(address(row)) : undefined;
     if (!found) return {};
     if (found.problem === "missing") return { email: EMAIL_MISSING };
-    if (found.problem === "invalid") return { email: "SkyNotify bu adresi geçerli bir e-posta adresi saymadı." };
+    if (found.problem === "invalid") return { email: "Bu geçerli bir e-posta adresi değil." };
     const first = rows.findIndex((other) => address(other) === found.first);
-    return { email: first >= 0 ? repeatedAddress(first) : "SkyNotify bu adresi başka bir kişininkiyle aynı saydı; herkese bir kez gönderilir." };
+    return { email: first >= 0 ? repeatedAddress(first) : "Bu adres başka bir kişininkiyle aynı; herkese bir kez gönderilir." };
   });
   return marks.some((mark) => mark.email) ? { text: refusal.text, rows: marks } : null;
 }
@@ -179,7 +179,7 @@ export function withRefusedRows(
 function unanswered(error: ApiError, action: ApprovalActionName): ApprovalRefusal {
   const cause = error.status === 0 ? "Sunucudan yanıt gelmedi." : `Sunucu bir hatayla yanıt verdi (HTTP ${error.status}).`;
   if (SUBMISSIONS.includes(action)) {
-    return { text: `${cause} İstek açılmış olabilir; yeniden sunmadan önce Mail onayları listesine bak.`, reload: false };
+    return { text: `${cause} İstek açılmış olabilir; yeniden sunmadan önce Onaylar listesine bak.`, reload: false };
   }
   if (action === "approve") {
     return {
@@ -202,8 +202,8 @@ export function approvalRefusal(thrown: unknown, action: ApprovalActionName): Ap
     case "mail_approval.template_republished":
       return again(
         action === "accept"
-          ? "Bu istek sunulduktan sonra Mail template'in yeni bir sürümü yayımlandı; düzenleme kabul edilirse sunulan mail gitmez. Kabul etme; isteği yeni sürümle yeniden sunabilirsin."
-          : "Bu istek sunulduktan sonra Mail template'in yeni bir sürümü yayımlandı; onaylanırsa sunulan mail gitmez. İsteği gerekçesiyle reddet; sunan yeni sürümle yeniden sunabilir.",
+          ? "Bu istek sunulduktan sonra şablonun yeni sürümü yayımlandı; olduğu gibi gönderilemez. Kabul etme ve yeni sürümle yeniden sun."
+          : "Bu istek sunulduktan sonra şablonun yeni sürümü yayımlandı; olduğu gibi gönderilemez. Reddet; isteyen yeni sürümle yeniden sunabilir.",
       );
     case "mail_approval.busy":
       return again("Şu anda başka biri bu istek üzerinde işlem yapıyor. İstek yeniden yüklendi; son hâline bakıp tekrar dene.");
@@ -216,23 +216,23 @@ export function approvalRefusal(thrown: unknown, action: ApprovalActionName): Ap
       return again(label ? `Bu istek artık “${label}” durumunda; bu işlem yapılamaz.` : "Bu istek artık bu işlemin yapılabileceği durumda değil.");
     }
     case "mail_approval.not_submitter":
-      return say("Bu işlemi yalnız isteği sunan yapabilir.");
+      return say("Bu işlemi yalnız isteyen yapabilir.");
     case "mail_approval.no_edit":
-      return say("Düzenleme sunulan değerlerle aynı; sunana geri göndermek için en az bir değişkeni değiştir.");
+      return say("Düzenleme sunulan değerlerle aynı; geri göndermek için en az bir alanı değiştir.");
     case "mail_approval.required_variables_missing": {
       const names = missingVariables(error);
-      return say(names ? `Required variable boş bırakılamaz: ${names}.` : "Mail template'in Required variable'larından biri boş.");
+      return say(names ? `Zorunlu alan boş bırakılamaz: ${names}.` : "Şablonun zorunlu alanlarından biri boş.");
     }
     case "mail_approval.unrenderable": {
       const detail = typeof error.params?.error === "string" ? error.params.error : "";
-      return say(detail ? `Mail template bu değerlerle işlenemiyor: ${detail}` : "Mail template bu değerlerle işlenemiyor.");
+      return say(detail ? `Şablon bu değerlerle oluşturulamıyor: ${detail}` : "Şablon bu değerlerle oluşturulamıyor.");
     }
     case "mail_approval.template_unavailable":
-      return say("Mail template arşivlenmiş ya da yayımlanmış bir sürümü yok; gönderilemez.");
+      return say("Şablon arşivlenmiş ya da yayımlanmış sürümü yok; gönderilemez.");
     case "mail_approval.audience_unavailable":
-      return say("Mail listesi arşivlenmiş ya da Keycloak grubu artık yok; gönderilemez.");
+      return say("Liste arşivlenmiş ya da kulüp grubu artık yok; gönderilemez.");
     case "mail_approval.audience_empty":
-      return say("Mail listesinde gönderilecek kimse yok; gönderilemez.");
+      return say("Listede gönderilecek kimse yok; gönderilemez.");
     // core's preferences could not be read at the approval (skynotify-backend, abonelik-cikisi 09): nothing was queued and the request is as it was.
     case "mail_task.preference_unavailable":
       return say("İletişim tercihleri şu an okunamıyor; gönderim açılmadı. Birkaç dakika sonra yeniden dene.");
@@ -240,7 +240,7 @@ export function approvalRefusal(thrown: unknown, action: ApprovalActionName): Ap
     case "team_mail.not_leader":
       return say("Seçtiğin ekiplerden bazılarının artık lideri görünmüyorsun. Ekip listesi yenilendi; seçimini gözden geçirip yeniden sun.");
     case "team_mail.free_announcement_only":
-      return say("Ekibine yalnız serbest duyuru gönderebilirsin; Mail template seçilemez.");
+      return say("Ekibine yalnız serbest duyuru gönderebilirsin; şablon seçilemez.");
     case "team_mail.purpose_fixed":
       return say("Ekip postası her zaman duyurudur ve her ekip kendi kategorisiyle gider; amaç ve kategori değiştirilemez.");
     case "team_mail.off":
@@ -249,10 +249,10 @@ export function approvalRefusal(thrown: unknown, action: ApprovalActionName): Ap
       return say(
         SUBMISSIONS.includes(action)
           ? "Ekip liderliğin şu an doğrulanamadı; istek sunulmadı. Birkaç saniye sonra yeniden dene."
-          : "Sunanın ekip liderliği şu an doğrulanamadı; istek olduğu gibi bekliyor, gönderilmedi. Birkaç saniye sonra yeniden dene.",
+          : "İsteyenin ekip liderliği şu an doğrulanamadı; istek olduğu gibi bekliyor, gönderilmedi. Birkaç saniye sonra yeniden dene.",
       );
     case "mail_approval.team_leadership_lost":
-      return again("Sunan artık seçilen ekiplerin hiçbirinin lideri değil: istek gönderilmeden reddedildi.");
+      return again("İsteyen artık seçilen ekiplerin hiçbirinin lideri değil: istek gönderilmeden reddedildi.");
     case "mail_approval.team_mail_off":
       return say("Ekip postası şu an kapalı: istek olduğu gibi bekliyor, gönderilmedi.");
   }

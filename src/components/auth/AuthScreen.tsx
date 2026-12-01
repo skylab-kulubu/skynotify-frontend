@@ -5,8 +5,9 @@ import { DeveloperCredit } from '@/components/auth/DeveloperCredit';
 
 /**
  * The frame for the screens outside the shell: sign-in and "erişimin yok".
- * skylcn-ui's TaskPage, with the console's name (SkyNotify) beside the SKY LAB mark and the
- * developer credit under the task.
+ * skylcn-ui's TaskPage, with the console's name beside the SKY LAB mark ("SKY LAB
+ * Notify", as Forms writes "SKY LAB Forms" beside it) and the developer credit
+ * under the task.
  */
 export function AuthScreen({
   Icon,
@@ -39,7 +40,7 @@ export function AuthScreen({
       brand={
         <>
           <SkylabMark size={22} />
-          <span className="text-sm font-semibold tracking-tight">SkyNotify</span>
+          <span className="text-sm font-semibold tracking-tight">SKY LAB Notify</span>
         </>
       }
       footer={<DeveloperCredit />}

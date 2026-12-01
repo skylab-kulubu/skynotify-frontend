@@ -1,5 +1,5 @@
 import {
-  RECIPIENT_STATUS_LABEL,
+  RECIPIENT_SHOWN_LABEL,
   SEND_STATUS_LABEL,
   type RecipientStatus,
   type SendStatus,
@@ -24,5 +24,5 @@ export function SendStatusBadge({ status }: { status: SendStatus }) {
 }
 
 export function RecipientStatusBadge({ status }: { status: RecipientStatus }) {
-  return <ToneBadge tone={RECIPIENT_TONE[status]} label={RECIPIENT_STATUS_LABEL[status]} />;
+  return <ToneBadge tone={RECIPIENT_TONE[status]} label={RECIPIENT_SHOWN_LABEL[status]} />;
 }

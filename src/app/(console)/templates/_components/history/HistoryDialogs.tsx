@@ -49,11 +49,10 @@ export function RestoreDialog({
       <div className="space-y-3">
         <p>
           <strong className="font-medium text-foreground">{versionLine(version, viewerSub)}</strong> senin yeni taslağın
-          olarak açılır: adı, konusu, kaynakları ve Main source&apos;u ({AUTHORING_MODE_LABEL[version.main_mode]}) olduğu
-          gibi. Taslak, şu an gönderilen sürümden başlamış sayılır.
+          olarak açılır: adı, konusu, kaynakları ve gönderilen kaynağı ({AUTHORING_MODE_LABEL[version.main_mode]}) olduğu
+          gibi.
         </p>
-        <p>Gönderilen mail değişmez; taslağı yayımlayana kadar alıcılar bugünkü sürümü almaya devam eder.</p>
-        <p>Süren bir taslağın varsa geçmişte kalır ve buradan yine geri getirilebilir; editör bundan sonra yeni taslağı açar.</p>
+        <p>Yayımlayana kadar gönderilen posta değişmez. Süren bir taslağın varsa geçmişte kalır.</p>
         {refusal ? <RefusalNotice refusal={refusal} /> : null}
         <PrimaryActions
           onCancel={onCancel}
@@ -82,7 +81,7 @@ function FactRow({ fact, olderSeq, newerSeq }: { fact: ComparisonFact; olderSeq:
             Aynı{fact.newer !== null ? <span className="text-secondary-foreground">: {quote(fact.newer)}</span> : null}
           </span>
         ) : fact.kind === 'body' ? (
-          <span className="text-warning">Farklı; render edilmiş hâlleri aşağıda.</span>
+          <span className="text-warning">Farklı; ikisi aşağıda.</span>
         ) : (
           <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className="text-muted-foreground">
@@ -170,8 +169,7 @@ export function VersionComparison({
       ) : older && newer ? (
         <div className="space-y-4">
           <p>
-            Önce eski olan (#{older.seq}), sonra yeni olan (#{newer.seq}); ikisi de gönderilecekleri gibi, aynı örnek
-            değerlerle render edilmiş.
+            Solda eski (#{older.seq}), sağda yeni (#{newer.seq}); ikisi de aynı örnek değerlerle.
           </p>
           <table aria-label="Farklar" className="w-full table-fixed rounded-lg border border-border">
             <tbody className="[&_td]:pr-4 [&_th]:pl-4">

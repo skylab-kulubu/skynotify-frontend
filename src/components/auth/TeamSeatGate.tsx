@@ -31,7 +31,7 @@ type Props = Readonly<{
 
 /** Said while it is not known whether the viewer leads a Team: true for a Leader and for anyone else. */
 export const TEAM_SEAT_UNKNOWN =
-  'Bu hesapta SkyNotify konsolu yetkisi yok. Ekip lideriysen ekiplerine buradan duyuru gönderebilirsin, ama liderlik bilgisi şu an okunamadı; birkaç saniye sonra yeniden dene.';
+  'Bu hesapta Notify yetkisi yok. Ekip lideriysen ekiplerine buradan duyuru gönderebilirsin, ama liderlik bilgisi şu an okunamadı; birkaç saniye sonra yeniden dene.';
 
 export function TeamSeatGate(props: Props) {
   return (

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { ApprovalDetail } from '@/components/mail-approvals/ApprovalDetail';
 
-export const metadata: Metadata = { title: 'Mail onayı' };
+export const metadata: Metadata = { title: 'Onay isteği' };
 
 // Where the approval mails link (ticket 19): `ApproveUrl`, and `PreviewUrl`
 // with `#preview`.

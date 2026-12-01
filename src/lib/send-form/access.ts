@@ -37,8 +37,8 @@ export function sendAccess(roles: readonly string[]): SendAccess {
     !templates || list
       ? null
       : sendsPeople
-        ? `Bu hesap mail listelerini göremez; kişilere gönderebilirsin.`
-        : `Bu hesap mail listelerini göremez; kişilere gönderimi onaya sunabilirsin.`;
+        ? `Listeleri göremezsin; kişilere gönderebilirsin.`
+        : `Listeleri göremezsin; kişilere gönderimi onaya sunabilirsin.`;
   return {
     list,
     people: templates,
@@ -73,14 +73,14 @@ export function approvalNote(
   { resubmit = false, legacyForms = false }: { resubmit?: boolean; legacyForms?: boolean } = {},
 ): string | null {
   if (audience === "team") return TEAM_APPROVAL_NOTE;
-  if (audience === "form") return resubmit || directSend(access, audience) ? null : `Forms yanıtlayanlarına doğrudan gönderme yetkin yok: sabit Forms alıcıları onaya sunulur; bir onaycı onaylayınca gönderilir.`;
+  if (audience === "form") return resubmit || directSend(access, audience) ? null : `Forms yanıtlayanlarına doğrudan gönderme yetkin yok; bir onaycı onaylayınca gider.`;
   if (resubmit) return audience === "people" ? PEOPLE_LIMIT_NOTE : null;
   if (directSend(access, audience, { legacyForms })) return null;
   if (audience === "people" && legacyForms)
-    return `Forms yanıtlayanlarına doğrudan gönderme yetkin yok: gönderim onaya sunulur, bir onaycı onaylayınca her kişiye ayrı gider. ${PEOPLE_LIMIT_NOTE}`;
+    return `Forms yanıtlayanlarına doğrudan gönderme yetkin yok; bir onaycı onaylayınca her kişiye ayrı gider. ${PEOPLE_LIMIT_NOTE}`;
   return audience === "list"
-    ? `Mail listesine doğrudan gönderme yetkin yok: gönderim onaya sunulur, bir onaycı onaylayınca gider.`
-    : `Doğrudan gönderme yetkin yok: gönderim onaya sunulur, bir onaycı onaylayınca her kişiye ayrı gider. ${PEOPLE_LIMIT_NOTE}`;
+    ? `Bu listeye doğrudan gönderme yetkin yok; bir onaycı onaylayınca gider.`
+    : `Doğrudan gönderme yetkin yok; bir onaycı onaylayınca her kişiye ayrı gider. ${PEOPLE_LIMIT_NOTE}`;
 }
 
 /**

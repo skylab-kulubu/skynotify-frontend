@@ -91,11 +91,11 @@ export function pinnedSourceNote(pinned: PinnedSource): string | null {
     case "ready":
       return null;
     case "loading":
-      return "Mailin iki hâli hazırlanıyor…";
+      return "E-postanın iki hâli hazırlanıyor…";
     case "noRole":
-      return "Mailin iki hâli burada yan yana gösterilemiyor; değişen değişkenler yukarıda.";
+      return "E-postanın iki hâli burada yan yana gösterilemiyor; değişen alanlar yukarıda.";
     case "unreadable":
-      return "Mail template'in bu isteğin bağlı olduğu sürümü okunamadı; mailin iki hâli yan yana gösterilemiyor. Değişen değişkenler yukarıda.";
+      return "Şablonun bu isteğin bağlı olduğu sürümü okunamadı; e-postanın iki hâli yan yana gösterilemiyor. Değişen alanlar yukarıda.";
   }
 }
 
@@ -272,19 +272,27 @@ export type ApprovalRequest =
   | TeamApprovalRequest;
 
 /**
+ * Why `count` people cannot go as one request for approval: more than a
+ * request takes, pointed to a list (`lists`: the viewer can pick one). Null
+ * when they can.
+ */
+export function approvalCrowd(count: number, { lists }: { lists: boolean }): string | null {
+  if (count <= APPROVAL_PEOPLE_LIMIT) return null;
+  const crowd = lists
+    ? "Daha kalabalık bir gönderim için bir liste seç."
+    : `Daha kalabalık bir gönderim bir listeye gider; listeleri göremezsin.`;
+  return `Onaya en çok ${APPROVAL_PEOPLE_LIMIT} kişi sunulur; burada ${count} kişi var. ${crowd}`;
+}
+
+/**
  * A send plan as one request for approval: its people — each of the form's
  * filled rows, in order — or its list. More people than a request takes
  * are pointed to a list; `lists` says whether the viewer can pick one.
  */
 export function approvalRequest(plan: SendPlan, { lists }: { lists: boolean }): { ok: true; request: ApprovalRequest } | { ok: false; problem: string } {
   if (plan.kind === "list" || plan.kind === "form" || plan.kind === "team") return { ok: true, request: plan.request };
-  const count = plan.requests.length;
-  if (count > APPROVAL_PEOPLE_LIMIT) {
-    const crowd = lists
-      ? "Daha kalabalık bir gönderim için bir mail listesi seç."
-      : `Daha kalabalık bir gönderim bir mail listesine gider; bu hesap mail listelerini göremez.`;
-    return { ok: false, problem: `Onaya en çok ${APPROVAL_PEOPLE_LIMIT} kişi sunulur; burada ${count} kişi var. ${crowd}` };
-  }
+  const crowd = approvalCrowd(plan.requests.length, { lists });
+  if (crowd) return { ok: false, problem: crowd };
   const [first] = plan.requests;
   const { purpose, category, transactional_statement, commercial_content_absent } = first;
   const purposeFields = Object.fromEntries(
@@ -342,7 +350,7 @@ export function composePrefill(
 ): ComposePrefill {
   const notes: string[] = [];
   const template = templates.find((candidate) => candidate.id === approval.template.id) ?? null;
-  if (!template) notes.push(`İsteğin Mail template'i (“${approval.template.name}”) artık gönderilemiyor: arşivlenmiş ya da silinmiş. Bir template seç.`);
+  if (!template) notes.push(`İsteğin şablonu (“${approval.template.name}”) artık gönderilemiyor: arşivlenmiş ya da silinmiş. Bir şablon seç.`);
 
   let audience: ComposePrefill["audience"] = "people";
   let listId: string | null = null;
@@ -403,7 +411,7 @@ export function composePrefill(
     ({ values, rich } = filled.input);
     for (const name of filled.inexact) {
       const label = fields.find((field) => field.name === name)?.label ?? name;
-      notes.push(`${label} Visual editöre birebir aktarılamadı: gönderilmeden önce bak.`);
+      notes.push(`${label} görsel düzenleyiciye birebir aktarılamadı: göndermeden önce bak.`);
     }
   } else {
     values = Object.fromEntries(requestNames(approval.body_variables).map((name) => [name, asText(approval.body_variables?.[name])]));

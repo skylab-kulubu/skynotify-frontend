@@ -124,7 +124,7 @@ export function fetchTrackingSummary(api: ApiClient, sendId: string, signal?: Ab
 export type TrackingFilter = "all" | "opened" | "not_opened" | "clicked" | "automated_only";
 
 export const TRACKING_FILTERS: ReadonlyArray<Readonly<{ value: TrackingFilter; label: string }>> = [
-  { value: "all", label: "Hepsi" },
+  { value: "all", label: "Tümü" },
   { value: "opened", label: "Açılma görüldü" },
   { value: "not_opened", label: "Açılma görülmedi" },
   { value: "clicked", label: "Tıkladı" },
@@ -136,9 +136,10 @@ export function fetchTrackingRecipients(
   sendId: string,
   view: Readonly<{ filter: TrackingFilter; page: number }>,
   signal?: AbortSignal,
+  pageSize: number = TRACKING_PAGE_SIZE,
 ): Promise<TrackingRecipientPage> {
   if (!UUID.test(sendId)) return Promise.reject(new ApiError(404, "server.not_found"));
-  const query: Record<string, string | number> = { page: view.page, page_size: TRACKING_PAGE_SIZE };
+  const query: Record<string, string | number> = { page: view.page, page_size: pageSize };
   if (view.filter !== "all") query.filter = view.filter;
   return api.get<TrackingRecipientPage>(`/mail_tasks/${sendId}/tracking/recipients`, { query, signal });
 }

@@ -30,8 +30,7 @@ export function PublishDialog({
   return (
     <PanelDialog isOpen onClose={onCancel} title="Taslağı yayımla">
       <p>
-        Taslağın yayımlanınca “{name}” bundan sonra bu sürümle gönderilir. Şu an gönderilen sürüm geçmişte kalır ve geri
-        getirilebilir.
+        “{name}” bundan sonra bu sürümle gönderilir. Şimdiki sürüm geçmişte kalır ve geri getirilebilir.
       </p>
       {warnings.length > 0 ? (
         <div className="mt-4">
@@ -53,8 +52,7 @@ export function DiscardDialog({ busy, onConfirm, onCancel }: { busy: boolean; on
   return (
     <PanelDialog isOpen onClose={onCancel} title="Taslağı at">
       <p>
-        Taslağın kimsenin süren taslağı olmaktan çıkar ve yayımlanmaz; geçmişte kalır ve geri getirilebilir. Editör
-        yayımlanmış sürümü açar. Gönderilen mail değişmez.
+        Taslak yayımlanmaz; sürüm geçmişinde kalır ve geri getirilebilir. Gönderilen posta değişmez.
       </p>
       <DangerActions
         onCancel={onCancel}
@@ -101,23 +99,20 @@ export function MainSourceDialog({
   const label = AUTHORING_MODE_LABEL[candidate];
   const current = renderOf(render, { mode: candidate, source });
   return (
-    <PanelDialog isOpen onClose={onCancel} title={`${label} kaynağını Main source yap`} size="wide">
+    <PanelDialog isOpen onClose={onCancel} title={`${label} kaynağını gönderilen kaynak yap`} size="wide">
       <div className="space-y-4">
         <p>
-          Gönderilen mail bundan sonra {label} kaynağından üretilir; aşağıdaki mail gönderilecek olan. Değişiklik bir
-          taslak olarak kaydedilir, yayımlayana kadar canlı mail değişmez.{' '}
+          Posta bundan sonra {label} kaynağından üretilir; aşağıdaki gibi görünür. Taslak olarak kaydedilir, yayımlayınca
+          geçerli olur.{' '}
           {kept.length > 0
-            ? `${kept.map((mode) => AUTHORING_MODE_LABEL[mode]).join(' ve ')} kaynağı olduğu gibi korunur.`
+            ? `${kept.map((mode) => AUTHORING_MODE_LABEL[mode]).join(' ve ')} kaynağı olduğu gibi kalır.`
             : null}
         </p>
-        <p>
-          Bu değişikliğe yalnız {label} kaynağı ve Main source seçimi girer. Ad, konu ve diğer kaynaklardaki
-          kaydedilmemiş değişikliklerin buna dahil değil; kaydedilmemiş olarak kalır.
-        </p>
+        <p>Ad, konu ve öteki kaynaklardaki kaydedilmemiş değişiklikler buna girmez.</p>
         {refusal ? <RefusalNotice refusal={refusal} /> : null}
         {current && !current.ok ? (
           <EditorNote tone="warning">
-            {label} kaynağı render edilemedi, Main source yapılamaz: {current.message}
+            {label} kaynağının önizlemesi oluşturulamadı; gönderilen kaynak yapılamaz: {current.message}
           </EditorNote>
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -125,7 +120,7 @@ export function MainSourceDialog({
           <SchemeToggle value={scheme} onChange={setScheme} />
         </div>
         <MailFrame
-          title="Main source adayı"
+          title="Gönderilecek posta"
           html={current?.ok ? current.html : null}
           sample={sample}
           scheme={scheme}
@@ -134,7 +129,7 @@ export function MainSourceDialog({
         <PrimaryActions
           onCancel={onCancel}
           onConfirm={onConfirm}
-          confirmLabel="Main source yap"
+          confirmLabel="Gönderilen kaynak yap"
           pendingLabel="Kaydediliyor…"
           isPending={busy}
           confirmDisabled={!current?.ok}
@@ -174,8 +169,8 @@ export function StaleComparison({
     <PanelDialog isOpen onClose={onCancel} title="Bu taslak bayat" size="wide">
       <div className="space-y-4">
         <p>
-          Bu taslağı başlattıktan sonra başka bir sürüm yayımlandı. Taslağını yayımlarsan şu an gönderilen sürümün
-          yerine geçer; o sürüm geçmişte kalır ve geri getirilebilir. İkisini karşılaştırıp seç.
+          Bu taslağı başlattıktan sonra başka bir sürüm yayımlandı. Taslağını yayımlarsan onun yerine geçer; o sürüm
+          geçmişte kalır ve geri getirilebilir.
         </p>
         {again ? (
           <EditorNote tone="warning">

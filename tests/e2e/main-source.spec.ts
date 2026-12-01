@@ -32,8 +32,8 @@ test("making the HTML source main keeps the JSX source as it was", async ({ page
   });
 
   await page.goto(`/templates/edit/${id}`);
-  await expect(preview(page, "Mail önizlemesi")).toContainText("JSX ile yazılmış metin");
-  await expect(page.getByRole("tab", { name: /JSX/ })).toContainText("Main source");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("JSX ile yazılmış metin");
+  await expect(page.getByRole("tab", { name: /JSX/ })).toContainText("Gönderilen");
 
   // A new HTML source starts from the Main source's render, not from nothing.
   await page.getByRole("tab", { name: /HTML/ }).click();
@@ -44,17 +44,17 @@ test("making the HTML source main keeps the JSX source as it was", async ({ page
 
   const edited = started.replace("JSX ile yazılmış metin", "HTML ile düzeltilmiş metin");
   await writeSource(page, "html", edited);
-  await expect(preview(page, "Mail önizlemesi")).toContainText("HTML ile düzeltilmiş metin");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("HTML ile düzeltilmiş metin");
 
   // Choosing it shows what will be sent, and waits for a confirmation.
-  await page.getByRole("button", { name: "Bu kaynağı Main source yap" }).click();
-  const dialog = page.getByRole("dialog", { name: "HTML kaynağını Main source yap" });
-  await expect(preview(page, "Main source adayı")).toContainText("HTML ile düzeltilmiş metin");
-  await expect(dialog).toContainText("JSX kaynağı olduğu gibi korunur");
-  await expect(dialog).toContainText("kaydedilmemiş olarak kalır");
+  await page.getByRole("button", { name: "Gönderilen kaynak yap" }).click();
+  const dialog = page.getByRole("dialog", { name: "HTML kaynağını gönderilen kaynak yap" });
+  await expect(preview(page, "Gönderilecek posta")).toContainText("HTML ile düzeltilmiş metin");
+  await expect(dialog).toContainText("JSX kaynağı olduğu gibi kalır");
+  await expect(dialog).toContainText("kaydedilmemiş değişiklikler buna girmez");
   expect(skynotify.writes()).toHaveLength(0);
-  await dialog.getByRole("button", { name: "Main source yap" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Main source artık HTML" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Gönderilen kaynak yap" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Gönderilen kaynak artık HTML" })).toBeVisible();
 
   // One draft: the new mode and its render, with the JSX source left for the API to keep.
   const [change] = skynotify.writes();
@@ -65,14 +65,14 @@ test("making the HTML source main keeps the JSX source as it was", async ({ page
   expect(draft).toMatchObject({ main_mode: "html", html_source: edited, jsx_source: JSX, published_at: null });
   expect(skynotify.row(id).html_content).toBe("<p>stored render</p>");
 
-  await expect(page.getByRole("tab", { name: /HTML/ })).toContainText("Main source");
+  await expect(page.getByRole("tab", { name: /HTML/ })).toContainText("Gönderilen");
   await page.getByRole("tab", { name: /JSX/ }).click();
   expect(await sourceIn(page, "jsx")).toBe(JSX);
 
   // Opened again, the draft has both sources.
   await page.reload();
-  await expect(page.getByRole("tab", { name: /HTML/ })).toContainText("Main source");
-  await expect(preview(page, "Mail önizlemesi")).toContainText("HTML ile düzeltilmiş metin");
+  await expect(page.getByRole("tab", { name: /HTML/ })).toContainText("Gönderilen");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("HTML ile düzeltilmiş metin");
   await page.getByRole("tab", { name: /JSX/ }).click();
   expect(await sourceIn(page, "jsx")).toBe(JSX);
 });
@@ -94,16 +94,16 @@ test("a half-written source is set aside so the rest can be saved", async ({ pag
   });
 
   await page.goto(`/templates/edit/${id}`);
-  await expect(preview(page, "Mail önizlemesi")).toContainText("Merhaba");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("Merhaba");
   await page.getByLabel("Konu").fill("Yeni konu");
   await page.getByRole("tab", { name: /JSX/ }).click();
   await writeSource(page, "jsx", "export default () => <Text>");
-  await expect(page.getByRole("alert").filter({ hasText: "Render edilemedi" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Önizleme oluşturulamadı" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Bu kaynaktaki değişiklikleri geri al" })).toBeVisible();
 
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
   const refusal = page.getByRole("alert").filter({ hasText: "Kaydedilmedi" });
-  await expect(refusal).toContainText("JSX kaynağı render edilemedi");
+  await expect(refusal).toContainText("JSX kaynağı oluşturulamadı");
   expect(skynotify.writes()).toHaveLength(0);
 
   await refusal.getByRole("button", { name: "JSX kaynağındaki değişiklikleri geri al" }).click();

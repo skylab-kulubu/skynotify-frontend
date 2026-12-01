@@ -20,8 +20,9 @@ const mono = Space_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "SkyNotify", template: "%s · SkyNotify" },
-  description: "SKY LAB SkyNotify konsolu: e-posta ve bildirim gönderimi, şablonlar ve listeler.",
+  // The product name as Forms writes its own ("SKY LAB Forms", "%s | SKY LAB Forms").
+  title: { default: "SKY LAB Notify", template: "%s | SKY LAB Notify" },
+  description: "SKY LAB Notify: e-posta ve bildirim gönderimi, şablonlar ve listeler.",
   icons: { icon: "/favicon.ico" },
 };
 

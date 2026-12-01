@@ -29,7 +29,7 @@ import type { PersonOutcome, SendPlan, SingleSendRequest } from "./send";
 export const TRACKING_LABEL = "Açılma ve tıklama takibi";
 
 /** What a send that asked for tracking says when it came back untracked. */
-export const TRACKING_NOT_APPLIED = "Takip açılmadı: SkyNotify'da takip kapalı ya da bu template takip edilmiyor.";
+export const TRACKING_NOT_APPLIED = "Takip açılmadı: Notify'da takip kapalı ya da bu şablon takip edilmiyor.";
 
 /** Whether the summary says SkyNotify's tracking is on: only a `true` does; a missing field (an older backend) does not. */
 export function trackingAvailable(summary: Pick<SendSummary, "tracking_available">): boolean {

@@ -14,14 +14,13 @@ import { Badge, Button, FilterPills, Notice, Pagination, StatCard, StateCard } f
 import { AreaChart } from '@skylab-kulubu/skylcn-ui/charts';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { DataTable } from '@/components/tables/DataTable';
-import { useApiLoad } from '@/lib/api/react';
+import { useApiLoad, type Query } from '@/lib/api/react';
 import { pageCount } from '@/lib/list-view';
 import { mailRecipientLabel } from '@/lib/people';
 import { formatCount, formatSendTime, type Send } from '@/lib/sends';
 import {
   clickedLinksText,
   fetchTrackingRecipients,
-  fetchTrackingSummary,
   linkLabel,
   noLikelyOpenText,
   recipientBadges,
@@ -45,18 +44,20 @@ import {
   type TrackingRecipientPage,
   type TrackingSummary,
 } from '@/lib/tracking-report';
-import { SectionTitle } from './SectionTitle';
 
-/** The section of a send that asked for tracking and got it (SendDetail shows it only then). */
-export function TrackingSection({ send }: { send: Send }) {
+/**
+ * The Açılma ve tıklama tab of a tracked send (SendDetail shows the tab only
+ * then). The page loads the summary once: its figures head the page, the rest
+ * is here.
+ */
+export function TrackingSection({ send, summary }: { send: Send; summary: Query<TrackingSummary | null> }) {
   const { roles, user } = useConsole();
-  const summary = useApiLoad((api, signal) => fetchTrackingSummary(api, send.id, signal), send.id);
-
-  if (summary.status === 'success' && !summary.data.tracking_requested) return null;
 
   return (
     <section aria-labelledby="tracking-title" className="space-y-4">
-      <SectionTitle id="tracking-title">Açılma ve tıklama</SectionTitle>
+      <h2 id="tracking-title" className="sr-only">
+        Açılma ve tıklama
+      </h2>
       {summary.status === 'loading' ? (
         <StateCard loading title="Takip bilgisi yükleniyor" />
       ) : summary.status === 'error' ? (
@@ -65,6 +66,8 @@ export function TrackingSection({ send }: { send: Send }) {
             Tekrar dene
           </Button>
         </StateCard>
+      ) : summary.data === null || !summary.data.tracking_requested ? (
+        <p className="text-sm text-subtle-foreground">Bu gönderim için takip bilgisi yok.</p>
       ) : (
         <TrackingBody
           summary={summary.data}
@@ -155,17 +158,16 @@ function TrackingFigures({ report }: { report: TrackingAggregate }) {
     return share ? `Takip edilenlere oranı: ${share}` : undefined;
   };
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
       <StatCard label="Takip edilen" value={formatCount(tracked)} hint="kişi" />
       <StatCard
         label="Takip edilmeyen"
         value={formatCount(untracked.total)}
         hint={untracked.parts.length > 0 ? untracked.parts.join(' · ') : 'kişi'}
       />
-      <StatCard label="Açılma görülen" value={formatCount(report.unique_likely_human_opens)} hint={ofTracked(report.unique_likely_human_opens) ?? 'insan olası'} />
       {/* unique_opens: everyone whose pixel loaded, Apple Mail's and scanners' too; an open inferred from a click is not in it. */}
       <StatCard
-        label="Piksel açılması (otomatik dahil)"
+        label="Açılma (otomatik dahil)"
         value={formatCount(report.unique_opens)}
         hint={[ofTracked(report.unique_opens), 'tıklamadan çıkarım hariç'].filter(Boolean).join(' · ')}
       />
@@ -176,7 +178,6 @@ function TrackingFigures({ report }: { report: TrackingAggregate }) {
           hint={ofTracked(report.automated_only_recipients) ?? 'kişi'}
         />
       ) : null}
-      <StatCard label="Tıklayan" value={formatCount(report.unique_clickers)} hint={ofTracked(report.unique_clickers) ?? 'kişi'} />
     </div>
   );
 }
@@ -213,7 +214,7 @@ function TrackingLinks({ links }: { links: readonly TrackingLinkCounts[] }) {
           { key: 'position', header: 'Bağlantı', render: (position: number) => linkLabel(position) },
           {
             key: 'unique_clickers',
-            header: 'Tekil tıklayan',
+            header: 'Tıklayan kişi',
             render: (value: number) => <span className="tabular-nums">{formatCount(value)}</span>,
           },
           { key: 'clicks', header: 'Tıklama', render: (value: number) => <span className="tabular-nums">{formatCount(value)}</span> },
@@ -301,10 +302,10 @@ export function TrackingRecipientsView({
         data={[...page.items]}
         emptyText={EMPTY_TEXT[filter]}
         columns={[
-          { key: 'recipient_email', header: 'Alıcı', render: (_, row) => <Person row={row} /> },
+          { key: 'recipient_email', header: 'Kişi', render: (_, row) => <Person row={row} /> },
           {
             key: 'first_likely_human_open_at',
-            header: 'İlk gerçek açılma',
+            header: 'Açtı',
             render: (value: string | null, row) =>
               value ? (
                 <span className="tabular-nums">{time(value)}</span>
@@ -312,9 +313,7 @@ export function TrackingRecipientsView({
                 <span className="text-subtle-foreground">{noLikelyOpenText(row)}</span>
               ),
           },
-          { key: 'first_open_at', header: 'İlk açılma', render: (value: string | null) => <span className="tabular-nums">{time(value)}</span> },
           { key: 'open_count', header: 'Açılma', render: (value: number) => <span className="tabular-nums">{formatCount(value)}</span> },
-          { key: 'last_clicked_at', header: 'Son tıklama', render: (value: string | null) => <span className="tabular-nums">{time(value)}</span> },
           {
             key: 'clicked_links',
             header: 'Tıklanan bağlantılar',
@@ -322,7 +321,7 @@ export function TrackingRecipientsView({
               <span className="block max-w-[14rem] whitespace-normal">{clickedLinksText(row.clicked_links, links)}</span>
             ),
           },
-          { key: 'source_classes', header: 'İşaret', render: (_, row) => <Marks row={row} /> },
+          { key: 'source_classes', header: 'Kaynak', render: (_, row) => <Marks row={row} /> },
         ]}
       />
       <Pagination

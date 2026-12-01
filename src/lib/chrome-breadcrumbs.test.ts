@@ -13,19 +13,19 @@ const crumbs = (path: string) => chromeCrumbs(path).map((c) => [c.label, c.href,
 
 describe("the breadcrumb", () => {
   it("is the home screen alone at the root", () => {
-    assert.deepEqual(crumbs("/"), [["Ana sayfa", "/", true]]);
+    assert.deepEqual(crumbs("/"), [["Özet", "/", true]]);
   });
 
   it("links a section and its create page", () => {
     assert.deepEqual(crumbs("/mailing-lists/create"), [
-      ["Mail listeleri", "/mailing-lists", true],
+      ["Listeler", "/mailing-lists", true],
       ["Yeni", "/mailing-lists/create", true],
     ]);
   });
 
   it("does not link the show or edit segment of a record's address", () => {
     assert.deepEqual(crumbs(`/mailing-lists/show/${ID}`), [
-      ["Mail listeleri", "/mailing-lists", true],
+      ["Listeler", "/mailing-lists", true],
       ["Detay", "/mailing-lists/show", false],
       ["Kayıt", `/mailing-lists/show/${ID}`, true],
     ]);
@@ -33,15 +33,15 @@ describe("the breadcrumb", () => {
     assert.deepEqual(crumbs(`/templates/edit/${ID}`)[1], ["Düzenle", "/templates/edit", false]);
   });
 
-  it("names a Mail template's version history, and links only the page itself", () => {
+  it("names a template's version history, and links only the page itself", () => {
     assert.deepEqual(crumbs(`/templates/history/${ID}`), [
-      ["Mail template'ler", "/templates", true],
+      ["Şablonlar", "/templates", true],
       ["Sürüm geçmişi", "/templates/history", false],
       ["Kayıt", `/templates/history/${ID}`, true],
     ]);
   });
 
-  // Only a Mail template has a version history.
+  // Only a template has a version history.
   it("has no history page under another section", () => {
     assert.deepEqual(crumbs(`/mailing-lists/history/${ID}`)[2], ["Kayıt", `/mailing-lists/history/${ID}`, false]);
     assert.deepEqual(crumbs(`/mail-tasks/history/${ID}`)[2], ["Kayıt", `/mail-tasks/history/${ID}`, false]);
@@ -61,24 +61,44 @@ describe("the trail in the shell header", () => {
 
   it("links only pages, and names a record's page after what it shows", () => {
     assert.deepEqual(trail(`/mailing-lists/show/${ID}`), [
-      ["Mail listeleri", "/mailing-lists"],
+      ["Listeler", "/mailing-lists"],
       ["Detay", `/mailing-lists/show/${ID}`],
     ]);
     assert.deepEqual(trail(`/templates/edit/${ID}`), [
-      ["Mail template'ler", "/templates"],
+      ["Şablonlar", "/templates"],
       ["Düzenle", `/templates/edit/${ID}`],
     ]);
     assert.deepEqual(trail(`/templates/history/${ID}`), [
-      ["Mail template'ler", "/templates"],
+      ["Şablonlar", "/templates"],
       ["Sürüm geçmişi", `/templates/history/${ID}`],
     ]);
   });
 
+  it("ends a record's trail in the heading its page shows, once it shows one", () => {
+    const named = (path: string, recordTitle: string) => shellCrumbs(path, { recordTitle }).map((c) => [c.label, c.href]);
+    assert.deepEqual(named(`/mail-tasks/show/${ID}`, "Kasım bülteni"), [
+      ["Gönderimler", "/mail-tasks"],
+      ["Kasım bülteni", `/mail-tasks/show/${ID}`],
+    ]);
+    assert.deepEqual(named(`/mailing-lists/edit/${ID}`, " Listeyi düzenle "), [
+      ["Listeler", "/mailing-lists"],
+      ["Listeyi düzenle", `/mailing-lists/edit/${ID}`],
+    ]);
+    // Not a record's page: the section's own name stays.
+    assert.deepEqual(named("/mail-tasks", "Gönderimler listesi"), [["Gönderimler", "/mail-tasks"]]);
+    assert.deepEqual(named("/mailing-lists/create", "Yeni liste"), [
+      ["Listeler", "/mailing-lists"],
+      ["Yeni", "/mailing-lists/create"],
+    ]);
+    // A blank heading leaves the page kind.
+    assert.deepEqual(named(`/mail-approvals/show/${ID}`, "  ").at(-1), ["Detay", `/mail-approvals/show/${ID}`]);
+  });
+
   it("keeps a section, its create page and the home screen as they are", () => {
-    assert.deepEqual(trail("/"), [["Ana sayfa", "/"]]);
-    assert.deepEqual(trail("/mailing-lists"), [["Mail listeleri", "/mailing-lists"]]);
+    assert.deepEqual(trail("/"), [["Özet", "/"]]);
+    assert.deepEqual(trail("/mailing-lists"), [["Listeler", "/mailing-lists"]]);
     assert.deepEqual(trail("/mailing-lists/create"), [
-      ["Mail listeleri", "/mailing-lists"],
+      ["Listeler", "/mailing-lists"],
       ["Yeni", "/mailing-lists/create"],
     ]);
   });
@@ -92,13 +112,27 @@ describe("the trail in the shell header", () => {
       shellCrumbs("/mail-tasks/create", { teamSeat: true }).map((c) => [c.label, c.href]),
       [["Ekibime gönder", "/mail-tasks/create"]],
     );
-    assert.deepEqual(shellCrumbs("/mail-approvals", { teamSeat: true }), shellCrumbs("/mail-approvals"));
+    assert.deepEqual(trail("/mail-approvals"), [["Onaylar", "/mail-approvals"]]);
+    assert.deepEqual(
+      shellCrumbs("/mail-approvals", { teamSeat: true }).map((c) => [c.label, c.href]),
+      [["Onaya sunduklarım", "/mail-approvals"]],
+    );
+  });
+
+  // A team leader's menu is Yeni gönderim and Onaya sunduklarım (maket-07).
+  it("names the mail approvals Onaya sunduklarım to one who only submits, and leaves Gönderimler off the send form", () => {
+    const own = (path: string) => shellCrumbs(path, { ownRequests: true }).map((c) => [c.label, c.href]);
+    assert.deepEqual(own("/mail-tasks/create"), [["Yeni gönderim", "/mail-tasks/create"]]);
+    assert.deepEqual(own(`/mail-approvals/show/${ID}`), [
+      ["Onaya sunduklarım", "/mail-approvals"],
+      ["Detay", `/mail-approvals/show/${ID}`],
+    ]);
   });
 
   it("links nothing outside the address contract", () => {
     assert.deepEqual(trail("/nope/missing"), [["Missing", "/nope/missing"]]);
     assert.deepEqual(trail(`/mailing-lists/${ID}`), [
-      ["Mail listeleri", "/mailing-lists"],
+      ["Listeler", "/mailing-lists"],
       ["Kayıt", `/mailing-lists/${ID}`],
     ]);
   });

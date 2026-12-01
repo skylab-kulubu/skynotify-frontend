@@ -1,9 +1,11 @@
 'use client';
 
-// The send being written: what, to whom, the template's fields and the
-// preview; then the confirmation, and what came of it (use-sending.ts).
-// The rules — what keeps a send from going, what is only a warning, what
-// may be sent again — are src/lib/send-form's.
+// The send being written, in three steps (send-form/steps.ts): to whom;
+// what, with the template's fields and the preview; and the send read back,
+// with its purpose and tracking, before it goes. Then the confirmation, and
+// what came of it (use-sending.ts). The rules — what keeps a send from
+// going, what is only a warning, what may be sent again — are
+// src/lib/send-form's. Going back and forth keeps every value.
 //
 // What the viewer may not send they submit for approval (ticket 20,
 // use-submitting.ts): "Onaya sun" is the form's action for an audience they
@@ -14,13 +16,14 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CheckCircle2, ClipboardCheck, Send as SendIcon } from 'lucide-react';
-import { Button, Notice, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { Check, CheckCircle2, ChevronRight, ClipboardCheck, Send as SendIcon } from 'lucide-react';
+import { Button, Notice, StateCard, Stepper } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { FormActions } from '@/components/common/FormActions';
 import { useApiLoad } from '@/lib/api/react';
 import { approvalHref, type MailApproval } from '@/lib/mail-approvals/approvals';
-import { approvalRequest, type ComposePrefill } from '@/lib/mail-approvals/edit';
+import { approvalCrowd, approvalRequest, type ComposePrefill } from '@/lib/mail-approvals/edit';
+import { fillSampleValues } from '@/lib/mail-render/preview';
 import { refusalNow, withRefusedRows } from '@/lib/mail-approvals/refusals';
 import type { ListRow } from '@/lib/mailing-lists';
 import { SEND_LIST_PATH, formatCount } from '@/lib/sends';
@@ -45,14 +48,44 @@ import {
   templateTrackable,
   trackingAsked,
   trackingOffered,
+  untrackedCount,
+  untrackedRecipientsNote,
 } from '@/lib/send-form/tracking';
-import { CATEGORY_REFUSALS, PURPOSE_START, purposeFields, purposeProblem, type PurposeChoice } from '@/lib/send-form/purpose';
+import {
+  CATEGORY_REFUSALS,
+  CLUB,
+  PURPOSE_START,
+  guestsSkippedNote,
+  purposeFields,
+  purposeOf,
+  purposeProblem,
+  PURPOSE_LABEL,
+  categoryText,
+  sourceOf,
+  teamNames,
+  type PurposeChoice,
+} from '@/lib/send-form/purpose';
+import {
+  AUDIENCE_STEP,
+  CONTENT_STEP,
+  REVIEW_STEP,
+  SEND_STEPS,
+  audienceHeld,
+  audienceLine,
+  contentHeld,
+  openingStep,
+  stepToFix,
+  type AudienceLine,
+  type SendStep,
+} from '@/lib/send-form/steps';
+import { sentRowIndexes } from '@/lib/send-form/audience';
 import { requestTeams, teamsWords, type TeamAudience } from '@/lib/send-form/teams';
 import type { MailTemplate } from '@/lib/templates';
 import { AudiencePart, type Audience } from './AudiencePart';
 import { ConfirmSend, confirmedSend, type Confirming } from './ConfirmSend';
 import { PeopleSummary } from './PeopleSummary';
 import { PurposePart } from './PurposePart';
+import { ReviewPart } from './ReviewPart';
 import { personEntry, type PersonEntry } from './PeopleEditor';
 import { SendPreview } from './SendPreview';
 import { useSending } from './use-sending';
@@ -80,15 +113,22 @@ export type ComposeMode =
 
 const NEW: ComposeMode = { kind: 'new' };
 
-/** A part of the form, numbered as the sender goes through it. */
-function Part({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+/** Who the send goes to, on İçerik: the audience Kime settled, and the way back to it. */
+function AudienceRow({ line, onChange, disabled }: { line: AudienceLine | null; onChange: (() => void) | null; disabled: boolean }) {
   return (
-    <section aria-labelledby={id} className="space-y-3">
-      <h2 id={id} className="text-sm font-medium text-foreground">
-        {title}
-      </h2>
-      {children}
-    </section>
+    <div className="flex items-center justify-between gap-3 rounded-md border border-border-subtle bg-card px-3.5 py-2.5">
+      <p className="flex min-w-0 items-center gap-2 text-sm">
+        <Check className="h-4 w-4 shrink-0 text-success" aria-hidden />
+        <span className="sr-only">Kime: </span>
+        <span className="truncate text-foreground">{line?.name ?? '—'}</span>
+        {line?.count ? <span className="shrink-0 text-xs text-muted-foreground">{line.count}</span> : null}
+      </p>
+      {onChange ? (
+        <Button variant="ghost" size="sm" onClick={onChange} disabled={disabled}>
+          Değiştir
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
@@ -192,17 +232,41 @@ export function Compose({
       : null;
   const draft = { what, template, fields: input, audience, list, people, formSource, tracking, purpose, teams: chosenTeams };
   const check = sendPlan(draft);
-  const problems = attempts > 0 && !check.ok ? check.problems : null;
+  const failing = check.ok ? null : check.problems;
   const held = repeatsUncertainSend(draft, sending.uncertain);
+  // A resubmission only goes for approval; anything else goes at once where the viewer may send it.
+  const direct = !resubmit && directSend(access, audience, { legacyForms });
+  // More people than a request for approval takes are held on Kime when the send can only go for approval.
+  const crowd = audience === 'people' && !direct ? approvalCrowd(sentRowIndexes(people).length, { lists: access.list }) : null;
+
+  // The step on screen. The form opens on İçerik when the audience came with it (a list's link, a
+  // request, a Forms source) and may be sent to; a crowd too large for approval opens on Kime, said at once.
+  const [step, setStep] = useState<SendStep>(() =>
+    openingStep({ audienceGiven: prefill !== null || preset !== null, problems: failing, crowded: crowd !== null }),
+  );
+  // The last step the sender tried to leave, or to send from: its problems, and those before it, are shown.
+  const [tried, setTried] = useState(() => (crowd !== null ? AUDIENCE_STEP : -1));
+  const audienceProblems = tried >= AUDIENCE_STEP ? failing : null;
+  const contentProblems = tried >= CONTENT_STEP ? failing : null;
+  // What to focus once the step is drawn: the first thing to fix, or the step itself.
+  const [focusing, setFocusing] = useState<{ count: number; on: 'invalid' | 'step' }>({ count: 0, on: 'step' });
+  const stepRef = useRef<HTMLHeadingElement>(null);
 
   const size = useApiLoad((loader, signal) => (list ? audienceSize(loader, list, signal) : Promise.resolve(null)), list?.id ?? '');
   const sizeKnown = size.status === 'success' ? size.data : size.status === 'error' ? null : undefined;
 
-  // After a send that could not go, the first thing to fix gets the focus.
   useEffect(() => {
-    if (attempts === 0) return;
-    rootRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [attempts]);
+    if (focusing.count === 0) return;
+    // The first field marked invalid, or a step's own problem (the crowd on Kime), whichever comes first.
+    const invalid = focusing.on === 'invalid' ? rootRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-step-problem]') : null;
+    if (invalid) {
+      invalid.focus();
+      invalid.scrollIntoView({ block: 'center' });
+      return;
+    }
+    rootRef.current?.scrollIntoView({ block: 'start' });
+    stepRef.current?.focus({ preventScroll: true });
+  }, [focusing]);
 
   const current = fieldValues(fields, input);
   const firstPerson = audience === 'people' ? (people.find((person) => person.email.trim() !== '') ?? null) : null;
@@ -212,12 +276,17 @@ export function Compose({
     what === 'free' ? `Serbest duyuru${current.Subject ? ` “${current.Subject}”` : ''}` : template ? `“${template.name}”` : '';
   const draftNote = template ? publishedOnlyNote(template) : null;
   const busy = sending.progress !== null || submitting.busy;
-  // A resubmission only goes for approval; anything else goes at once where the viewer may send it.
-  const direct = !resubmit && directSend(access, audience, { legacyForms });
   const forApproval = check.ok ? approvalRequest(check.plan, { lists: access.list }) : null;
   const approvalProblem = intent === 'submit' && attempts > 0 && forApproval && !forApproval.ok ? forApproval.problem : null;
   const audienceNote = approvalNote(access, audience, { resubmit: resubmit !== null, legacyForms });
   const refusal = submitting.failure ? refusalNow(submitting.failure, people) : null;
+  // A refusal that marks people or drops Teams takes the sender back to Kime, to the first mark.
+  const refused = submitting.failure;
+  useEffect(() => {
+    if (!refused || (refused.addresses === null && (refused.teamIds?.length ?? 0) === 0)) return;
+    setStep(AUDIENCE_STEP);
+    setFocusing((previous) => ({ count: previous.count + 1, on: 'invalid' }));
+  }, [refused]);
   // Teams the API says the viewer does not lead now leave the picker, and the Teams are read again.
   const refusedTeams = submitting.failure?.teamIds;
   const teamsRefused = useRef(onTeamsRefused);
@@ -238,13 +307,50 @@ export function Compose({
     (sending.listFailure && categoryRefusal(sending.listFailure.code, sending.listFailure.reason)) ??
     (submitting.failure && categoryRefusal(submitting.failure.code, submitting.failure.text)) ??
     null;
+  // "Diğer seçenekler" starts closed, and opens itself for a problem inside it: a refused category, a team asked for and not picked.
+  // A request filled in again with the own event statement ticked opens it too: that statement lifts the guests' consent.
+  const [moreOpen, setMoreOpen] = useState(() => purposeChoice.ownEvent);
+  const teamMissing = purposeShown && purposeOf(purposeChoice, audience) === 'duyuru' && purposeChoice.team && sourceOf(purposeChoice, list) === CLUB;
+  const moreProblem = categoryProblem !== null || teamMissing;
+  useEffect(() => {
+    if (moreProblem) setMoreOpen(true);
+  }, [moreProblem]);
   // Why the actions do not go, beside them as well as on hover.
   const sendBlock = held ? 'Önce yeniden göndermeyi onayla.' : purposeBlock;
+
+  /** To another step; what was written stays. */
+  function goTo(to: SendStep) {
+    setStep(to);
+    setFocusing((previous) => ({ count: previous.count + 1, on: 'step' }));
+  }
+
+  /** Devam: on to the next step, unless this one holds something to fix. */
+  function next() {
+    if (busy || step === REVIEW_STEP) return;
+    setTried((previous) => Math.max(previous, step));
+    const stuck = step === AUDIENCE_STEP ? audienceHeld(failing) || crowd !== null : contentHeld(failing);
+    if (stuck) {
+      setFocusing((previous) => ({ count: previous.count + 1, on: 'invalid' }));
+      return;
+    }
+    goTo((step + 1) as SendStep);
+  }
+
+  /** Whether the send may go from the last step; if not, the sender is taken to what holds it. */
+  function ready(): boolean {
+    setTried(REVIEW_STEP);
+    const fix = stepToFix(check.ok ? null : check.problems, { crowded: crowd !== null });
+    if (fix === null) return true;
+    setStep(fix);
+    setFocusing((previous) => ({ count: previous.count + 1, on: 'invalid' }));
+    return false;
+  }
 
   function send() {
     if (busy || held) return;
     setIntent('send');
     setAttempts((count) => count + 1);
+    if (!ready()) return;
     if (check.ok && !purposeBlock) setConfirming({ kind: 'send', plan: check.plan, list, what: whatLabel });
   }
 
@@ -252,14 +358,13 @@ export function Compose({
     if (busy) return;
     setIntent('submit');
     setAttempts((count) => count + 1);
+    if (!ready()) return;
     if (!check.ok || !forApproval?.ok || purposeBlock) return;
     // The API's last refusal, and the rows it marked, stand until another submission is on its way.
     submitting.clear();
     setConfirming({ kind: 'submit', plan: check.plan, request: forApproval.request, resubmit: resubmit !== null, list, what: whatLabel });
   }
 
-  /** Enter in a field does what the form's first action does. */
-  const submit = direct ? send : submitForApproval;
 
   /** Who it goes to, as the request's page says it. */
   function audienceWords(chosen: Extract<Confirming, { kind: 'submit' }>) {
@@ -301,6 +406,8 @@ export function Compose({
     sending.reset();
     setPeople([personEntry()]);
     setAttempts(0);
+    setTried(-1);
+    setStep(AUDIENCE_STEP);
   }
 
   const dialog = (
@@ -310,12 +417,8 @@ export function Compose({
       list={list}
       size={size.status === 'success' ? size.data : null}
       draftNote={draftNote}
-      warnings={check.warnings.lines}
       progress={sending.progress}
       submitting={submitting.busy}
-      trackingAlways={trackingMode.available && trackingMode.always}
-      listConsent={trackingMode.listConsent}
-      teams={lists}
       teamsText={confirming && 'plan' in confirming && confirming.plan.kind === 'team' ? teamsWords(confirming.plan.teams) : null}
       onCancel={() => setConfirming(null)}
       onConfirm={(chosen) => void confirm(chosen)}
@@ -346,7 +449,7 @@ export function Compose({
     return (
       <div className="space-y-6">
         <PageHeader title={SEND_FORM_TITLE} />
-        <StateCard icon={CheckCircle2} tone="brand" title="Gönderim kuyruğa alındı" description={sending.queued}>
+        <StateCard icon={CheckCircle2} tone="brand" title="Gönderime alındı" description={sending.queued}>
           <Button variant="outline" onClick={startOver}>
             Yeni gönderim
           </Button>
@@ -356,155 +459,226 @@ export function Compose({
   }
 
   const failure = sending.listFailure;
-  const sendsAnything = access.send.list || access.send.people;
-  // The team seat writes a free announcement only: no template to pick.
-  const number = (part: number) => (teamSeat ? part - 1 : part);
+  const line = audienceLine({ audience, list, size: sizeKnown, rows: people, formSource, teams: chosenTeams });
+  const tracked =
+    check.ok &&
+    (check.plan.kind === 'list'
+      ? check.plan.request.tracking === true
+      : check.plan.kind === 'people'
+        ? check.plan.requests.some((request) => request.tracking === true)
+        : trackingMode.available && trackingMode.always);
+  const untrackedNote = check.ok && tracked ? untrackedRecipientsNote(untrackedCount(check.plan, list, sizeKnown ?? null)) : null;
+  const guestsNote = purpose && audience !== 'team' ? guestsSkippedNote(purpose, audience, list, trackingMode.listConsent) : null;
+  const subject = template ? fillSampleValues(template.subject, sample, { as: 'text' }) : '';
+  // What is rarely changed waits under "Diğer seçenekler": the category and the own event statement, and tracking.
+  const categoryOffered = purposeShown && purposeOf(purposeChoice, audience) === 'duyuru';
+  const moreOffered = categoryOffered || trackingShown;
+  const purposeProps = {
+    choice: purposeChoice,
+    onChoice: setPurposeChoice,
+    audience: audience === 'team' ? ('list' as const) : audience,
+    list,
+    lists,
+    categoryProblem,
+    listConsent: trackingMode.listConsent,
+    problem: attempts > 0 ? purposeBlock : null,
+    disabled: busy,
+  };
+  const enterGoesOn = next;
+
+  const refusalNotice = refusal ? (
+    <Notice tone="danger">
+      <p className="font-medium">{resubmit ? 'İstek yeniden onaya sunulamadı.' : 'Gönderim onaya sunulamadı.'}</p>
+      <p className="mt-1">{refusal.text}</p>
+    </Notice>
+  ) : null;
+  const stepHeading = (
+    <h2 ref={stepRef} tabIndex={-1} className="sr-only outline-none">
+      {SEND_STEPS[step].label}
+    </h2>
+  );
+  const goOn = (
+    <Button variant="primary" onClick={next} disabled={busy}>
+      Devam
+    </Button>
+  );
+  const goBack = (
+    <Button variant="outline" onClick={() => goTo((step - 1) as SendStep)} disabled={busy}>
+      Geri
+    </Button>
+  );
+
   return (
     <div ref={rootRef} className="space-y-6">
-      <PageHeader
-        title={resubmit ? 'İsteği yeniden sun' : teamSeat ? TEAM_SEAT_SEND_LABEL : SEND_FORM_TITLE}
-        description={
-          teamSeat
-            ? resubmit
-              ? 'Duyuruyu ya da ekipleri değiştirip yeniden onaya sun; 7 günlük süre yeniden başlar.'
-              : 'Ekiplerine bir duyuru yaz ve onaya sun: bir onaycı onaylayınca ekip üyelerine gider.'
-            : resubmit
-            ? audience === 'form'
-              ? "Mail template'ini ve içeriği düzenleyip aynı sabit Forms alıcılarıyla yeniden onaya sun. Alıcıları yenilemek için Forms'tan yeni bir istek hazırla."
-              : "Değişkenleri, Mail template'i ya da kitleyi değiştirip yeniden onaya sun. Yeniden sunulan istek template'in şimdi yayımlanmış sürümüyle gider ve 7 günlük süre yeniden başlar."
-            : sendsAnything
-              ? "Bir Mail template'i ya da serbest bir duyuruyu bir mail listesine ya da tek tek kişilere gönder; gönderemediğini onaya sun. Yalnız yayımlanmış sürüm gönderilir."
-              : "Bir Mail template'i ya da serbest bir duyuruyu onaya sun: bir onaycı onaylayınca gönderilir. Yalnız yayımlanmış sürüm gönderilir."
-        }
-      />
+      <PageHeader title={resubmit ? 'İsteği yeniden sun' : teamSeat ? TEAM_SEAT_SEND_LABEL : SEND_FORM_TITLE} />
 
       {intro}
 
-      {!teamSeat && !prefill && presetListId && !preset ? (
-        <Notice tone="warning">
-          {access.list
-            ? 'Bağlantıdaki mail listesi bulunamadı: arşivlenmiş ya da artık yok. Aşağıdan bir liste seç.'
-            : 'Bu bağlantı bir mail listesine gönderim için, ama bu hesap mail listelerini göremez: kişileri aşağıda ekleyebilirsin.'}
-        </Notice>
-      ) : null}
+      <Stepper steps={SEND_STEPS} current={step} className="max-w-xl" />
 
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        {/* Not a <form>: the Visual editor holds forms of its own (a link's address), and forms do not nest. */}
-        <div className="min-w-0 space-y-8">
-          {teamSeat ? (
-            free ? null : <Notice tone="warning">{problems?.template ?? 'Serbest duyuru şu an hazırlanamıyor: çerçevesi SkyNotify\'da yok.'}</Notice>
-          ) : (
-            <Part id="send-what" title="1. Ne gönderilecek">
-              <WhatPart
-                what={what}
-                onWhat={setWhat}
-                free={free}
-                choices={choices}
-                templateId={templateId}
-                onTemplate={setTemplateId}
-                problem={problems?.template ?? null}
-                draftNote={draftNote}
-              />
-            </Part>
-          )}
-
-          <Part id="send-to" title={`${number(2)}. Kime`}>
-            <AudiencePart
-              access={access}
-              audience={audience}
-              onAudience={setAudience}
-              lists={lists}
-              listId={listId}
-              onList={(id) => {
-                // The sender chose: Teams arriving later no longer move the audience.
-                setAudience(pinAudience(chosenAudience, audience));
-                setListId(id);
-              }}
-              list={list}
-              size={sizeKnown}
-              listProblem={problems?.list ?? null}
-              people={people}
-              onPeople={(rows) => {
-                setAudience(pinAudience(chosenAudience, audience));
-                setPeople(rows);
-              }}
-              peopleCheck={withRefusedRows(problems?.people ?? null, refusal?.rows ?? null)}
-              peopleWarnings={check.warnings.people}
-              onSend={submit}
-              formSource={formSource}
-              teams={teams}
-              pickedTeams={pickedTeams}
-              onPickedTeams={setPickedTeams}
-              teamsProblem={problems?.teams ?? null}
-              disabled={busy}
-            />
-            {audienceNote ? <Notice tone="info">{audienceNote}</Notice> : null}
-            {teamsUnavailable && teams.length === 0 ? <Notice tone="warning">{teamsUnavailable}</Notice> : null}
-            {team ? (
-              <TeamPurpose
-                commercialAbsent={purposeChoice.commercialAbsent}
-                onCommercialAbsent={(checked) => setPurposeChoice((previous) => ({ ...previous, commercialAbsent: checked }))}
-                problem={attempts > 0 ? purposeBlock : null}
+      {step === AUDIENCE_STEP ? (
+        <section aria-label="Kime" className="max-w-2xl min-w-0 space-y-4">
+          {stepHeading}
+          {!teamSeat && !prefill && presetListId && !preset ? (
+            <Notice tone="warning">
+              {access.list
+                ? 'Bağlantıdaki liste bulunamadı: arşivlenmiş ya da artık yok. Aşağıdan bir liste seç.'
+                : 'Bu bağlantı bir listeye gönderim için; listeleri göremediğin için kişileri aşağıya ekle.'}
+            </Notice>
+          ) : null}
+          <AudiencePart
+            access={access}
+            audience={audience}
+            onAudience={setAudience}
+            lists={lists}
+            listId={listId}
+            onList={(id) => {
+              // The sender chose: Teams arriving later no longer move the audience.
+              setAudience(pinAudience(chosenAudience, audience));
+              setListId(id);
+            }}
+            list={list}
+            size={sizeKnown}
+            listProblem={audienceProblems?.list ?? null}
+            people={people}
+            onPeople={(rows) => {
+              setAudience(pinAudience(chosenAudience, audience));
+              setPeople(rows);
+            }}
+            peopleCheck={withRefusedRows(audienceProblems?.people ?? null, refusal?.rows ?? null)}
+            peopleWarnings={check.warnings.people}
+            onSend={enterGoesOn}
+            formSource={formSource}
+            teams={teams}
+            pickedTeams={pickedTeams}
+            onPickedTeams={setPickedTeams}
+            teamsProblem={audienceProblems?.teams ?? null}
+            disabled={busy}
+          />
+          {audienceNote ? <Notice tone="info">{audienceNote}</Notice> : null}
+          {teamsUnavailable && teams.length === 0 ? <Notice tone="warning">{teamsUnavailable}</Notice> : null}
+          {crowd && tried >= AUDIENCE_STEP ? (
+            <p role="alert" tabIndex={-1} data-step-problem className="text-xs text-destructive outline-none">
+              {crowd}
+            </p>
+          ) : null}
+          {refusalNotice}
+          <FormActions
+            cancel={
+              <NavButton
+                variant="outline"
+                href={mode.kind === 'new' ? (access.detail && !teamSeat ? SEND_LIST_PATH : '/') : approvalHref(mode.approval.id)}
                 disabled={busy}
-                addressesNote={!access.list}
-              />
-            ) : purposeShown ? (
-              <PurposePart
-                choice={purposeChoice}
-                onChoice={setPurposeChoice}
-                audience={audience}
-                list={list}
-                lists={lists}
-                categoryProblem={categoryProblem}
-                listConsent={trackingMode.listConsent}
-                problem={attempts > 0 ? purposeBlock : null}
-                disabled={busy}
-              />
-            ) : null}
-            {trackingShown ? (
-              <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-foreground">
-                <input
-                  type="checkbox"
-                  checked={trackingTicked}
-                  onChange={(event) => setTrackingTicked(event.target.checked)}
-                  disabled={busy}
-                  className="accent-skylab-500 h-4 w-4 shrink-0 cursor-pointer"
+              >
+                İptal
+              </NavButton>
+            }
+            submit={goOn}
+          />
+        </section>
+      ) : step === CONTENT_STEP ? (
+        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          {/* Not a <form>: the Visual editor holds forms of its own (a link's address), and forms do not nest. */}
+          <section aria-label="İçerik" className="min-w-0 space-y-6">
+            {stepHeading}
+            <AudienceRow line={line} onChange={audience === 'form' ? null : () => goTo(AUDIENCE_STEP)} disabled={busy} />
+            {teamSeat ? (
+              free ? null : <Notice tone="warning">{contentProblems?.template ?? 'Serbest duyuru şu an hazırlanamıyor: çerçevesi Notify\'da yok.'}</Notice>
+            ) : (
+              <div className="space-y-3">
+                <WhatPart
+                  what={what}
+                  onWhat={setWhat}
+                  free={free}
+                  choices={choices}
+                  templateId={templateId}
+                  onTemplate={setTemplateId}
+                  problem={contentProblems?.template ?? null}
+                  draftNote={draftNote}
                 />
-                {TRACKING_LABEL}
-              </label>
-            ) : null}
-          </Part>
-
-          {template ? (
-            <Part id="send-fields" title={what === 'free' ? `${number(3)}. Duyuru` : `${number(3)}. Değişkenler`}>
-              {fields.length === 0 ? (
-                <p className="text-xs text-subtle-foreground">Bu template doldurulacak bir değişken kullanmıyor.</p>
+              </div>
+            )}
+            {template ? (
+              fields.length === 0 ? (
+                <p className="text-xs text-subtle-foreground">Bu şablonda doldurulacak alan yok.</p>
               ) : (
                 <VariableFields
                   fields={fields}
                   input={input}
                   onValue={(name, value) => setValues((previous) => ({ ...previous, [name]: value }))}
                   onRich={(name, source) => setRich((previous) => ({ ...previous, [name]: source }))}
-                  problems={problems?.fields ?? null}
+                  problems={contentProblems?.fields ?? null}
                   warnings={check.warnings.fields}
-                  onSend={submit}
+                  onSend={enterGoesOn}
+                  tuck
                 />
-              )}
-            </Part>
-          ) : null}
+              )
+            ) : null}
+            {refusalNotice}
+            <FormActions cancel={goBack} submit={goOn} />
+          </section>
 
-          {problems ? (
-            <Notice tone="danger">
-              {intent === 'submit' ? 'Gönderim henüz onaya sunulamaz: işaretli yerleri düzelt.' : 'Gönderim henüz gönderilemez: işaretli yerleri düzelt.'}
-            </Notice>
+          <aside className="min-w-0 xl:sticky xl:top-4 xl:self-start">
+            <SendPreview template={template} sample={sample} sampleName={sampleRecipientName(previewRecipient)} />
+          </aside>
+        </div>
+      ) : (
+        <section aria-label="Gözden geçir" className="max-w-2xl min-w-0 space-y-6">
+          {stepHeading}
+          <ReviewPart
+            line={line}
+            what={what === 'free' ? 'Serbest duyuru' : template ? template.name : '—'}
+            subject={subject}
+            purpose={purpose ? PURPOSE_LABEL[purpose.purpose] : null}
+            category={purpose ? categoryText(purpose, teamNames(lists)) : null}
+            ownEvent={purpose?.own_event_statement === true}
+            tracking={tracked ? 'on' : trackingShown ? 'off' : null}
+            untrackedNote={untrackedNote}
+            warnings={check.warnings.lines}
+            guestsNote={guestsNote}
+          />
+          {team ? (
+            <TeamPurpose
+              commercialAbsent={purposeChoice.commercialAbsent}
+              onCommercialAbsent={(checked) => setPurposeChoice((previous) => ({ ...previous, commercialAbsent: checked }))}
+              problem={attempts > 0 ? purposeBlock : null}
+              disabled={busy}
+              addressesNote={!access.list}
+            />
+          ) : purposeShown ? (
+            <PurposePart part="main" {...purposeProps} />
           ) : null}
+          {moreOffered ? (
+            <details
+              open={moreOpen}
+              onToggle={(event) => setMoreOpen(event.currentTarget.open)}
+              className="group rounded-md border border-border-subtle"
+            >
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3.5 py-2.5 text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+                <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
+                Diğer seçenekler
+              </summary>
+              <div className="space-y-4 border-t border-border-subtle px-3.5 py-3">
+                {categoryOffered ? <PurposePart part="more" {...purposeProps} /> : null}
+                {trackingShown ? (
+                  <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={trackingTicked}
+                      onChange={(event) => setTrackingTicked(event.target.checked)}
+                      disabled={busy}
+                      className="accent-skylab-500 h-4 w-4 shrink-0 cursor-pointer"
+                    />
+                    {TRACKING_LABEL}
+                  </label>
+                ) : null}
+              </div>
+            </details>
+          ) : null}
+          {audienceNote ? <Notice tone="info">{audienceNote}</Notice> : null}
+
           {approvalProblem ? <Notice tone="danger">{approvalProblem}</Notice> : null}
-          {refusal ? (
-            <Notice tone="danger">
-              <p className="font-medium">{resubmit ? 'İstek yeniden onaya sunulamadı.' : 'Gönderim onaya sunulamadı.'}</p>
-              <p className="mt-1">{refusal.text}</p>
-            </Notice>
-          ) : null}
+          {refusalNotice}
           {failure && held ? (
             <Notice tone="warning">
               <p className="font-medium">Bu listeye gönderim açılmış olabilir.</p>
@@ -530,15 +704,7 @@ export function Compose({
           ) : null}
 
           <FormActions
-            cancel={
-              <NavButton
-                variant="outline"
-                href={mode.kind === 'new' ? (access.detail && !teamSeat ? SEND_LIST_PATH : '/') : approvalHref(mode.approval.id)}
-                disabled={busy}
-              >
-                İptal
-              </NavButton>
-            }
+            cancel={goBack}
             submit={
               <div className="flex flex-wrap items-center gap-2">
                 {purposeBlock || (direct && held) ? (
@@ -571,12 +737,8 @@ export function Compose({
               </div>
             }
           />
-        </div>
-
-        <aside className="min-w-0 xl:sticky xl:top-4 xl:self-start">
-          <SendPreview template={template} sample={sample} sampleName={sampleRecipientName(previewRecipient)} />
-        </aside>
-      </div>
+        </section>
+      )}
 
       {dialog}
     </div>

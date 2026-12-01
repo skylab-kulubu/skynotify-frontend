@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The Mail template editor (`/templates/edit/<id>`): the operator's draft in
+ * The template editor (`/templates/edit/<id>`): the operator's draft in
  * progress, or the published version a draft starts from; its name, subject
  * and a source per Authoring mode, with a live preview; and saving a draft,
  * choosing the Main source, publishing and discarding (ADR-0046, ADR-0047).
@@ -56,7 +56,7 @@ import {
   type StaleConflict,
   type TemplateVersion,
 } from '@/lib/templates';
-import { EditorNote, RefusalNotice, TemplateKey, type Refusal } from './EditorParts';
+import { EditorNote, RefusalNotice, type Refusal } from './EditorParts';
 import { DiscardDialog, MainSourceDialog, PublishDialog, StaleComparison } from './EditorDialogs';
 import { PreviewPane, useSample } from './PreviewPane';
 import { RequiredVariablesPanel } from './RequiredVariablesPanel';
@@ -91,14 +91,14 @@ function EditorLoader({ id, startVisual }: { id: string; startVisual: boolean })
     return { template, version, loadedAt: Date.now() };
   }, id);
 
-  if (state.status === 'loading') return <StateCard loading title="Mail template yükleniyor" />;
+  if (state.status === 'loading') return <StateCard loading title="Şablon yükleniyor" />;
   if (state.status === 'error') return <TemplateLoadFailure error={state.error} onRetry={() => void state.reload()} />;
   if (!state.data.version) {
     return (
       <StateCard
         icon={FileWarning}
         tone="warning"
-        title="Bu template'in açılacak bir sürümü yok"
+        title="Bu şablonun açılacak bir sürümü yok"
         description="Sürüm geçmişi tutulmadan önce yazılmış ve o günden beri hiç kaydedilmemiş olabilir. Yöneticine haber ver."
       />
     );
@@ -226,7 +226,7 @@ function Editor({
       setEditing((previous) => ({ ...previous, mainMode: saved.main_mode }));
       setNotice(
         saved.published_at === null
-          ? { tone: 'success', text: 'Taslak kaydedildi. Canlı mail değişmedi; yayımlayana kadar gönderilen sürüm aynı kalır.' }
+          ? { tone: 'success', text: 'Taslak kaydedildi. Yayımlayana kadar gönderilen posta değişmez.' }
           : { tone: 'success', text: 'Kaydedilecek bir değişiklik yoktu.' },
       );
     } catch (error) {
@@ -272,7 +272,7 @@ function Editor({
       await reload();
       setNotice({
         tone: 'success',
-        text: 'Taslak atıldı. Geçmişte duruyor ve geri getirilebilir; editör şimdi gönderilen sürümü gösteriyor.',
+        text: 'Taslak atıldı; sürüm geçmişinden geri getirilebilir. Şimdi gönderilen sürümü görüyorsun.',
       });
     } catch (error) {
       setDialog(null);
@@ -285,7 +285,7 @@ function Editor({
   async function makeMain(mode: EditableMode) {
     const plan = planMainChange(mode, state);
     if (!plan.ok) {
-      setDialog({ kind: 'main', mode, refusal: { title: 'Main source değişmedi', blockers: plan.blockers } });
+      setDialog({ kind: 'main', mode, refusal: { title: 'Gönderilen kaynak değişmedi', blockers: plan.blockers } });
       return;
     }
     setBusy('main');
@@ -296,10 +296,10 @@ function Editor({
       setDialog(null);
       setNotice({
         tone: 'success',
-        text: `Main source artık ${AUTHORING_MODE_LABEL[mode]}. Taslak olarak kaydedildi; yayımlayana kadar canlı mail değişmez.`,
+        text: `Gönderilen kaynak artık ${AUTHORING_MODE_LABEL[mode]}. Taslak olarak kaydedildi; yayımlayınca geçerli olur.`,
       });
     } catch (error) {
-      setDialog({ kind: 'main', mode, refusal: { title: 'Main source değişmedi', problem: versionProblem(error) } });
+      setDialog({ kind: 'main', mode, refusal: { title: 'Gönderilen kaynak değişmedi', problem: versionProblem(error) } });
     } finally {
       setBusy(null);
     }
@@ -313,10 +313,9 @@ function Editor({
     <div className="space-y-5">
       <PageHeader
         title={template.name}
-        description="Kaydet taslak yazar; gönderilen mail ancak yayımlayınca değişir."
         meta={
           <>
-            {template.system ? <Badge tone="brand" size="xs">System</Badge> : null}
+            {template.system ? <Badge tone="brand" size="xs">Sistem</Badge> : null}
             {template.key ? <span className="font-mono text-xs break-all text-muted-foreground">{template.key}</span> : null}
             {/* A real navigation: beforeunload is the editor's only guard for unsaved changes. */}
             <HistoryLinks template={template} fullNavigation />
@@ -372,9 +371,9 @@ function Editor({
       ) : null}
       {refusal ? <RefusalNotice refusal={refusal} onRevert={{ can: changed, revert }} /> : null}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2">
         <FormField
-          label="Template adı"
+          label="Şablon adı"
           value={editing.name}
           onChange={(event) => setEditing((previous) => ({ ...previous, name: event.target.value }))}
           autoComplete="off"
@@ -385,12 +384,13 @@ function Editor({
           onChange={(event) => setEditing((previous) => ({ ...previous, subject: event.target.value }))}
           autoComplete="off"
         />
-        <TemplateKey template={template} />
       </div>
 
-      <RequiredVariablesPanel template={template} editing={{ state, refusal, writing: busy !== null }} />
-
-      <ContentVisibilityPanel template={template} />
+      {/* Closed until asked for, side by side on a wide screen: each opens itself when it has something to say. */}
+      <div className="grid items-start gap-3 lg:grid-cols-2">
+        <RequiredVariablesPanel template={template} editing={{ state, refusal, writing: busy !== null }} />
+        <ContentVisibilityPanel template={template} />
+      </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
         <section aria-label="Kaynak" className="min-w-0">
@@ -413,7 +413,7 @@ function Editor({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="min-w-0 flex-1 text-xs text-subtle-foreground">
                     {active !== main
-                      ? `Bu kaynak gönderilmiyor; gönderilen mail ${AUTHORING_MODE_LABEL[main]} kaynağından üretilir.`
+                      ? `Bu kaynak gönderilmiyor; gönderilen kaynak ${AUTHORING_MODE_LABEL[main]}.`
                       : null}
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -428,7 +428,7 @@ function Editor({
                         onClick={() => setDialog({ kind: 'main', mode: active, refusal: null })}
                         disabled={busy !== null}
                       >
-                        Bu kaynağı Main source yap
+                        Gönderilen kaynak yap
                       </Button>
                     ) : null}
                   </div>
@@ -437,13 +437,13 @@ function Editor({
             }
             empty={
               <div className="rounded-lg border border-dashed border-border-strong px-4 py-8 text-center">
-                <p className="text-sm text-secondary-foreground">Bu template&apos;in {activeLabel} kaynağı yok.</p>
+                <p className="text-sm text-secondary-foreground">Bu şablonun {activeLabel} kaynağı yok.</p>
                 <p className="mx-auto mt-1 max-w-md text-xs text-subtle-foreground">
                   {active === 'html'
-                    ? 'Eklediğin HTML kaynağı, Main source’un render edilmiş HTML’inden başlar. Diğer kaynaklar olduğu gibi kalır; Main source değişmez.'
+                    ? 'Gönderilen kaynağın HTML’inden başlar. Öteki kaynaklar değişmez.'
                     : active === 'visual'
-                      ? 'Eklediğin Visual kaynağı boş başlar: JSX ya da HTML kaynağından dönüştürülmez. Başlık, paragraf, buton, görsel ve değişkenlerle yazarsın; mail kulübün mail bileşenleriyle çizilir. Diğer kaynaklar olduğu gibi kalır; Main source değişmez.'
-                      : 'Eklediğin JSX kaynağı kulübün mail bileşenleriyle yazılmış bir başlangıçtan başlar. Diğer kaynaklar olduğu gibi kalır; Main source değişmez.'}
+                      ? 'Boş başlar; öteki kaynaklardan dönüştürülmez.'
+                      : 'Kulübün posta bileşenleriyle hazır bir başlangıçtan başlar. Öteki kaynaklar değişmez.'}
                 </p>
                 <div className="mt-4 flex justify-center">
                   <Button variant="primary" onClick={() => added && setEditing(added)} disabled={!added || busy !== null}>
@@ -451,7 +451,7 @@ function Editor({
                   </Button>
                 </div>
                 {!added ? (
-                  <p className="mt-2 text-xs text-warning">Main source render edilmeden HTML kaynağı eklenemez.</p>
+                  <p className="mt-2 text-xs text-warning">Gönderilen kaynağın önizlemesi oluşmadan HTML kaynağı eklenemez.</p>
                 ) : null}
               </div>
             }
@@ -465,7 +465,7 @@ function Editor({
           failureKept={failure !== null && untouchedMain}
           note={
             shown !== null && shown !== main
-              ? `Bu, ${AUTHORING_MODE_LABEL[shown]} kaynağının önizlemesi. Gönderilen mail ${AUTHORING_MODE_LABEL[main]} kaynağından (Main source) üretilir.`
+              ? `${AUTHORING_MODE_LABEL[shown]} kaynağının önizlemesi. Gönderilen kaynak ${AUTHORING_MODE_LABEL[main]}.`
               : undefined
           }
           subject={editing.subject}

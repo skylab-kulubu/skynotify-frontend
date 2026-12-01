@@ -1,32 +1,18 @@
 'use client';
 
-import { Badge, FilterPills, Notice } from '@skylab-kulubu/skylcn-ui';
+import { Badge, Notice, RadioCard, RadioGroup } from '@skylab-kulubu/skylcn-ui';
 import { NO_FREE_TEMPLATE } from '@/lib/send-form/send';
 import type { MailTemplate } from '@/lib/templates';
 import { ChoiceList, type Choice } from './ChoiceList';
 
 export type What = 'template' | 'free';
 
-const WHAT_OPTIONS: ReadonlyArray<{ value: What; label: string }> = [
-  { value: 'free', label: 'Serbest duyuru' },
-  { value: 'template', label: 'Mail template' },
-];
-
-/** A Mail template as the picker says it: by name, with its System tag and key. */
+/** A template as the picker says it: by its name, a System template tagged as one. Its key is the template screens'. */
 function templateChoice(template: MailTemplate): Choice {
-  return {
-    name: template.name,
-    tag: template.system ? <Badge tone="brand" size="xs">System</Badge> : undefined,
-    detail: template.key ? (
-      <span className="font-mono">
-        <span className="sr-only">Template key: </span>
-        {template.key}
-      </span>
-    ) : undefined,
-  };
+  return { name: template.name, tag: template.system ? <Badge tone="brand" size="xs">Sistem</Badge> : undefined };
 }
 
-/** What is sent: a free announcement in free.basic's frame, or a Mail template picked by name, key and System tag. */
+/** What is sent: a free announcement in free.basic's frame, or a template picked by its name. */
 export function WhatPart({
   what,
   onWhat,
@@ -49,26 +35,27 @@ export function WhatPart({
 }) {
   return (
     <>
-      <FilterPills aria-label="Ne gönderilecek" value={what} onValueChange={onWhat} options={WHAT_OPTIONS} />
+      <RadioGroup
+        aria-label="Ne gönderilecek"
+        value={what}
+        onValueChange={(value) => onWhat(value as What)}
+        className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+      >
+        <RadioCard value="free" label="Serbest duyuru" description="Metni sen yazarsın" />
+        <RadioCard value="template" label="Şablondan" description="Hazır bir şablonu doldurursun" />
+      </RadioGroup>
       {what === 'free' ? (
-        free ? (
-          <p className="text-xs text-subtle-foreground">
-            Serbest Gönderim template&apos;inin (<code>{free.key}</code>) yayımlanmış çerçevesiyle gider: konuyu, başlığı ve gövdeyi sen
-            yazarsın.
-          </p>
-        ) : (
-          <Notice tone="warning">{NO_FREE_TEMPLATE} Bir Mail template seçebilirsin.</Notice>
-        )
+        free ? null : <Notice tone="warning">{NO_FREE_TEMPLATE} Bir şablon seçebilirsin.</Notice>
       ) : (
         <ChoiceList
-          legend="Mail template"
+          legend="Şablon"
           items={choices}
           value={templateId}
           onChange={onTemplate}
-          searchLabel="Template ara"
-          searchText={(template) => `${template.name} ${template.key ?? ''}`}
+          searchLabel="Şablon ara"
+          searchText={(template) => template.name}
           choice={templateChoice}
-          empty="Gönderilebilecek bir Mail template yok."
+          empty="Gönderilebilecek bir şablon yok."
           error={problem}
         />
       )}

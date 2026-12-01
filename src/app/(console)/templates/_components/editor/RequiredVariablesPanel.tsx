@@ -27,7 +27,7 @@ import {
   type RequiredRow,
 } from '@/lib/template-editor/required-variables';
 import { fetchTemplate, markRequiredVariable, releaseRequiredVariable, type MailTemplate } from '@/lib/templates';
-import { MissingVariables, type Refusal } from './EditorParts';
+import { Disclosure, MissingVariables, type Refusal } from './EditorParts';
 import { noticeTone } from '@/components/common/OutcomeNotice';
 
 /** What a Required variable's row says when the body in the editor does not reference it. */
@@ -152,101 +152,98 @@ export function RequiredVariablesPanel({
   );
   const referenced = panel.candidates.filter((candidate) => !candidate.dropped);
   const dropped = panel.candidates.filter((candidate) => candidate.dropped);
+  // Closed until something here needs the operator: a row the body dropped or a refusal named, an answer, a failed read.
+  const attention = unread !== null || outcome !== null || panel.rows.some((row) => row.state !== 'kept');
 
   return (
-    <section
-      aria-labelledby="required-variables-heading"
-      className="space-y-3 rounded-lg border border-border bg-card px-4 py-3"
-    >
-      <div>
-        <h2 id="required-variables-heading" className="text-sm font-medium">
-          Required variable&apos;lar
-        </h2>
-        <p className="mt-0.5 text-xs text-subtle-foreground">
-          Gövde bunların her birine başvurmalı; başvurmayan bir kaydetme ya da yayım, eksik değişkenin adıyla reddedilir.
-          Kilitli olanlar gönderen servisin sözleşmesinden gelir ve panelden çıkarılamaz.
+    <section aria-labelledby="required-variables-heading">
+      <Disclosure
+        title="Zorunlu değişkenler"
+        headingId="required-variables-heading"
+        summary={panel.rows.length === 0 ? 'Yok' : `${panel.rows.length} değişken`}
+        attention={attention}
+      >
+        <p className="text-xs text-subtle-foreground">
+          Gövde bunların hepsine başvurmalı. Kilitli olanları gönderen servis ister; çıkarılamaz.
         </p>
-      </div>
 
-      {unread !== null ? (
-        <Notice tone="warning">
-          <p>Panel güncel olmayabilir: template yeniden okunamadı. {unread}</p>
-          <div className="mt-2">
-            <Button variant="outline" onClick={() => enqueue(reread)} disabled={pending > 0}>
-              Yeniden dene
-            </Button>
-          </div>
-        </Notice>
-      ) : null}
-
-      {panel.rows.length === 0 ? (
-        <p className="text-xs text-subtle-foreground">Bu template&apos;in Required variable&apos;ı yok.</p>
-      ) : (
-        <ul aria-label="Required variable'lar" className="divide-y divide-border-subtle">
-          {panel.rows.map((row) => (
-            <Row
-              key={row.name}
-              row={row}
-              bodyKind={body?.kind ?? 'edited'}
-              refusedBy={editing?.refusal?.title ?? null}
-              releasing={workingOn(row.name, 'release')}
-              disabled={!idle}
-              onRelease={() => change(row.name, 'release')}
-            />
-          ))}
-        </ul>
-      )}
-
-      {outcome ? (
-        <Notice tone={noticeTone(outcome.tone)}>
-          <p>{outcome.text}</p>
-          {outcome.tone === 'error' && outcome.blockers.length > 0 ? (
-            <div className="mt-1.5">
-              <MissingVariables missing={outcome.blockers} />
+        {unread !== null ? (
+          <Notice tone="warning">
+            <p>Bu liste güncel olmayabilir: şablon yeniden okunamadı. {unread}</p>
+            <div className="mt-2">
+              <Button variant="outline" onClick={() => enqueue(reread)} disabled={pending > 0}>
+                Yeniden dene
+              </Button>
             </div>
-          ) : null}
-        </Notice>
-      ) : null}
+          </Notice>
+        ) : null}
 
-      {editing ? (
-        <div className="space-y-2 border-t border-border-subtle pt-3">
-          <p className="text-xs font-medium text-secondary-foreground">Zorunlu işaretle</p>
-          {panel.candidates.length > 0 ? (
-            <>
-              <p className="text-xs text-subtle-foreground">
-                Gönderilen maildeki değişkenler. İşaretlediğin değişkene bundan sonraki her kaydetme ve yayım başvurmak zorunda.
-              </p>
-              {referenced.length > 0 ? (
-                <div className="flex flex-wrap gap-2">{referenced.map(({ name }) => markButton(name))}</div>
-              ) : null}
-              {dropped.map(({ name }) => (
-                <div key={name} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  {markButton(name, `${hintId}-${name}`)}
-                  <span id={`${hintId}-${name}`} className="flex items-start gap-1.5 text-xs text-warning">
-                    <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-                    {MARKING_DROPPED[body?.kind ?? 'edited']}
+        {panel.rows.length === 0 ? (
+          <p className="text-xs text-subtle-foreground">Bu şablonun zorunlu değişkeni yok.</p>
+        ) : (
+          <ul aria-label="Zorunlu değişkenler" className="divide-y divide-border-subtle">
+            {panel.rows.map((row) => (
+              <Row
+                key={row.name}
+                row={row}
+                bodyKind={body?.kind ?? 'edited'}
+                refusedBy={editing?.refusal?.title ?? null}
+                releasing={workingOn(row.name, 'release')}
+                disabled={!idle}
+                onRelease={() => change(row.name, 'release')}
+              />
+            ))}
+          </ul>
+        )}
+
+        {outcome ? (
+          <Notice tone={noticeTone(outcome.tone)}>
+            <p>{outcome.text}</p>
+            {outcome.tone === 'error' && outcome.blockers.length > 0 ? (
+              <div className="mt-1.5">
+                <MissingVariables missing={outcome.blockers} />
+              </div>
+            ) : null}
+          </Notice>
+        ) : null}
+
+        {editing ? (
+          <div className="space-y-2 border-t border-border-subtle pt-3">
+            <p className="text-xs font-medium text-secondary-foreground">Zorunlu işaretle</p>
+            {panel.candidates.length > 0 ? (
+              <>
+                <p className="text-xs text-subtle-foreground">Gönderilen postadaki değişkenler.</p>
+                {referenced.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">{referenced.map(({ name }) => markButton(name))}</div>
+                ) : null}
+                {dropped.map(({ name }) => (
+                  <div key={name} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    {markButton(name, `${hintId}-${name}`)}
+                    <span id={`${hintId}-${name}`} className="flex items-start gap-1.5 text-xs text-warning">
+                      <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+                      {MARKING_DROPPED[body?.kind ?? 'edited']}
+                    </span>
+                  </div>
+                ))}
+              </>
+            ) : (
+              <p className="text-xs text-subtle-foreground">Gönderilen postada zorunlu olmayan değişken yok.</p>
+            )}
+            {panel.draftOnly.length > 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Yalnız taslağında geçiyor:{' '}
+                {panel.draftOnly.map((name, index) => (
+                  <span key={name}>
+                    {index > 0 ? ', ' : null}
+                    <code className="font-mono break-all text-secondary-foreground">{variableAction(name)}</code>
                   </span>
-                </div>
-              ))}
-            </>
-          ) : (
-            <p className="text-xs text-subtle-foreground">Gönderilen mailde, henüz zorunlu olmayan bir değişken yok.</p>
-          )}
-          {panel.draftOnly.length > 0 ? (
-            <p className="text-xs text-muted-foreground">
-              Yalnız taslağında geçiyor:{' '}
-              {panel.draftOnly.map((name, index) => (
-                <span key={name}>
-                  {index > 0 ? ', ' : null}
-                  <code className="font-mono break-all text-secondary-foreground">{variableAction(name)}</code>
-                </span>
-              ))}
-              . Gönderilen mailde olmadığı için henüz zorunlu işaretlenemez: SkyNotify yalnız yayımlanmış gövdenin başvurduğu
-              değişkeni zorunlu sayar. Taslağı yayımladıktan sonra burada işaretleyebilirsin.
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+                ))}
+                . Taslağı yayımladıktan sonra zorunlu işaretleyebilirsin.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </Disclosure>
     </section>
   );
 }

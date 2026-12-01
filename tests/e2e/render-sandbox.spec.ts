@@ -69,7 +69,7 @@ test("a template's code cannot reach the operator's session", async ({ page, con
   });
 
   await page.goto(`/templates/edit/${id}`);
-  const body = preview(page, "Mail önizlemesi");
+  const body = preview(page, "Posta önizlemesi");
   await expect(body).toContainText("session=", { timeout: 30_000 });
 
   // It ran in the sandbox's worker, which has no document, parent or storage
@@ -94,7 +94,7 @@ test("a template's code cannot reach the operator's session", async ({ page, con
   for (const flags of await sandboxes.evaluateAll((frames) => frames.map((frame) => frame.getAttribute("sandbox")))) {
     expect(flags).toBe("allow-scripts");
   }
-  await expect(page.locator('iframe[title="Mail önizlemesi"]')).toHaveAttribute("sandbox", "");
+  await expect(page.locator('iframe[title="Posta önizlemesi"]')).toHaveAttribute("sandbox", "");
 
   // The editor's session is untouched: same page, the same session in its
   // cookie (Auth.js re-encrypts it as it extends it, so compare what it holds),
@@ -125,8 +125,8 @@ test("a script in an HTML body does not run in the preview", async ({ page, skyn
     plainText: "durağan metin",
   });
   await page.goto(`/templates/edit/${id}`);
-  await expect(preview(page, "Mail önizlemesi")).toContainText("durağan metin");
-  await expect(preview(page, "Mail önizlemesi")).not.toContainText("script çalıştı");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("durağan metin");
+  await expect(preview(page, "Posta önizlemesi")).not.toContainText("script çalıştı");
   expect(await page.title()).not.toContain("ele geçirildi");
 });
 
@@ -177,5 +177,5 @@ test("a template stuck in a loop is stopped, and the editor stays usable", async
 
   // And the source can be fixed from the panel.
   await writeSource(page, "jsx", LOOP.replace("  while (true) {}\n", ""));
-  await expect(preview(page, "Mail önizlemesi")).toContainText("hiç gelmez");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("hiç gelmez");
 });

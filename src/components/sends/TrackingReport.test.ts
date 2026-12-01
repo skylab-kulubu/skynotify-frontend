@@ -71,7 +71,6 @@ describe("the sender of their own send without the recipients", () => {
   it("sees the counts and a line in place of the recipients", () => {
     const words = body("counts_only");
     assert.match(words, /Takip edilen 40/);
-    assert.match(words, /Tıklayan 9/);
     assert.match(words, new RegExp(TRACKING_COUNTS_ONLY_TEXT.replace(/[.;]/g, "\\$&")));
     assert.doesNotMatch(words, /Kişiler|İlk gerçek açılma|deneme/);
   });
@@ -103,14 +102,14 @@ describe("the overview", () => {
     assert.equal(words.split(TRACKING_CAVEAT).length - 1, 1);
   });
 
-  it("counts the tracked, the untracked with their reasons, the opens and the clickers", () => {
+  // Açan and Tıklayan head the send's page (SendDetail); the tab keeps the rest.
+  it("counts the tracked, the untracked with their reasons, every pixel open and the automatic ones", () => {
     assert.match(words, /Takip edilen 40/);
     assert.match(words, /Takip edilmeyen 5 Hesabı yok: 3 · Takibi kapatmış: 2/);
-    assert.match(words, /Açılma görülen 16 Takip edilenlere oranı: %40/);
     // Everyone whose pixel loaded, Apple Mail's and scanners' too (K6: everything shown); a click-inferred open is not in it.
-    assert.match(words, /Piksel açılması \(otomatik dahil\) 22 Takip edilenlere oranı: %55 · tıklamadan çıkarım hariç/);
+    assert.match(words, /Açılma \(otomatik dahil\) 22 Takip edilenlere oranı: %55 · tıklamadan çıkarım hariç/);
     assert.match(words, /Yalnız otomatik açılma 6/);
-    assert.match(words, /Tıklayan 9/);
+    assert.doesNotMatch(words, /Açılma görülen|Tıklayan 9/);
   });
 
   it("lists the links by their place in the mail, never an address", () => {
@@ -231,10 +230,11 @@ describe("the recipients", () => {
     );
   const words = view(PAGE);
 
-  it("heads the columns as the ticket names them", () => {
-    for (const header of ["Alıcı", "İlk gerçek açılma", "İlk açılma", "Açılma", "Son tıklama", "Tıklanan bağlantılar", "İşaret"]) {
+  it("heads at most five columns", () => {
+    for (const header of ["Kişi", "Açtı", "Açılma", "Tıklanan bağlantılar", "Kaynak"]) {
       assert.match(words, new RegExp(header));
     }
+    assert.doesNotMatch(words, /İlk gerçek açılma|Son tıklama|İşaret/);
   });
 
   it("offers the four filters", () => {

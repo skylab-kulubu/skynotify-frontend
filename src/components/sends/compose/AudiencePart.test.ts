@@ -60,7 +60,7 @@ describe("the audience part", () => {
   it("offers Ekibim beside a list and people, with the Team tree and each Team's count", () => {
     const html = render("team", TEAMS, ["WEBLAB"]);
     assert.match(text(html), /Ekibim/);
-    assert.match(text(html), /Mail listesi/);
+    assert.match(text(html), /Liste/);
     assert.match(text(html), /WEBLAB 40 üye/);
     assert.match(text(html), /FRONTEND 12 üye · Üst ekiple birlikte gider/);
     assert.match(text(html), /40 üye\. E-posta adresi olmayan üye sayılmaz\./);
@@ -74,7 +74,7 @@ describe("the audience part", () => {
     const html = render(audience, []);
     assert.doesNotMatch(text(html), /Ekibim/);
     assert.doesNotMatch(html, /type="checkbox"/);
-    assert.match(text(html), /Mail listesi/);
+    assert.match(text(html), /Liste/);
   });
 });
 

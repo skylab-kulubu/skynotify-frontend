@@ -39,7 +39,7 @@ function maskedSend(skynotify: MockSkyNotify) {
 test("DK sees who opened the masked content, newest first, with the recipient of each mail", async ({ page, skynotify, signIn }) => {
   await signIn("dk");
   const id = maskedSend(skynotify);
-  await page.goto(`/mail-tasks/show/${id}`);
+  await page.goto(`/mail-tasks/show/${id}?tab=icerik`);
 
   const section = page.getByRole("region", { name: "Kim açtı" });
   await expect(section.getByRole("columnheader")).toHaveText(["Kim", "Ne zaman", "Alıcı"]);
@@ -60,6 +60,8 @@ test("SkyNotify's administrator, without the audit role, gets no section and the
   await page.goto(`/mail-tasks/show/${id}`);
 
   await expect(page.getByRole("region", { name: "Alıcılar" }).or(page.getByRole("heading", { name: "Alıcılar" })).first()).toBeVisible();
+  await page.goto(`/mail-tasks/show/${id}?tab=icerik`);
+  await expect(page.getByRole("region", { name: "İçerik" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Kim açtı" })).toHaveCount(0);
   expect(skynotify.contentViewRequests()).toHaveLength(0);
 });

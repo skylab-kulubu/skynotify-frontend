@@ -234,6 +234,18 @@ export function purposeText(fields: StoredPurpose, team: TeamName = () => null):
   return `${PURPOSE_LABEL.duyuru} · ${source} · ${KIND_LABEL[category.kind]}`;
 }
 
+/** A duyuru's category in words, as the send form's read-back says it beside the purpose: "Kulüp geneli · Haber"; null for none. */
+export function categoryText(fields: StoredPurpose, team: TeamName = () => null): string | null {
+  if (fields.purpose !== "duyuru") return null;
+  const category = parseCategory(fields.category);
+  if (!category) return null;
+  const source = category.source === CLUB ? "Kulüp geneli" : `Ekip: ${team(category.source) ?? category.source}`;
+  return `${source} · ${KIND_LABEL[category.kind]}`;
+}
+
+/** The list's own event statement as the send form's read-back says it: what it changes for the list's guests. */
+export const OWN_EVENT_SUMMARY = "Listenin etkinliği ya da çalışmasıyla ilgili; duyuru izni olmayan misafirlere de gider.";
+
 /** The statement a send carries, in its words; null for none. */
 export function statementText(fields: StoredPurpose): string | null {
   if (fields.purpose === "islem") return fields.transactional_statement === true ? TRANSACTIONAL_STATEMENT : null;

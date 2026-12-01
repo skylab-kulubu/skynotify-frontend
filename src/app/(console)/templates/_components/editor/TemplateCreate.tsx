@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * A new Mail template (`/templates/create`): its name, subject and first
+ * A new template (`/templates/create`): its name, subject and first
  * source, JSX or HTML, with the same live preview as the editor. Creating goes
  * through today's `POST /templates`, which publishes the first version at
  * once; later changes are drafts in the editor.
@@ -41,7 +41,7 @@ type Start = CreateMode | 'visual';
 
 const START_OPTIONS: ReadonlyArray<{ value: Start; label: string }> = [
   ...CREATE_MODES.map((mode) => ({ value: mode, label: AUTHORING_MODE_LABEL[mode] })),
-  { value: 'visual', label: 'Visual ile başla' },
+  { value: 'visual', label: `${AUTHORING_MODE_LABEL.visual} ile başla` },
 ];
 
 const NO_REPO_SAMPLE = {};
@@ -88,8 +88,8 @@ function CreateForm() {
         tone: 'success',
         text:
           start === 'visual'
-            ? `“${created.name}” oluşturuldu. Yayımlanan ilk sürüm sade bir HTML başlangıcı; mail şimdilik onunla gider. Visual sekmesinde yaz, kaydet ve “Bu kaynağı Main source yap” ile gönderilen maili Visual kaynağından üret.`
-            : `“${created.name}” oluşturuldu ve ilk sürümü yayımlandı. Bundan sonraki değişiklikler taslak olarak kaydedilir.`,
+            ? `“${created.name}” oluşturuldu; ilk sürüm sade bir HTML başlangıcı. Görsel sekmesinde yaz, kaydet ve “Gönderilen kaynak yap” de.`
+            : `“${created.name}” oluşturuldu ve ilk sürümü yayımlandı. Sonraki değişiklikler taslak olarak kaydedilir.`,
       });
       router.push(start === 'visual' ? templateHref.editStartingVisual(created.id) : templateHref.edit(created.id));
     } catch (error) {
@@ -101,12 +101,12 @@ function CreateForm() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Yeni Mail template"
-        description="Adı, konusu ve ilk kaynağı. Oluşturmak ilk sürümü hemen yayımlar; sonraki değişiklikler editörde taslak olarak kaydedilir."
+        title="Yeni şablon"
+        description="Oluşturunca ilk sürüm hemen yayımlanır."
       />
       {refusal ? <RefusalNotice refusal={refusal} /> : null}
       <div className="grid gap-4 md:grid-cols-2">
-        <FormField label="Template adı" value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" autoFocus />
+        <FormField label="Şablon adı" value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" autoFocus />
         <FormField
           label="Konu"
           value={subject}
@@ -119,17 +119,13 @@ function CreateForm() {
         <section aria-label="İlk kaynak" className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
             <p className="text-sm font-medium text-secondary-foreground">İlk kaynak</p>
-            <FilterPills value={start} onValueChange={setStart} options={START_OPTIONS} aria-label="İlk kaynağın Authoring mode'u" />
+            <FilterPills value={start} onValueChange={setStart} options={START_OPTIONS} aria-label="İlk kaynağın düzenleme biçimi" />
           </div>
           {start === 'visual' ? (
             <div className="space-y-2 pt-3 text-sm text-secondary-foreground">
               <p>
-                Yeni bir template bir Visual belgeyle oluşturulamıyor. Bu yüzden ilk yayımlanan sürüm sade bir HTML
-                başlangıcıdır (yandaki önizleme); template oluşturulunca mail şimdilik onunla gider.
-              </p>
-              <p>
-                Oluşturunca editör Visual sekmesinde, boş bir belgeyle açılır. Yazıp kaydettikten sonra “Bu kaynağı Main
-                source yap” ile gönderilen maili Visual kaynağından üretirsin; yayımlayana kadar canlı mail değişmez.
+                İlk sürüm sade bir HTML başlangıcı olarak yayımlanır (yandaki önizleme). Düzenleyici boş bir görsel
+                belgeyle açılır; yazıp kaydedince “Gönderilen kaynak yap” de.
               </p>
             </div>
           ) : (
