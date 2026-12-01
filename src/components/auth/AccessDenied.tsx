@@ -27,10 +27,12 @@ export function AccessDenied({
       title="Erişimin yok"
       description={
         <>
-          {person ? <strong className="text-foreground font-medium">{person}</strong> : 'Bu hesapla'}
-          {person ? ' olarak giriş yaptın, ama' : ''} Notify'ı kullanma yetkin yok. Erişime
-          ihtiyacın varsa kulüp yönetiminden <code className="text-secondary-foreground font-mono">skynotify:access</code>{' '}
-          rolünü iste.
+          {person ? (
+            <>
+              <strong className="text-foreground font-medium">{person}</strong> olarak giriş yaptın.{' '}
+            </>
+          ) : null}
+          Erişim için ekip liderine ya da yöneticiye yaz.
         </>
       }
       actions={
