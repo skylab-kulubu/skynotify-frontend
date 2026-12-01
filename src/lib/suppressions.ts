@@ -54,18 +54,53 @@ export type Reactivation = Readonly<{
 export const SUPPRESSIONS_PATH = "/suppressions";
 export const SUPPRESSION_PAGE_SIZE = 50;
 
-/** A row's reason and the stream it holds back. */
+/** A row's reason when its code says nothing more. */
 export const REASON_LABEL: Readonly<Record<SuppressionReason, string>> = {
-  bounce: "Kalıcı ret · tüm postalar",
-  unsubscribed: "Abonelikten çıktı · duyurular",
+  bounce: "Ulaşmadı",
+  unsubscribed: "Abonelikten çıktı",
 };
+
+/**
+ * What a bounce's enhanced status code (RFC 3463, the subject and detail after
+ * the class) says, in words. 5.1.10 and 5.4.1 are how Exchange Online, where
+ * most of the club's addresses live, refuses an address it does not have
+ * (RecipientNotFound; access denied by directory-based edge blocking).
+ */
+const BOUNCE_REASON: Readonly<Record<string, string>> = {
+  "1.1": "Adres yok",
+  "1.2": "Alan adı bulunamadı",
+  "1.3": "Adres hatalı",
+  "1.6": "Adres taşınmış",
+  "1.10": "Adres yok",
+  "2.1": "Posta kutusu kapalı",
+  "2.2": "Posta kutusu dolu",
+  "4.1": "Adres yok",
+  "4.4": "Alan adı bulunamadı",
+};
+
+const ENHANCED_CODE = /\b[45]\.(\d{1,3})\.(\d{1,3})\b/;
+
+/** A relay's refusal of the recipient without an enhanced code ("RCPT TO 550", skynotify-backend internal/mailer/suppression.go): no such mailbox. */
+const RECIPIENT_REFUSED = /^RCPT TO 55[013]$/;
+
+/** Why an address is blocked, as a person reads it: "Adres yok", "Abonelikten çıktı", "Posta kutusu dolu (3 kez)". */
+export function reasonText(row: Pick<Suppression, "reason" | "reason_code" | "count">): string {
+  let text = REASON_LABEL[row.reason];
+  if (row.reason === "bounce") {
+    const reasonCode = row.reason_code?.trim() ?? "";
+    const code = ENHANCED_CODE.exec(reasonCode);
+    if (code) text = BOUNCE_REASON[`${code[1]}.${code[2]}`] ?? (code[1] === "7" ? "Alıcının sunucusu reddetti" : text);
+    else if (RECIPIENT_REFUSED.test(reasonCode)) text = "Adres yok";
+  }
+  return row.count > 1 ? `${text} (${row.count} kez)` : text;
+}
 
 export type ReasonFilter = "all" | SuppressionReason;
 
 export const REASON_FILTERS: ReadonlyArray<{ value: ReasonFilter; label: string }> = [
   { value: "all", label: "Tümü" },
-  { value: "bounce", label: "Kalıcı ret" },
-  { value: "unsubscribed", label: "Abonelikten çıktı" },
+  { value: "bounce", label: "Ulaşılamayan" },
+  { value: "unsubscribed", label: "Abonelikten çıkan" },
 ];
 
 export type Page<T> = Readonly<{ rows: T[]; total: number }>;
@@ -98,6 +133,21 @@ export function exemptNote(row: Pick<Suppression, "exempt_flagged_at">): string 
   return row.exempt_flagged_at ? `Hesap postası gitti · ${formatDateTime(row.exempt_flagged_at)}` : null;
 }
 
+const DAY_TIME = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const YEAR_DAY_TIME = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+/** "20 Kas 11:00", with the year when it is not this year's; "—" without a valid time. */
+export function shortTime(value: string | null | undefined, now: Date = new Date()): string {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return "—";
+  return (date.getFullYear() === now.getFullYear() ? DAY_TIME : YEAR_DAY_TIME).format(date);
+}
+
+/** What the list no longer shows of a row: where it came from with its codes, and the first time. */
+export function rowDetail(row: Pick<Suppression, "source" | "reason_code" | "first_seen">): string {
+  return `${sourceLabel(row)} · ilk ${shortTime(row.first_seen)}`;
+}
+
 export async function removeSuppression(api: ApiClient, id: string): Promise<void> {
   await api.delete(`/suppressions/${encodeURIComponent(id)}`);
 }
@@ -105,8 +155,8 @@ export async function removeSuppression(api: ApiClient, id: string): Promise<voi
 /** A refused removal in words; `reload` when the list no longer holds the row as it was. */
 export function removeRefusal(error: unknown): { text: string; reload: boolean } {
   const refusal = asApiError(error);
-  if (refusal.status === 403) return { text: "Kaldırma yetkin yok (skynotify:suppressions:manage).", reload: false };
-  if (refusal.status === 404) return { text: "Kayıt artık listede yok.", reload: true };
+  if (refusal.status === 403) return { text: "Engeli kaldırma yetkin yok.", reload: false };
+  if (refusal.status === 404) return { text: "Bu adres artık engelli değil.", reload: true };
   if (refusal.code === "suppression.use_reactivate") return { text: refusal.message, reload: true };
   return { text: refusal.message, reload: false };
 }
@@ -125,7 +175,7 @@ export function sectionParts(can: SuppressionPowers): { bounceRate: boolean; rea
   return { bounceRate: can.canManage, reactivations: can.canReactivate, actions: can.canManage || can.canReactivate };
 }
 
-export const REMOVE_WARNING = "Bu adrese yeniden posta gider. Adres hâlâ yoksa bir sonraki ret onu yeniden listeye alır.";
+export const REMOVE_WARNING = "Bu adrese yeniden posta gider. Adres hâlâ yoksa ilk geri dönüşte yeniden engellenir.";
 
 /** One sender mailbox's last read by the NDR reader (SKYNOTIFY_BOUNCE_READER). */
 export type BounceReaderState = Readonly<{
@@ -155,23 +205,19 @@ export function fetchBounceSummary(api: ApiClient, days: number = BOUNCE_DAYS, s
 const COUNT = new Intl.NumberFormat("tr-TR");
 const RATE = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 1 });
 
-/** "1.200 gönderildi", "6 ulaşmadı (%0,5)", …: only what happened. */
-export function bounceSummaryParts(summary: BounceSummary): string[] {
-  if (summary.sent === 0 && summary.hard === 0 && summary.soft === 0 && summary.delay === 0) return ["Gönderim yok"];
+/** "Son 30 gün: 1.200 gönderildi · 6 ulaşmadı (%0,5)": the mail sent and the addresses that did not exist; a delay or a full mailbox is not counted. */
+export function bounceRateLine(summary: BounceSummary): string {
+  if (summary.sent === 0 && summary.hard === 0) return `Son ${summary.days} günde gönderim yok`;
   const parts = [`${COUNT.format(summary.sent)} gönderildi`];
   if (summary.hard) parts.push(`${COUNT.format(summary.hard)} ulaşmadı (${RATE.format(summary.hard_rate)})`);
-  if (summary.soft) parts.push(`${COUNT.format(summary.soft)} yumuşak ret`);
-  if (summary.delay) parts.push(`${COUNT.format(summary.delay)} gecikme`);
-  return parts;
+  return `Son ${summary.days} gün: ${parts.join(" · ")}`;
 }
 
-const READER_MODE: Readonly<Record<BounceReaderState["mode"], string>> = { on: "açık", "dry-run": "deneme" };
-
-/** "hesap@… · açık · son yoklama 27.10.2026 13:00", with the last error if any. */
-export function readerLine(state: BounceReaderState): string {
-  const read = state.last_polled_at ? `son yoklama ${formatDateTime(state.last_polled_at)}` : "henüz yoklanmadı";
-  const line = `${state.mailbox} · ${READER_MODE[state.mode] ?? state.mode} · ${read}`;
-  return state.last_error ? `${line} · hata: ${state.last_error}` : line;
+/** A sender mailbox whose reports could not be read, with the error; null when the last read went well. */
+export function readerProblem(state: BounceReaderState): string | null {
+  if (!state.last_error) return null;
+  const read = state.last_polled_at ? `, son okuma ${formatDateTime(state.last_polled_at)}` : "";
+  return `${state.mailbox} teslim raporları okunamadı${read}: ${state.last_error}`;
 }
 
 export async function fetchReactivationPage(api: ApiClient, page: number, signal?: AbortSignal): Promise<Page<Reactivation>> {
@@ -207,7 +253,7 @@ export async function reactivate(api: ApiClient, id: string, reason: string): Pr
 /** A refused reversal in words; `reload` when the list no longer holds the row as it was. */
 export function reactivateRefusal(error: unknown): { text: string; reload: boolean } {
   const refusal = asApiError(error);
-  if (refusal.status === 403) return { text: "Geri alma yetkin yok (skynotify:unsubscribes:reactivate).", reload: false };
+  if (refusal.status === 403) return { text: "Geri alma yetkin yok.", reload: false };
   if (refusal.status === 404) return { text: "Kayıt artık listede yok: kişi geri almış ya da hesap silinmiş olabilir.", reload: true };
   if (refusal.code === "suppression.use_delete") return { text: refusal.message, reload: true };
   return { text: refusal.message, reload: false };

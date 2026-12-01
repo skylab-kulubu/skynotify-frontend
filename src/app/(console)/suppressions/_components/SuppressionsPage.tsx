@@ -7,8 +7,8 @@
 // (skymail-bounce-isleme 08), the second reverses an unsubscribe and reads
 // the reversals.
 
-import { useState, type FormEvent } from 'react';
-import { Button, FilterPills, Notice, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { useState, useSyncExternalStore, type FormEvent } from 'react';
+import { Button, FilterPills, Notice, Pagination, SearchInput, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useCan } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { DataTable } from '@/components/tables/DataTable';
@@ -17,7 +17,6 @@ import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { DangerActions, PanelDialog, PrimaryActions } from '@/components/common/PanelDialog';
 import { ROLE, sectionLabel } from '@/lib/access';
 import { useApi, useApiLoad, type Query } from '@/lib/api/react';
-import { formatDateTime } from '@/lib/format';
 import { pageCount } from '@/lib/list-view';
 import type { NoticeData } from '@/lib/notice';
 import {
@@ -26,9 +25,8 @@ import {
   REMOVE_WARNING,
   REASON_FILTERS,
   REASON_LENGTH,
-  REASON_LABEL,
   SUPPRESSION_PAGE_SIZE,
-  bounceSummaryParts,
+  bounceRateLine,
   exemptNote,
   fetchBounceSummary,
   fetchReactivationPage,
@@ -36,13 +34,15 @@ import {
   reactivate,
   reactivateRefusal,
   reactivatedBy,
-  readerLine,
+  readerProblem,
   reasonProblem,
+  reasonText,
   removeRefusal,
   removeSuppression,
   rowAction,
+  rowDetail,
   sectionParts,
-  sourceLabel,
+  shortTime,
   type Page,
   type ReasonFilter,
   type Reactivation,
@@ -50,12 +50,25 @@ import {
 } from '@/lib/suppressions';
 import { loadFailureArt } from '@/components/common/load-failure';
 
-type View = 'list' | 'reactivations';
+/** One row of pills: the blocked addresses by reason, then (to reactivate) the reversed unsubscribes. */
+type View = ReasonFilter | 'reactivations';
 
-const VIEWS: ReadonlyArray<{ value: View; label: string }> = [
-  { value: 'list', label: 'Liste' },
-  { value: 'reactivations', label: 'Geri almalar' },
-];
+const REACTIVATIONS_VIEW = { value: 'reactivations', label: 'Geri alınanlar' } as const;
+
+// Tailwind's sm: a phone keeps the address and the reason, and leaves the time out.
+const WIDE = '(min-width: 40rem)';
+
+function useWide(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const query = window.matchMedia(WIDE);
+      query.addEventListener('change', changed);
+      return () => query.removeEventListener('change', changed);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => true,
+  );
+}
 
 const dash = <span className="text-subtle-foreground">—</span>;
 
@@ -78,7 +91,8 @@ export function SuppressionsPage() {
   const canManage = useCan(ROLE.suppressionsManage);
   const powers = { canManage, canReactivate };
   const parts = sectionParts(powers);
-  const [view, setView] = useState<View>('list');
+  const wide = useWide();
+  const [view, setView] = useState<'list' | 'reactivations'>('list');
   const [reason, setReason] = useState<ReasonFilter>('all');
   const [page, setPage] = useState(1);
   const [typed, setTyped] = useState('');
@@ -96,7 +110,7 @@ export function SuppressionsPage() {
     `reactivations:${view}:${page}`,
   );
 
-  const show = (next: { view?: View; reason?: ReasonFilter; search?: string }) => {
+  const show = (next: { view?: 'list' | 'reactivations'; reason?: ReasonFilter; search?: string }) => {
     if (next.view) setView(next.view);
     if (next.reason) setReason(next.reason);
     if (next.search !== undefined) setSearch(next.search.trim());
@@ -109,37 +123,45 @@ export function SuppressionsPage() {
     show({ search: typed });
   };
 
+  const typeSearch = (next: string) => {
+    setTyped(next);
+    // Emptied (its clear button too): the whole list again, as an empty search would.
+    if (!next.trim() && search) show({ search: '' });
+  };
+
+  const views: ReadonlyArray<{ value: View; label: string }> = parts.reactivations ? [...REASON_FILTERS, REACTIVATIONS_VIEW] : REASON_FILTERS;
+  const pick = (next: View) => (next === 'reactivations' ? show({ view: next }) : show({ view: 'list', reason: next }));
+
+  // Address, why, when, and the one action; where it came from and its codes are in its dialog.
   const listColumns = [
-    { key: 'address', header: 'Adres', render: (value: string) => <span className="break-all">{value}</span> },
+    { key: 'address', header: 'Adres', render: (value: string) => <span className="break-all whitespace-normal text-foreground">{value}</span> },
     {
       key: 'reason',
       header: 'Neden',
-      render: (value: Suppression['reason'], row: Suppression) => {
+      render: (_: unknown, row: Suppression) => {
         const flag = exemptNote(row);
+        // Wraps on a phone rather than push the action out of sight.
         return (
-          <>
-            {REASON_LABEL[value]}
+          <span className="block whitespace-normal">
+            {reasonText(row)}
             {flag ? <span className="text-2xs block text-warning">{flag}</span> : null}
-          </>
+          </span>
         );
       },
     },
-    { key: 'source', header: 'Kaynak', render: (_: unknown, row: Suppression) => sourceLabel(row) },
-    { key: 'count', header: 'Sayı', render: (value: number) => <span className="tabular-nums">{value}</span> },
-    { key: 'first_seen', header: 'İlk kayıt', render: (value: string) => (value ? formatDateTime(value) : dash) },
-    { key: 'last_seen', header: 'Son kayıt', render: (value: string) => (value ? formatDateTime(value) : dash) },
+    ...(wide ? [{ key: 'last_seen', header: 'Son kez', render: (value: string) => (value ? shortTime(value) : dash) }] : []),
     ...(parts.actions
       ? [
           {
             key: 'actions',
-            header: 'İşlemler',
+            header: '',
             render: (_: unknown, row: Suppression) =>
               rowAction(row, powers) === 'reactivate' ? (
-                <Button variant="outline" size="sm" onClick={() => setAsked(row)} aria-label={`${row.address} çıkışını geri al`}>
+                <Button variant="ghost" size="sm" onClick={() => setAsked(row)} aria-label={`${row.address} çıkışını geri al`}>
                   Geri al
                 </Button>
               ) : rowAction(row, powers) === 'remove' ? (
-                <Button variant="outline" size="sm" onClick={() => setRemoving(row)} aria-label={`${row.address} adresini listeden kaldır`}>
+                <Button variant="ghost" size="sm" onClick={() => setRemoving(row)} aria-label={`${row.address} engelini kaldır`}>
                   Kaldır
                 </Button>
               ) : null,
@@ -150,10 +172,10 @@ export function SuppressionsPage() {
 
   // Who, when and why; never the address.
   const reactivationColumns = [
-    { key: 'reactivated_at', header: 'Geri alındı', render: (value: string) => formatDateTime(value) },
+    { key: 'reactivated_at', header: 'Geri alındı', render: (value: string) => shortTime(value) },
     { key: 'actor', header: 'Kim', render: (_: unknown, row: Reactivation) => <span className="break-all">{reactivatedBy(row)}</span> },
     { key: 'reason', header: 'Gerekçe', render: (value: string | null) => (value ? <span className="whitespace-pre-wrap">{value}</span> : dash) },
-    { key: 'unsubscribed_at', header: 'Çıkış tarihi', render: (value: string) => formatDateTime(value) },
+    { key: 'unsubscribed_at', header: 'Çıktı', render: (value: string) => shortTime(value) },
   ];
 
   const current = view === 'list' ? suppressions : reactivations;
@@ -161,46 +183,39 @@ export function SuppressionsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={sectionLabel('/suppressions')} description="Posta gönderilmeyen adresler." />
+      {parts.bounceRate ? <HeaderWithRate title={sectionLabel('/suppressions')} /> : <PageHeader title={sectionLabel('/suppressions')} />}
 
       {notice ? <OutcomeNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
 
-      {parts.bounceRate ? <BounceRate /> : null}
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          {parts.reactivations ? (
-            <FilterPills aria-label="Görünüm" value={view} options={VIEWS} onValueChange={(next) => show({ view: next })} />
-          ) : null}
-          {view === 'list' ? (
-            <FilterPills aria-label="Neden" value={reason} options={REASON_FILTERS} onValueChange={(next) => show({ reason: next })} />
-          ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* On a phone the pills scroll rather than break a label in two. */}
+          <div className="max-w-full overflow-x-auto [&_button]:whitespace-nowrap">
+            <FilterPills aria-label="Görünüm" value={view === 'list' ? reason : view} options={views} onValueChange={pick} />
+          </div>
+          {total !== null ? <p className="text-xs text-subtle-foreground tabular-nums">{total} {view === 'list' ? 'adres' : 'kayıt'}</p> : null}
         </div>
-        {total !== null ? <p className="text-xs text-subtle-foreground tabular-nums">{total} kayıt</p> : null}
+        {view === 'list' ? (
+          <form role="search" onSubmit={submitSearch} className="w-full sm:w-64">
+            <SearchInput
+              aria-label="Adreste ara"
+              value={typed}
+              onValueChange={typeSearch}
+              placeholder="Adreste ara"
+              maxLength={254}
+              autoComplete="off"
+            />
+          </form>
+        ) : null}
       </div>
 
       {view === 'list' ? (
-        <form role="search" onSubmit={submitSearch} className="max-w-sm">
-          <FormField
-            label="Adreste ara"
-            labelHidden
-            type="search"
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            placeholder="Adreste ara"
-            maxLength={254}
-            autoComplete="off"
-          />
-        </form>
-      ) : null}
-
-      {view === 'list' ? (
-        <Loaded query={suppressions} title="Liste">
-          {(data) => <DataTable data={data.rows} columns={listColumns} emptyText="Listede adres yok." />}
+        <Loaded query={suppressions} title="Engellenen adresler">
+          {(data) => <DataTable data={data.rows} columns={listColumns} emptyText={search ? 'Bu aramaya uyan adres yok.' : 'Engellenen adres yok.'} />}
         </Loaded>
       ) : (
-        <Loaded query={reactivations} title="Geri almalar">
-          {(data) => <DataTable data={data.rows} columns={reactivationColumns} emptyText="Henüz geri alma yok." />}
+        <Loaded query={reactivations} title="Geri alınanlar">
+          {(data) => <DataTable data={data.rows} columns={reactivationColumns} emptyText="Geri alınan çıkış yok." />}
         </Loaded>
       )}
 
@@ -231,29 +246,33 @@ export function SuppressionsPage() {
   );
 }
 
-/** The bounce rate over the last days and each sender mailbox's last read (skynotify:suppressions:manage). */
-function BounceRate() {
+/**
+ * The title with the mail of the last days and how much of it did not arrive
+ * in one line under it, and a warning for a sender mailbox whose delivery
+ * reports could not be read (skynotify:suppressions:manage).
+ */
+function HeaderWithRate({ title }: { title: string }) {
   const summary = useApiLoad((api, signal) => fetchBounceSummary(api, BOUNCE_DAYS, signal), 'bounces');
-  if (summary.status === 'loading') return null;
-  if (summary.status === 'error') {
-    return <Notice tone="warning">Ret oranı yüklenemedi: {summary.error.message}</Notice>;
-  }
-  const data = summary.data;
+  const rate =
+    summary.status === 'success' ? (
+      <span className="tabular-nums">{bounceRateLine(summary.data)}</span>
+    ) : summary.status === 'error' ? (
+      <span className="text-warning">Ulaşmayan oranı yüklenemedi: {summary.error.message}</span>
+    ) : undefined;
+  const problems = summary.status === 'success' ? summary.data.reader.map(readerProblem).filter((text): text is string => text !== null) : [];
   return (
-    <div className="space-y-1 rounded-lg border border-border-subtle px-3 py-2 text-xs">
-      <p className="tabular-nums text-foreground">
-        Son {data.days} gün: {bounceSummaryParts(data).join(' · ')}
-      </p>
-      {data.reader.length === 0 ? (
-        <p className="text-subtle-foreground">Teslim raporu okuyucusu kapalı.</p>
-      ) : (
-        data.reader.map((state) => (
-          <p key={`${state.mailbox}:${state.mode}`} className={`break-all ${state.last_error ? 'text-warning' : 'text-subtle-foreground'}`}>
-            {readerLine(state)}
-          </p>
-        ))
-      )}
-    </div>
+    <>
+      <PageHeader title={title} description={rate} />
+      {problems.length > 0 ? (
+        <Notice tone="warning">
+          {problems.map((text) => (
+            <span key={text} className="block break-all">
+              {text}
+            </span>
+          ))}
+        </Notice>
+      ) : null}
+    </>
   );
 }
 
@@ -282,7 +301,7 @@ function RemoveDialog({
     setRefused(null);
     try {
       await removeSuppression(api, row.id);
-      await onDone({ tone: 'success', text: `${row.address} listeden kaldırıldı.` });
+      await onDone({ tone: 'success', text: `${row.address} artık engelli değil.` });
     } catch (error) {
       const refusal = removeRefusal(error);
       if (refusal.reload) await onDone({ tone: 'error', text: refusal.text });
@@ -293,10 +312,16 @@ function RemoveDialog({
   }
 
   return (
-    <PanelDialog isOpen={row !== null} onClose={close} title="Listeden kaldır">
+    <PanelDialog isOpen={row !== null} onClose={close} title="Engeli kaldır">
       <div className="space-y-3">
-        <p className="break-all text-foreground">{row?.address}</p>
-        {row ? <p>{sourceLabel(row)}</p> : null}
+        <div className="space-y-1">
+          <p className="break-all text-foreground">{row?.address}</p>
+          {row ? (
+            <p className="text-xs text-subtle-foreground">
+              {reasonText(row)} · {rowDetail(row)}
+            </p>
+          ) : null}
+        </div>
         <Notice tone="warning">{REMOVE_WARNING}</Notice>
         {refused ? <Notice tone="danger">{refused}</Notice> : null}
       </div>
@@ -351,7 +376,10 @@ function ReactivateDialog({
   return (
     <PanelDialog isOpen={row !== null} onClose={close} title="Çıkışı geri al">
       <div className="space-y-3">
-        <p className="break-all text-foreground">{row?.address}</p>
+        <div className="space-y-1">
+          <p className="break-all text-foreground">{row?.address}</p>
+          {row ? <p className="text-xs text-subtle-foreground">{rowDetail(row)}</p> : null}
+        </div>
         <Notice tone="warning">{REACTIVATE_WARNING}</Notice>
         <FormField
           label="Gerekçe"

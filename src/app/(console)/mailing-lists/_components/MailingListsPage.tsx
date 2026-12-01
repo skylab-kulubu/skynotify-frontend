@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Lock, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { Badge, Button, FilterPills, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -12,11 +12,11 @@ import { ROLE, hasRole, sectionLabel } from '@/lib/access';
 import { formatDateTime } from '@/lib/format';
 import { LIFECYCLE_FILTERS, type Lifecycle } from '@/lib/list-view';
 import {
-  GROUP_READ_ONLY_NOTE,
   LIST_PAGE_SIZE,
   fetchListPage,
   listActions,
   listHref,
+  listSource,
   restoreList,
   type ListActions,
   type ListRow,
@@ -27,9 +27,9 @@ import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 const EMPTY_TEXT: Record<Lifecycle, string> = {
-  current: 'Henüz mail listesi yok.',
-  inactive: 'Arşivlenmiş mail listesi yok.',
-  all: 'Hiç mail listesi yok.',
+  current: 'Henüz liste yok.',
+  inactive: 'Arşivlenmiş liste yok.',
+  all: 'Hiç liste yok.',
 };
 
 export function MailingListsPage() {
@@ -51,9 +51,10 @@ export function MailingListsPage() {
       header: 'Liste',
       render: (_: unknown, row: ListRow) => <ListName row={row} actions={listActions(row, roles)} />,
     },
+    { key: 'external', header: 'Kaynak', render: (_: unknown, row: ListRow) => listSource(row) },
     {
       key: 'createdAt',
-      header: 'Oluşturulma',
+      header: 'Oluşturuldu',
       render: (value: string | null) =>
         value ? formatDateTime(value) : <span className="text-subtle-foreground">—</span>,
     },
@@ -61,7 +62,7 @@ export function MailingListsPage() {
       ? [
           {
             key: 'actions',
-            header: 'İşlemler',
+            header: '',
             render: (_: unknown, row: ListRow) => {
               const actions = listActions(row, roles);
               return (
@@ -92,7 +93,6 @@ export function MailingListsPage() {
     <div className="space-y-5">
       <PageHeader
         title={sectionLabel('/mailing-lists')}
-        description="Internal listeler ve Keycloak grupları."
         actions={canWrite ? <NavButton variant="primary" href={listHref.create}><Plus aria-hidden />Yeni liste</NavButton> : null}
       />
 
@@ -140,9 +140,8 @@ export function MailingListsPage() {
 }
 
 /**
- * The name, the Harici or Arşivli tag beside it, and under it the group path
- * and why the group is read-only, or the archive time. Written out, not in a
- * tooltip, so it reads on a phone and to a keyboard.
+ * The name, the Arşivli tag beside it, and under it the archive time. Where
+ * the list comes from has its own column; a club group's path is on its page.
  */
 function ListName({ row, actions }: { row: ListRow; actions: ListActions }) {
   return (
@@ -158,16 +157,8 @@ function ListName({ row, actions }: { row: ListRow; actions: ListActions }) {
         ) : (
           <span className="font-medium text-secondary-foreground">{row.name}</span>
         )}
-        {row.external ? <Badge tone="warning" size="xs">Harici</Badge> : null}
         {row.archivedAt ? <Badge tone="neutral" size="xs">Arşivli</Badge> : null}
       </div>
-      {row.groupPath ? <p className="mt-0.5 text-xs text-subtle-foreground">{row.groupPath}</p> : null}
-      {actions.readOnly ? (
-        <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-subtle-foreground">
-          <Lock className="h-3 w-3 shrink-0" aria-hidden />
-          {GROUP_READ_ONLY_NOTE}
-        </p>
-      ) : null}
       {row.archivedAt ? (
         <p className="mt-0.5 text-xs text-subtle-foreground">Arşivlendi: {formatDateTime(row.archivedAt)}</p>
       ) : null}

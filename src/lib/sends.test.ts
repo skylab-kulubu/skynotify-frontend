@@ -33,6 +33,10 @@ import {
   homeTiles,
   noRecipientsNote,
   readRecipientView,
+  readSendTab,
+  recipientNotReached,
+  recipientShownStatus,
+  sendFigures,
   readSendListView,
   RECIPIENT_PAGE_SIZE,
   recipientFilters,
@@ -306,6 +310,18 @@ describe("a send's address", () => {
     assert.equal(sendHref(SEND_ID, { status: "all", page: 1 }), `/mail-tasks/show/${SEND_ID}`);
     assert.equal(sendHref(SEND_ID, { status: "failed" }), `/mail-tasks/show/${SEND_ID}?status=failed`);
     assert.equal(sendHref(SEND_ID, { status: "sent", page: 2 }), `/mail-tasks/show/${SEND_ID}?status=sent&page=2`);
+    assert.equal(sendHref(SEND_ID, { status: "not_opened" }), `/mail-tasks/show/${SEND_ID}?status=not_opened`);
+  });
+
+  it("names the tab in the address, Alıcılar by leaving it out", () => {
+    assert.equal(sendHref(SEND_ID, { tab: "recipients" }), `/mail-tasks/show/${SEND_ID}`);
+    assert.equal(sendHref(SEND_ID, { tab: "tracking" }), `/mail-tasks/show/${SEND_ID}?tab=takip`);
+    assert.equal(sendHref(SEND_ID, { tab: "content" }), `/mail-tasks/show/${SEND_ID}?tab=icerik`);
+    for (const tab of ["recipients", "tracking", "content"] as const) {
+      assert.equal(readSendTab(new URL(sendHref(SEND_ID, { tab }), "http://x").searchParams), tab);
+    }
+    assert.equal(readSendTab(params("tab=gecmis")), "recipients");
+    assert.equal(readSendTab(params("tab=TAKIP")), "tracking");
   });
 
   // Recipient statuses are queue statuses, not the send's derived one.
@@ -314,11 +330,12 @@ describe("a send's address", () => {
     assert.deepEqual(readRecipientView(params("status=pending")), { status: "pending", page: 1 });
     assert.deepEqual(readRecipientView(params("status=processing")), { status: "processing", page: 1 });
     assert.deepEqual(readRecipientView(params("status=sending")), { status: "all", page: 1 });
+    assert.deepEqual(readRecipientView(params("status=not_opened")), { status: "not_opened", page: 1 });
     assert.deepEqual(readRecipientView(params("page=x")), { status: "all", page: 1 });
   });
 
   it("round-trips through the address", () => {
-    for (const status of ["all", "pending", "processing", "sent", "failed"] as const) {
+    for (const status of ["all", "not_opened", "pending", "processing", "sent", "failed"] as const) {
       const search = new URL(sendHref(SEND_ID, { status, page: 3 }), "http://x").searchParams;
       assert.deepEqual(readRecipientView(search), { status, page: 3 });
     }
@@ -326,21 +343,59 @@ describe("a send's address", () => {
 });
 
 describe("the recipient filter", () => {
-  const counts = { pending: 0, processing: 0, sent: 26, failed: 1 };
+  const counts = { pending: 0, processing: 0, sent: 26, failed: 1, undelivered: 2 };
 
-  it("offers Hepsi and the statuses the send's recipients are in, failed first, each with its count", () => {
+  it("offers Tümü and Ulaşmayan, each with its count", () => {
     assert.deepEqual(recipientFilters(counts, "all"), [
-      { value: "all", label: "Hepsi (27)" },
-      { value: "failed", label: "Başarısız (1)" },
-      { value: "sent", label: "Gönderildi (26)" },
+      { value: "all", label: "Tümü", count: 27 },
+      { value: "failed", label: "Ulaşmayan", count: 1 },
     ]);
   });
 
-  it("keeps the chosen status even when no recipient is in it", () => {
+  // A tracked send held whole: the page knows who did not open, and a returned mail did not reach its recipient.
+  it("offers Açmayan when the page knows who did not open, and counts the returned mail as not reached", () => {
+    assert.deepEqual(recipientFilters(counts, "all", 5), [
+      { value: "all", label: "Tümü", count: 27 },
+      { value: "not_opened", label: "Açmayan", count: 5 },
+      { value: "failed", label: "Ulaşmayan", count: 3 },
+    ]);
+  });
+
+  it("keeps the queue status an older link asks for", () => {
     assert.deepEqual(
-      recipientFilters(counts, "pending").map((filter) => filter.value),
-      ["all", "failed", "pending", "sent"],
+      recipientFilters(counts, "pending").map((filter) => [filter.value, filter.label]),
+      [
+        ["all", "Tümü"],
+        ["failed", "Ulaşmayan"],
+        ["pending", "Sırada"],
+      ],
     );
+  });
+});
+
+describe("a send's figures", () => {
+  it("counts who the mail reached and who it did not, a returned mail among the latter", () => {
+    assert.deepEqual(sendFigures({ pending: 0, processing: 0, sent: 10, failed: 0 }), {
+      total: 10,
+      reached: 10,
+      notReached: 0,
+      reachedHint: undefined,
+      notReachedHint: undefined,
+    });
+    assert.deepEqual(sendFigures({ pending: 2, processing: 1, sent: 1200, failed: 6, undelivered: 4, suppressed: 3, cancelled: 1, suppressed_but_sent: 1 }), {
+      total: 1209,
+      reached: 1196,
+      notReached: 10,
+      reachedHint: "3 sırada · 1 engellenen adrese gitti",
+      notReachedHint: "4 geri döndü · 3 engellenen adres · 1 iptal edildi",
+    });
+  });
+
+  it("shows a returned mail as not reached", () => {
+    assert.equal(recipientShownStatus({ status: { mail_queue_status: "sent", valid: true }, undelivered: true }), "failed");
+    assert.equal(recipientShownStatus({ status: { mail_queue_status: "sent", valid: true } }), "sent");
+    assert.equal(recipientNotReached({ status: { mail_queue_status: "failed", valid: true } }), true);
+    assert.equal(recipientNotReached({ status: null }), false);
   });
 });
 

@@ -83,8 +83,7 @@ function AddRecipientForm({
         error={errors.email}
       />
       <p className="text-xs leading-relaxed text-subtle-foreground">
-        Bu adres SkyNotify&apos;da başka bir listede de varsa aynı alıcı eklenir ve adı her listede burada
-        yazdığınla güncellenir.
+        Adres başka bir listede de varsa adı orada da güncellenir.
       </p>
       {apiError ? (
         <p role="alert" className="text-sm text-destructive">

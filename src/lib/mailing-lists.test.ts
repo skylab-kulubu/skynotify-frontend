@@ -18,6 +18,7 @@ import {
   fetchRecipientPage,
   isListId,
   listActions,
+  listSource,
   removeRecipient,
   renameList,
   restoreList,
@@ -112,6 +113,11 @@ describe("a row of the list screen", () => {
   // yet is treated like a group rather than offered actions that would fail.
   it("treats a source it does not know as external", () => {
     assert.equal(toListRow({ ...internal(ID.beta, "X"), source: "forms" }).external, true);
+  });
+
+  it("names where a list comes from without Keycloak's name", () => {
+    assert.equal(listSource(toListRow(internal(ID.beta, "Beta"))), "Elle");
+    assert.equal(listSource(toListRow(group(ID.weblab, "WEBLAB", "/UYELER/ARGE/WEBLAB"))), "Kulüp grubu");
   });
 });
 
