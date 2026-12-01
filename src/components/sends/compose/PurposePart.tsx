@@ -6,7 +6,8 @@
 // purpose. In two parts on the form's last step: the purpose and the
 // statement it needs (`main`), always in view; the category, which is
 // rarely changed, and the list's own event statement (`more`), under
-// "Diğer seçenekler".
+// "Diğer seçenekler". The guests a duyuru skips are said in the send's
+// read-back (ReviewPart).
 
 import type { ReactNode } from 'react';
 import { FilterPills, Select } from '@skylab-kulubu/skylcn-ui';
