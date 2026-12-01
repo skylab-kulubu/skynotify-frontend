@@ -22,10 +22,7 @@ function CreateForm() {
   const router = useRouter();
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Yeni mail listesi"
-        description="Internal bir liste oluştur; alıcılarını ardından listenin sayfasında eklersin."
-      />
+      <PageHeader title="Yeni liste" />
       <ListNameForm
         submitLabel="Oluştur"
         pendingLabel="Oluşturuluyor…"
@@ -34,7 +31,7 @@ function CreateForm() {
           const created = await createList(api, name);
           flashNotice(listHref.show(created.id), {
             tone: 'success',
-            text: `“${created.name}” oluşturuldu. Şimdi alıcı ekleyebilirsin.`,
+            text: `“${created.name}” oluşturuldu.`,
           });
           router.push(listHref.show(created.id));
         }}

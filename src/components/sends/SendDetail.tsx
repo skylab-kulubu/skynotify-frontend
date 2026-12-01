@@ -1,56 +1,93 @@
 'use client';
 
-// One send: what went out, to whom, how its recipients fared, and each
-// recipient's status and error, so a failure can be followed up. Ported from
-// the old panel's src/pages/mail-tasks/show.tsx; the recipient filter and page
-// live in the address (`?status=failed&page=2`) and the API filters and pages.
+// One send: a line saying what went out and to whom, four figures, and tabs.
+// Alıcılar (the default) lists each recipient once — who, whether the mail
+// reached them, and for a tracked send whether they opened and clicked it; a
+// row opens to its details (attempts, error, the mail as sent). Açılma ve
+// tıklama holds the chart, the links and the per-person record; İçerik says
+// whether the content can be opened and who opened it masked. The tab, the
+// filter and the page live in the address (`?tab=takip`, `?status=failed&page=2`).
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
-import { AlertTriangle, Clock, Eye, Inbox, Lock, SearchX, ShieldCheck } from 'lucide-react';
-import { Button, FilterPills, Notice, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { useState } from 'react';
+import { AlertTriangle, Eye, Inbox, SearchX } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  DataList,
+  FilterPills,
+  Pagination,
+  StatCard,
+  StateCard,
+  TabsNav,
+  type DataListColumn,
+} from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { DataTable } from '@/components/tables/DataTable';
-import { useApiLoad } from '@/lib/api/react';
+import { useCan, useConsole } from '@/components/layout/ConsoleContext';
+import { ROLE } from '@/lib/access';
+import type { ApiClient } from '@/lib/api/client';
+import { useApiLoad, type Query } from '@/lib/api/react';
+import { readsContentViews } from '@/lib/content-views';
+import { knownPageCount } from '@/lib/list-view';
+import { listHref } from '@/lib/mailing-lists';
+import { useFlashNotice, type NoticeData } from '@/lib/notice';
+import { mailRecipientLabel } from '@/lib/people';
+import { parkedAttempt } from '@/lib/send-controls';
 import {
   audienceLabel,
   contentNote,
   contentOpens,
+  fetchAllRecipients,
   fetchRecipientPage,
   fetchSend,
+  formatCount,
   formatSendTime,
   noRecipientsNote,
   readRecipientView,
+  readSendTab,
   RECIPIENT_PAGE_SIZE,
   recipientFilters,
-  recipientsLabel,
+  recipientNotReached,
+  recipientShownStatus,
   recipientStatus,
-  recipientSummary,
-  deliveryNotes,
   SEND_LIST_PATH,
+  sendFigures,
   sendHref,
   templateLabel,
   type RecipientFilter,
   type RecipientRow,
-  type RecipientView,
   type Send,
+  type SendTab,
 } from '@/lib/sends';
-import { knownPageCount } from '@/lib/list-view';
-import { useFlashNotice, type NoticeData } from '@/lib/notice';
-import { mailRecipientLabel } from '@/lib/people';
+import {
+  clickedLinksText,
+  fetchTrackingRecipients,
+  fetchTrackingSummary,
+  noLikelyOpenText,
+  recipientBadges,
+  sendTracked,
+  shareOf,
+  trackingPeopleView,
+  type TrackingLinkCounts,
+  type TrackingRecipient,
+  type TrackingSummary,
+} from '@/lib/tracking-report';
 import { useLastPage } from '@/lib/ui/use-last-page';
-import { Audience } from './Audience';
-import { SectionTitle } from './SectionTitle';
 import { RecipientStatusBadge, SendStatusBadge } from './StatusBadge';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { SentContentDialog } from './SentContentDialog';
 import { SendControlBadge, SendControlNotice, SendControls } from './SendControls';
-import { parkedAttempt } from '@/lib/send-controls';
 import { TrackingSection } from './TrackingReport';
 import { ContentViewsSection } from './ContentViews';
-import { sendTracked } from '@/lib/tracking-report';
 import { loadFailureArt } from '@/components/common/load-failure';
+
+/**
+ * A tracked send this small lists its recipients with their opens and clicks
+ * in one table: every queue row and every tracking row arrive in one request
+ * each (the tracking route pages at 100 at most) and are joined here.
+ */
+const JOINED_LIMIT = 100;
 
 export function SendDetail({ id }: { id: string }) {
   const send = useApiLoad((api, signal) => fetchSend(api, id, signal), id);
@@ -77,205 +114,355 @@ export function SendDetail({ id }: { id: string }) {
 }
 
 function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: NoticeData | null; onDismiss: () => void; onChanged: () => Promise<void> }) {
-  const recipients = recipientSummary(send.recipient_counts);
-  const delivery = deliveryNotes(send.recipient_counts);
+  const { roles, user } = useConsole();
+  const tracked = sendTracked(send);
+  // One summary for the figures and the tab; an untracked send asks for none.
+  const summary = useApiLoad<TrackingSummary | null>(
+    (api, signal) => (tracked ? fetchTrackingSummary(api, send.id, signal) : Promise.resolve(null)),
+    `${send.id}:${tracked}`,
+  );
+  const report = summary.status === 'success' && summary.data?.tracking_requested ? summary.data : null;
+  const people = report ? trackingPeopleView(roles, user.sub, send, report) : 'none';
+
+  const hasContent = send.content_access !== undefined || readsContentViews(roles);
+  const tabs: SendTab[] = ['recipients', ...(tracked ? (['tracking'] as const) : []), ...(hasContent ? (['content'] as const) : [])];
+  const asked = readSendTab(useSearchParams());
+  const tab = tabs.includes(asked) ? asked : 'recipients';
+  const figures = sendFigures(send.recipient_counts);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title={templateLabel(send)}
-        description={`Gönderim · ${formatSendTime(send.created_at)}`}
-        actions={<SendControls send={send} onChanged={onChanged} />}
-        meta={
-          <>
+        badge={
+          <span className="flex items-center gap-1.5">
             <SendStatusBadge status={send.status} />
             <SendControlBadge send={send} />
-            {send.template_key ? (
-              <span className="text-2xs font-mono text-subtle-foreground">{send.template_key}</span>
-            ) : null}
-          </>
+          </span>
         }
+        meta={<SendLine send={send} />}
+        actions={<SendControls send={send} onChanged={onChanged} />}
       />
 
       {notice ? <OutcomeNotice notice={notice} onDismiss={onDismiss} /> : null}
 
       <SendControlNotice send={send} />
 
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <Fact term="Kitle" className="col-span-2 sm:col-span-1">
-          <Audience audience={audienceLabel(send.audience)} />
-        </Fact>
-        <Fact term="Oluşturulma">{formatSendTime(send.created_at)}</Fact>
-        <Fact term="Alıcılar">
-          <span className="tabular-nums">{recipientsLabel(recipients.total)}</span>
-          {recipients.parts.length > 0 ? (
-            <span className="text-2xs block whitespace-normal text-subtle-foreground tabular-nums">
-              {recipients.parts.join(' · ')}
-            </span>
-          ) : null}
-          {delivery.length > 0 ? (
-            <span className="text-2xs block whitespace-normal text-warning tabular-nums">{delivery.join(' · ')}</span>
-          ) : null}
-        </Fact>
-      </dl>
+      <div className={`grid grid-cols-2 gap-2 ${tracked ? 'lg:grid-cols-4' : ''}`}>
+        <StatCard label="Ulaştı" value={`${formatCount(figures.reached)} / ${formatCount(figures.total)}`} hint={figures.reachedHint} />
+        {tracked ? <TrackingFigure label="Açan" summary={summary} part={(data) => data.unique_likely_human_opens} /> : null}
+        {tracked ? <TrackingFigure label="Tıklayan" summary={summary} part={(data) => data.unique_clickers} /> : null}
+        <StatCard
+          label="Ulaşmayan"
+          value={formatCount(figures.notReached)}
+          hint={figures.notReachedHint}
+          valueTone={figures.notReached > 0 ? 'danger' : 'default'}
+          href={figures.notReached > 0 && tab === 'recipients' ? sendHref(send.id, { status: 'failed' }) : undefined}
+        />
+      </div>
 
-      <ContentNotice send={send} />
+      <TabsNav
+        aria-label="Gönderim bölümleri"
+        activeHref={sendHref(send.id, { tab })}
+        items={tabs.map((item) => ({
+          href: sendHref(send.id, { tab: item }),
+          label: TAB_LABEL[item],
+          badge: item === 'recipients' ? <span className="tabular-nums">{formatCount(figures.total)}</span> : undefined,
+        }))}
+      />
 
-      <ContentViewsSection send={send} />
-
-      {sendTracked(send) ? <TrackingSection send={send} /> : null}
-
-      <section aria-labelledby="recipients-title">
-        <SectionTitle id="recipients-title">Alıcılar</SectionTitle>
-        {recipients.total === 0 ? (
-          <StateCard icon={Inbox} title="Kuyrukta alıcı yok" description={noRecipientsNote(send.created_at)} />
-        ) : (
-          <Recipients send={send} />
-        )}
-      </section>
+      {tab === 'tracking' ? (
+        <TrackingSection send={send} summary={summary} />
+      ) : tab === 'content' ? (
+        <ContentTab send={send} />
+      ) : (
+        <section aria-labelledby="recipients-title">
+          <h2 id="recipients-title" className="sr-only">
+            Alıcılar
+          </h2>
+          {figures.total === 0 ? (
+            <StateCard icon={Inbox} title="Alıcı yok" description={noRecipientsNote(send.created_at)} />
+          ) : people === 'people' && figures.total <= JOINED_LIMIT ? (
+            <JoinedRecipients send={send} links={report?.report?.clicks_by_link ?? []} />
+          ) : (
+            <PagedRecipients send={send} />
+          )}
+        </section>
+      )}
     </div>
   );
 }
 
-const EMPTY_TEXT: Readonly<Record<RecipientFilter, string>> = {
-  all: 'Bu gönderimde alıcı yok.',
-  failed: 'Başarısız alıcı yok.',
-  pending: 'Bekleyen alıcı yok.',
-  processing: 'İşlenen alıcı yok.',
-  sent: 'Gönderilmiş alıcı yok.',
+const TAB_LABEL: Readonly<Record<SendTab, string>> = {
+  recipients: 'Alıcılar',
+  tracking: 'Açılma ve tıklama',
+  content: 'İçerik',
 };
 
-/** Whether the send's content can be opened, and if not why (skynotify-backend, sent mail content). */
-function ContentNotice({ send }: { send: Send }) {
-  const note = contentNote(send);
-  if (!note) return null;
-  const icon =
-    send.content_access === 'available'
-      ? Eye
-      : send.content_access === 'masked'
-        ? ShieldCheck
-        : send.content_access === 'expired' || send.content_access === 'not_kept' || send.content_access === 'pending'
-          ? Clock
-          : Lock;
+/** "GECEKODU üyeleri · 24 Kas 14:02": who it went to (a list linked for one who reads lists) and when. */
+function SendLine({ send }: { send: Send }) {
+  const canReadLists = useCan(ROLE.listsRead);
+  const audience = audienceLabel(send.audience);
+  const name =
+    audience.listId && canReadLists ? (
+      <Link href={listHref.show(audience.listId)} className="hover:text-skylab-300 transition-colors">
+        {audience.name}
+      </Link>
+    ) : (
+      <span>{audience.name}</span>
+    );
   return (
-    <Notice tone="info" icon={icon} title="İçerik" aria-label="İçerik">
-      {note.text}
-    </Notice>
+    <p className="min-w-0 text-xs break-words text-muted-foreground">
+      {name}
+      {audience.kind === 'person' && audience.detail && audience.detail !== audience.name ? ` (${audience.detail})` : null}
+      {' · '}
+      <span className="tabular-nums">{formatSendTime(send.created_at)}</span>
+    </p>
   );
 }
 
-function Recipients({ send }: { send: Send }) {
-  const router = useRouter();
-  const canOpen = contentOpens(send.content_access);
-  const [opened, setOpened] = useState<{ rowId: string; recipient: string } | null>(null);
-  const open = (row: RecipientRow) =>
-    setOpened({ rowId: row.id, recipient: mailRecipientLabel(row.recipient_full_name, row.recipient_email).name });
-  const view = readRecipientView(useSearchParams());
+/** Açan or Tıklayan, with its share of the tracked; a dash while the summary loads or when its counts are withheld. */
+function TrackingFigure({
+  label,
+  summary,
+  part,
+}: {
+  label: string;
+  summary: Query<TrackingSummary | null>;
+  part: (report: NonNullable<TrackingSummary['report']>) => number;
+}) {
+  const report = summary.status === 'success' ? summary.data?.report ?? null : null;
+  if (!report) return <StatCard label={label} value="—" />;
+  const value = part(report);
+  return <StatCard label={label} value={formatCount(value)} hint={shareOf(value, report.tracked_recipients) ?? undefined} />;
+}
+
+// ---------------------------------------------------------------------------
+// Alıcılar
+
+type RecipientItem = Readonly<{ row: RecipientRow; tracking: TrackingRecipient | null }>;
+
+const EMPTY_TEXT: Readonly<Record<RecipientFilter, string>> = {
+  all: 'Bu gönderimde alıcı yok.',
+  not_opened: 'Herkes açtı.',
+  failed: 'Ulaşmayan alıcı yok.',
+  pending: 'Sırada bekleyen alıcı yok.',
+  processing: 'Gönderilen alıcı yok.',
+  sent: 'Ulaşan alıcı yok.',
+};
+
+function Person({ row }: { row: RecipientRow }) {
+  const { name, address } = mailRecipientLabel(row.recipient_full_name, row.recipient_email);
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className="truncate text-sm font-medium text-foreground">{name}</span>
+      {address ? <span className="truncate text-xs text-muted-foreground">{address}</span> : null}
+    </span>
+  );
+}
+
+function Quiet({ children }: { children: string }) {
+  return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
+}
+
+function columns(joined: boolean, links: readonly TrackingLinkCounts[]): DataListColumn<RecipientItem>[] {
+  const base: DataListColumn<RecipientItem>[] = [
+    { id: 'person', width: 'minmax(0,2fr)', header: 'Kişi', cell: (item) => <Person row={item.row} /> },
+    { id: 'status', width: '7.5rem', header: 'Durum', cell: (item) => <RecipientStatusBadge status={recipientShownStatus(item.row)} /> },
+  ];
+  if (!joined) return base;
+  return [
+    ...base,
+    {
+      id: 'opened',
+      width: '9rem',
+      from: 'sm',
+      header: 'Açtı',
+      cell: (item) => <Quiet>{openedText(item.tracking)}</Quiet>,
+    },
+    {
+      id: 'clicked',
+      width: '9rem',
+      from: 'md',
+      header: 'Tıkladı',
+      cell: (item) => <Quiet>{item.tracking ? clickedText(item.tracking, links) : '—'}</Quiet>,
+    },
+  ];
+}
+
+function openedText(tracking: TrackingRecipient | null): string {
+  if (!tracking) return '—';
+  if (tracking.first_likely_human_open_at) return formatSendTime(tracking.first_likely_human_open_at);
+  return tracking.tracked && tracking.automated_only && tracking.first_open_at ? 'Otomatik' : '—';
+}
+
+function clickedText(tracking: TrackingRecipient, links: readonly TrackingLinkCounts[]): string {
+  const count = tracking.clicked_links.length;
+  if (count === 0) return '—';
+  return links.length > 1 ? `${formatCount(count)} bağlantı` : clickedLinksText(tracking.clicked_links, links).replace(/ \(\d+\)$/, '');
+}
+
+/** A tracked send small enough to hold whole: its queue and its tracking rows, joined, filtered and paged here. */
+function JoinedRecipients({ send, links }: { send: Send; links: readonly TrackingLinkCounts[] }) {
   const state = useApiLoad(
-    (api, signal) => fetchRecipientPage(api, send.id, view, signal),
-    `${send.id}:${view.status}:${view.page}`,
+    async (api: ApiClient, signal: AbortSignal) => {
+      const [queue, tracking] = await Promise.all([
+        fetchAllRecipients(api, send.id, JOINED_LIMIT, signal),
+        fetchTrackingRecipients(api, send.id, { filter: 'all', page: 1 }, signal, JOINED_LIMIT),
+      ]);
+      const byId = new Map(tracking.items.map((item) => [item.id, item]));
+      return queue.items.map((row): RecipientItem => ({ row, tracking: byId.get(row.id) ?? null }));
+    },
+    `${send.id}:joined`,
+  );
+  const router = useRouter();
+  const view = readRecipientView(useSearchParams());
+
+  if (state.status === 'loading') return <StateCard loading title="Alıcılar yükleniyor" />;
+  // Without the tracking rows (a refusal since the summary was read), the queue alone still lists everyone.
+  if (state.status === 'error') return <PagedRecipients send={send} />;
+
+  const items = state.data;
+  const notOpened = items.filter((item) => item.tracking?.tracked && !item.tracking.first_open_at && !item.tracking.first_likely_human_open_at);
+  const filtered =
+    view.status === 'all'
+      ? items
+      : view.status === 'not_opened'
+        ? notOpened
+        : view.status === 'failed'
+          ? items.filter((item) => recipientNotReached(item.row))
+          : items.filter((item) => recipientStatus(item.row.status) === view.status);
+  const lastPage = Math.max(1, Math.ceil(filtered.length / RECIPIENT_PAGE_SIZE));
+  const page = Math.min(view.page, lastPage);
+  const shown = filtered.slice((page - 1) * RECIPIENT_PAGE_SIZE, page * RECIPIENT_PAGE_SIZE);
+
+  return (
+    <RecipientsView
+      send={send}
+      items={shown}
+      columns={columns(true, links)}
+      links={links}
+      filter={view.status}
+      filters={recipientFilters(send.recipient_counts, view.status, notOpened.length)}
+      total={filtered.length}
+      page={page}
+      lastPage={lastPage}
+      onShow={(next) => router.push(sendHref(send.id, next), { scroll: false })}
+    />
+  );
+}
+
+/** Any other send: its queue, filtered and paged by the API. */
+function PagedRecipients({ send }: { send: Send }) {
+  const router = useRouter();
+  const view = readRecipientView(useSearchParams());
+  // Açmayan needs the tracking rows; without them it lists everyone.
+  const status = view.status === 'not_opened' ? 'all' : view.status;
+  const state = useApiLoad(
+    (api, signal) => fetchRecipientPage(api, send.id, { status, page: view.page }, signal),
+    `${send.id}:${status}:${view.page}`,
   );
   const lastPage =
     state.status === 'success'
       ? knownPageCount({ total: state.data.total, rows: state.data.items.length }, view.page, RECIPIENT_PAGE_SIZE)
       : null;
-
-  function show(next: RecipientView) {
-    router.push(sendHref(send.id, next), { scroll: false });
-  }
-
   // A stale link past the end moves to the last page there is.
-  useLastPage(view.page, lastPage, (page) => router.replace(sendHref(send.id, { status: view.status, page }), { scroll: false }));
+  useLastPage(view.page, lastPage, (page) => router.replace(sendHref(send.id, { status, page }), { scroll: false }));
 
-  const emptyText = EMPTY_TEXT[view.status];
+  if (state.status === 'error') {
+    return (
+      <StateCard icon={AlertTriangle} tone="danger" title="Alıcılar yüklenemedi" description={state.error.message}>
+        <Button variant="outline" onClick={() => void state.reload()}>
+          Tekrar dene
+        </Button>
+      </StateCard>
+    );
+  }
+  return (
+    <RecipientsView
+      send={send}
+      items={state.status === 'success' ? state.data.items.map((row) => ({ row, tracking: null })) : []}
+      loading={state.status === 'loading'}
+      columns={columns(false, [])}
+      links={[]}
+      filter={status}
+      filters={recipientFilters(send.recipient_counts, status)}
+      total={state.status === 'success' ? state.data.total : null}
+      page={view.page}
+      lastPage={lastPage ?? 1}
+      onShow={(next) => router.push(sendHref(send.id, next), { scroll: false })}
+    />
+  );
+}
+
+function RecipientsView({
+  send,
+  items,
+  loading = false,
+  columns: cols,
+  links,
+  filter,
+  filters,
+  total,
+  page,
+  lastPage,
+  onShow,
+}: {
+  send: Send;
+  items: readonly RecipientItem[];
+  loading?: boolean;
+  columns: DataListColumn<RecipientItem>[];
+  links: readonly TrackingLinkCounts[];
+  filter: RecipientFilter;
+  filters: ReturnType<typeof recipientFilters>;
+  total: number | null;
+  page: number;
+  lastPage: number;
+  onShow: (view: { status: RecipientFilter; page: number }) => void;
+}) {
+  const canOpen = contentOpens(send.content_access);
+  const [opened, setOpened] = useState<{ rowId: string; recipient: string } | null>(null);
+  const first = (page - 1) * RECIPIENT_PAGE_SIZE + 1;
 
   return (
     <div className="space-y-3">
       <div className="max-w-full overflow-x-auto">
         <FilterPills
           aria-label="Gösterilen alıcılar"
-          value={view.status}
-          options={recipientFilters(send.recipient_counts, view.status)}
-          onValueChange={(next) => show({ status: next, page: 1 })}
+          value={filter}
+          options={filters}
+          onValueChange={(next) => onShow({ status: next, page: 1 })}
         />
       </div>
-
-      {state.status === 'loading' ? (
-        <StateCard loading title="Alıcılar yükleniyor" />
-      ) : state.status === 'error' ? (
-        <StateCard icon={AlertTriangle} tone="danger" title="Alıcılar yüklenemedi" description={state.error.message}>
-          <Button variant="outline" onClick={() => void state.reload()}>
-            Tekrar dene
-          </Button>
-        </StateCard>
-      ) : (
-        <div className="space-y-2">
-          {/* A phone gets each recipient as a block, with the error readable underneath. */}
-          <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle md:hidden">
-            {state.data.items.length === 0 ? (
-              <li className="px-4 py-6 text-center text-sm text-subtle-foreground">{emptyText}</li>
-            ) : (
-              state.data.items.map((row) => (
-                <li key={row.id} className="space-y-1.5 px-3.5 py-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <Recipient row={row} />
-                    </div>
-                    <span className="shrink-0">
-                      <RecipientStatusBadge status={recipientStatus(row.status)} />
-                    </span>
-                  </div>
-                  {row.error ? <p className="text-xs break-words text-destructive">{row.error}</p> : null}
-                  <Attempts row={row} inline />
-                  {canOpen ? <OpenContent row={row} onOpen={open} /> : null}
-                </li>
-              ))
-            )}
-          </ul>
-          <div className="hidden md:block">
-            <DataTable<RecipientRow>
-              data={state.data.items}
-              emptyText={emptyText}
-              columns={[
-                { key: 'recipient_email', header: 'Alıcı', render: (_, row) => <Recipient row={row} /> },
-                {
-                  key: 'status',
-                  header: 'Durum',
-                  render: (_, row) => <RecipientStatusBadge status={recipientStatus(row.status)} />,
-                },
-                {
-                  key: 'error',
-                  header: 'Hata',
-                  render: (value: string | null) =>
-                    value ? (
-                      <span className="block max-w-md min-w-[14rem] text-xs break-words whitespace-normal text-destructive">
-                        {value}
-                      </span>
-                    ) : (
-                      <span className="text-faint-foreground">—</span>
-                    ),
-                },
-                { key: 'attempts', header: 'Deneme', render: (_, row) => <Attempts row={row} /> },
-                ...(canOpen
-                  ? [
-                      {
-                        key: 'id' as const,
-                        header: 'İçerik',
-                        render: (_: unknown, row: RecipientRow) => <OpenContent row={row} onOpen={open} />,
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-          </div>
-          <Pagination
-            aria-label="Alıcı sayfaları"
-            current={view.page}
-            totalPages={lastPage ?? 1}
-            onPageChange={(next) => show({ ...view, page: next })}
+      <DataList<RecipientItem>
+        aria-label="Alıcılar"
+        rows={items}
+        loading={loading}
+        columns={cols}
+        getRowId={(item) => item.row.id}
+        rowLabel={(item) => mailRecipientLabel(item.row.recipient_full_name, item.row.recipient_email).name}
+        renderPanel={(item) => (
+          <RecipientPanel
+            item={item}
+            links={links}
+            canOpen={canOpen}
+            onOpen={() =>
+              setOpened({ rowId: item.row.id, recipient: mailRecipientLabel(item.row.recipient_full_name, item.row.recipient_email).name })
+            }
           />
-        </div>
-      )}
+        )}
+        empty={{ title: EMPTY_TEXT[filter] }}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
+          {total !== null && items.length > 0
+            ? `${formatCount(total)} kişiden ${formatCount(first)}–${formatCount(first + items.length - 1)}`
+            : ''}
+        </span>
+        {lastPage > 1 ? (
+          <Pagination aria-label="Alıcı sayfaları" current={page} totalPages={lastPage} onPageChange={(next) => onShow({ status: filter, page: next })} />
+        ) : null}
+      </div>
       {opened ? (
         <SentContentDialog sendId={send.id} rowId={opened.rowId} recipient={opened.recipient} onClose={() => setOpened(null)} />
       ) : null}
@@ -283,53 +470,98 @@ function Recipients({ send }: { send: Send }) {
   );
 }
 
-/** Opens one recipient's mail as it was sent. */
-function OpenContent({ row, onOpen }: { row: RecipientRow; onOpen: (row: RecipientRow) => void }) {
-  const { name } = mailRecipientLabel(row.recipient_full_name, row.recipient_email);
-  return (
-    <Button variant="outline" size="sm" aria-label={`${name}: içeriği gör`} onClick={() => onOpen(row)}>
-      İçeriği gör
-    </Button>
-  );
-}
+/** What a recipient's row opens to: the mailer's attempts and error, how the mail was opened, the mail itself. */
+function RecipientPanel({
+  item,
+  links,
+  canOpen,
+  onOpen,
+}: {
+  item: RecipientItem;
+  links: readonly TrackingLinkCounts[];
+  canOpen: boolean;
+  onOpen: () => void;
+}) {
+  const { row, tracking } = item;
+  const { name, address } = mailRecipientLabel(row.recipient_full_name, row.recipient_email);
+  const retrying = recipientStatus(row.status) === 'pending' && row.attempts > 0 && row.next_attempt_at && !parkedAttempt(row.next_attempt_at);
+  const facts: Array<[string, string]> = [];
+  if (address) facts.push(['Adres', address]);
+  if (row.attempts > 1 || retrying) facts.push(['Deneme', `${row.attempts}${retrying ? ` · sonraki: ${formatSendTime(row.next_attempt_at)}` : ''}`]);
+  if (row.undelivered) facts.push(['Not', 'Gönderildi, ama adres yok diye geri döndü.']);
+  if (tracking) {
+    facts.push(['Açılma', tracking.first_likely_human_open_at ? formatSendTime(tracking.first_likely_human_open_at) : noLikelyOpenText(tracking)]);
+    if (tracking.clicked_links.length > 0) facts.push(['Tıklanan', clickedLinksText(tracking.clicked_links, links)]);
+  }
+  const badges = tracking ? recipientBadges(tracking) : [];
 
-function Fact({ term, children, className = '' }: { term: string; children: ReactNode; className?: string }) {
   return (
-    <div className={`min-w-0 rounded-md border border-border-subtle bg-card px-3.5 py-3 ${className}`}>
-      <dt className="text-2xs text-subtle-foreground">{term}</dt>
-      <dd className="mt-1 min-w-0 truncate text-sm text-secondary-foreground">{children}</dd>
+    <div className="space-y-3 px-1 py-2">
+      {facts.length > 0 ? (
+        <dl className="grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-[auto_1fr]">
+          {facts.map(([term, value]) => (
+            <div key={term} className="contents">
+              <dt className="text-subtle-foreground">{term}</dt>
+              <dd className="min-w-0 break-words text-secondary-foreground tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {row.error ? <p className="text-xs break-words text-destructive">{row.error}</p> : null}
+      {badges.length > 0 ? (
+        <span className="flex flex-wrap gap-1">
+          {badges.map((badge) => (
+            <Badge key={badge.key} tone={badge.tone} size="sm">
+              {badge.label}
+            </Badge>
+          ))}
+        </span>
+      ) : null}
+      {canOpen ? (
+        <Button variant="outline" size="sm" aria-label={`${name}: içeriği gör`} onClick={onOpen}>
+          Postayı gör
+        </Button>
+      ) : null}
     </div>
   );
 }
 
-/** A recipient by name, the address underneath; one whose address erasure emptied is Silinmiş kullanıcı. */
-function Recipient({ row }: { row: RecipientRow }) {
-  const { name, address } = mailRecipientLabel(row.recipient_full_name, row.recipient_email);
+// ---------------------------------------------------------------------------
+// İçerik
+
+/** Whether the content can be opened, the first recipient's mail a press away, and to the holder of audit:read who opened it masked. */
+function ContentTab({ send }: { send: Send }) {
+  const note = contentNote(send);
   return (
-    <span className="flex max-w-[18rem] flex-col">
-      <span className="truncate text-secondary-foreground">{name}</span>
-      {address ? <span className="text-2xs truncate text-subtle-foreground">{address}</span> : null}
-    </span>
+    <section aria-labelledby="content-title" className="space-y-5">
+      <h2 id="content-title" className="sr-only">
+        İçerik
+      </h2>
+      {note ? (
+        <p role="note" aria-label="İçerik" className="max-w-prose text-sm text-secondary-foreground">
+          {note.text}
+        </p>
+      ) : null}
+      {contentOpens(send.content_access) ? <FirstMail send={send} /> : null}
+      <ContentViewsSection send={send} />
+    </section>
   );
 }
 
-/** How many times the mailer tried; a pending row that already failed once says when it tries again. */
-function Attempts({ row, inline = false }: { row: RecipientRow; inline?: boolean }) {
-  const retrying = recipientStatus(row.status) === 'pending' && row.attempts > 0 && row.next_attempt_at && !parkedAttempt(row.next_attempt_at);
-  const next = retrying ? `Sonraki deneme: ${formatSendTime(row.next_attempt_at)}` : null;
-  if (inline) {
-    // One attempt is the ordinary case; say so only when the mailer had to try again.
-    if (row.attempts <= 1 && !next) return null;
-    return (
-      <p className="text-2xs text-subtle-foreground tabular-nums">
-        {row.attempts} deneme{next ? ` · ${next}` : ''}
-      </p>
-    );
-  }
+/** Opens the mail as the first recipient got it: every recipient's is the same but for their name. */
+function FirstMail({ send }: { send: Send }) {
+  const first = useApiLoad((api, signal) => fetchAllRecipients(api, send.id, 1, signal), `${send.id}:first`);
+  const [open, setOpen] = useState(false);
+  const row = first.status === 'success' ? first.data.items[0] : undefined;
+  if (!row) return null;
+  const { name } = mailRecipientLabel(row.recipient_full_name, row.recipient_email);
   return (
-    <span className="flex flex-col">
-      <span className="text-secondary-foreground tabular-nums">{row.attempts > 0 ? row.attempts : '—'}</span>
-      {next ? <span className="text-2xs text-subtle-foreground">{next}</span> : null}
-    </span>
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <Eye aria-hidden />
+        Postayı gör
+      </Button>
+      {open ? <SentContentDialog sendId={send.id} rowId={row.id} recipient={name} onClose={() => setOpen(false)} /> : null}
+    </>
   );
 }

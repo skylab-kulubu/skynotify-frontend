@@ -15,11 +15,11 @@ const refusal = (status: number, code: string, params?: Record<string, unknown>)
 describe("a refused approval action", () => {
   it("explains a template published again since the request, to the approver and to the submitter", () => {
     assert.deepEqual(approvalRefusal(refusal(409, "mail_approval.template_republished"), "approve"), {
-      text: "Bu istek sunulduktan sonra Mail template'in yeni bir sürümü yayımlandı; onaylanırsa sunulan mail gitmez. İsteği gerekçesiyle reddet; sunan yeni sürümle yeniden sunabilir.",
+      text: "Bu istek sunulduktan sonra şablonun yeni sürümü yayımlandı; olduğu gibi gönderilemez. Reddet; isteyen yeni sürümle yeniden sunabilir.",
       reload: true,
     });
     assert.deepEqual(approvalRefusal(refusal(409, "mail_approval.template_republished"), "accept"), {
-      text: "Bu istek sunulduktan sonra Mail template'in yeni bir sürümü yayımlandı; düzenleme kabul edilirse sunulan mail gitmez. Kabul etme; isteği yeni sürümle yeniden sunabilirsin.",
+      text: "Bu istek sunulduktan sonra şablonun yeni sürümü yayımlandı; olduğu gibi gönderilemez. Kabul etme ve yeni sürümle yeniden sun.",
       reload: true,
     });
   });
@@ -48,14 +48,14 @@ describe("a refused approval action", () => {
 
   it("names the missing role, or who alone may do it", () => {
     assert.equal(approvalRefusal(refusal(403, "server.forbidden"), "approve").text, "Bu işlem için onaycı yetkin yok.");
-    assert.equal(approvalRefusal(refusal(403, "mail_approval.not_submitter"), "accept").text, "Bu işlemi yalnız isteği sunan yapabilir.");
+    assert.equal(approvalRefusal(refusal(403, "mail_approval.not_submitter"), "accept").text, "Bu işlemi yalnız isteyen yapabilir.");
     assert.equal(approvalRefusal(refusal(404, "server.not_found"), "approve").text, "İstek bulunamadı: yok ya da görme yetkin yok.");
   });
 
   it("says what is wrong with an edit or a submission", () => {
     assert.equal(
       approvalRefusal(refusal(422, "mail_approval.no_edit"), "return").text,
-      "Düzenleme sunulan değerlerle aynı; sunana geri göndermek için en az bir değişkeni değiştir.",
+      "Düzenleme sunulan değerlerle aynı; geri göndermek için en az bir alanı değiştir.",
     );
     assert.equal(
       approvalRefusal(
@@ -67,21 +67,21 @@ describe("a refused approval action", () => {
         }),
         "approveEdited",
       ).text,
-      "Required variable boş bırakılamaz: EventName, ResetUrl (sıfırlama bağlantısı).",
+      "Zorunlu alan boş bırakılamaz: EventName, ResetUrl (sıfırlama bağlantısı).",
     );
     assert.equal(
       approvalRefusal(refusal(422, "mail_approval.unrenderable", { error: "template: x:1: unexpected EOF" }), "submit").text,
-      "Mail template bu değerlerle işlenemiyor: template: x:1: unexpected EOF",
+      "Şablon bu değerlerle oluşturulamıyor: template: x:1: unexpected EOF",
     );
     assert.equal(
       approvalRefusal(refusal(422, "mail_approval.template_unavailable"), "submit").text,
-      "Mail template arşivlenmiş ya da yayımlanmış bir sürümü yok; gönderilemez.",
+      "Şablon arşivlenmiş ya da yayımlanmış sürümü yok; gönderilemez.",
     );
     assert.equal(
       approvalRefusal(refusal(409, "mail_approval.audience_unavailable"), "approve").text,
-      "Mail listesi arşivlenmiş ya da Keycloak grubu artık yok; gönderilemez.",
+      "Liste arşivlenmiş ya da kulüp grubu artık yok; gönderilemez.",
     );
-    assert.equal(approvalRefusal(refusal(409, "mail_approval.audience_empty"), "accept").text, "Mail listesinde gönderilecek kimse yok; gönderilemez.");
+    assert.equal(approvalRefusal(refusal(409, "mail_approval.audience_empty"), "accept").text, "Listede gönderilecek kimse yok; gönderilemez.");
     assert.equal(approvalRefusal(refusal(400, "validation.error"), "reject").text, "Ret gerekçesi boş olamaz.");
   });
 
@@ -97,7 +97,7 @@ describe("a refused approval action", () => {
       reload: true,
     });
     assert.deepEqual(approvalRefusal(refusal(502, "server.service_unavailable"), "submit"), {
-      text: "Sunucu bir hatayla yanıt verdi (HTTP 502). İstek açılmış olabilir; yeniden sunmadan önce Mail onayları listesine bak.",
+      text: "Sunucu bir hatayla yanıt verdi (HTTP 502). İstek açılmış olabilir; yeniden sunmadan önce Onaylar listesine bak.",
       reload: false,
     });
   });
@@ -125,12 +125,12 @@ describe("a refused submission", () => {
   it("says what the missing roles keep from the viewer, in plain words without a role name", () => {
     const forbidden = (roles: string[]) => refusal(403, "server.forbidden", { missing_roles: roles });
     assert.deepEqual(approvalRefusal(forbidden(["skynotify:templates:read"]), "submit"), {
-      text: "Bu hesap Mail template okuyamadığı için onaya sunamaz. Erişime ihtiyacın varsa kulüp yönetimine başvur.",
+      text: "Bu hesap şablonları okuyamadığı için onaya sunamaz. Erişim için kulüp yönetimine başvur.",
       reload: false,
     });
     assert.equal(
       approvalRefusal(forbidden(["skynotify:templates:read", "skynotify:lists:read"]), "resubmit").text,
-      "Bu hesap Mail template okuyamadığı için onaya sunamaz. Erişime ihtiyacın varsa kulüp yönetimine başvur.",
+      "Bu hesap şablonları okuyamadığı için onaya sunamaz. Erişim için kulüp yönetimine başvur.",
     );
     assert.equal(
       approvalRefusal(forbidden(["skynotify:access"]), "submit").text,
@@ -139,7 +139,7 @@ describe("a refused submission", () => {
     assert.doesNotMatch(approvalRefusal(forbidden(["skynotify:access"]), "submit").text, /skynotify:/);
     assert.equal(
       approvalRefusal(forbidden(["skynotify:lists:read"]), "submit").text,
-      "Bu hesap mail listesine onaya sunamaz; kişilere onaya sunabilirsin.",
+      "Bu hesap listeye onaya sunamaz; kişilere onaya sunabilirsin.",
     );
     assert.equal(approvalRefusal(refusal(403, "server.forbidden"), "submit").text, "Bu işlem için yetkin yok.");
   });
@@ -148,23 +148,23 @@ describe("a refused submission", () => {
     refusal(400, "validation.error", { errors });
 
   it("says what is wrong with its people", () => {
-    assert.equal(approvalRefusal(invalid({ field: "recipients[1].email", code: "invalid_email" }), "submit").text, "SkyNotify bazı adresleri kabul etmedi.");
+    assert.equal(approvalRefusal(invalid({ field: "recipients[1].email", code: "invalid_email" }), "submit").text, "Bazı adresler kabul edilmedi.");
     // The form stops more than it takes before asking; a limit the API lowered since is said as it gives it.
     assert.equal(
       approvalRefusal(invalid({ field: "recipients", code: "max_length", params: { limit: "50" } }), "resubmit").text,
-      "Onaya en çok 50 kişi sunulur; daha kalabalık bir gönderim bir mail listesine gider.",
+      "Onaya en çok 50 kişi sunulur; daha kalabalık bir gönderim bir listeye gider.",
     );
     // Found only by Postgres: its lower() and Go's differ on an unusual address, so the API cannot say which.
     assert.equal(
       approvalRefusal(invalid({ field: "recipients", code: "duplicate" }), "submit").text,
-      "SkyNotify aynı adresi iki kez buldu; büyük ve küçük harfle yazılmışı da aynı adres sayılır. Her adresi bir kez yaz.",
+      "Aynı adres iki kez var (büyük-küçük harf fark etmez). Her adresi bir kez yaz.",
     );
     assert.equal(
       approvalRefusal(
         invalid({ field: "mail_list_id", code: "exactly_one_of", params: { fields: ["mail_list_id", "recipients"] } }),
         "submit",
       ).text,
-      "Onaya ya bir mail listesi, ya kişiler ya da ekipler sunulur: birini seç.",
+      "Onaya ya bir liste, ya kişiler ya da ekipler sunulur: birini seç.",
     );
     assert.equal(approvalRefusal(invalid({ field: "template_id", code: "required" }), "submit").text, "Gönderilen bilgiler geçersiz. Alanları kontrol edip tekrar dene.");
   });
@@ -188,13 +188,13 @@ describe("a refused submission", () => {
 
   // recipients[i] is the ith row that names someone: an empty row is not sent.
   it("puts what the API found on the rows it was about", () => {
-    assert.equal(refused.text, "SkyNotify bazı adresleri kabul etmedi: işaretli kişileri düzelt.");
+    assert.equal(refused.text, "Bazı adresler kabul edilmedi: işaretli kişileri düzelt.");
     assert.deepEqual(refusalNow(refused, rows), {
-      text: "SkyNotify bazı adresleri kabul etmedi: işaretli kişileri düzelt.",
+      text: "Bazı adresler kabul edilmedi: işaretli kişileri düzelt.",
       rows: [
         {},
         {},
-        { email: "SkyNotify bu adresi geçerli bir e-posta adresi saymadı." },
+        { email: "Bu geçerli bir e-posta adresi değil." },
         { email: "Bu adres 1. satırda da var; herkese bir kez gönderilir." },
         { email: "E-posta adresini yaz." },
       ],
@@ -205,7 +205,7 @@ describe("a refused submission", () => {
     const moved = [{ name: "", email: "yeni@ornek.com" }, rows[2], rows[0], { name: "Mert Demir", email: "mert@ornek.com" }, rows[4]];
     assert.deepEqual(refusalNow(refused, moved)?.rows, [
       {},
-      { email: "SkyNotify bu adresi geçerli bir e-posta adresi saymadı." },
+      { email: "Bu geçerli bir e-posta adresi değil." },
       {},
       {},
       { email: "E-posta adresini yaz." },
@@ -217,10 +217,10 @@ describe("a refused submission", () => {
 
   it("is said as it is when it names no row", () => {
     const beyond = submissionRefusal(invalid({ field: "recipients[9].email", code: "invalid_email" }), "submit", rows);
-    assert.deepEqual(refusalNow(beyond, rows), { text: "SkyNotify bazı adresleri kabul etmedi.", rows: null });
+    assert.deepEqual(refusalNow(beyond, rows), { text: "Bazı adresler kabul edilmedi.", rows: null });
     const forbidden = submissionRefusal(refusal(403, "server.forbidden", { missing_roles: ["skynotify:lists:read"] }), "resubmit", rows);
     assert.deepEqual(refusalNow(forbidden, []), {
-      text: "Bu hesap mail listesine onaya sunamaz; kişilere onaya sunabilirsin.",
+      text: "Bu hesap listeye onaya sunamaz; kişilere onaya sunabilirsin.",
       rows: null,
     });
     assert.equal(submissionRefusal(new ApiError(0, "network"), "submit", rows).reload, false);
@@ -230,10 +230,10 @@ describe("a refused submission", () => {
   });
 
   it("shows the form's own problem on a row first, and what the API found where there is none", () => {
-    const found = [{ email: "SkyNotify bu adresi geçerli bir e-posta adresi saymadı." }, {}];
+    const found = [{ email: "Bu geçerli bir e-posta adresi değil." }, {}];
     assert.deepEqual(withRefusedRows(null, found), { rows: found, none: false });
     assert.deepEqual(withRefusedRows({ rows: [{}, { email: "Geçerli bir e-posta adresi gir." }], none: false }, found), {
-      rows: [{ email: "SkyNotify bu adresi geçerli bir e-posta adresi saymadı." }, { email: "Geçerli bir e-posta adresi gir." }],
+      rows: [{ email: "Bu geçerli bir e-posta adresi değil." }, { email: "Geçerli bir e-posta adresi gir." }],
       none: false,
     });
     const own = { rows: [{}], none: true };
@@ -261,14 +261,14 @@ describe("a refused Team request", () => {
       reload: false,
     });
     assert.deepEqual(approvalRefusal(refusal(503, "team_mail.leadership_unavailable"), "approve"), {
-      text: "Sunanın ekip liderliği şu an doğrulanamadı; istek olduğu gibi bekliyor, gönderilmedi. Birkaç saniye sonra yeniden dene.",
+      text: "İsteyenin ekip liderliği şu an doğrulanamadı; istek olduğu gibi bekliyor, gönderilmedi. Birkaç saniye sonra yeniden dene.",
       reload: false,
     });
   });
 
   it("reads the request again when the approval found the submitter leads none of its Teams, and says the switch is off", () => {
     assert.deepEqual(approvalRefusal(refusal(409, "mail_approval.team_leadership_lost"), "approve"), {
-      text: "Sunan artık seçilen ekiplerin hiçbirinin lideri değil: istek gönderilmeden reddedildi.",
+      text: "İsteyen artık seçilen ekiplerin hiçbirinin lideri değil: istek gönderilmeden reddedildi.",
       reload: true,
     });
     assert.deepEqual(approvalRefusal(refusal(409, "mail_approval.team_mail_off"), "accept"), {

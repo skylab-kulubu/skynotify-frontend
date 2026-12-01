@@ -16,11 +16,11 @@ export function ListLoadFailure({ error, onRetry }: { error: ApiError; onRetry: 
       <StateCard
         icon={SearchX}
         title="Liste bulunamadı"
-        description="Bu adreste bir liste yok ya da liste arşivlenmiş. Arşivlenmiş bir liste, Mail listeleri ekranındaki Arşivli filtresinde görünür ve oradan geri alınabilir."
+        description="Liste yok ya da arşivlenmiş."
       >
         <div className="flex flex-wrap justify-center gap-4 text-sm">
           <Link href={listHref.index} className="text-skylab-300 hover:underline">
-            Mail listelerine dön
+            Listelere dön
           </Link>
           <Link href={listHref.archived} className="text-skylab-300 hover:underline">
             Arşivli listeler

@@ -4,7 +4,7 @@ import { apiErrorFromResponse } from "./api/errors";
 import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
 import {
   REASON_LABEL,
-  bounceSummaryParts,
+  bounceRateLine,
   exemptNote,
   fetchBounceSummary,
   fetchReactivationPage,
@@ -13,11 +13,14 @@ import {
   reactivateRefusal,
   reactivatedBy,
   reasonProblem,
-  readerLine,
+  readerProblem,
+  reasonText,
   removeRefusal,
   removeSuppression,
   rowAction,
+  rowDetail,
   sectionParts,
+  shortTime,
   sourceLabel,
   type Suppression,
 } from "./suppressions";
@@ -52,9 +55,37 @@ describe("the suppression list", () => {
     assert.match(exemptNote({ exempt_flagged_at: "2026-10-26T09:30:00Z" }) ?? "", /^Hesap postası gitti · /);
   });
 
-  it("says each row's reason with the stream it holds back", () => {
-    assert.equal(REASON_LABEL.bounce, "Kalıcı ret · tüm postalar");
-    assert.equal(REASON_LABEL.unsubscribed, "Abonelikten çıktı · duyurular");
+  it("says each row's reason as a person reads it, from the bounce's code", () => {
+    const bounce = (reason_code: string | null, count = 1) => reasonText({ reason: "bounce", reason_code, count });
+    assert.equal(bounce("5.1.1"), "Adres yok");
+    assert.equal(bounce("RCPT TO 550 5.1.1"), "Adres yok");
+    assert.equal(bounce("5.4.1 AS(201806281)"), "Adres yok");
+    assert.equal(bounce("5.1.2"), "Alan adı bulunamadı");
+    assert.equal(bounce("5.1.10"), "Adres yok");
+    assert.equal(bounce("RCPT TO 550"), "Adres yok");
+    assert.equal(bounce("RCPT TO 551"), "Adres yok");
+    assert.equal(bounce("RCPT TO 553"), "Adres yok");
+    assert.equal(bounce("RCPT TO 554"), "Ulaşmadı");
+    assert.equal(bounce("DATA 550"), "Ulaşmadı");
+    assert.equal(bounce("5.2.2", 3), "Posta kutusu dolu (3 kez)");
+    assert.equal(bounce("550 5.7.1 rejected"), "Alıcının sunucusu reddetti");
+    assert.equal(bounce("5.3.0"), REASON_LABEL.bounce);
+    assert.equal(bounce(""), "Ulaşmadı");
+    assert.equal(bounce(null, 2), "Ulaşmadı (2 kez)");
+    assert.equal(reasonText({ reason: "unsubscribed", reason_code: null, count: 1 }), "Abonelikten çıktı");
+  });
+
+  it("says a time by day, month and hour, with the year only when it is not this year's", () => {
+    const now = new Date("2026-12-01T12:00:00Z");
+    assert.match(shortTime("2026-11-20T08:00:00Z", now), /^20 Kas \d\d:\d\d$/);
+    assert.match(shortTime("2025-03-04T08:00:00Z", now), /^4 Mar 2025 \d\d:\d\d$/);
+    assert.equal(shortTime(null, now), "—");
+    assert.equal(shortTime("bozuk", now), "—");
+  });
+
+  it("keeps a row's source, codes and first time for its detail", () => {
+    assert.match(rowDetail({ source: "smtp", reason_code: "550 5.1.1", first_seen: "2026-11-11T08:00:00Z" }), /^Gönderimde ret · 550 5\.1\.1 · ilk 11 Kas( 2026)? \d\d:\d\d$/);
+    assert.equal(rowDetail({ source: "link", reason_code: null, first_seen: "" }), "Çıkış bağlantısı · ilk —");
   });
 });
 
@@ -84,7 +115,7 @@ describe("reversing an unsubscribe", () => {
     const refusal = (status: number, code: string) => reactivateRefusal(apiErrorFromResponse(status, JSON.stringify({ code })));
     assert.deepEqual(refusal(400, "suppression.reason_required"), { text: "Gerekçe tek satır ve 10–500 karakter olmalı.", reload: false });
     assert.deepEqual(refusal(400, "suppression.reason_has_address"), { text: "Gerekçeye adres yazma.", reload: false });
-    assert.deepEqual(refusal(403, "server.forbidden"), { text: "Geri alma yetkin yok (skynotify:unsubscribes:reactivate).", reload: false });
+    assert.deepEqual(refusal(403, "server.forbidden"), { text: "Geri alma yetkin yok.", reload: false });
     assert.deepEqual(refusal(409, "suppression.use_delete"), { text: "Bu kayıt kalıcı ret; geri alınmaz, kaldırılır.", reload: true });
     assert.equal(refusal(404, "server.not_found").reload, true);
   });
@@ -120,8 +151,8 @@ describe("removing a bounce", () => {
 
   it("says the backend's 403, 404 and 409 in words", () => {
     const refusal = (status: number, code: string) => removeRefusal(apiErrorFromResponse(status, JSON.stringify({ code })));
-    assert.deepEqual(refusal(403, "server.forbidden"), { text: "Kaldırma yetkin yok (skynotify:suppressions:manage).", reload: false });
-    assert.deepEqual(refusal(404, "server.not_found"), { text: "Kayıt artık listede yok.", reload: true });
+    assert.deepEqual(refusal(403, "server.forbidden"), { text: "Engeli kaldırma yetkin yok.", reload: false });
+    assert.deepEqual(refusal(404, "server.not_found"), { text: "Bu adres artık engelli değil.", reload: true });
     assert.deepEqual(refusal(409, "suppression.use_reactivate"), { text: "Bu kayıt abonelikten çıkış; kaldırılmaz, geri alınır.", reload: true });
   });
 });
@@ -144,22 +175,24 @@ describe("the bounce rate", () => {
     assert.equal(got.hard, 6);
   });
 
-  it("says the window's mail in short parts, leaving out what did not happen", () => {
-    assert.deepEqual(bounceSummaryParts(summary), ["1.200 gönderildi", "6 ulaşmadı (%0,5)", "2 yumuşak ret", "1 gecikme"]);
-    assert.deepEqual(bounceSummaryParts({ ...summary, sent: 0, hard: 0, soft: 0, delay: 0, hard_rate: 0 }), ["Gönderim yok"]);
+  it("says the window's mail in one line, leaving out what did not happen", () => {
+    assert.equal(bounceRateLine(summary), "Son 30 gün: 1.200 gönderildi · 6 ulaşmadı (%0,5)");
+    assert.equal(bounceRateLine({ ...summary, hard: 0, hard_rate: 0 }), "Son 30 gün: 1.200 gönderildi");
+    assert.equal(bounceRateLine({ ...summary, sent: 0, hard: 0, soft: 0, delay: 0, hard_rate: 0 }), "Son 30 günde gönderim yok");
   });
 
-  it("says each sender mailbox's last read, and its error", () => {
+  it("says a sender mailbox whose reports could not be read, with its error, and nothing when the read went well", () => {
     const state = {
       mailbox: "hesap@bildirim.yildizskylab.com",
       mode: "on" as const,
       last_polled_at: null,
       last_error: null,
     };
-    assert.equal(readerLine(state), "hesap@bildirim.yildizskylab.com · açık · henüz yoklanmadı");
-    assert.equal(readerLine({ ...state, mode: "dry-run" }), "hesap@bildirim.yildizskylab.com · deneme · henüz yoklanmadı");
-    const read = readerLine({ ...state, last_polled_at: "2026-10-27T10:00:00Z", last_error: "graph: 403 ErrorAccessDenied" });
-    assert.match(read, /^hesap@bildirim\.yildizskylab\.com · açık · son yoklama .+ · hata: graph: 403 ErrorAccessDenied$/);
+    assert.equal(readerProblem(state), null);
+    assert.equal(readerProblem({ ...state, mode: "dry-run", last_polled_at: "2026-10-27T10:00:00Z" }), null);
+    assert.equal(readerProblem({ ...state, last_error: "graph: 401" }), "hesap@bildirim.yildizskylab.com teslim raporları okunamadı: graph: 401");
+    const read = readerProblem({ ...state, last_polled_at: "2026-10-27T10:00:00Z", last_error: "graph: 403 ErrorAccessDenied" });
+    assert.match(read ?? "", /^hesap@bildirim\.yildizskylab\.com teslim raporları okunamadı, son okuma .+: graph: 403 ErrorAccessDenied$/);
   });
 });
 

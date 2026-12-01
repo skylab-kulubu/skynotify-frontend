@@ -105,6 +105,14 @@ describe("the read routes", () => {
     assert.equal(new URL(calls[1].url).searchParams.has("filter"), false);
   });
 
+  // A send's page joins a small send's tracking rows to its queue in one request (the route pages at 100 at most).
+  it("asks for a larger page when told", async () => {
+    const page = { tracking_available: true, page: 1, page_size: 100, total: 10, items: [] };
+    const { api, calls } = scriptedClient(json(200, page));
+    await fetchTrackingRecipients(api, SEND_ID, { filter: "all", page: 1 }, undefined, 100);
+    assert.equal(new URL(calls[0].url).searchParams.get("page_size"), "100");
+  });
+
   it("reports the year-old send's 410 as such", async () => {
     const { api } = scriptedClient(json(410, { code: "mail.tracking_expired", message: "Kişi bazında takip kaydı 90 gün sonra silindi." }));
     await assert.rejects(fetchTrackingRecipients(api, SEND_ID, { filter: "all", page: 1 }), { status: 410 });

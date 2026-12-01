@@ -42,13 +42,13 @@ export type Recipient = {
 export const LIST_PAGE_SIZE = 25;
 export const RECIPIENT_PAGE_SIZE = 25;
 
-/** Why a Keycloak group list cannot be changed here. */
-export const GROUP_READ_ONLY_REASON =
-  "Bu liste Keycloak'taki bir gruptan geliyor, bu yüzden SkyNotify'da salt okunur. Alıcıları grubun üyeleridir; " +
-  "adı, üyeleri ve kendisi Keycloak'ta yönetilir. SkyNotify'da yeniden adlandırılamaz, arşivlenemez, alıcı eklenip çıkarılamaz.";
+/** Why a Keycloak group list cannot be changed here; a person knows it as a club group. */
+export const GROUP_READ_ONLY_REASON = "Kulüp grubunun üyelerinden oluşur; burada değiştirilemez.";
 
-/** The same, short enough to stand on a row of the list. */
-export const GROUP_READ_ONLY_NOTE = "Salt okunur: Keycloak'ta yönetilir.";
+/** Where a list comes from, in a word: a list made here or a club group (Keycloak). */
+export function listSource(row: Pick<ListRow, "external">): string {
+  return row.external ? "Kulüp grubu" : "Elle";
+}
 
 /** Today's addresses; superadmin links to `show/<id>` and `create`. */
 export const listHref = {
