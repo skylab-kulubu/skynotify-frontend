@@ -28,7 +28,7 @@ test("a draft with a warning says it by the preview and again before publishing,
   });
 
   await page.goto(`/templates/edit/${id}`);
-  await expect(preview(page, "Mail önizlemesi")).toContainText("burada");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("burada");
   const beside = page.getByRole("region", { name: "Önizleme" }).getByRole("status").filter({ hasText: WARNING });
   await expect(beside).toContainText("https://skyl.app/edan");
 

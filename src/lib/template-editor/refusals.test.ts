@@ -36,7 +36,7 @@ describe("what a refused save or publish says", () => {
     });
     assert.deepEqual(versionProblem(error), {
       kind: "missing-variables",
-      message: "Gövde, bu template'in Required variable'larından bazılarına artık başvurmuyor.",
+      message: "Gövde, bu şablonun zorunlu değişkenlerinden bazılarına artık başvurmuyor.",
       missing: [
         { name: "firstName", source: "operator", why: "Bir operatör bu değişkeni zorunlu işaretledi." },
         { name: "link", source: "contract", why: "Parola sıfırlama bağlantısı; kaldırılırsa mail işe yaramaz." },
@@ -60,14 +60,14 @@ describe("what a refused save or publish says", () => {
     });
     assert.deepEqual(versionProblem(error), {
       kind: "unparseable",
-      message: "Konu, mailer'ın okuyabileceği bir Go template değil.",
+      message: "Konu, Notify'ın okuyabileceği biçimde değil.",
       detail: 'template: subject:1: unexpected "}" in operand',
     });
   });
 
   it("does not take an unknown part for one it knows", async () => {
     const problem = versionProblem(await refused(422, { code: "template.unparseable", params: { part: "constructor", error: "x" } }));
-    assert.equal(problem.message, "Konu ya da gövde, mailer'ın okuyabileceği bir Go template değil.");
+    assert.equal(problem.message, "Konu ya da gövde, Notify'ın okuyabileceği biçimde değil.");
   });
 
   it("is the API error's sentence for anything else", async () => {
@@ -89,7 +89,7 @@ describe("what a refused save or publish says", () => {
     });
     assert.deepEqual(versionProblem(error), {
       kind: "missing-variables",
-      message: "Gövde, bu template'in Required variable'larından bazılarına artık başvurmuyor.",
+      message: "Gövde, bu şablonun zorunlu değişkenlerinden bazılarına artık başvurmuyor.",
       missing: [],
     });
   });

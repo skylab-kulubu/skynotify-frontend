@@ -15,22 +15,22 @@ export function TemplateLoadFailure({ error, onRetry }: { error: ApiError; onRet
     return (
       <StateCard
         icon={SearchX}
-        title="Mail template bulunamadı"
-        description="Bu adreste bir Mail template yok ya da arşivlenmiş. Arşivlenmiş bir template, Mail template listesindeki Arşivli filtresinde görünür ve oradan geri alınabilir."
+        title="Şablon bulunamadı"
+        description="Bu adreste bir şablon yok ya da arşivlenmiş. Arşivlenenler Şablonlar listesinin Arşivli süzgecinde."
       >
         <div className="flex flex-wrap justify-center gap-4 text-sm">
           <Link href={templateHref.index} className="text-skylab-300 hover:underline">
-            Mail template&apos;lere dön
+            Şablonlara dön
           </Link>
           <Link href={templateHref.archived} className="text-skylab-300 hover:underline">
-            Arşivli template&apos;ler
+            Arşivli şablonlar
           </Link>
         </div>
       </StateCard>
     );
   }
   return (
-    <StateCard {...loadFailureArt(error)} tone="danger" title="Mail template yüklenemedi" description={error.message}>
+    <StateCard {...loadFailureArt(error)} tone="danger" title="Şablon yüklenemedi" description={error.message}>
       <Button variant="outline" onClick={onRetry}>
         Tekrar dene
       </Button>

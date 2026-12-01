@@ -112,21 +112,21 @@ export function PreviewPane({
         <Notice tone="danger">
           <p className="font-medium">
             {failureKept
-              ? 'Bu kaynak panelde render edilemedi. Ona dokunmadığın sürece kaydetmek, kayıtlı gövdeyi olduğu gibi korur.'
-              : 'Render edilemedi; bu hâliyle kaydedilemez.'}
+              ? 'Bu kaynağın önizlemesi oluşturulamadı. Ona dokunmazsan kaydetmek kayıtlı gövdeyi korur.'
+              : 'Önizleme oluşturulamadı; bu hâliyle kaydedilemez.'}
           </p>
           <p className="mt-1 font-mono text-xs whitespace-pre-wrap">{failure}</p>
-          {html !== null ? <p className="mt-1 text-xs">Aşağıda son başarılı render duruyor.</p> : null}
+          {html !== null ? <p className="mt-1 text-xs">Aşağıda son başarılı önizleme duruyor.</p> : null}
         </Notice>
       ) : null}
-      <RenderWarnings warnings={warnings} when="Bu mail gönderilebilir, ama düzeltmen iyi olur:" />
+      <RenderWarnings warnings={warnings} when="Bu posta gönderilebilir, ama düzeltmen iyi olur:" />
       <SubjectPreview subject={subject} sample={samples.sample} />
       <MailFrame
-        title="Mail önizlemesi"
+        title="Posta önizlemesi"
         html={html}
         sample={samples.sample}
         scheme={scheme}
-        emptyText={failure && html === null ? 'Gösterilecek bir render yok.' : undefined}
+        emptyText={failure && html === null ? 'Gösterilecek bir önizleme yok.' : undefined}
       />
       <SamplePanel names={samples.names} sample={samples.sample} onType={samples.type} />
     </section>

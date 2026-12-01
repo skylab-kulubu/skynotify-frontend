@@ -29,7 +29,7 @@ export function iframeSandbox(): FrameFactory {
     iframe.setAttribute("aria-hidden", "true");
     iframe.setAttribute("data-render-sandbox", "");
     iframe.tabIndex = -1;
-    iframe.title = "Render ortamı";
+    iframe.title = "Önizleme ortamı";
     iframe.style.display = "none";
     iframe.src = RENDER_SANDBOX_URL;
 

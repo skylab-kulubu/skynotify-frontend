@@ -228,7 +228,7 @@ describe("a failed answer", () => {
 
     assert.equal(error.status, 409);
     assert.equal(error.code, "template.system_protected");
-    assert.match(error.message, /System template arşivlenemez/);
+    assert.match(error.message, /Sistem şablonu arşivlenemez/);
     assert.equal(error.serverMessage, "System templates cannot be archived.");
   });
 
@@ -258,7 +258,7 @@ describe("a failed answer", () => {
       json(400, { code: "template.invalid_key", message: "A template key is 3–64 characters…" }),
     );
 
-    assert.match(error.message, /Template key/);
+    assert.match(error.message, /Şablon kimliği/);
     assert.match(error.message, /3–64/);
   });
 

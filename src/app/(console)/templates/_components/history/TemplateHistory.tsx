@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * A Mail template's version history (`/templates/history/<id>`, ticket 14):
+ * A template's version history (`/templates/history/<id>`, ticket 14):
  * every version newest first — who wrote it, when, how it stands and which
  * mode was main — filtered by state and paged; any two compared as rendered
  * mail; and, for a writer, any one restored as a new draft, which the editor
@@ -62,7 +62,7 @@ export function TemplateHistory({ id }: { id: string }) {
 }
 
 const EMPTY_TEXT: Readonly<Record<HistoryState, string>> = {
-  all: "Bu template'in henüz sürümü yok.",
+  all: 'Bu şablonun henüz sürümü yok.',
   published: 'Yayımlanmış sürüm yok.',
   draft: 'Taslak yok.',
 };
@@ -143,16 +143,16 @@ function History({ template }: { template: MailTemplate }) {
     <div className="space-y-5">
       <PageHeader
         title="Sürüm geçmişi"
-        description={`“${template.name}” Mail template'inin her sürümü, en yenisi önce. Her kaydetme, yayım ve Template seed bir sürüm yazar; gönderilen, yayımlanmış olanlardan biridir. Saatler İstanbul saati.`}
+        description={`“${template.name}” şablonunun sürümleri, en yenisi önce.`}
         meta={
           <>
-            {template.system ? <Badge tone="brand" size="xs">System</Badge> : null}
+            {template.system ? <Badge tone="brand" size="xs">Sistem</Badge> : null}
             {template.key ? <span className="font-mono text-xs break-all text-muted-foreground">{template.key}</span> : null}
           </>
         }
         actions={
           <NavButton variant="outline" href={canWrite ? templateHref.edit(template.id) : templateHref.show(template.id)}>
-            {canWrite ? 'Editöre dön' : "Template'e dön"}
+            {canWrite ? 'Düzenleyiciye dön' : 'Şablona dön'}
           </NavButton>
         }
       />
@@ -336,8 +336,7 @@ function VersionItem({
         </p>
         {author.beforeHistory ? (
           <p className="text-2xs text-subtle-foreground">
-            Sürüm geçmişi tutulmadan önceki içerik: yazanı kaydedilmedi, zamanı template&apos;in o güne kadarki son
-            değişikliği.
+            Sürüm geçmişi tutulmadan önceki içerik: yazanı bilinmiyor, zamanı şablonun o güne kadarki son değişikliği.
           </p>
         ) : null}
         <p className="text-sm break-words text-secondary-foreground">
@@ -350,7 +349,7 @@ function VersionItem({
           </p>
         ) : null}
         {asked !== null ? (
-          <p className="text-xs break-words text-subtle-foreground">Template seed bu konuyu istemişti: “{asked}”; yukarıdaki korundu.</p>
+          <p className="text-xs break-words text-subtle-foreground">Depodaki sürüm bu konuyu istemişti: “{asked}”; yukarıdaki korundu.</p>
         ) : null}
         {comparison || onRestore ? (
           <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs">

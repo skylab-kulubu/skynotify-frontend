@@ -25,7 +25,7 @@ test("a stale draft is published only over the version the operator was shown", 
   await page.goto(`/templates/edit/${id}`);
   await expect(page.getByRole("heading", { name: "Etkinlik duyurusu" })).toBeVisible();
   await writeSource(page, "html", page1("Benim taslağım"));
-  await expect(preview(page, "Mail önizlemesi")).toContainText("Benim taslağım");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("Benim taslağım");
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Taslak kaydedildi" })).toBeVisible();
   const draft = skynotify.versionsOf(id)[0];
@@ -87,7 +87,7 @@ test("backing out of the comparison publishes nothing", async ({ page, skynotify
   });
   await page.goto(`/templates/edit/${id}`);
   await writeSource(page, "html", page1("Benim taslağım"));
-  await expect(preview(page, "Mail önizlemesi")).toContainText("Benim taslağım");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("Benim taslağım");
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Taslak kaydedildi" })).toBeVisible();
   const theirs = skynotify.publishAs(id, OTHER_OPERATOR, { subject: "Mehmet'in konusu" });
