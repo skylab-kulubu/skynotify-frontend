@@ -27,14 +27,14 @@ export type DecisionWords = Readonly<{
   refusal: boolean;
 }>;
 
-const NOTE = { required: false, label: "Sunana not (isteğe bağlı)" } as const;
+const NOTE = { required: false, label: "İsteyene not (isteğe bağlı)" } as const;
 
 export const DECISIONS: Readonly<Record<Decision, DecisionWords>> = {
   approve: {
     title: "Onayla ve gönder",
     pending: "Gönderiliyor…",
-    explains: "Sunulduğu gibi hemen gönderilir; gönderim açıldıktan sonra geri alınamaz. Sunana karar mail olarak bildirilir.",
-    done: "Onaylandı: gönderim kuyruğa alındı.",
+    explains: "Olduğu gibi hemen gönderilir; geri alınamaz. İsteyene e-postayla bildirilir.",
+    done: "Onaylandı: gönderime alındı.",
     path: "approve",
     text: NOTE,
     withEdit: false,
@@ -44,18 +44,18 @@ export const DECISIONS: Readonly<Record<Decision, DecisionWords>> = {
     title: "Düzenlemeyle gönder",
     pending: "Gönderiliyor…",
     explains:
-      "Düzenlenmiş hâli hemen gönderilir; gönderim açıldıktan sonra geri alınamaz. Neyi değiştirdiğin kayda geçer ve sunana bildirilir.",
-    done: "Düzenlemeyle onaylandı: gönderim kuyruğa alındı. Değişiklik kayda geçti ve sunana bildirildi.",
+      "Düzenlenmiş hâli hemen gönderilir; geri alınamaz. Değişiklik kayda geçer ve isteyene bildirilir.",
+    done: "Düzenlemeyle onaylandı: gönderime alındı.",
     path: "approve",
     text: NOTE,
     withEdit: true,
     refusal: false,
   },
   return: {
-    title: "Sunana geri gönder",
+    title: "İsteyene geri gönder",
     pending: "Geri gönderiliyor…",
-    explains: "Hiçbir şey gönderilmez: istek düzenlemenle sunana döner, kabul ederse gönderilir. Sunanın karar vermek için 7 günü olur.",
-    done: "Düzenleme sunana geri gönderildi: kabul ederse gönderilir. Sunanın karar vermek için 7 günü var.",
+    explains: "Hiçbir şey gönderilmez. İstek düzenlemenle isteyene döner; kabul ederse gönderilir. Karar için 7 günü olur.",
+    done: "İsteyene geri gönderildi: kabul ederse gönderilir.",
     path: "return",
     text: NOTE,
     withEdit: true,
@@ -64,18 +64,18 @@ export const DECISIONS: Readonly<Record<Decision, DecisionWords>> = {
   reject: {
     title: "Reddet",
     pending: "Reddediliyor…",
-    explains: "Hiçbir şey gönderilmez. Sunan gerekçeni görür; isteği düzenleyip yeniden sunabilir.",
-    done: "Reddedildi: sunan gerekçeni görecek ve isteği düzenleyip yeniden sunabilir.",
+    explains: "Hiçbir şey gönderilmez. İsteyen gerekçeni görür, düzeltip yeniden sunabilir.",
+    done: "Reddedildi: isteyen gerekçeni görecek.",
     path: "reject",
-    text: { required: true, label: "Ret gerekçesi", placeholder: "Sunan neden reddedildiğini görecek." },
+    text: { required: true, label: "Ret gerekçesi", placeholder: "İsteyen bunu görecek." },
     withEdit: false,
     refusal: true,
   },
   accept: {
     title: "Kabul et ve gönder",
     pending: "Gönderiliyor…",
-    explains: "Onaycının düzenlemesiyle hemen gönderilir; gönderim açıldıktan sonra geri alınamaz.",
-    done: "Düzenlemeyi kabul ettin: gönderim kuyruğa alındı.",
+    explains: "Onaycının düzenlemesiyle hemen gönderilir; geri alınamaz.",
+    done: "Düzenlemeyi kabul ettin: gönderime alındı.",
     path: "accept",
     text: null,
     withEdit: false,
@@ -84,8 +84,8 @@ export const DECISIONS: Readonly<Record<Decision, DecisionWords>> = {
   decline: {
     title: "Düzenlemeyi kabul etme",
     pending: "Kaydediliyor…",
-    explains: "Hiçbir şey gönderilmez. Sonra isteği kendi değerlerinle düzenleyip yeniden sunabilirsin.",
-    done: "Düzenlemeyi kabul etmedin: isteği kendi değerlerinle düzenleyip yeniden sunabilirsin.",
+    explains: "Hiçbir şey gönderilmez. Sonra kendi değerlerinle yeniden sunabilirsin.",
+    done: "Düzenlemeyi kabul etmedin: kendi değerlerinle yeniden sunabilirsin.",
     path: "decline",
     text: { required: false, label: "Neden (isteğe bağlı)" },
     withEdit: false,

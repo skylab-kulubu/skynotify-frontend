@@ -34,10 +34,10 @@ describe("what a decision posts", () => {
 
 describe("how a decision is asked for", () => {
   it("asks a rejection for a reason, the submitter's acceptance for nothing, and the rest for an optional note", () => {
-    assert.deepEqual(DECISIONS.reject.text, { required: true, label: "Ret gerekçesi", placeholder: "Sunan neden reddedildiğini görecek." });
+    assert.deepEqual(DECISIONS.reject.text, { required: true, label: "Ret gerekçesi", placeholder: "İsteyen bunu görecek." });
     assert.equal(DECISIONS.accept.text, null);
     assert.deepEqual(DECISIONS.decline.text, { required: false, label: "Neden (isteğe bağlı)" });
-    assert.deepEqual(DECISIONS.approve.text, { required: false, label: "Sunana not (isteğe bağlı)" });
+    assert.deepEqual(DECISIONS.approve.text, { required: false, label: "İsteyene not (isteğe bağlı)" });
   });
 
   it("shows an edit beside what was submitted only when one goes with it, and marks refusals", () => {

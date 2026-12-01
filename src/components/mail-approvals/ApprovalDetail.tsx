@@ -1,14 +1,15 @@
 'use client';
 
 // One request for approval (ticket 20), where the approval mails link
-// (`/mail-approvals/show/:id`, `#preview` for its preview): the mail as it
-// would go out, rendered by the server and shown only in a sandboxed frame,
-// in both mail themes; its subject, audience, variables and deadline; what
-// happened to it; and what the viewer can do with it now — decide it, as an
-// approver, or answer it, as its submitter (mail-approvals/actions.ts). A
-// request to several people lists them, and once approved links each to
-// their own send (ticket 22). An erased person is Silinmiş kullanıcı, in
-// their place and with their send (ticket 27).
+// (`/mail-approvals/show/:id`, `#preview` for its preview). Top down: what it
+// is about, to whom and who asked; what the viewer can do with it now —
+// decide it, as an approver, or answer it, as its requester
+// (mail-approvals/actions.ts); the mail as it would go out, rendered by the
+// server and shown only in a sandboxed frame, in both mail themes; then the
+// details (audience, people, deadline, template, purpose, fields) and what
+// happened to it. A request to several people lists them, and once approved
+// links each to their own send (ticket 22). An erased person is Silinmiş
+// kullanıcı, in their place and with their send (ticket 27).
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -37,6 +38,7 @@ import {
   approvalHref,
   approvalResultFacts,
   approvalResultNote,
+  approvalSubject,
   copyApprovalHref,
   deadlineHint,
   eventActorName,
@@ -75,7 +77,7 @@ import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { NavButton } from '@/components/common/NavButton';
 import { loadFailureArt } from '@/components/common/load-failure';
 
-/** How many of a request's people the facts name before "+N kişi"; all of them are listed below. */
+/** How many of a request's people the header and the facts name before "+N kişi"; all of them are listed below. */
 const PEOPLE_NAMED = 3;
 
 export function ApprovalDetail({ id }: { id: string }) {
@@ -86,9 +88,9 @@ export function ApprovalDetail({ id }: { id: string }) {
   if (approval.status === 'loading') return <StateCard loading title="İstek yükleniyor" />;
   if (approval.status === 'error') {
     return approval.error.status === 404 ? (
-      <StateCard icon={SearchX} title="İstek bulunamadı" description="Bu adreste bir onay isteği yok ya da görme yetkin yok: bir isteği yalnız sunan ve onaycılar görür.">
+      <StateCard icon={SearchX} title="İstek bulunamadı" description="Bu adreste bir istek yok ya da görme yetkin yok.">
         <Link href={APPROVAL_LIST_PATH} className="text-skylab-300 text-sm hover:underline">
-          Mail onaylarına dön
+          Onaylara dön
         </Link>
       </StateCard>
     ) : (
@@ -255,14 +257,9 @@ function ApprovalView({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={approval.template.name}
-        description={`Mail onayı · ${submitterName(approval.submitter)} ${formatClubTime(approval.submitted_at)} tarihinde sundu`}
-        meta={
-          <>
-            <ApprovalStateBadge state={actions.state} />
-            {approval.template.key ? <span className="text-2xs font-mono text-subtle-foreground">{approval.template.key}</span> : null}
-          </>
-        }
+        title={approval.preview?.subject.trim() || approvalSubject(approval)}
+        badge={<ApprovalStateBadge state={actions.state} />}
+        description={headerLine(approval, audience)}
       />
 
       {notice ? <OutcomeNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
@@ -295,57 +292,60 @@ function ApprovalView({
         )}
       </section>
 
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <Fact term="Kitle" className="col-span-2 sm:col-span-1">
-          <Audience audience={audience} />
-        </Fact>
-        {teamIds.length > 0 ? (
-          <Fact term="Ekipler" className="col-span-2">
-            <span className="block whitespace-normal">{namedTeams(teamIds, nameOfTeam)}</span>
-            {dropped.length > 0 ? (
-              <span className="text-2xs block whitespace-normal text-subtle-foreground">Onayda çıkarılan: {namedTeams(dropped, nameOfTeam)}</span>
-            ) : null}
-          </Fact>
-        ) : null}
-        <Fact term="Alıcılar">
-          <span className="tabular-nums">
-            {approval.recipient_count === null ? 'Bilinmiyor' : approval.recipient_count === 0 ? 'Alıcı yok' : `${formatCount(approval.recipient_count)} alıcı`}
-          </span>
-        </Fact>
-        <Fact term="Sunan">
-          <Submitter submitter={approval.submitter} />
-        </Fact>
-        <Fact term="Sunuldu">
-          <span className="tabular-nums">{formatClubTime(approval.submitted_at)}</span>
-        </Fact>
-        <Fact term="Son tarih">
-          <Deadline item={approval} now={now} />
-        </Fact>
-        <Fact term="Mail template">
-          <span className="block truncate">{approval.template.name}</span>
-          <span className="text-2xs block whitespace-normal text-subtle-foreground">
-            {approval.template.republished ? 'Sunulduktan sonra yeni sürümü yayımlandı' : 'Sunulduğu andaki yayımlanmış sürümü'}
-          </span>
-        </Fact>
-        {purpose ? (
-          <Fact term="Amaç">
-            <span className="block whitespace-normal">{purpose}</span>
-            {statement ? <span className="text-2xs block whitespace-normal text-subtle-foreground">Beyan: {statement}</span> : null}
-            {ownEvent ? <span className="text-2xs block whitespace-normal text-subtle-foreground">Beyan: {ownEvent}</span> : null}
-          </Fact>
-        ) : null}
-        {tracking ? <Fact term="Takip">{tracking}</Fact> : null}
-      </dl>
-
       <Result approval={approval} />
-
-      <Recipients approval={approval} />
 
       <PreviewSection approval={approval} />
 
-      <section aria-labelledby="variables-title">
-        <SectionTitle id="variables-title">Değişkenler</SectionTitle>
-        <Variables approval={approval} fields={fields} />
+      <section aria-labelledby="details-title" className="space-y-4">
+        <SectionTitle id="details-title">Ayrıntılar</SectionTitle>
+        <dl className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
+          <Fact term="Kime">
+            <Audience audience={audience} />
+          </Fact>
+          {teamIds.length > 0 ? (
+            <Fact term="Ekipler">
+              <span className="block whitespace-normal">{namedTeams(teamIds, nameOfTeam)}</span>
+              {dropped.length > 0 ? (
+                <span className="text-2xs block whitespace-normal text-subtle-foreground">Onayda çıkarılan: {namedTeams(dropped, nameOfTeam)}</span>
+              ) : null}
+            </Fact>
+          ) : null}
+          <Fact term="Kişi sayısı">
+            <span className="tabular-nums">{approval.recipient_count === null ? 'Bilinmiyor' : formatCount(approval.recipient_count)}</span>
+          </Fact>
+          <Fact term="İsteyen">
+            <Submitter submitter={approval.submitter} />
+          </Fact>
+          <Fact term="Sunuldu">
+            <span className="tabular-nums">{formatClubTime(approval.submitted_at)}</span>
+          </Fact>
+          <Fact term="Son tarih">
+            <Deadline item={approval} now={now} inline />
+          </Fact>
+          <Fact term="Şablon">
+            <span className="block truncate">{approval.template.name}</span>
+            {approval.template.republished ? (
+              <span className="text-2xs block whitespace-normal text-warning">Sunulduktan sonra yeni sürümü yayımlandı</span>
+            ) : null}
+          </Fact>
+          {purpose ? (
+            <Fact term="Amaç">
+              <span className="block whitespace-normal">{purpose}</span>
+              {statement ? <span className="text-2xs block whitespace-normal text-subtle-foreground">Beyan: {statement}</span> : null}
+              {ownEvent ? <span className="text-2xs block whitespace-normal text-subtle-foreground">Beyan: {ownEvent}</span> : null}
+            </Fact>
+          ) : null}
+          {tracking ? <Fact term="Takip">{tracking}</Fact> : null}
+        </dl>
+
+        <Recipients approval={approval} />
+
+        <div className="space-y-2">
+          <h3 id="variables-title" className="text-xs font-medium text-muted-foreground">
+            Alanlar
+          </h3>
+          <Variables approval={approval} fields={fields} />
+        </div>
       </section>
 
       <section aria-labelledby="history-title">
@@ -369,13 +369,20 @@ function ApprovalView({
   );
 }
 
-function Fact({ term, children, className = '' }: { term: string; children: ReactNode; className?: string }) {
+function Fact({ term, children }: { term: string; children: ReactNode }) {
   return (
-    <div className={`min-w-0 rounded-md border border-border-subtle bg-card px-3.5 py-3 ${className}`}>
-      <dt className="text-2xs text-subtle-foreground">{term}</dt>
-      <dd className="mt-1 min-w-0 text-sm text-secondary-foreground">{children}</dd>
+    <div className="grid min-w-0 gap-1 px-3.5 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
+      <dt className="text-xs text-muted-foreground">{term}</dt>
+      <dd className="min-w-0 text-sm text-secondary-foreground">{children}</dd>
     </div>
   );
+}
+
+/** The header's one line: to whom and how many, and who asked. */
+function headerLine(approval: MailApproval, audience: ReturnType<typeof approvalAudience>): string {
+  const more = audience.more ? ` +${formatCount(audience.more)} ${audience.kind === 'team' ? 'ekip' : 'kişi'}` : '';
+  const count = approval.recipient_count === null ? '' : ` (${formatCount(approval.recipient_count)} kişi)`;
+  return `Kime: ${audience.name}${more}${count} · İsteyen: ${submitterName(approval.submitter)}`;
 }
 
 /**
@@ -392,9 +399,10 @@ function Result({ approval }: { approval: MailApproval }) {
       <SectionTitle id="result-title">Sonuç</SectionTitle>
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {facts.map((fact) => (
-          <Fact key={fact.term} term={fact.term}>
-            <span className="tabular-nums">{fact.value}</span>
-          </Fact>
+          <div key={fact.term} className="min-w-0 rounded-md border border-border-subtle bg-card px-3.5 py-3">
+            <dt className="text-2xs text-subtle-foreground">{fact.term}</dt>
+            <dd className="mt-1 text-sm text-secondary-foreground tabular-nums">{fact.value}</dd>
+          </div>
         ))}
       </dl>
       {note ? <p className="mt-2 text-xs text-subtle-foreground">{note}</p> : null}
@@ -412,12 +420,12 @@ function Lead({ title, children }: { title: string; children?: ReactNode }) {
   );
 }
 
+/** How long is left, and until when: undecided by then, it is not sent. */
 function DeadlineLine({ approval }: { approval: MailApproval }) {
   const hint = deadlineHint(approval.deadline_at);
   return (
     <p>
-      Son tarih {formatClubTime(approval.deadline_at)}
-      {hint && !hint.passed ? ` (${hint.text})` : ''}: o zamana kadar karar verilmezse süresi dolar ve gönderilmez.
+      {hint && !hint.passed ? `${hint.text} · ` : ''}son tarih {formatClubTime(approval.deadline_at)}
     </p>
   );
 }
@@ -446,19 +454,15 @@ function DecisionPanel({
   const decision = [...(approval.history ?? [])].sort((a, b) => a.seq - b.seq).findLast((event) => event.kind === 'rejected' || event.kind === 'declined');
   const republished = (
     <Notice tone="warning">
-      Bu istek sunulduktan sonra “{approval.template.name}” template&apos;inin yeni bir sürümü yayımlandı. Onaylanırsa sunulan mail
-      gitmez; bu yüzden {can('decline') ? 'düzenleme kabul edilemez. Kabul etmeyip isteği yeni sürümle yeniden sunabilirsin.' : 'onaylanamaz. İsteği gerekçesiyle reddet; sunan yeni sürümle yeniden sunabilir.'}
+      “{approval.template.name}” şablonunun yeni sürümü yayımlandı; bu istek olduğu gibi gönderilemez.{' '}
+      {can('decline') ? 'Kabul etme ve yeni sürümle yeniden sun.' : 'Reddet; isteyen yeni sürümle yeniden sunabilir.'}
     </Notice>
   );
 
   if (can('approve') || can('reject')) {
     return (
       <>
-        <Lead title="Bu istek onayını bekliyor">
-          <p>
-            Olduğu gibi onayla; değişkenlerini düzenleyip gönder ya da sunana geri gönder; ya da gerekçesiyle reddet.
-            {actions.mine ? ' Bu senin isteğin: geçmişte hem sunan hem karar veren olarak görünürsün.' : ''}
-          </p>
+        <Lead title={actions.mine ? 'Kararını bekliyor (senin isteğin)' : 'Kararını bekliyor'}>
           <DeadlineLine approval={approval} />
         </Lead>
         {actions.republished ? republished : null}
@@ -485,12 +489,9 @@ function DecisionPanel({
     const before = valuesBeforeEdit(approval);
     return (
       <>
-        <Lead title="Onaycı isteğini düzenleyip sana geri gönderdi">
-          <p>
-            {before?.editor ? `${eventActorName({ actor: before.editor })} ` : ''}değişkenleri değiştirdi. Kabul edersen düzenlenmiş hâli
-            gönderilir; etmezsen isteği kendi değerlerinle düzenleyip yeniden sunabilirsin.
-          </p>
+        <Lead title={`${before?.editor ? eventActorName({ actor: before.editor }) : 'Onaycı'} düzenleyip sana geri gönderdi`}>
           {before?.note ? <p className="text-secondary-foreground">Onaycının notu: “{before.note}”</p> : null}
+          <p>Kabul edersen düzenlenmiş hâli gönderilir.</p>
           <DeadlineLine approval={approval} />
         </Lead>
         {actions.republished ? republished : null}
@@ -525,7 +526,7 @@ function DecisionPanel({
               {eventActorName(decision)}: “{decision.note}”
             </p>
           ) : null}
-          <p>Hiçbir şey gönderilmedi. İsteği düzenleyip yeniden onaya sunabilirsin; 7 günlük süre yeniden başlar.</p>
+          <p>Gönderilmedi. Düzenleyip yeniden sunabilirsin.</p>
         </Lead>
         <div>
           <NavButton variant="primary" href={resubmitHref(approval.id)}>Düzenleyip yeniden sun</NavButton>
@@ -538,12 +539,11 @@ function DecisionPanel({
     return (
       <>
         <Lead title="Süresi doldu">
-          <p>7 gün içinde karar verilmediği için bu istek gönderilmedi ve artık gönderilmez; yeniden sunulamaz.</p>
-          <p>Aynı değerlerle yeni bir gönderim başlatabilirsin.</p>
+          <p>7 gün içinde karar verilmedi; gönderilmedi.</p>
         </Lead>
         <div>
           <NavButton variant="outline" href={copyApprovalHref(approval.id)}>
-            Bu istekten yeni gönderim başlat
+            Aynı değerlerle yeni gönderim
           </NavButton>
         </div>
       </>
@@ -554,14 +554,14 @@ function DecisionPanel({
     case 'pending':
       return (
         <Lead title="Onaycıların kararı bekleniyor">
-          <p>Bir onaycı onaylayınca gönderilir. Onaycı değişkenleri düzenleyip sana geri gönderebilir ya da gerekçesiyle reddedebilir.</p>
+          <p>Bir onaycı onaylayınca gönderilir.</p>
           <DeadlineLine approval={approval} />
         </Lead>
       );
     case 'returned':
       return (
-        <Lead title="Sunanın kararı bekleniyor">
-          <p>Düzenleme sunana geri gönderildi; kabul ederse gönderilir.</p>
+        <Lead title="İsteyenin kararı bekleniyor">
+          <p>Düzenleme isteyene geri gönderildi; kabul ederse gönderilir.</p>
           <DeadlineLine approval={approval} />
         </Lead>
       );
@@ -584,19 +584,19 @@ function DecisionPanel({
               {eventActorName(decision)}: “{decision.note}”
             </p>
           ) : null}
-          <p>Hiçbir şey gönderilmedi; sunan düzenleyip yeniden sunabilir.</p>
+          <p>Gönderilmedi; isteyen düzenleyip yeniden sunabilir.</p>
         </Lead>
       );
     case 'declined':
       return (
-        <Lead title="Sunan düzenlemeyi kabul etmedi">
-          <p>Hiçbir şey gönderilmedi; sunan düzenleyip yeniden sunabilir.</p>
+        <Lead title="İsteyen düzenlemeyi kabul etmedi">
+          <p>Gönderilmedi; isteyen düzenleyip yeniden sunabilir.</p>
         </Lead>
       );
     default:
       return (
         <Lead title="Süresi doldu">
-          <p>7 gün içinde karar verilmediği için bu istek gönderilmedi ve artık gönderilmez.</p>
+          <p>7 gün içinde karar verilmedi; gönderilmedi.</p>
         </Lead>
       );
   }
@@ -630,20 +630,16 @@ function EditPanel({
   const inexact = fields.filter((field) => editing.inexact.includes(field.name));
   return (
     <>
-      <Lead title="Değişkenleri düzenle">
-        <p>
-          Yalnız değişkenler düzenlenir; template&apos;i ya da kitleyi sunan yeniden sunarak değiştirir. Değiştirmediğin alan sunulduğu
-          gibi kalır.
-        </p>
+      <Lead title="Alanları düzenle">
+        <p>Değiştirmediğin alan olduğu gibi kalır.</p>
       </Lead>
       {inexact.length > 0 ? (
         <Notice tone="warning">
-          {inexact.map((field) => field.label).join(', ')} Visual editöre birebir aktarılamadı: değiştirmezsen sunulduğu gibi gider,
-          değiştirirsen editördeki hâliyle gider.
+          {inexact.map((field) => field.label).join(', ')} görsel düzenleyiciye birebir aktarılamadı: değiştirmezsen olduğu gibi gider.
         </Notice>
       ) : null}
       {fields.length === 0 ? (
-        <p className="text-xs text-subtle-foreground">Bu istekte düzenlenecek bir değişken yok.</p>
+        <p className="text-xs text-subtle-foreground">Bu istekte düzenlenecek alan yok.</p>
       ) : (
         <VariableFields
           fields={fields}
@@ -654,7 +650,7 @@ function EditPanel({
           warnings={warnings}
         />
       )}
-      {unchanged ? <Notice tone="danger">Henüz bir değişkeni değiştirmedin: olduğu gibi göndermek için “Onayla ve gönder”i kullan.</Notice> : null}
+      {unchanged ? <Notice tone="danger">Hiçbir alanı değiştirmedin: olduğu gibi göndermek için “Onayla ve gönder”i kullan.</Notice> : null}
       {problems ? <Notice tone="danger">Düzenleme gönderilemez: işaretli yerleri düzelt.</Notice> : null}
       <div className="flex flex-wrap justify-between gap-2 border-t border-border-subtle pt-4">
         <Button variant="outline" onClick={onCancel} disabled={busy}>
@@ -662,7 +658,7 @@ function EditPanel({
         </Button>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={onReturn} disabled={busy}>
-            Sunana geri gönder…
+            İsteyene geri gönder…
           </Button>
           <Button variant="primary" onClick={onSend} disabled={busy}>
             Düzenlemeyle gönder…
@@ -736,7 +732,7 @@ function PreviewSection({ approval }: { approval: MailApproval }) {
             <span className="text-2xs mr-2 font-medium tracking-[0.14em] text-subtle-foreground uppercase">Konu</span>
             {preview.subject.trim() === '' ? <span className="text-subtle-foreground">—</span> : preview.subject}
           </p>
-          <MailFrame title="İsteğin önizlemesi" html={preview.html} scheme={scheme} className="h-[70vh] min-h-[420px]" />
+          <MailFrame title="İsteğin önizlemesi" html={preview.html} scheme={scheme} className="h-[60vh] max-h-[640px] min-h-[420px]" />
         </>
       ) : (
         <Notice tone="warning">{previewFailureNote(approval)}</Notice>
@@ -749,17 +745,14 @@ function PreviewSection({ approval }: { approval: MailApproval }) {
 function Variables({ approval, fields }: { approval: MailApproval; fields: readonly VariableField[] }) {
   const variables = approval.body_variables ?? {};
   // approvalFields gives a field for every value the request carries.
-  if (fields.length === 0) return <p className="text-xs text-subtle-foreground">Bu istekte değişken yok.</p>;
+  if (fields.length === 0) return <p className="text-xs text-subtle-foreground">Bu istekte alan yok.</p>;
   return (
     <dl className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
       {fields.map((field) => {
         const text = valueText(variables[field.name], field.kind);
         return (
           <div key={field.name} className="grid gap-1 px-3.5 py-2.5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-4">
-            <dt className="text-xs text-muted-foreground">
-              {field.label}
-              {field.label !== field.name ? <code className="text-2xs ml-2 text-subtle-foreground">{field.name}</code> : null}
-            </dt>
+            <dt className="text-xs text-muted-foreground">{field.label}</dt>
             <dd className="max-h-48 overflow-y-auto text-sm break-words whitespace-pre-line text-secondary-foreground">
               {text === null || text === '' ? <span className="text-faint-foreground">boş</span> : text}
             </dd>

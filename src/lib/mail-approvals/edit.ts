@@ -91,11 +91,11 @@ export function pinnedSourceNote(pinned: PinnedSource): string | null {
     case "ready":
       return null;
     case "loading":
-      return "Mailin iki hâli hazırlanıyor…";
+      return "E-postanın iki hâli hazırlanıyor…";
     case "noRole":
-      return "Mailin iki hâli burada yan yana gösterilemiyor; değişen değişkenler yukarıda.";
+      return "E-postanın iki hâli burada yan yana gösterilemiyor; değişen alanlar yukarıda.";
     case "unreadable":
-      return "Mail template'in bu isteğin bağlı olduğu sürümü okunamadı; mailin iki hâli yan yana gösterilemiyor. Değişen değişkenler yukarıda.";
+      return "Şablonun bu isteğin bağlı olduğu sürümü okunamadı; e-postanın iki hâli yan yana gösterilemiyor. Değişen alanlar yukarıda.";
   }
 }
 
@@ -281,8 +281,8 @@ export function approvalRequest(plan: SendPlan, { lists }: { lists: boolean }): 
   const count = plan.requests.length;
   if (count > APPROVAL_PEOPLE_LIMIT) {
     const crowd = lists
-      ? "Daha kalabalık bir gönderim için bir mail listesi seç."
-      : `Daha kalabalık bir gönderim bir mail listesine gider; bu hesap mail listelerini göremez.`;
+      ? "Daha kalabalık bir gönderim için bir liste seç."
+      : `Daha kalabalık bir gönderim bir listeye gider; bu hesap listeleri göremez.`;
     return { ok: false, problem: `Onaya en çok ${APPROVAL_PEOPLE_LIMIT} kişi sunulur; burada ${count} kişi var. ${crowd}` };
   }
   const [first] = plan.requests;
@@ -342,7 +342,7 @@ export function composePrefill(
 ): ComposePrefill {
   const notes: string[] = [];
   const template = templates.find((candidate) => candidate.id === approval.template.id) ?? null;
-  if (!template) notes.push(`İsteğin Mail template'i (“${approval.template.name}”) artık gönderilemiyor: arşivlenmiş ya da silinmiş. Bir template seç.`);
+  if (!template) notes.push(`İsteğin şablonu (“${approval.template.name}”) artık gönderilemiyor: arşivlenmiş ya da silinmiş. Bir şablon seç.`);
 
   let audience: ComposePrefill["audience"] = "people";
   let listId: string | null = null;
@@ -403,7 +403,7 @@ export function composePrefill(
     ({ values, rich } = filled.input);
     for (const name of filled.inexact) {
       const label = fields.find((field) => field.name === name)?.label ?? name;
-      notes.push(`${label} Visual editöre birebir aktarılamadı: gönderilmeden önce bak.`);
+      notes.push(`${label} görsel düzenleyiciye birebir aktarılamadı: göndermeden önce bak.`);
     }
   } else {
     values = Object.fromEntries(requestNames(approval.body_variables).map((name) => [name, asText(approval.body_variables?.[name])]));

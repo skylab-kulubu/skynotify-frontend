@@ -13,7 +13,6 @@ import { describe, it } from "node:test";
 import { TEST_BASE_URL, json, scriptedClient } from "../api/testing";
 import {
   approvalTracking,
-  APPROVAL_FILTERS,
   APPROVAL_PAGE_SIZE,
   APPROVAL_STATE_LABEL,
   approvalAudience,
@@ -22,6 +21,10 @@ import {
   approvalPreviewHref,
   approvalResultFacts,
   approvalResultNote,
+  approvalSubject,
+  approvalTabOf,
+  approvalTabs,
+  approvalTabView,
   copyApprovalHref,
   deadlineHint,
   decidedOwnRequest,
@@ -29,7 +32,6 @@ import {
   eventActorName,
   eventLabel,
   fetchApprovalPage,
-  fetchOwnApprovals,
   notificationNote,
   pendingCount,
   previewFailureNote,
@@ -39,6 +41,7 @@ import {
   resubmitHref,
   submitterAddress,
   submitterName,
+  waitingCount,
   type ApprovalEvent,
   type ApprovalItem,
   type ApprovalState,
@@ -81,19 +84,61 @@ describe("the list's view", () => {
     assert.equal(approvalListHref({ state: "returned", mine: true, page: 1 }, { approver: false }), "/mail-approvals?state=returned");
   });
 
-  it("offers Bekleyen · Geri dönen · Onaylanan · Reddedilen · Kabul edilmedi · Süresi dolan · Hepsi, in that order", () => {
+  it("offers an approver Kararını bekleyen · İsteklerim · Tümü, and anyone else Kararını bekleyen · Tümü", () => {
     assert.deepEqual(
-      APPROVAL_FILTERS.map((filter) => [filter.value, filter.label]),
+      approvalTabs({ approver: true }).map((tab) => [tab.value, tab.label]),
       [
-        ["pending", "Bekleyen"],
-        ["returned", "Geri dönen"],
-        ["approved", "Onaylanan"],
-        ["rejected", "Reddedilen"],
-        ["declined", "Kabul edilmedi"],
-        ["expired", "Süresi dolan"],
-        ["all", "Hepsi"],
+        ["waiting", "Kararını bekleyen"],
+        ["mine", "İsteklerim"],
+        ["all", "Tümü"],
       ],
     );
+    assert.deepEqual(
+      approvalTabs({ approver: false }).map((tab) => [tab.value, tab.label]),
+      [
+        ["waiting", "Kararını bekleyen"],
+        ["all", "Tümü"],
+      ],
+    );
+  });
+
+  // An approver decides pending requests; a submitter answers the edits returned to them.
+  it("takes a tab to its view and back, an approver's default being what waits for them", () => {
+    const approver = { approver: true };
+    const own = { approver: false };
+    assert.deepEqual(approvalTabView("waiting", approver), { state: "pending", mine: false, page: 1 });
+    assert.deepEqual(approvalTabView("mine", approver), { state: "all", mine: true, page: 1 });
+    assert.deepEqual(approvalTabView("all", approver), { state: "all", mine: false, page: 1 });
+    assert.deepEqual(approvalTabView("waiting", own), { state: "returned", mine: true, page: 1 });
+    assert.deepEqual(approvalTabView("all", own), { state: "all", mine: true, page: 1 });
+    for (const [viewer, tabs] of [[approver, ["waiting", "mine", "all"]], [own, ["waiting", "all"]]] as const) {
+      for (const tab of tabs) assert.equal(approvalTabOf(approvalTabView(tab, viewer), viewer), tab);
+    }
+    assert.equal(approvalListHref(approvalTabView("waiting", approver), approver), "/mail-approvals");
+    assert.equal(approvalListHref(approvalTabView("all", own), own), "/mail-approvals");
+  });
+
+  // An older link to one state still narrows the list; no tab is it.
+  it("is no tab for a view of one other state", () => {
+    assert.equal(approvalTabOf({ state: "rejected", mine: false, page: 1 }, { approver: true }), null);
+    assert.equal(approvalTabOf({ state: "pending", mine: true, page: 1 }, { approver: true }), null);
+    assert.equal(approvalTabOf({ state: "expired", mine: true, page: 1 }, { approver: false }), null);
+  });
+
+  it("counts what waits: an approver's pending requests, anyone else's own returned ones", async () => {
+    const { api, calls } = scriptedClient(json(200, [], { "X-Total-Count": "2" }), json(200, [], { "X-Total-Count": "1" }));
+    assert.equal(await waitingCount(api, { approver: true }), 2);
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_approvals?state=pending&_start=0&_end=1`);
+    assert.equal(await waitingCount(api, { approver: false }), 1);
+    assert.equal(calls[1].url, `${TEST_BASE_URL}/mail_approvals?state=returned&mine=true&_start=0&_end=1`);
+  });
+
+  it("names a request by the subject written for it, else by its template", () => {
+    const template = { id: "t", version_id: "v", name: "Serbest Gönderim", key: "free.basic", republished: false };
+    assert.equal(approvalSubject({ template, body_variables: { Subject: "  GECEKODU başvuruları  " } }), "GECEKODU başvuruları");
+    assert.equal(approvalSubject({ template, body_variables: { Subject: " " } }), "Serbest Gönderim");
+    assert.equal(approvalSubject({ template, body_variables: { Subject: 3 } }), "Serbest Gönderim");
+    assert.equal(approvalSubject({ template, body_variables: null }), "Serbest Gönderim");
   });
 
   it("asks for everyone's requests or an approver's own, and the viewer's own for anyone else, a page at a time", async () => {
@@ -107,14 +152,6 @@ describe("the list's view", () => {
 
     await fetchApprovalPage(api, { state: "all", mine: true, page: 1 }, { approver: false });
     assert.equal(calls[2].url, `${TEST_BASE_URL}/mail_approvals?mine=true&_start=0&_end=${APPROVAL_PAGE_SIZE}`);
-  });
-
-  // The home screen of one who does not read the send list (a team leader).
-  it("asks for the viewer's own latest requests, whoever they are", async () => {
-    const { api, calls } = scriptedClient(json(200, [{ id: ID }], { "X-Total-Count": "7" }));
-    const page = await fetchOwnApprovals(api, 5);
-    assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_approvals?mine=true&_start=0&_end=5`);
-    assert.equal(page.total, 7);
   });
 
   it("counts what waits for an approver from the list's total", async () => {
@@ -163,7 +200,7 @@ describe("the words for a request", () => {
   it("names every state", () => {
     assert.deepEqual(APPROVAL_STATE_LABEL, {
       pending: "Onay bekliyor",
-      returned: "Sunana döndü",
+      returned: "İsteyene döndü",
       approved: "Onaylandı",
       rejected: "Reddedildi",
       declined: "Düzenleme kabul edilmedi",
@@ -181,19 +218,19 @@ describe("the words for a request", () => {
     at: NOW.toISOString(),
   });
 
-  it("says what each event was, and who did it; SkyNotify expires a request", () => {
+  it("says what each event was, and who did it; Notify expires a request", () => {
     assert.equal(eventLabel(event("submitted")), "Onaya sundu");
     assert.equal(eventLabel(event("resubmitted")), "Yeniden onaya sundu");
-    assert.equal(eventLabel(event("edited")), "Değişkenleri düzenledi");
-    assert.equal(eventLabel(event("returned")), "Düzenlemeyi sunana geri gönderdi");
+    assert.equal(eventLabel(event("edited")), "Alanları düzenledi");
+    assert.equal(eventLabel(event("returned")), "Düzenleyip isteyene geri gönderdi");
     assert.equal(eventLabel(event("accepted")), "Düzenlemeyi kabul etti; gönderildi");
     assert.equal(eventLabel(event("declined")), "Düzenlemeyi kabul etmedi");
     assert.equal(eventLabel(event("approved")), "Onayladı; gönderildi");
     assert.equal(eventLabel(event("rejected")), "Reddetti");
-    assert.equal(eventLabel(event("expired", null)), "7 gün içinde karar verilmediği için süresi doldu; gönderilmedi");
+    assert.equal(eventLabel(event("expired", null)), "7 gün içinde karar verilmedi; süresi doldu, gönderilmedi");
     assert.equal(eventActorName(event("approved")), "Ayşe Yılmaz");
     assert.equal(eventActorName(event("approved", { sub: "s", name: " " })), "Adı bilinmeyen üye");
-    assert.equal(eventActorName(event("expired", null)), "SkyNotify");
+    assert.equal(eventActorName(event("expired", null)), "Notify");
   });
 
   it("names the submitter by name, else by address", () => {
@@ -245,19 +282,19 @@ describe("what an action's notification says", () => {
   it("says who was not told, and why, in words", () => {
     assert.equal(
       notificationNote({ template_key: "mail.approval-requested", notified: 0, problem: "no_approvers" }),
-      "Onaycılara bildirim gitmedi: e-posta adresi bilinen bir onaycı yok. İstek yine de bekliyor; bir onaycıya haber ver.",
+      "Onaycılara bildirim gitmedi: e-posta adresi bilinen onaycı yok. İstek yine de bekliyor; bir onaycıya haber ver.",
     );
     assert.equal(
       notificationNote({ template_key: "mail.approval-requested", notified: 0, problem: "approver_lookup_failed" }),
-      "Onaycılar Keycloak'tan zamanında alınamadı; bildirim gitmedi. İstek yine de bekliyor; bir onaycıya haber ver.",
+      "Onaycılar zamanında bulunamadı; bildirim gitmedi. İstek yine de bekliyor; bir onaycıya haber ver.",
     );
     assert.equal(
       notificationNote({ template_key: "mail.approval-resolved", notified: 0, problem: "unverified_address" }),
-      "Sunanın e-posta adresi Keycloak'ta doğrulanmamış; karar ona mail olarak gitmedi, bu sayfadan görebilir.",
+      "İsteyenin e-posta adresi doğrulanmamış; karar ona e-postayla gitmedi, bu sayfada görür.",
     );
     assert.equal(
       notificationNote({ template_key: "mail.approval-resolved", notified: 0, problem: "template_unavailable" }),
-      "Bildirim maili gönderilemedi: mail.approval-resolved System template'i SkyNotify'da yok.",
+      "Bildirim e-postası gönderilemedi: mail.approval-resolved şablonu yok.",
     );
     assert.match(notificationNote({ template_key: "mail.approval-resolved", notified: 0, problem: "something_new" }) ?? "", /bildirim/i);
   });
@@ -319,19 +356,19 @@ describe("who a request goes to", () => {
     const submitter = { full_name: "Ayşe Yılmaz", email: "ayse@ornek.com" };
     assert.equal(
       previewNote({ recipients: [], preview_recipient: submitter }),
-      "Listedeki her alıcı kendi adıyla alır; önizleme Ayşe Yılmaz <ayse@ornek.com> için, sunucunun göndereceği hâliyle.",
+      "Önizleme Ayşe Yılmaz <ayse@ornek.com> için; listedeki herkes kendi adıyla alır.",
     );
     assert.equal(
       previewNote({ recipients: [PEOPLE[0]], preview_recipient: PEOPLE[0] }),
-      "Ali Can <ali@ornek.com> için, sunucunun göndereceği hâliyle.",
+      "Önizleme Ali Can <ali@ornek.com> için.",
     );
     assert.equal(
       previewNote({ recipients: PEOPLE, preview_recipient: PEOPLE[0] }),
-      "Her kişi kendi adıyla alır; önizleme ilk kişi, Ali Can <ali@ornek.com> için, sunucunun göndereceği hâliyle.",
+      "Önizleme ilk kişi, Ali Can <ali@ornek.com> için; herkes kendi adıyla alır.",
     );
     assert.equal(
       previewNote({ recipients: PEOPLE.slice(1), preview_recipient: PEOPLE[1] }),
-      "Her kişi kendi adıyla alır; önizleme ilk kişi, zeynep@ornek.com için, sunucunun göndereceği hâliyle.",
+      "Önizleme ilk kişi, zeynep@ornek.com için; herkes kendi adıyla alır.",
     );
   });
 
@@ -357,16 +394,16 @@ describe("who a request goes to", () => {
     const toPeople = { recipients: [erased, PEOPLE[0]], preview_recipient: erased };
     assert.equal(
       previewNote(toPeople),
-      "Her kişi kendi adıyla alır; önizleme ilk kişi, Silinmiş kullanıcı için, sunucunun göndereceği hâliyle.",
+      "Önizleme ilk kişi, Silinmiş kullanıcı için; herkes kendi adıyla alır.",
     );
     assert.equal(
       previewFailureNote({ ...toPeople, preview_error: null }),
-      "Önizleme Silinmiş kullanıcı için hazırlanamadı. Mail template bu değerlerle işlenemiyor olabilir.",
+      "Önizleme Silinmiş kullanıcı için oluşturulamadı. Şablon bu değerlerle oluşturulamıyor olabilir.",
     );
     // A list's preview is the submitter's, and an erased submitter has no address left.
     assert.equal(
       previewNote({ recipients: [], preview_recipient: { full_name: "Silinmiş kullanıcı", email: "" } }),
-      "Listedeki her alıcı kendi adıyla alır; önizleme Silinmiş kullanıcı için, sunucunun göndereceği hâliyle.",
+      "Önizleme Silinmiş kullanıcı için; listedeki herkes kendi adıyla alır.",
     );
   });
 
@@ -375,11 +412,11 @@ describe("who a request goes to", () => {
     const failed = { recipients: PEOPLE, preview_recipient: PEOPLE[0] };
     assert.equal(
       previewFailureNote({ ...failed, preview_error: "template: x:1: unexpected EOF" }),
-      "Önizleme Ali Can <ali@ornek.com> için hazırlanamadı: template: x:1: unexpected EOF. Mail template bu değerlerle işlenemiyor olabilir.",
+      "Önizleme Ali Can <ali@ornek.com> için oluşturulamadı: template: x:1: unexpected EOF. Şablon bu değerlerle oluşturulamıyor olabilir.",
     );
     assert.equal(
       previewFailureNote({ ...failed, preview_error: null, preview_recipient: PEOPLE[1] }),
-      "Önizleme zeynep@ornek.com için hazırlanamadı. Mail template bu değerlerle işlenemiyor olabilir.",
+      "Önizleme zeynep@ornek.com için oluşturulamadı. Şablon bu değerlerle oluşturulamıyor olabilir.",
     );
   });
 });

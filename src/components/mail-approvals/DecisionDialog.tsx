@@ -24,7 +24,7 @@ function audienceText(approval: MailApproval): string {
     const teams = audience.more ? `${formatCount(audience.more + 1)} ekip` : `“${audience.name}” ekibi`;
     return `${teams} (${count}; birden çok ekipte olana tek posta)`;
   }
-  return `“${audience.name}” ${audience.kind === 'group' ? 'Keycloak grubu' : 'listesi'} (${count})`;
+  return `“${audience.name}” ${audience.kind === 'group' ? 'kulüp grubu' : 'listesi'} (${count})`;
 }
 
 /**
@@ -77,7 +77,7 @@ export function DecisionDialog({
       <div className="space-y-3">
         <dl className="space-y-2">
           <div>
-            <dt className="text-xs text-subtle-foreground">Mail template</dt>
+            <dt className="text-xs text-subtle-foreground">Şablon</dt>
             <dd className="break-words text-foreground">{approval.template.name}</dd>
           </div>
           <div>
@@ -113,7 +113,7 @@ export function DecisionDialog({
             maxLength={2000}
             required={words.text.required}
             placeholder={words.text.placeholder}
-            error={tried && missingReason ? 'Gerekçe yaz: sunan neden reddedildiğini görecek.' : null}
+            error={tried && missingReason ? 'Gerekçe yaz: isteyen bunu görecek.' : null}
           />
         ) : null}
       </div>
