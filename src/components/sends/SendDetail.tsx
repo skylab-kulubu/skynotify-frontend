@@ -129,6 +129,11 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
   const asked = readSendTab(useSearchParams());
   const tab = tabs.includes(asked) ? asked : 'recipients';
   const figures = sendFigures(send.recipient_counts);
+  const joined = people === 'people' && figures.total <= JOINED_LIMIT;
+  // Ulaşmayan counts the returned mail too. The queue's status filter cannot
+  // list it (it went out: sent), so the figure links to the filter only where
+  // the filter shows every one it counts: a joined list, or no returned mail.
+  const notReachedListed = joined || !(send.recipient_counts.undelivered ?? 0);
 
   return (
     <div className="space-y-5">
@@ -157,7 +162,7 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
           value={formatCount(figures.notReached)}
           hint={figures.notReachedHint}
           valueTone={figures.notReached > 0 ? 'danger' : 'default'}
-          href={figures.notReached > 0 && tab === 'recipients' ? sendHref(send.id, { status: 'failed' }) : undefined}
+          href={figures.notReached > 0 && notReachedListed && tab === 'recipients' ? sendHref(send.id, { status: 'failed' }) : undefined}
         />
       </div>
 
@@ -182,7 +187,7 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
           </h2>
           {figures.total === 0 ? (
             <StateCard icon={Inbox} title="Alıcı yok" description={noRecipientsNote(send.created_at)} />
-          ) : people === 'people' && figures.total <= JOINED_LIMIT ? (
+          ) : joined ? (
             <JoinedRecipients send={send} links={report?.report?.clicks_by_link ?? []} />
           ) : (
             <PagedRecipients send={send} />

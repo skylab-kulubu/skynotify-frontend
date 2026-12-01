@@ -223,47 +223,118 @@ function pageFromSearch(raw: string | null): number {
   return /^\d+$/.test(value) && Number(value) >= 1 ? Number(value) : 1;
 }
 
-function withSearch(path: string, status: string, page: number): string {
-  const params = new URLSearchParams();
-  if (status !== "all") params.set("status", status);
-  if (page > 1) params.set("page", String(page));
-  const search = params.toString();
-  return search ? `${path}?${search}` : path;
-}
-
 // ---------------------------------------------------------------------------
-// The send list: /mail-tasks?status=failed&page=2
+// The send list: /mail-tasks?kind=system&status=failed&q=bülten&page=2
 
 export const SEND_LIST_PATH = "/mail-tasks";
 
 export type SendFilter = SendStatus | "all";
-export type SendListView = Readonly<{ status: SendFilter; page: number }>;
 
-export const STATUS_FILTERS: ReadonlyArray<Readonly<{ value: SendFilter; label: string }>> = [
-  { value: "all", label: "Hepsi" },
-  { value: "sending", label: SEND_STATUS_LABEL.sending },
-  { value: "sent", label: SEND_STATUS_LABEL.sent },
-  { value: "failed", label: SEND_STATUS_LABEL.failed },
+/**
+ * Which sends the list shows: `manual`, the sends people make (to a list, a
+ * group, a Forms source, an approved request, a News send, or one person),
+ * and `system`, the mail services and Notify send by themselves (a login
+ * code, a ticket, a Forms copy). The list opens on `manual`.
+ */
+export type SendKindTab = "manual" | "system";
+
+export type SendListView = Readonly<{ kind: SendKindTab; status: SendFilter; q: string; page: number }>;
+
+/** The sends people make, as skynotify-backend's `kind` (mail_task_kind()) names them: the list's first tab and the home screen. */
+export const MANUAL_KINDS = "bulk,single";
+
+/** skynotify-backend's `kind` values behind each tab. */
+const KIND_QUERY: Readonly<Record<SendKindTab, string>> = {
+  manual: MANUAL_KINDS,
+  system: "system",
+};
+
+export const KIND_TABS: ReadonlyArray<Readonly<{ value: SendKindTab; label: string }>> = [
+  { value: "manual", label: "Elle gönderilenler" },
+  { value: "system", label: "Otomatik postalar" },
 ];
+
+/** Tümü · Gönderiliyor · Sorunlu; Gönderildi only for an old link that asks for it. */
+export function statusFilters(current: SendFilter): Array<{ value: SendFilter; label: string }> {
+  const filters: Array<{ value: SendFilter; label: string }> = [
+    { value: "all", label: "Tümü" },
+    { value: "sending", label: SEND_STATUS_LABEL.sending },
+    { value: "failed", label: SEND_STATUS_LABEL.failed },
+  ];
+  if (current === "sent") filters.splice(2, 0, { value: "sent", label: SEND_STATUS_LABEL.sent });
+  return filters;
+}
 
 function asSendStatus(raw: string | null): SendStatus | null {
   const value = raw?.trim().toLowerCase();
   return value === "failed" || value === "sending" || value === "sent" ? value : null;
 }
 
-/** The view an address asks for; a status the API would refuse means every send. */
-export function readSendListView(params: URLSearchParams): SendListView {
-  return { status: asSendStatus(params.get("status")) ?? "all", page: pageFromSearch(params.get("page")) };
+/** The longest search the API takes, in characters (skynotify-backend maxSearch). */
+export const MAX_SEND_SEARCH = 200;
+
+function searchFromParams(raw: string | null): string {
+  return Array.from(raw?.trim() ?? "").slice(0, MAX_SEND_SEARCH).join("");
 }
 
-export function sendListHref({ status, page = 1 }: { status: SendFilter; page?: number }): string {
-  return withSearch(SEND_LIST_PATH, status, page);
+/** The view an address asks for; a status or kind the API would refuse means the default. */
+export function readSendListView(params: URLSearchParams): SendListView {
+  return {
+    kind: params.get("kind")?.trim().toLowerCase() === "system" ? "system" : "manual",
+    status: asSendStatus(params.get("status")) ?? "all",
+    q: searchFromParams(params.get("q")),
+    page: pageFromSearch(params.get("page")),
+  };
+}
+
+export function sendListHref({
+  kind = "manual",
+  status = "all",
+  q = "",
+  page = 1,
+}: Partial<SendListView> = {}): string {
+  const params = new URLSearchParams();
+  if (kind !== "manual") params.set("kind", kind);
+  if (status !== "all") params.set("status", status);
+  if (q.trim()) params.set("q", q.trim());
+  if (page > 1) params.set("page", String(page));
+  const search = params.toString();
+  return search ? `${SEND_LIST_PATH}?${search}` : SEND_LIST_PATH;
+}
+
+function listQuery(view: Pick<SendListView, "kind" | "status" | "q">): Record<string, string> {
+  const query: Record<string, string> = { kind: KIND_QUERY[view.kind] };
+  if (view.status !== "all") query.status = view.status;
+  if (view.q.trim()) query.q = view.q.trim();
+  return query;
 }
 
 export function fetchSendPage(api: ApiClient, view: SendListView, signal?: AbortSignal): Promise<ApiPage<Send>> {
-  const range = pageRange(view.page, SEND_PAGE_SIZE);
-  const query = view.status === "all" ? range : { status: view.status, ...range };
-  return api.getPage<Send>("/mail_tasks", { query, signal });
+  return api.getPage<Send>("/mail_tasks", { query: { ...listQuery(view), ...pageRange(view.page, SEND_PAGE_SIZE) }, signal });
+}
+
+/** How many sends the other tab holds under the same status and search: one row asked for, its total read. */
+export async function fetchSendCount(
+  api: ApiClient,
+  view: Pick<SendListView, "kind" | "status" | "q">,
+  signal?: AbortSignal,
+): Promise<number | null> {
+  const page = await api.getPage<Send>("/mail_tasks", { query: { ...listQuery(view), ...pageRange(1, 1) }, signal });
+  return page.total;
+}
+
+/** "9 / 10": recipients the mail reached, of all the send's recipients. */
+export function reachedLabel(counts: SendRecipientCounts): string {
+  const { total } = recipientSummary(counts);
+  if (total === 0) return "—";
+  const reached = Math.max(0, counts.sent - (counts.undelivered ?? 0));
+  return `${formatCount(reached)} / ${formatCount(total)}`;
+}
+
+/** "10 kişi", "1 kişi"; empty for a send with no one queued yet. */
+export function peopleLabel(counts: RecipientCounts): string {
+  const { total } = recipientSummary(counts);
+  return total === 0 ? "" : `${formatCount(total)} kişi`;
 }
 
 // ---------------------------------------------------------------------------
@@ -465,7 +536,7 @@ export const CONTENT_MISSING_TEXT: Readonly<Record<SentContent["access"], string
  * cannot be dismissed: it goes away when SkyNotify sends again.
  */
 export const SENDER_PAUSED_TEXT =
-  "Gönderim duraklatıldı: yeni gönderimler kuyruğa alınıyor ama hiçbiri gönderilmiyor (geri yükleme sürüyor).";
+  "Gönderim duraklatıldı: yeni gönderimler sıraya alınıyor ama hiçbiri gönderilmiyor (geri yükleme sürüyor).";
 
 /** Whether the summary says the sender is paused: only a `true` does; a missing field does not. */
 export function senderPaused(summary: SendSummary): boolean {
@@ -563,8 +634,8 @@ export type AudienceLabel = Readonly<{
 }>;
 
 const UNNAMED: Readonly<Record<AudienceLabel["kind"], string>> = {
-  list: "Mail listesi",
-  group: "Keycloak grubu",
+  list: "Liste",
+  group: "Kulüp grubu",
   person: "Tek kişi",
   people: "Kişiler",
   form: "Forms formu",
@@ -591,7 +662,7 @@ export function audienceLabel(audience: SendAudience): AudienceLabel {
 }
 
 export function templateLabel(send: { template_name: string | null }): string {
-  return send.template_name?.trim() || "Mail template yok";
+  return send.template_name?.trim() || "Şablon yok";
 }
 
 const COUNT = new Intl.NumberFormat("tr-TR");
@@ -638,8 +709,8 @@ const QUEUE_GRACE_MS = 60_000;
 export function noRecipientsNote(createdAt: string, now: Date = new Date()): string {
   const age = now.getTime() - new Date(createdAt).getTime();
   return age < QUEUE_GRACE_MS
-    ? "Alıcılar kuyruğa yazılıyor. Birkaç saniye sonra sayfayı yenile."
-    : "Bu gönderimde kimse kuyruğa alınmadı: Mail template işlenemedi ya da kitlede kimse yoktu. Kimseye mail gitmedi; gönderim başarısız sayılır.";
+    ? "Alıcılar sıraya alınıyor. Birkaç saniye sonra sayfayı yenile."
+    : "Kimseye posta gitmedi: şablon oluşturulamadı ya da alıcı yoktu.";
 }
 
 /** A send's time, as every screen shows it (src/lib/format.ts). */
