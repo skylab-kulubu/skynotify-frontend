@@ -1,12 +1,11 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 import { StatusDot } from '@skylab-kulubu/skylcn-ui';
 import { SKYLCN_TONE, TONE_TEXT, type Tone } from './ToneBadge';
 
 export type Figure = Readonly<{
   key: string;
   label: string;
-  value: ReactNode;
+  value: string;
   /** What the number counts ("posta"), right after it. */
   unit?: string;
   /** A short note after the number, such as what it is made of. */
@@ -48,7 +47,11 @@ function FigureItem({ figure }: { figure: Figure }) {
       </dt>
       <dd className="flex min-w-0 items-baseline gap-1.5">
         {figure.href ? (
-          <Link href={figure.href} className="focus-visible:ring-ring rounded-sm underline-offset-2 outline-hidden hover:underline focus-visible:ring-2">
+          <Link
+            href={figure.href}
+            aria-label={`${figure.label}: ${figure.value}${figure.unit ? ` ${figure.unit}` : ''}`}
+            className="focus-visible:ring-ring rounded-sm underline decoration-border-strong underline-offset-2 outline-hidden hover:text-foreground focus-visible:ring-2"
+          >
             {number}
           </Link>
         ) : (
