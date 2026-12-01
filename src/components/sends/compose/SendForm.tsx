@@ -57,7 +57,7 @@ export function SendForm() {
   const seat = useTeamSeat();
   // The tab says what the team seat's form is; the page's metadata names the send form for everyone.
   useEffect(() => {
-    if (seat) document.title = `${TEAM_SEAT_SEND_LABEL} · SkyNotify`;
+    if (seat) document.title = `${TEAM_SEAT_SEND_LABEL} | SKY LAB Notify`;
   }, [seat]);
   if (seat) return <ComposeCatalog from={from ? { kind: 'copy', id: from } : null} />;
   const handoff = params.has('forms_handoff') || params.get('source') === 'forms';

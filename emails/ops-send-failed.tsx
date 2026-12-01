@@ -6,7 +6,7 @@ import type { TemplateMeta } from "./types";
 export const meta: TemplateMeta = {
   key: "ops.send-failed",
   name: "Operasyon · Gönderim Hatası",
-  subject: "SkyNotify gönderiminde hata",
+  subject: "Notify gönderiminde hata",
   system: false,
   contentSensitive: false,
   brand: "mail",
@@ -29,7 +29,7 @@ export const meta: TemplateMeta = {
  */
 export default function OpsSendFailed() {
   return (
-    <Shell preview="SkyNotify gönderiminde iletilemeyen mailler var." brand="mail" reason={null}>
+    <Shell preview="Notify gönderiminde iletilemeyen mailler var." brand="mail" reason={null}>
       <Context tone="bad">
         {v("FailedCount")} / {v("TotalCount")} başarısız
       </Context>

@@ -19,11 +19,10 @@ const DESCRIPTION: Record<ClubConsoleEntry["id"], string> = {
 
 /**
  * Every club console for skylcn's SidebarBrand switcher, this one included: the
- * SkyNotify console (id "mail"; iletişim-servisi 10, dilim 1). The
- * admin panel's own switcher (core-frontend) still says Mail until its entry is
- * renamed too.
+ * Notify console (id "mail"; iletişim-servisi 10, dilim 1), named as Forms
+ * names its own ("Forms"). The id and the address stay SkyNotify's.
  */
 export function clubConsoles(others: readonly ConsoleLink[]): ClubConsoleEntry[] {
-  const all = [...others, { id: "mail" as const, label: "SkyNotify", href: "/" }];
+  const all = [...others, { id: "mail" as const, label: "Notify", href: "/" }];
   return all.map((app) => ({ ...app, icon: ICON[app.id], description: DESCRIPTION[app.id] }));
 }
