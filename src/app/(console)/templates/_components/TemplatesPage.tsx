@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { ArchiveDialog } from '@/components/common/ArchiveDialog';
-import { Button, FilterPills, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { AppShellFill, Button, DataListFooter, FilterPills, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
@@ -127,8 +127,9 @@ export function TemplatesPage() {
     ...(canWrite ? [{ key: 'actions', header: '', render: (_: unknown, row: TemplateRow) => rowActions(row) }] : []),
   ];
 
+  // As in Forms, the list keeps to the screen: its rows scroll, the paging stays at the foot.
   return (
-    <div className="space-y-5">
+    <AppShellFill className="gap-5">
       <PageHeader
         title={sectionLabel('/templates')}
         actions={canWrite ? <NavButton variant="primary" href={templateHref.create}><Plus aria-hidden />Yeni şablon</NavButton> : null}
@@ -163,8 +164,9 @@ export function TemplatesPage() {
           </Button>
         </StateCard>
       ) : (
-        <div className="space-y-2">
+        <>
           <ResponsiveTable
+            fill
             rows={rows}
             columns={columns}
             emptyText={EMPTY_TEXT[view.lifecycle]}
@@ -174,13 +176,17 @@ export function TemplatesPage() {
               </TemplateItem>
             )}
           />
-          <Pagination
-            aria-label="Şablon sayfaları"
-            current={view.page}
-            totalPages={list.lastPage ?? 1}
-            onPageChange={(next) => list.show({ ...view, page: next })}
-          />
-        </div>
+          {(list.lastPage ?? 1) > 1 ? (
+            <DataListFooter className="justify-end">
+              <Pagination
+                aria-label="Şablon sayfaları"
+                current={view.page}
+                totalPages={list.lastPage ?? 1}
+                onPageChange={(next) => list.show({ ...view, page: next })}
+              />
+            </DataListFooter>
+          ) : null}
+        </>
       )}
 
       <ArchiveDialog
@@ -196,7 +202,7 @@ export function TemplatesPage() {
           </p>
         )}
       </ArchiveDialog>
-    </div>
+    </AppShellFill>
   );
 }
 
