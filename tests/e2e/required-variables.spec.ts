@@ -200,7 +200,7 @@ test("a variable the contract took over since the page opened is not released, a
     "{{.linkExpirationMinutes}} gönderen servisin sözleşmesinde; panelden çıkarılamaz.",
   );
   const stale = panel.getByRole("status").filter({ hasText: "Panel güncel olmayabilir" });
-  await expect(stale).toContainText("SkyNotify şu anda yanıt vermiyor.");
+  await expect(stale).toContainText("Notify şu anda yanıt vermiyor.");
   await expect(row).not.toContainText(reason);
   await stale.getByRole("button", { name: "Yeniden dene" }).click();
 

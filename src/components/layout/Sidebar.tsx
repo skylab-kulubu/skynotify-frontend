@@ -4,18 +4,19 @@
 // (core-frontend AdminSidebar): the brand with the club console switcher and
 // the sections. The signed-in person's menu sits at the top right
 // (UserMenu, ConsoleShell), never at the foot of the sidebar.
-// SkyNotify's menu is flat links gated by role (src/lib/access.ts). An
-// approver's Mail onayları carries how many requests wait for them (ticket
-// 20): one small request per page load, read again when the viewer changes a
-// request.
+// The menu is gated by role (src/lib/access.ts): the day's work on top, then
+// a Yönetim section for whoever may change templates, lists or blocked
+// addresses, as Forms' sidebar has one. An approver's Onaylar carries how
+// many requests wait for them (ticket 20): one small request per page load,
+// read again when the viewer changes a request.
 
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
-import { SidebarBrand, SidebarContent, SidebarFooter, SidebarItem, useSidebar } from '@skylab-kulubu/skylcn-ui';
+import { SidebarBrand, SidebarContent, SidebarFooter, SidebarItem, SidebarSection, useSidebar } from '@skylab-kulubu/skylcn-ui';
 import { Ban, ChevronRight, ClipboardCheck, FileText, Home, List, Send, SquarePen } from 'lucide-react';
 import { DeveloperCredit } from '@/components/auth/DeveloperCredit';
 import { useConsole } from '@/components/layout/ConsoleContext';
-import { activeNavHref, isApprover, visibleNavigation } from '@/lib/access';
+import { activeNavHref, isApprover, navigationSections, visibleNavigation, type NavItem } from '@/lib/access';
 import { useApiLoad } from '@/lib/api/react';
 import { clubConsoles } from '@/lib/club-consoles';
 import { TEAM_SEAT_SEND_LABEL, TEAM_SEAT_SEND_PATH } from '@/lib/chrome-breadcrumbs';
@@ -44,7 +45,7 @@ function usePendingApprovals(approver: boolean): number | null {
 }
 
 /**
- * The count after Mail onayları; screen readers hear "(n bekleyen)" with the
+ * The count after Onaylar; screen readers hear "(n bekleyen)" with the
  * link's name. On the icon rail skylcn (0.2) keeps the label and the badge in
  * the link, faded out, and shows a dot: the name still carries the count.
  */
@@ -57,7 +58,7 @@ function PendingBadge({ count }: { count: number }) {
   );
 }
 
-/** Who built SkyNotify, at the foot of the sidebar; the icon rail has no room for it. */
+/** Who built Notify, at the foot of the sidebar; the icon rail has no room for it. */
 function SidebarCredit() {
   const { collapsed } = useSidebar();
   if (collapsed) return null;
@@ -77,26 +78,28 @@ export function Sidebar() {
   );
   const activeHref = activeNavHref(pathname, items);
   const pendingApprovals = usePendingApprovals(isApprover(roles));
+  const { main, admin } = navigationSections(items);
+
+  const link = (item: NavItem) => {
+    const waiting = item.href === APPROVAL_LIST_PATH && pendingApprovals ? pendingApprovals : 0;
+    return (
+      <SidebarItem
+        key={item.href}
+        href={item.href}
+        label={item.label}
+        icon={NAV_ICON[item.href as keyof typeof NAV_ICON] ?? ChevronRight}
+        active={item.href === activeHref}
+        badge={waiting > 0 ? <PendingBadge count={waiting} /> : undefined}
+      />
+    );
+  };
 
   return (
     <>
-      <SidebarBrand name="SKY LAB" subtitle="SkyNotify" consoles={clubConsoles(config.consoles)} current="mail" />
+      <SidebarBrand eyebrow="SKY LAB" name="Notify" consoles={clubConsoles(config.consoles)} current="mail" />
       <SidebarContent>
-        <div className="flex flex-col gap-1">
-          {items.map((item) => {
-            const waiting = item.href === APPROVAL_LIST_PATH && pendingApprovals ? pendingApprovals : 0;
-            return (
-              <SidebarItem
-                key={item.href}
-                href={item.href}
-                label={item.label}
-                icon={NAV_ICON[item.href as keyof typeof NAV_ICON] ?? ChevronRight}
-                active={item.href === activeHref}
-                badge={waiting > 0 ? <PendingBadge count={waiting} /> : undefined}
-              />
-            );
-          })}
-        </div>
+        <SidebarSection>{main.map(link)}</SidebarSection>
+        {admin.length > 0 ? <SidebarSection label="Yönetim">{admin.map(link)}</SidebarSection> : null}
       </SidebarContent>
       <SidebarFooter>
         <SidebarCredit />
