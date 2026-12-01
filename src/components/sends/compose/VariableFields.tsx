@@ -223,7 +223,8 @@ export function VariableFields({
   }
 
   return (
-    <div ref={rootRef} className={parts.length > 0 ? 'grid gap-4' : 'grid gap-4 md:grid-cols-2'}>
+    // One column when tucking: a flex column, so the body's col-span opens no second track.
+    <div ref={rootRef} className={parts.length > 0 ? 'flex flex-col gap-4' : 'grid gap-4 md:grid-cols-2'}>
       {fields.filter((field) => !hidden.has(field.name)).map((field) =>
         field.kind === 'rich' ? (
           <RichField
