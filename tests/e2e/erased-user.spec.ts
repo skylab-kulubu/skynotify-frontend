@@ -78,9 +78,9 @@ test("an approved request names its erased submitter, approver and person Silinm
   await namesNoTrace(page);
 
   await row.getByRole("link", { name: "Etkinlik hatırlatması" }).click();
-  await expect(page.getByText(/^Mail onayı · Silinmiş kullanıcı .+ tarihinde sundu$/)).toBeVisible();
-  await expect(fact(page, "Sunan")).toHaveText("Silinmiş kullanıcı");
-  await expect(fact(page, "Kitle")).toHaveText("Ali Can, Silinmiş kullanıcı, Ece Ak");
+  await expect(page.getByText(/İsteyen: Silinmiş kullanıcı$/)).toBeVisible();
+  await expect(fact(page, "İsteyen")).toHaveText("Silinmiş kullanıcı");
+  await expect(fact(page, "Kime")).toHaveText("Ali Can, Silinmiş kullanıcı, Ece Ak");
 
   // Mert's place and send are his still: only the name changed.
   const everyone = people(page).getByRole("listitem");
@@ -91,7 +91,7 @@ test("an approved request names its erased submitter, approver and person Silinm
 
   // The one subject stands for everyone erased: the approver did not decide their own request.
   await expect(history(page)).toContainText("Silinmiş kullanıcı onaya sundu");
-  await expect(history(page)).toContainText("Silinmiş kullanıcı değişkenleri düzenledi");
+  await expect(history(page)).toContainText("Silinmiş kullanıcı alanları düzenledi");
   await expect(history(page)).toContainText("Silinmiş kullanıcı onayladı; gönderildi");
   await expect(history(page)).not.toContainText("kendi isteği");
   await namesNoTrace(page);
@@ -158,9 +158,9 @@ test("a rejected request whose only person and approver were erased reads so, an
   skynotify.erase(MERT_ACCOUNT);
 
   await page.goto(`/mail-approvals/show/${id}`);
-  await expect(fact(page, "Kitle")).toHaveText("Silinmiş kullanıcı");
-  await expect(fact(page, "Sunan")).toHaveText(new RegExp(`^${MEMBER.name}`));
-  await expect(page.getByText("Silinmiş kullanıcı için, sunucunun göndereceği hâliyle.")).toBeVisible();
+  await expect(fact(page, "Kime")).toHaveText("Silinmiş kullanıcı");
+  await expect(fact(page, "İsteyen")).toHaveText(new RegExp(`^${MEMBER.name}`));
+  await expect(page.getByText("Önizleme Silinmiş kullanıcı için.")).toBeVisible();
   const decision = page.getByRole("region", { name: "Karar" });
   await expect(decision).toContainText("Silinmiş kullanıcı: “[silindi]”");
   await expect(history(page)).toContainText("Silinmiş kullanıcı reddetti");

@@ -209,23 +209,78 @@ export const copyApprovalHref = (id: string) => `${SEND_LIST_PATH}/create?${new 
 export type ApprovalFilter = ApprovalState | "all";
 /** `mine`: only the viewer's own requests — an approver's choice; anyone else sees only theirs anyway. */
 export type ApprovalListView = Readonly<{ state: ApprovalFilter; mine: boolean; page: number }>;
-type Viewer = Readonly<{ approver: boolean }>;
+export type Viewer = Readonly<{ approver: boolean }>;
 
-export const APPROVAL_FILTERS: ReadonlyArray<Readonly<{ value: ApprovalFilter; label: string }>> = [
-  { value: "pending", label: "Bekleyen" },
-  { value: "returned", label: "Geri dönen" },
-  { value: "approved", label: "Onaylanan" },
-  { value: "rejected", label: "Reddedilen" },
-  { value: "declined", label: "Kabul edilmedi" },
-  { value: "expired", label: "Süresi dolan" },
-  { value: "all", label: "Hepsi" },
-];
+/**
+ * The list's tabs. An approver: what waits for their decision (everyone's
+ * pending requests), the ones they asked for, and everyone's. Anyone else
+ * sees only their own: the ones that wait for them (an approver's edit
+ * returned to them) and all of them.
+ */
+export type ApprovalTab = "waiting" | "mine" | "all";
 
-/** Whose requests an approver sees: everyone's, or only the ones they submitted (`?mine=true`). */
-export const APPROVAL_SCOPES: ReadonlyArray<Readonly<{ value: "all" | "mine"; label: string }>> = [
-  { value: "all", label: "Herkesin" },
-  { value: "mine", label: "Benim sunduklarım" },
-];
+export function approvalTabs(viewer: Viewer): ReadonlyArray<Readonly<{ value: ApprovalTab; label: string }>> {
+  return viewer.approver
+    ? [
+        { value: "waiting", label: "Kararını bekleyen" },
+        { value: "mine", label: "İsteklerim" },
+        { value: "all", label: "Tümü" },
+      ]
+    : [
+        { value: "waiting", label: "Kararını bekleyen" },
+        { value: "all", label: "Tümü" },
+      ];
+}
+
+/** The state a tab's "waiting" means: an approver decides pending requests, a submitter answers returned ones. */
+const waitingState = ({ approver }: Viewer): ApprovalState => (approver ? "pending" : "returned");
+
+/** The view a tab shows, from its first page. */
+export function approvalTabView(tab: ApprovalTab, viewer: Viewer): ApprovalListView {
+  if (tab === "waiting") return { state: waitingState(viewer), mine: !viewer.approver, page: 1 };
+  return { state: "all", mine: tab === "mine" || !viewer.approver, page: 1 };
+}
+
+/**
+ * The tab a view is, or null for one the tabs do not offer: an older link
+ * to one state (`?state=rejected`), which the list shows as a filter to take off.
+ */
+export function approvalTabOf(view: ApprovalListView, viewer: Viewer): ApprovalTab | null {
+  if (view.state === waitingState(viewer) && view.mine === !viewer.approver) return "waiting";
+  if (view.state !== "all") return null;
+  return viewer.approver && view.mine ? "mine" : "all";
+}
+
+/** A state filter as the list names it, when a link narrows the list to one state. */
+export const APPROVAL_FILTER_LABEL: Readonly<Record<ApprovalState, string>> = {
+  pending: "Onay bekleyen",
+  returned: "İsteyene dönen",
+  approved: "Onaylanan",
+  rejected: "Reddedilen",
+  declined: "Düzenlemesi kabul edilmeyen",
+  expired: "Süresi dolan",
+};
+
+/** How many wait for the viewer: an approver's pending requests, anyone else's own returned ones; null when the answer does not say. */
+export async function waitingCount(api: ApiClient, viewer: Viewer, signal?: AbortSignal): Promise<number | null> {
+  const page = await api.getPage<ApprovalItem>("/mail_approvals", {
+    query: { state: waitingState(viewer), mine: viewer.approver ? undefined : true, ...pageRange(1, 1) },
+    signal,
+  });
+  return page.total;
+}
+
+/** What the list calls itself: an approver's Onaylar, anyone else's Onaya sunduklarım. */
+export const approvalListTitle = ({ approver }: Viewer) => (approver ? "Onaylar" : "Onaya sunduklarım");
+
+/**
+ * What a request is about, as the list and its page name it: the subject the
+ * submitter wrote (a free send's `Subject`), else its template's name.
+ */
+export function approvalSubject(item: Pick<ApprovalItem, "body_variables" | "template">): string {
+  const subject = item.body_variables?.Subject;
+  return typeof subject === "string" && subject.trim() !== "" ? subject.trim() : item.template.name;
+}
 
 const STATES: readonly ApprovalState[] = ["pending", "returned", "approved", "rejected", "declined", "expired"];
 
@@ -318,15 +373,15 @@ function previewedFor(approval: Previewed): string {
 export function previewNote(approval: Previewed): string {
   const who = previewedFor(approval);
   const people = approval.recipients.length;
-  if (people === 1) return `${who} için, sunucunun göndereceği hâliyle.`;
-  if (people > 1) return `Her kişi kendi adıyla alır; önizleme ilk kişi, ${who} için, sunucunun göndereceği hâliyle.`;
-  return `Listedeki her alıcı kendi adıyla alır; önizleme ${who} için, sunucunun göndereceği hâliyle.`;
+  if (people === 1) return `Önizleme ${who} için.`;
+  if (people > 1) return `Önizleme ilk kişi, ${who} için; herkes kendi adıyla alır.`;
+  return `Önizleme ${who} için; listedeki herkes kendi adıyla alır.`;
 }
 
 /** What is said when the server could not render the preview: for whom, and why. */
 export function previewFailureNote(approval: Previewed & Pick<MailApproval, "preview_error">): string {
   const why = approval.preview_error ? `: ${approval.preview_error}.` : ".";
-  return `Önizleme ${previewedFor(approval)} için hazırlanamadı${why} Mail template bu değerlerle işlenemiyor olabilir.`;
+  return `Önizleme ${previewedFor(approval)} için oluşturulamadı${why} Şablon bu değerlerle oluşturulamıyor olabilir.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -365,7 +420,7 @@ export function effectiveState(request: Pick<ApprovalItem, "state" | "deadline_a
 
 export const APPROVAL_STATE_LABEL: Readonly<Record<ApprovalState, string>> = {
   pending: "Onay bekliyor",
-  returned: "Sunana döndü",
+  returned: "İsteyene döndü",
   approved: "Onaylandı",
   rejected: "Reddedildi",
   declined: "Düzenleme kabul edilmedi",
@@ -386,22 +441,22 @@ export function submitterAddress(submitter: ApprovalSubmitter): string | null {
 const EVENT_LABEL: Readonly<Record<ApprovalEventKind, string>> = {
   submitted: "Onaya sundu",
   resubmitted: "Yeniden onaya sundu",
-  edited: "Değişkenleri düzenledi",
-  returned: "Düzenlemeyi sunana geri gönderdi",
+  edited: "Alanları düzenledi",
+  returned: "Düzenleyip isteyene geri gönderdi",
   accepted: "Düzenlemeyi kabul etti; gönderildi",
   declined: "Düzenlemeyi kabul etmedi",
   approved: "Onayladı; gönderildi",
   rejected: "Reddetti",
-  expired: "7 gün içinde karar verilmediği için süresi doldu; gönderilmedi",
+  expired: "7 gün içinde karar verilmedi; süresi doldu, gönderilmedi",
 };
 
 export function eventLabel(event: Pick<ApprovalEvent, "kind">): string {
   return EVENT_LABEL[event.kind] ?? event.kind;
 }
 
-/** Who did it: SkyNotify expires a request. */
+/** Who did it: Notify expires a request. */
 export function eventActorName(event: Pick<ApprovalEvent, "actor">): string {
-  return event.actor ? personLabel(event.actor, UNKNOWN_PERSON) : "SkyNotify";
+  return event.actor ? personLabel(event.actor, UNKNOWN_PERSON) : "Notify";
 }
 
 /** An approver's events: the ones a submitter deciding their own request is marked on. */
@@ -421,16 +476,16 @@ const NOTIFICATION_PROBLEM: ReadonlyMap<string, (notification: ApprovalNotificat
   [
     "no_approvers",
     () =>
-      "Onaycılara bildirim gitmedi: e-posta adresi bilinen bir onaycı yok. İstek yine de bekliyor; bir onaycıya haber ver.",
+      "Onaycılara bildirim gitmedi: e-posta adresi bilinen onaycı yok. İstek yine de bekliyor; bir onaycıya haber ver.",
   ],
   [
     "approver_lookup_failed",
-    () => "Onaycılar Keycloak'tan zamanında alınamadı; bildirim gitmedi. İstek yine de bekliyor; bir onaycıya haber ver.",
+    () => "Onaycılar zamanında bulunamadı; bildirim gitmedi. İstek yine de bekliyor; bir onaycıya haber ver.",
   ],
-  ["no_address", () => "Sunanın e-posta adresi bilinmiyor; karar ona mail olarak gitmedi, bu sayfadan görebilir."],
-  ["unverified_address", () => "Sunanın e-posta adresi Keycloak'ta doğrulanmamış; karar ona mail olarak gitmedi, bu sayfadan görebilir."],
-  ["template_unavailable", (notification) => `Bildirim maili gönderilemedi: ${notification.template_key} System template'i SkyNotify'da yok.`],
-  ["enqueue_failed", () => "Bildirim maili kuyruğa yazılamadı; kimseye haber gitmedi."],
+  ["no_address", () => "İsteyenin e-posta adresi bilinmiyor; karar ona e-postayla gitmedi, bu sayfada görür."],
+  ["unverified_address", () => "İsteyenin e-posta adresi doğrulanmamış; karar ona e-postayla gitmedi, bu sayfada görür."],
+  ["template_unavailable", (notification) => `Bildirim e-postası gönderilemedi: ${notification.template_key} şablonu yok.`],
+  ["enqueue_failed", () => "Bildirim e-postası gönderime alınamadı; kimseye haber gitmedi."],
 ]);
 
 /** Who a request goes to, as tracking reads it; null for a Forms source, which has no box (tracked only while SkyNotify tracks every send). */
@@ -469,7 +524,7 @@ export function approvalTracking(
 export function notificationNote(notification: ApprovalNotification | undefined | null): string | null {
   if (!notification?.problem) return null;
   const say = NOTIFICATION_PROBLEM.get(notification.problem);
-  return say ? say(notification) : `Bildirim maili herkese gitmedi (${notification.problem}).`;
+  return say ? say(notification) : `Bildirim e-postası herkese gitmedi (${notification.problem}).`;
 }
 
 /**
@@ -477,7 +532,7 @@ export function notificationNote(notification: ApprovalNotification | undefined 
  * Only they are withheld: the delivery numbers above it stand.
  */
 export const RESULT_TRACKING_WITHHELD_TEXT =
-  "Açılma ve tıklama sayıları kişiye dair bilgi sayılır; yalnız takip yetkisi olanlar görür.";
+  "Açılma ve tıklama sayılarını yalnız takip yetkisi olanlar görür.";
 
 /**
  * The result's numbers as the request's page lists them, with the words of a

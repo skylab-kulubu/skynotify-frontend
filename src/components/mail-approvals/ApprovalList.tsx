@@ -1,66 +1,75 @@
 'use client';
 
-// Mail onayı's list (ticket 20): an approver sees everyone's requests,
-// pending first, or only the ones they submitted, and filters by state;
-// anyone else sees their own. The filters and the page live in the address
-// (`?state=returned&mine=true&page=2`). A request to several people shows
-// the first few and how many more (ticket 22).
+// The requests for approval (ticket 20). An approver opens on what waits for
+// their decision, then their own requests and everyone's; anyone else sees
+// only their own, the ones an approver returned to them first. The tab and
+// the page live in the address (`?state=all&mine=true&page=2`); an older link
+// to one state (`?state=rejected`) still narrows the list, shown as a filter
+// to take off. Five columns at most: what it is about, to whom, who asked
+// (when-asked for one's own), how long is left, and its state.
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowRight, Plus } from 'lucide-react';
-import { Button, FilterPills, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { ArrowRight } from 'lucide-react';
+import { ActiveFilters, Button, DataList, FilterPills, Pagination, StateCard, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Audience } from '@/components/sends/Audience';
-import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
-import { NavButton } from '@/components/common/NavButton';
-import { isApprover, sectionLabel } from '@/lib/access';
+import { isApprover } from '@/lib/access';
 import { useApiLoad } from '@/lib/api/react';
 import { knownPageCount } from '@/lib/list-view';
 import { formatClubTime } from '@/lib/format';
 import {
-  APPROVAL_FILTERS,
+  APPROVAL_FILTER_LABEL,
   APPROVAL_PAGE_SIZE,
-  APPROVAL_SCOPES,
   approvalAudience,
   approvalHref,
   approvalListHref,
+  approvalListTitle,
+  approvalSubject,
+  approvalTabOf,
+  approvalTabs,
+  approvalTabView,
+  deadlineHint,
   effectiveState,
   fetchApprovalPage,
+  isWaiting,
   readApprovalListView,
   submitterName,
-  type ApprovalFilter,
+  waitingCount,
   type ApprovalItem,
   type ApprovalListView,
+  type ApprovalTab,
 } from '@/lib/mail-approvals/approvals';
-import { sendAccess } from '@/lib/send-form/access';
-import { composeHref, formatCount } from '@/lib/sends';
 import { useLastPage } from '@/lib/ui/use-last-page';
-import { ApprovalStateBadge, Deadline, Submitter } from './ApprovalParts';
+import { ApprovalStateBadge } from './ApprovalParts';
 import { loadFailureArt } from '@/components/common/load-failure';
 
-const EMPTY_TEXT: Readonly<Record<ApprovalFilter, string>> = {
-  all: 'Henüz onaya sunulan bir gönderim yok.',
-  pending: 'Onay bekleyen bir gönderim yok.',
-  returned: 'Sunana geri gönderilmiş bir istek yok.',
-  approved: 'Onaylanan bir istek yok.',
-  rejected: 'Reddedilen bir istek yok.',
-  declined: 'Düzenlemesi kabul edilmeyen bir istek yok.',
-  expired: 'Süresi dolan bir istek yok.',
+const EMPTY_TEXT: Readonly<Record<ApprovalTab | 'filtered', string>> = {
+  waiting: 'Kararını bekleyen istek yok.',
+  mine: 'Henüz onaya bir şey sunmadın.',
+  all: 'Henüz onaya sunulan bir şey yok.',
+  filtered: 'Bu durumda istek yok.',
 };
+
+/** How long a waiting request has left, in a column headed Kalan: "6 gün", "3 saat"; null once it waits for no one. */
+function remaining(item: Pick<ApprovalItem, 'state' | 'deadline_at'>, now: Date): string | null {
+  if (!isWaiting(effectiveState(item, now))) return null;
+  const hint = deadlineHint(item.deadline_at, now);
+  return hint && !hint.passed ? hint.text.replace(/ kaldı$/, '') : null;
+}
 
 export function ApprovalList() {
   const router = useRouter();
-  const { roles, teamSeat } = useConsole();
-  const approver = isApprover(roles);
-  // A Leader without skynotify:access composes to their Teams.
-  const canCompose = sendAccess(roles).people || teamSeat !== null;
-  const view = readApprovalListView(useSearchParams(), { approver });
+  const { roles } = useConsole();
+  const viewer = { approver: isApprover(roles) };
+  const view = readApprovalListView(useSearchParams(), viewer);
+  const tab = approvalTabOf(view, viewer);
   const state = useApiLoad(
-    (api, signal) => fetchApprovalPage(api, view, { approver }, signal),
-    `${approver}:${view.state}:${view.mine}:${view.page}`,
+    (api, signal) => fetchApprovalPage(api, view, viewer, signal),
+    `${viewer.approver}:${view.state}:${view.mine}:${view.page}`,
   );
+  const waiting = useApiLoad((api, signal) => waitingCount(api, viewer, signal), `waiting:${viewer.approver}`);
   const lastPage =
     state.status === 'success'
       ? knownPageCount({ total: state.data.total, rows: state.data.items.length }, view.page, APPROVAL_PAGE_SIZE)
@@ -68,55 +77,94 @@ export function ApprovalList() {
   const now = new Date();
 
   function show(next: ApprovalListView) {
-    router.push(approvalListHref(next, { approver }), { scroll: false });
+    router.push(approvalListHref(next, viewer), { scroll: false });
   }
 
   // A stale link past the end moves to the last page there is.
-  useLastPage(view.page, lastPage, (page) => router.replace(approvalListHref({ ...view, page }, { approver }), { scroll: false }));
+  useLastPage(view.page, lastPage, (page) => router.replace(approvalListHref({ ...view, page }, viewer), { scroll: false }));
+
+  const waitingTotal = waiting.status === 'success' ? waiting.data : null;
+  const tabs = approvalTabs(viewer).map((option) =>
+    option.value === 'waiting' && waitingTotal ? { ...option, count: waitingTotal } : option,
+  );
+  const filtered = tab === null && view.state !== 'all' ? view.state : null;
+  const empty = tab === 'all' && !viewer.approver ? EMPTY_TEXT.mine : EMPTY_TEXT[tab ?? 'filtered'];
+
+  const columns: DataListColumn<ApprovalItem>[] = [
+    {
+      id: 'subject',
+      width: 'minmax(0,2fr)',
+      header: 'Konu',
+      cell: (item) => <SubjectCell item={item} />,
+    },
+    {
+      id: 'audience',
+      width: 'minmax(0,1.5fr)',
+      from: 'md',
+      header: 'Kime',
+      interactive: true,
+      cell: (item) => <Audience audience={approvalAudience(item)} className="text-sm" />,
+    },
+    viewer.approver
+      ? {
+          id: 'submitter',
+          width: '10rem',
+          from: 'lg',
+          header: 'İsteyen',
+          cell: (item) => <span className="block truncate text-sm text-secondary-foreground">{submitterName(item.submitter)}</span>,
+        }
+      : {
+          id: 'submitted_at',
+          width: '10rem',
+          from: 'lg',
+          header: 'Sunuldu',
+          cell: (item) => <span className="block truncate text-sm text-secondary-foreground tabular-nums">{formatClubTime(item.submitted_at)}</span>,
+        },
+    {
+      id: 'remaining',
+      width: '6rem',
+      from: 'sm',
+      header: 'Kalan',
+      cell: (item) => {
+        const left = remaining(item, now);
+        const hint = left ? deadlineHint(item.deadline_at, now) : null;
+        return left ? (
+          <span className={`text-sm tabular-nums ${hint?.urgent ? 'text-warning' : 'text-secondary-foreground'}`}>{left}</span>
+        ) : (
+          <span className="text-faint-foreground">—</span>
+        );
+      },
+    },
+    { id: 'state', width: { base: '8.5rem', sm: '11rem' }, header: 'Durum', cell: (item) => <StateCell item={item} now={now} /> },
+  ];
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={sectionLabel('/mail-approvals')}
-        description={
-          approver
-            ? 'Onaya sunulan gönderimler. 7 gün içinde karar verilmeyen istek gönderilmez.'
-            : 'Onaya sunduğun gönderimler. Bir onaycı onaylayınca gönderilir.'
-        }
-        actions={canCompose ? <NavButton variant="primary" href={composeHref()}><Plus aria-hidden />Yeni gönderim</NavButton> : undefined}
-      />
+      <PageHeader title={approvalListTitle(viewer)} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {approver ? (
-            <FilterPills
-              aria-label="Kimin istekleri"
-              value={view.mine ? 'mine' : 'all'}
-              options={APPROVAL_SCOPES}
-              onValueChange={(next) => show({ ...view, mine: next === 'mine', page: 1 })}
-            />
-          ) : null}
-          {/* On a phone the filter scrolls within itself, a label to a line. */}
-          <div className="max-w-full overflow-x-auto">
-            <div className="w-max">
-              <FilterPills
-                aria-label="Gösterilen istekler"
-                value={view.state}
-                options={APPROVAL_FILTERS}
-                onValueChange={(next) => show({ ...view, state: next, page: 1 })}
-              />
-            </div>
-          </div>
-        </div>
-        {/* Present from the start, so a screen reader hears the count change with the filter. */}
-        <p className="text-xs text-subtle-foreground tabular-nums" aria-live="polite">
-          {state.status === 'success' && state.data.total !== null ? `${formatCount(state.data.total)} istek` : ''}
-        </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <FilterPills<ApprovalTab | 'none'>
+          aria-label="Gösterilen istekler"
+          value={tab ?? 'none'}
+          options={tabs}
+          onValueChange={(next) => {
+            if (next !== 'none') show(approvalTabView(next, viewer));
+          }}
+        />
+        {filtered ? (
+          <ActiveFilters
+            filters={[
+              {
+                key: 'state',
+                label: `Durum: ${APPROVAL_FILTER_LABEL[filtered]}`,
+                onRemove: () => show({ ...view, state: 'all', page: 1 }),
+              },
+            ]}
+          />
+        ) : null}
       </div>
 
-      {state.status === 'loading' ? (
-        <StateCard loading title="İstekler yükleniyor" />
-      ) : state.status === 'error' ? (
+      {state.status === 'error' ? (
         <StateCard {...loadFailureArt(state.error)} tone="danger" title="İstekler yüklenemedi" description={state.error.message}>
           <Button variant="outline" onClick={() => void state.reload()}>
             Tekrar dene
@@ -124,66 +172,56 @@ export function ApprovalList() {
         </StateCard>
       ) : (
         <div className="space-y-2">
-          <ResponsiveTable<ApprovalItem>
-            rows={state.data.items}
-            emptyText={EMPTY_TEXT[view.state]}
-            renderItem={(item) => <ApprovalRow item={item} now={now} />}
-            columns={[
-              {
-                key: 'template',
-                header: 'Mail template',
-                render: (_, item) => (
-                  <span className="flex max-w-[16rem] flex-col">
-                    <Link
-                      href={approvalHref(item.id)}
-                      className="hover:text-skylab-300 truncate font-medium text-foreground transition-colors"
-                    >
-                      {item.template.name}
-                    </Link>
-                    {item.template.key ? <span className="text-2xs truncate font-mono text-subtle-foreground">{item.template.key}</span> : null}
-                  </span>
-                ),
-              },
-              {
-                key: 'audience',
-                header: 'Kitle',
-                render: (_, item) => <Audience audience={approvalAudience(item)} className="max-w-[12rem]" />,
-              },
-              {
-                key: 'submitter',
-                header: 'Sunan',
-                render: (_, item) => <Submitter submitter={item.submitter} at={item.submitted_at} />,
-              },
-              { key: 'deadline_at', header: 'Son tarih', render: (_, item) => <Deadline item={item} now={now} /> },
-              { key: 'state', header: 'Durum', render: (_, item) => <StateCell item={item} now={now} /> },
-            ]}
+          <DataList<ApprovalItem>
+            aria-label={approvalListTitle(viewer)}
+            rows={state.status === 'success' ? state.data.items : []}
+            loading={state.status === 'loading'}
+            columns={columns}
+            getRowId={(item) => item.id}
+            rowHref={(item) => approvalHref(item.id)}
+            rowLabel={(item) => approvalSubject(item)}
+            empty={{ title: empty }}
           />
-          <Pagination
-            aria-label="İstek sayfaları"
-            current={view.page}
-            totalPages={lastPage ?? 1}
-            onPageChange={(next) => show({ ...view, page: next })}
-          />
+          {lastPage && lastPage > 1 ? (
+            <Pagination
+              aria-label="İstek sayfaları"
+              current={view.page}
+              totalPages={lastPage}
+              onPageChange={(next) => show({ ...view, page: next })}
+            />
+          ) : null}
         </div>
       )}
     </div>
   );
 }
 
-/** The state, and a rejection's reason under it: the list shows why without opening the request. */
-function StateCell({ item, now }: { item: ApprovalItem; now: Date }) {
-  const reason = item.state === 'rejected' && item.last_event?.kind === 'rejected' ? item.last_event.note : null;
+/** What it is about: the subject, and under it the template when that says something more. */
+function SubjectCell({ item }: { item: ApprovalItem }) {
+  const subject = approvalSubject(item);
   return (
-    <span className="flex max-w-[14rem] flex-col items-start gap-1">
-      <ApprovalStateBadge state={effectiveState(item, now)} />
-      {reason ? <span className="text-2xs line-clamp-2 whitespace-normal text-subtle-foreground">“{reason}”</span> : null}
+    <span className="flex min-w-0 flex-col">
+      <span className="truncate text-sm font-medium text-foreground">{subject}</span>
+      {subject !== item.template.name ? <span className="text-2xs truncate text-subtle-foreground">{item.template.name}</span> : null}
     </span>
   );
 }
 
-/** One request as a phone reads it: the template, who and to whom, the deadline and the state. */
+/** The state, and a rejection's reason under it: the requester reads why without opening it. */
+function StateCell({ item, now }: { item: ApprovalItem; now: Date }) {
+  const reason = item.state === 'rejected' && item.last_event?.kind === 'rejected' ? item.last_event.note : null;
+  return (
+    <span className="flex min-w-0 flex-col items-start gap-1">
+      <ApprovalStateBadge state={effectiveState(item, now)} />
+      {reason ? <span className="text-2xs line-clamp-2 hidden whitespace-normal text-subtle-foreground sm:block">“{reason}”</span> : null}
+    </span>
+  );
+}
+
+/** One request as the home screen lists it: what it is about, its state, to whom and how long is left. */
 export function ApprovalRow({ item, now }: { item: ApprovalItem; now: Date }) {
   const href = approvalHref(item.id);
+  const left = remaining(item, now);
   return (
     <li className="group/row relative transition-colors hover:bg-accent">
       {/* The whole row opens the request; the links inside it sit above this one. */}
@@ -192,18 +230,16 @@ export function ApprovalRow({ item, now }: { item: ApprovalItem; now: Date }) {
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-start justify-between gap-3">
             <Link href={href} className="relative z-10 min-w-0 truncate text-sm font-medium text-secondary-foreground group-hover/row:text-foreground-strong">
-              {item.template.name}
+              {approvalSubject(item)}
             </Link>
             <span className="shrink-0">
               <ApprovalStateBadge state={effectiveState(item, now)} />
             </span>
           </div>
           <Audience audience={approvalAudience(item)} className="text-xs" />
-          <p className="text-2xs text-subtle-foreground">
-            {submitterName(item.submitter)} · {formatClubTime(item.submitted_at)}
-          </p>
-          <p className="text-2xs text-subtle-foreground">
-            Son tarih: <Deadline item={item} now={now} inline />
+          <p className="text-2xs text-subtle-foreground tabular-nums">
+            {formatClubTime(item.submitted_at)}
+            {left ? ` · ${left} kaldı` : ''}
           </p>
         </div>
         <ArrowRight className="mt-1 h-3.5 w-3.5 shrink-0 text-faint-foreground group-hover/row:text-muted-foreground" aria-hidden />

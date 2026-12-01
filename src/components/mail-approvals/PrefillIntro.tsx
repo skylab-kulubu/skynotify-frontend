@@ -15,8 +15,8 @@ export function PrefillIntro({ approval, mode, notes }: { approval: MailApproval
     <div className="space-y-3">
       {mode === 'copy' ? (
         <Notice tone="info">
-          “{approval.template.name}” isteğinin değerleriyle dolduruldu ({formatClubTime(approval.submitted_at)} sunulmuştu). Göndermeden
-          önce bak: onaya sunarsan yeni bir istek olur ve 7 günlük süresi baştan başlar.
+          “{approval.template.name}” isteğinin değerleriyle dolduruldu ({formatClubTime(approval.submitted_at)} sunulmuştu). Onaya
+          sunarsan yeni bir istek olur.
         </Notice>
       ) : decision?.kind === 'rejected' ? (
         <Notice tone="warning">
@@ -27,8 +27,7 @@ export function PrefillIntro({ approval, mode, notes }: { approval: MailApproval
         </Notice>
       ) : decision ? (
         <Notice tone="info">
-          Onaycının düzenlemesini kabul etmedin{decision.note ? ` (“${decision.note}”)` : ''}. Form senin sunduğun değerlerle
-          dolduruldu; onaycının düzenlemesi isteğin sayfasında.
+          Onaycının düzenlemesini kabul etmedin{decision.note ? ` (“${decision.note}”)` : ''}. Form senin değerlerinle dolduruldu.
         </Notice>
       ) : null}
       {notes.length > 0 ? (

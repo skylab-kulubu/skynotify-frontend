@@ -134,8 +134,10 @@ test("a member who sends nothing submits from the send form, held to the Require
   // Their own requests, in the menu.
   await menu(page).getByRole("link", { name: "Onaya sunduklarım" }).click();
   await expect(page).toHaveURL(/\/mail-approvals/);
-  await expect(page.getByRole("button", { name: "Hepsi" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("link", { name: "Serbest Gönderim" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Onaya sunduklarım" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tümü" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "İsteklerim" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "GECEKODU başvuruları açıldı" }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -172,9 +174,9 @@ test("a sender who may send can still submit several people as one request, the 
   await expect(confirm).toContainText("3 kişi, her biri ayrı bir gönderim");
   await expect(confirm).toContainText("Ali Can, Mert Demir, Zeynep Kaya");
   await confirm.getByRole("button", { name: "Onaya sun", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "onaya sunulamadı" })).toContainText("SkyNotify bazı adresleri kabul etmedi: işaretli kişileri düzelt.");
+  await expect(page.getByRole("alert").filter({ hasText: "onaya sunulamadı" })).toContainText("Bazı adresler kabul edilmedi: işaretli kişileri düzelt.");
   await expect(page.getByLabel("3. kişinin e-posta adresi")).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByText("SkyNotify bu adresi geçerli bir e-posta adresi saymadı.")).toBeVisible();
+  await expect(page.getByText("Bu geçerli bir e-posta adresi değil.")).toBeVisible();
   // The mark stays on the refused address while other rows and fields change, the form's own problems beside it.
   await page.getByLabel("1. kişinin adı soyadı").fill("Ali Can Yıldız");
   await page.getByLabel("EventName").fill("");
@@ -185,7 +187,7 @@ test("a sender who may send can still submit several people as one request, the 
   await page.getByLabel("EventName").fill("GECEKODU");
   await page.getByLabel("1. kişinin adı soyadı").fill("Ali Can");
   await page.getByLabel("3. kişinin e-posta adresi").fill("zeynep.kaya@ornek.com");
-  await expect(page.getByText("SkyNotify bu adresi geçerli bir e-posta adresi saymadı.")).toHaveCount(0);
+  await expect(page.getByText("Bu geçerli bir e-posta adresi değil.")).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: "onaya sunulamadı" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Onaya sun…" }).click();
@@ -203,10 +205,10 @@ test("a sender who may send can still submit several people as one request, the 
   });
   expect(skynotify.sendRequests()).toEqual([]);
 
-  await expect(fact(page, "Kitle")).toHaveText("Ali Can, Mert Demir, Zeynep Kaya");
-  await expect(fact(page, "Alıcılar")).toHaveText("3 alıcı");
+  await expect(fact(page, "Kime")).toHaveText("Ali Can, Mert Demir, Zeynep Kaya");
+  await expect(fact(page, "Kişi sayısı")).toHaveText("3");
   await expect(people(page).getByRole("listitem")).toHaveText([/Ali Can\s*ali@ornek.com/, /Mert Demir\s*mert@ornek.com/, /Zeynep Kaya\s*zeynep.kaya@ornek.com/]);
-  await expect(page.getByText("Her kişi kendi adıyla alır; önizleme ilk kişi, Ali Can <ali@ornek.com> için, sunucunun göndereceği hâliyle.")).toBeVisible();
+  await expect(page.getByText("Önizleme ilk kişi, Ali Can <ali@ornek.com> için; herkes kendi adıyla alır.")).toBeVisible();
   await expect(preview(page, "İsteğin önizlemesi")).toContainText("Merhaba Ali Can");
 });
 
@@ -236,9 +238,9 @@ test("one person goes for approval among the recipients too, and a missing role 
     recipients: [{ email: "ali@ornek.com", full_name: "Ali Can" }],
     body_variables: { EventName: "GECEKODU", DetailsUrl: "" },
   });
-  await expect(fact(page, "Kitle")).toHaveText(/^Ali Can\s*ali@ornek.com$/);
+  await expect(fact(page, "Kime")).toHaveText(/^Ali Can\s*ali@ornek.com$/);
   await expect(people(page)).toHaveCount(0);
-  await expect(page.getByText("Ali Can <ali@ornek.com> için, sunucunun göndereceği hâliyle.")).toBeVisible();
+  await expect(page.getByText("Önizleme Ali Can <ali@ornek.com> için.")).toBeVisible();
 });
 
 test("more than 100 people are pointed to a mailing list", async ({ page, skynotify, signIn }) => {
@@ -257,7 +259,7 @@ test("more than 100 people are pointed to a mailing list", async ({ page, skynot
   await expect(page.getByText("101 kişi")).toBeVisible();
 
   await page.getByRole("button", { name: "Onaya sun…" }).click();
-  await expect(page.getByText("Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim için bir mail listesi seç.")).toBeVisible();
+  await expect(page.getByText("Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim için bir liste seç.")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(skynotify.approvalRequests()).toEqual([]);
 });
@@ -272,13 +274,13 @@ test("an approver reads every person of a request, approves it once, and finds e
   const row = page.getByRole("row").filter({ hasText: "Serbest Gönderim" });
   await expect(row).toContainText("Ali Can, Zeynep Kaya");
   await expect(row).toContainText("+2 kişi");
-  await row.getByRole("link", { name: "Serbest Gönderim" }).click();
+  await row.getByRole("link", { name: SUBMITTED.Subject }).click();
 
-  await expect(fact(page, "Kitle")).toHaveText(/^Ali Can, Zeynep Kaya, Mert Demir\s*\+1 kişi$/);
-  await expect(fact(page, "Alıcılar")).toHaveText("4 alıcı");
+  await expect(fact(page, "Kime")).toHaveText(/^Ali Can, Zeynep Kaya, Mert Demir\s*\+1 kişi$/);
+  await expect(fact(page, "Kişi sayısı")).toHaveText("4");
   await expect(people(page).getByRole("listitem")).toHaveCount(4);
   await expect(people(page).getByRole("listitem").last()).toHaveText(/ece@ornek.com/);
-  await expect(page.getByText("Her kişi kendi adıyla alır; önizleme ilk kişi, Ali Can <ali@ornek.com> için")).toBeVisible();
+  await expect(page.getByText("Önizleme ilk kişi, Ali Can <ali@ornek.com> için")).toBeVisible();
   await expect(preview(page, "İsteğin önizlemesi")).toContainText("Merhaba Ali Can");
   await expect(people(page).getByRole("link")).toHaveCount(0);
 
@@ -352,7 +354,7 @@ test("resubmitting a request to several people, and starting a new one from it, 
   ]);
 
   await page.goto(`/mail-approvals/show/${expired}`);
-  await decision(page).getByRole("button", { name: "Bu istekten yeni gönderim başlat" }).click();
+  await decision(page).getByRole("button", { name: "Aynı değerlerle yeni gönderim" }).click();
   await expect(page.getByLabel("3. kişinin e-posta adresi")).toHaveValue("mert@ornek.com");
   await page.getByRole("button", { name: "Onaya sun…" }).click();
   await dialog(page, "Onaya sun").getByRole("button", { name: "Onaya sun", exact: true }).click();
@@ -374,8 +376,8 @@ test("a request to one person reads as one, and approving it opens one send", as
   await page.goto("/mail-approvals");
   await expect(page.getByRole("row").filter({ hasText: "Etkinlik hatırlatması" })).toContainText("Ali Can");
   await page.goto(`/mail-approvals/show/${id}`);
-  await expect(fact(page, "Kitle")).toHaveText(/^Ali Can\s*ali@ornek.com$/);
-  await expect(page.getByText("Ali Can <ali@ornek.com> için, sunucunun göndereceği hâliyle.")).toBeVisible();
+  await expect(fact(page, "Kime")).toHaveText(/^Ali Can\s*ali@ornek.com$/);
+  await expect(page.getByText("Önizleme Ali Can <ali@ornek.com> için.")).toBeVisible();
   await decision(page).getByRole("button", { name: "Onayla ve gönder…" }).click();
   await expect(dialog(page, "Onayla ve gönder")).toContainText("Ali Can <ali@ornek.com>");
   await dialog(page, "Onayla ve gönder").getByRole("button", { name: "Onayla ve gönder" }).click();
@@ -395,7 +397,8 @@ test("one who may compose but not read the sends lands on their own requests, wi
   await expect(menu(page).getByRole("link", { name: "Yeni gönderim" })).toBeVisible();
   await expect(menu(page).getByRole("link", { name: "Onaya sunduklarım" })).toHaveAttribute("aria-current", "page");
   for (const name of ["Özet", "Gönderimler", "Şablonlar"]) await expect(menu(page).getByRole("link", { name })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Serbest Gönderim" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Onaya sunduklarım" })).toBeVisible();
+  await expect(page.getByRole("link", { name: SUBMITTED.Subject }).first()).toBeVisible();
   await page.getByRole("button", { name: "Yeni gönderim" }).click();
   await expect(page).toHaveURL("/mail-tasks/create");
 });
@@ -416,29 +419,31 @@ test("an approver finds a pending request in the menu and the list, and approves
 
   await page.goto("/");
   await menu(page).getByRole("link", { name: "Onaylar (1 bekleyen)" }).click();
-  await expect(page.getByRole("button", { name: "Bekleyen" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "Onaylar" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Kararını bekleyen/ })).toHaveAttribute("aria-pressed", "true");
   const row = page.getByRole("row").filter({ hasText: "Serbest Gönderim" });
   await expect(row).toContainText(MEMBER.name);
   await expect(row).toContainText("GECEKODU katılımcıları");
-  await expect(row).toContainText("6 gün kaldı");
+  await expect(row).toContainText("6 gün");
   await expect(row).toContainText("Onay bekliyor");
-  await row.getByRole("link", { name: "Serbest Gönderim" }).click();
+  await row.getByRole("link", { name: SUBMITTED.Subject }).click();
 
   await expect(page).toHaveURL(`/mail-approvals/show/${id}`);
-  await expect(decision(page)).toContainText("Bu istek onayını bekliyor");
+  await expect(decision(page)).toContainText("Kararını bekliyor");
+  await expect(decision(page)).toContainText("6 gün kaldı");
 
   // The approval mail's PreviewUrl lands on the preview, focus and all.
   await page.goto(`/mail-approvals/show/${id}#preview`);
   await expect(page.getByRole("region", { name: "Önizleme" })).toBeFocused();
   await expect(preview(page, "İsteğin önizlemesi").locator(".t-body")).toHaveText("Başvurular 5 Nisan'a kadar açık.");
-  await expect(page.getByText("Listedeki her alıcı kendi adıyla alır")).toBeVisible();
+  await expect(page.getByText("listedeki herkes kendi adıyla alır")).toBeVisible();
 
   await decision(page).getByRole("button", { name: "Onayla ve gönder…" }).click();
   const confirm = dialog(page, "Onayla ve gönder");
   await expect(confirm).toContainText("“GECEKODU katılımcıları” listesi (3 alıcı)");
   await confirm.getByRole("button", { name: "Onayla ve gönder" }).click();
 
-  await expect(notice(page, "Onaylandı")).toHaveText("Onaylandı: gönderim kuyruğa alındı.");
+  await expect(notice(page, "Onaylandı")).toHaveText("Onaylandı: gönderime alındı.");
   await expect(decision(page)).toContainText("Onaylandı ve gönderildi");
   await expect(decision(page).getByRole("link", { name: "Gönderimi gör" })).toHaveAttribute("href", /\/mail-tasks\/show\/b1c2d3e4-/);
   await expect(page.getByRole("list").filter({ hasText: "onayladı; gönderildi" })).toContainText("Zeynep Arslan onayladı; gönderildi");
@@ -460,24 +465,24 @@ test("an approver edits a request and returns it; the submitter sees the edit be
   await expect(body(page)).toContainText("Başvurular 5 Nisan'a kadar açık.");
 
   // Nothing changed: there is nothing to return.
-  await decision(page).getByRole("button", { name: "Sunana geri gönder…" }).click();
-  await expect(page.getByText("Henüz bir değişkeni değiştirmedin")).toBeVisible();
+  await decision(page).getByRole("button", { name: "İsteyene geri gönder…" }).click();
+  await expect(page.getByText("Hiçbir alanı değiştirmedin")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await page.getByLabel("Konu").fill("GECEKODU 2026 başvuruları açıldı");
-  await decision(page).getByRole("button", { name: "Sunana geri gönder…" }).click();
-  const confirm = dialog(page, "Sunana geri gönder");
+  await decision(page).getByRole("button", { name: "İsteyene geri gönder…" }).click();
+  const confirm = dialog(page, "İsteyene geri gönder");
   const changed = confirm.getByRole("row").filter({ hasText: "Konu" });
   await expect(changed).toContainText("GECEKODU başvuruları açıldı");
   await expect(changed).toContainText("GECEKODU 2026 başvuruları açıldı");
   await expect(confirm.getByRole("region", { name: "Sunulan" })).toContainText("GECEKODU başvuruları açıldı");
   await expect(confirm.getByRole("region", { name: "Düzenlenmiş" })).toContainText("GECEKODU 2026 başvuruları açıldı");
   await expect(preview(page, "Düzenlenmiş").locator(".t-body")).toHaveText("Başvurular 5 Nisan'a kadar açık.");
-  await confirm.getByLabel("Sunana not (isteğe bağlı)").fill("Yılı ekledim.");
-  await confirm.getByRole("button", { name: "Sunana geri gönder" }).click();
+  await confirm.getByLabel("İsteyene not (isteğe bağlı)").fill("Yılı ekledim.");
+  await confirm.getByRole("button", { name: "İsteyene geri gönder" }).click();
 
-  await expect(notice(page, "Düzenleme sunana geri gönderildi")).toBeVisible();
-  await expect(decision(page)).toContainText("Sunanın kararı bekleniyor");
+  await expect(notice(page, "İsteyene geri gönderildi")).toBeVisible();
+  await expect(decision(page)).toContainText("İsteyenin kararı bekleniyor");
   const returned = skynotify.approvalRequests().at(-1)!;
   expect([returned.path, returned.body]).toEqual([
     `/mail_approvals/${id}/return`,
@@ -487,10 +492,11 @@ test("an approver edits a request and returns it; the submitter sees the edit be
   await context.clearCookies();
   await signIn("member");
   await page.goto("/mail-approvals");
-  await page.getByRole("button", { name: "Geri dönen" }).click();
-  await page.getByRole("row").filter({ hasText: "Sunana döndü" }).getByRole("link", { name: "Serbest Gönderim" }).click();
+  await page.getByRole("button", { name: /^Kararını bekleyen/ }).click();
+  await expect(page).toHaveURL("/mail-approvals?state=returned");
+  await page.getByRole("row").filter({ hasText: "İsteyene döndü" }).getByRole("link", { name: SUBMITTED.Subject }).click();
 
-  await expect(decision(page)).toContainText("Onaycı isteğini düzenleyip sana geri gönderdi");
+  await expect(decision(page)).toContainText("Zeynep Arslan düzenleyip sana geri gönderdi");
   await expect(decision(page)).toContainText("Onaycının notu: “Yılı ekledim.”");
   const theirs = decision(page).getByRole("row").filter({ hasText: "Konu" });
   await expect(theirs).toContainText("GECEKODU başvuruları açıldı");
@@ -500,11 +506,11 @@ test("an approver edits a request and returns it; the submitter sees the edit be
 
   await decision(page).getByRole("button", { name: "Kabul et ve gönder…" }).click();
   await dialog(page, "Kabul et ve gönder").getByRole("button", { name: "Kabul et ve gönder" }).click();
-  await expect(notice(page, "Düzenlemeyi kabul ettin")).toHaveText("Düzenlemeyi kabul ettin: gönderim kuyruğa alındı.");
+  await expect(notice(page, "Düzenlemeyi kabul ettin")).toHaveText("Düzenlemeyi kabul ettin: gönderime alındı.");
   await expect(decision(page)).toContainText("Onaylandı ve gönderildi");
   // The member reads no sends: there is no link to one.
   await expect(decision(page).getByRole("link", { name: "Gönderimi gör" })).toHaveCount(0);
-  const history = page.getByRole("list").filter({ hasText: "değişkenleri düzenledi" });
+  const history = page.getByRole("list").filter({ hasText: "alanları düzenledi" });
   await expect(history).toContainText("Konu: “GECEKODU başvuruları açıldı” → “GECEKODU 2026 başvuruları açıldı”");
   await expect(history).toContainText(`${MEMBER.name} düzenlemeyi kabul etti; gönderildi`);
   expect(skynotify.approvalRequests().at(-1)!.path).toBe(`/mail_approvals/${id}/accept`);
@@ -519,7 +525,7 @@ test("a rejection takes a reason, which the submitter reads before editing and r
   await decision(page).getByRole("button", { name: "Reddet…" }).click();
   const reject = dialog(page, "Reddet");
   await reject.getByRole("button", { name: "Reddet" }).click();
-  await expect(reject.getByText("Gerekçe yaz: sunan neden reddedildiğini görecek.")).toBeVisible();
+  await expect(reject.getByText("Gerekçe yaz: isteyen bunu görecek.")).toBeVisible();
   expect(skynotify.approvalRequests()).toEqual([]);
   await reject.getByLabel("Ret gerekçesi").fill("Tarih yanlış: son gün 7 Nisan.");
   await reject.getByRole("button", { name: "Reddet" }).click();
@@ -563,12 +569,12 @@ test("an expired request offers no action, and its submitter starts a new one fr
   const { id, free, listId } = submitted(skynotify, { submittedAgo: 8 * 24 * 3600_000, deadlineIn: -24 * 3600_000 });
 
   await page.goto("/mail-approvals");
-  await expect(page.getByText("Onay bekleyen bir gönderim yok.").filter({ visible: true })).toBeVisible();
-  await page.getByRole("button", { name: "Süresi dolan" }).click();
-  await expect(page).toHaveURL("/mail-approvals?state=expired");
-  await page.getByRole("row").filter({ hasText: "Süresi doldu" }).getByRole("link", { name: "Serbest Gönderim" }).click();
+  await expect(page.getByText("Kararını bekleyen istek yok.").filter({ visible: true })).toBeVisible();
+  await page.getByRole("button", { name: "Tümü" }).click();
+  await expect(page).toHaveURL("/mail-approvals?state=all");
+  await page.getByRole("row").filter({ hasText: "Süresi doldu" }).getByRole("link", { name: SUBMITTED.Subject }).click();
 
-  await expect(decision(page)).toContainText("7 gün içinde karar verilmediği için bu istek gönderilmedi ve artık gönderilmez.");
+  await expect(decision(page)).toContainText("7 gün içinde karar verilmedi; gönderilmedi.");
   await expect(decision(page).getByRole("button")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Onayla|Düzenle|Reddet/ })).toHaveCount(0);
 
@@ -576,7 +582,7 @@ test("an expired request offers no action, and its submitter starts a new one fr
   await signIn("member");
   await page.goto(`/mail-approvals/show/${id}`);
   await expect(decision(page).getByRole("button")).toHaveCount(1);
-  await decision(page).getByRole("button", { name: "Bu istekten yeni gönderim başlat" }).click();
+  await decision(page).getByRole("button", { name: "Aynı değerlerle yeni gönderim" }).click();
   await expect(page).toHaveURL(`/mail-tasks/create?from_approval=${id}`);
   await expect(page.getByText("“Serbest Gönderim” isteğinin değerleriyle dolduruldu")).toBeVisible();
   await expect(page.getByLabel("Konu")).toHaveValue("GECEKODU başvuruları açıldı");
@@ -599,10 +605,10 @@ test("a template published again since the request is explained, and only reject
   await decision(page).getByRole("button", { name: "Onayla ve gönder…" }).click();
   await dialog(page, "Onayla ve gönder").getByRole("button", { name: "Onayla ve gönder" }).click();
 
-  await expect(page.getByRole("alert").filter({ hasText: "yeni bir sürümü" })).toHaveText(
-    "Bu istek sunulduktan sonra Mail template'in yeni bir sürümü yayımlandı; onaylanırsa sunulan mail gitmez. İsteği gerekçesiyle reddet; sunan yeni sürümle yeniden sunabilir.",
+  await expect(page.getByRole("alert").filter({ hasText: "yeni sürümü" })).toHaveText(
+    "Bu istek sunulduktan sonra şablonun yeni sürümü yayımlandı; olduğu gibi gönderilemez. Reddet; isteyen yeni sürümle yeniden sunabilir.",
   );
-  await expect(decision(page)).toContainText("Bu istek sunulduktan sonra “Serbest Gönderim” template'inin yeni bir sürümü yayımlandı.");
+  await expect(decision(page)).toContainText("“Serbest Gönderim” şablonunun yeni sürümü yayımlandı; bu istek olduğu gibi gönderilemez.");
   await expect(decision(page).getByRole("button", { name: "Onayla ve gönder…" })).toHaveCount(0);
   await expect(decision(page).getByRole("button", { name: "Düzenle" })).toHaveCount(0);
   await expect(decision(page).getByRole("button", { name: "Reddet…" })).toBeVisible();
@@ -633,8 +639,8 @@ test("an approval refused because someone else is acting on the request says so 
   await expect(notice(page, "Düzenlemeyle onaylandı")).toBeVisible();
   const approved = skynotify.approvalRequests().at(-1)!;
   expect(approved.body).toEqual({ body_variables: { ...SUBMITTED, Subject: "GECEKODU 2026 başvuruları açıldı" } });
-  await expect(page.getByRole("list").filter({ hasText: "değişkenleri düzenledi" })).toContainText(
-    "Zeynep Arslan değişkenleri düzenledi",
+  await expect(page.getByRole("list").filter({ hasText: "alanları düzenledi" })).toContainText(
+    "Zeynep Arslan alanları düzenledi",
   );
 });
 
@@ -658,7 +664,7 @@ test("the submitter declines a returned edit, sees the decision, and resubmits f
   await decline.getByRole("button", { name: "Düzenlemeyi kabul etme" }).click();
 
   await expect(notice(page, "Düzenlemeyi kabul etmedin")).toHaveText(
-    "Düzenlemeyi kabul etmedin: isteği kendi değerlerinle düzenleyip yeniden sunabilirsin.",
+    "Düzenlemeyi kabul etmedin: kendi değerlerinle yeniden sunabilirsin.",
   );
   await expect(decision(page)).toContainText("Onaycının düzenlemesini kabul etmedin");
   await expect(page.getByText("Düzenleme kabul edilmedi", { exact: true })).toBeVisible();
@@ -669,10 +675,12 @@ test("the submitter declines a returned edit, sees the decision, and resubmits f
   expect([declined.path, declined.body]).toEqual([`/mail_approvals/${id}/decline`, { note: "Konu böyle kalsın." }]);
   expect(skynotify.sendRequests()).toEqual([]);
 
-  await page.goto("/mail-approvals");
-  await page.getByRole("button", { name: "Kabul edilmedi" }).click();
-  await expect(page).toHaveURL("/mail-approvals?state=declined");
+  // An older link to one state still narrows the list, as a filter to take off.
+  await page.goto("/mail-approvals?state=declined");
   await expect(page.getByRole("row").filter({ hasText: "Düzenleme kabul edilmedi" })).toHaveCount(1);
+  await page.getByRole("button", { name: /Düzenlemesi kabul edilmeyen/ }).click();
+  await expect(page).toHaveURL("/mail-approvals");
+  await expect(page.getByRole("button", { name: "Tümü" })).toHaveAttribute("aria-pressed", "true");
 
   // The form starts from what the submitter sent, not the edit they refused.
   await page.goto(`/mail-approvals/show/${id}`);
@@ -695,10 +703,11 @@ test("an approver narrows the list to the requests they submitted", async ({ pag
   skynotify.addApproval({ templateId: free.id, listId, variables: { ...SUBMITTED, Subject: "Kendi duyurum" }, submitter: APPROVER, submittedAgo: 3600_000 });
 
   await page.goto("/mail-approvals");
-  await expect(page.getByText("2 istek")).toBeVisible();
-  await page.getByRole("button", { name: "Benim sunduklarım" }).click();
-  await expect(page).toHaveURL("/mail-approvals?mine=true");
-  await expect(page.getByText("1 istek")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Kararını bekleyen/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("row").filter({ hasText: "Onay bekliyor" })).toHaveCount(2);
+  await page.getByRole("button", { name: "İsteklerim" }).click();
+  await expect(page).toHaveURL("/mail-approvals?state=all&mine=true");
+  await expect(page.getByRole("row").filter({ hasText: "Onay bekliyor" })).toHaveCount(1);
   await expect(page.getByRole("row").filter({ hasText: APPROVER.name })).toHaveCount(1);
   // The mock lists an approver's own only when asked with mine=true, as the API does.
   await expect(page.getByRole("row").filter({ hasText: MEMBER.name })).toHaveCount(0);
@@ -712,8 +721,9 @@ test("someone without an approver's role sees only their own requests", async ({
   const theirs = skynotify.addApproval({ templateId: free.id, listId, variables: { ...SUBMITTED, Subject: "Başkasının" }, submitter: VIEWER });
 
   await page.goto("/mail-approvals");
-  await expect(page.getByText("1 istek")).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: VIEWER.name })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Onaya sunduklarım" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Onay bekliyor" })).toHaveCount(1);
+  await expect(page.getByRole("row").filter({ hasText: "Başkasının" })).toHaveCount(0);
   expect(skynotify.requests.find((request) => request.method === "GET" && request.path === "/mail_approvals")).toBeTruthy();
 
   await page.goto(`/mail-approvals/show/${theirs}`);
