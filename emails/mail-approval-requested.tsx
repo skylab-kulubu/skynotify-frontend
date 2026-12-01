@@ -39,7 +39,7 @@ export default function MailApprovalRequested() {
   const toOne = elseIfEq("AudienceKind", "single");
 
   return (
-    <Shell preview="SkyNotify'da onayını bekleyen bir gönderim var." brand="mail" reason={null}>
+    <Shell preview="Notify'da onayını bekleyen bir gönderim var." brand="mail" reason={null}>
       <Context tone="wait">Mail onayı</Context>
       <Title>Onayını Bekleyen Gönderim</Title>
 
