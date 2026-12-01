@@ -16,7 +16,7 @@ import type { SeedConflictRule, SeedRefusal } from "../templates";
 
 // A Map: the rule comes from the answer, and "constructor" must not find what every object inherits.
 const RULE_TEXT: ReadonlyMap<string, string> = new Map<SeedConflictRule, string>([
-  ["published_by_operator", "Gönderilen sürümü depodaki sürüm değil, bir operatör yayımladı."],
+  ["published_by_operator", "Gönderilen sürümü depodan gelen güncelleme değil, bir operatör yayımladı."],
   [
     "newer_operator_version",
     "Depodaki sürüm son uygulandıktan sonra bir operatör yeni bir sürüm yazdı; yayımlanmamış taslak da sayılır.",

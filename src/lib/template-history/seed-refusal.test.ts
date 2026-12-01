@@ -33,14 +33,14 @@ describe("a refused Template seed", () => {
   it("names each rule that held, in the order the API lists them", () => {
     const text = seedRefusalText(refusal(["published_by_operator", "newer_operator_version", "operator_subject"]), "core.welcome");
     assert.deepEqual(text?.reasons, [
-      "Gönderilen sürümü depodaki sürüm değil, bir operatör yayımladı.",
+      "Gönderilen sürümü depodan gelen güncelleme değil, bir operatör yayımladı.",
       "Depodaki sürüm son uygulandıktan sonra bir operatör yeni bir sürüm yazdı; yayımlanmamış taslak da sayılır.",
       "Gönderilen konuyu bir operatör değiştirdi; depodaki sürüm onun yerine kendi konusunu yazacaktı.",
     ]);
   });
 
   it("says each rule on its own", () => {
-    assert.equal(seedRuleText("published_by_operator"), "Gönderilen sürümü depodaki sürüm değil, bir operatör yayımladı.");
+    assert.equal(seedRuleText("published_by_operator"), "Gönderilen sürümü depodan gelen güncelleme değil, bir operatör yayımladı.");
     assert.equal(
       seedRuleText("newer_operator_version"),
       "Depodaki sürüm son uygulandıktan sonra bir operatör yeni bir sürüm yazdı; yayımlanmamış taslak da sayılır.",

@@ -90,7 +90,7 @@ function marksFrom(marks: JSONContent["marks"]): VisualMark[] {
       case "link":
         return mark.attrs?.notrack === true ? { type: "link", href: text(mark.attrs.href), notrack: true } : { type: "link", href: text(mark.attrs?.href) };
       default:
-        throw new Error(`Visual editörde bilinmeyen biçim "${mark.type}"`);
+        throw new Error(`Görsel düzenleyicide bilinmeyen biçim "${mark.type}"`);
     }
   });
 }
@@ -104,19 +104,19 @@ function inlineFrom(node: JSONContent): VisualInline {
     case "hardBreak":
       return buildVisual.hardBreak();
     default:
-      throw new Error(`Visual editörde bilinmeyen satır içi öğe "${node.type}"`);
+      throw new Error(`Görsel düzenleyicide bilinmeyen satır içi öğe "${node.type}"`);
   }
 }
 
 /** A list item's or a quote's content: the one paragraph the schema lets it hold. */
 function oneLine(node: JSONContent, what: string): VisualInline[] {
   const [line, ...more] = node.content ?? [];
-  if (more.length > 0 || (line && line.type !== "paragraph")) throw new Error(`Visual editörde ${what} tek paragraf olmalı`);
+  if (more.length > 0 || (line && line.type !== "paragraph")) throw new Error(`Görsel düzenleyicide ${what} tek paragraf olmalı`);
   return (line?.content ?? []).map(inlineFrom);
 }
 
 function itemFrom(node: JSONContent): VisualInline[] {
-  if (node.type !== "listItem") throw new Error(`Visual editörde listede bilinmeyen öğe "${node.type}"`);
+  if (node.type !== "listItem") throw new Error(`Görsel düzenleyicide listede bilinmeyen öğe "${node.type}"`);
   return oneLine(node, "liste maddesi");
 }
 
@@ -148,7 +148,7 @@ function blockFrom(node: JSONContent): VisualBlock {
         (node.content ?? []).map(blockFrom),
       );
     default:
-      throw new Error(`Visual editörde bilinmeyen blok "${node.type}"`);
+      throw new Error(`Görsel düzenleyicide bilinmeyen blok "${node.type}"`);
   }
 }
 

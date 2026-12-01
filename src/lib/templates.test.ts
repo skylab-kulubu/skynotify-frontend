@@ -401,7 +401,7 @@ describe("archiving and restoring", () => {
     assert.equal(isSystemArchiveRefusal(error), true);
     assert.equal(
       (error as Error).message,
-      "System template arşivlenemez: başka bir servis bu maili Template key ile gönderiyor.",
+      "Sistem şablonu arşivlenemez: bir servis onu şablon kimliğiyle gönderiyor.",
     );
   });
 

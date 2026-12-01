@@ -86,7 +86,7 @@ export const JSX_STARTER = `import * as React from "react";
 import { Cta, Heading, Paragraph, Shell } from "./theme";
 import { v } from "./go";
 
-// Kulübün mail bileşenleri "./theme"ten, Go template yardımcıları "./go"dan gelir.
+// Kulübün posta bileşenleri "./theme"ten, değişken yardımcıları "./go"dan gelir.
 // v("FirstName") gönderimde {{.FirstName}} olur ve alıcının adıyla dolar.
 // Shell'e reason="…" verirsen postanın en altında alıcının bu e-postayı neden
 // aldığını söyler. Vermezsen "Bu e-postayı SKY LAB'den aldın." gider.
@@ -94,7 +94,7 @@ export default function Mail() {
   return (
     <Shell preview="Gelen kutusunda konunun yanında görünen kısa metin">
       <Heading>Merhaba {v("FirstName")}</Heading>
-      <Paragraph>Mailin metnini buraya yaz.</Paragraph>
+      <Paragraph>Postanın metnini yaz.</Paragraph>
       <Cta href="https://yildizskylab.com">Devam et</Cta>
     </Shell>
   );
@@ -110,7 +110,7 @@ export const HTML_STARTER = `<!DOCTYPE html>
   </head>
   <body style="margin:0;padding:24px;background-color:#f4f1f7;font-family:Helvetica,Arial,sans-serif;color:#1b1620;">
     <p>Merhaba {{.FirstName}},</p>
-    <p>Mailin metnini buraya yaz.</p>
+    <p>Postanın metnini yaz.</p>
   </body>
 </html>
 `;

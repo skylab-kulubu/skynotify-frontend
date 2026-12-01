@@ -44,14 +44,14 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["validation.error", TEXT.invalid],
   [
     "template.system_protected",
-    "System template arşivlenemez: başka bir servis bu maili Template key ile gönderiyor.",
+    "Sistem şablonu arşivlenemez: bir servis onu şablon kimliğiyle gönderiyor.",
   ],
-  ["template.system_key_immutable", "Bir System template'in Template key'i değiştirilemez."],
+  ["template.system_key_immutable", "Sistem şablonunun kimliği değiştirilemez."],
   [
     "template.invalid_key",
-    "Template key geçersiz: 3–64 karakter olmalı; küçük harf, rakam, nokta ve tire içerebilir, harf ya da rakamla başlayıp bitmeli.",
+    "Şablon kimliği geçersiz: 3–64 karakter olmalı; küçük harf, rakam, nokta ve tire içerebilir, harf ya da rakamla başlayıp bitmeli.",
   ],
-  ["mail.template_target_missing", "Gönderim için bir Mail template seçmelisin."],
+  ["mail.template_target_missing", "Gönderim için bir şablon seçmelisin."],
   ["form_source.expired", "Forms alıcı kaynağının süresi doldu. Formun yanıtlarından yeniden hazırla."],
   ["form_source.changed", "Forms alıcı kaynağı artık kullanılamıyor. Formun yanıtlarından yeni bir istek hazırla."],
   ["form_source.consumed", "Bu Forms alıcı kaynağı başka bir gönderim veya onay isteğinde kullanıldı. Yeni bir istek için Forms'tan yeniden hazırla."],
@@ -65,11 +65,11 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["template.not_a_draft", "Bu sürüm taslak değil, yayımlanmış. Yeniden yayımlamak için geri getirip taslak olarak yayımla."],
   ["template.draft_discarded", "Bu taslak atılmış; yayımlanamaz. Geçmişten geri getirip yeni bir taslak olarak kullanabilirsin."],
   ["template.invalid_base", "Taslağın başladığı sürüm geçerli değil. Sayfayı yenileyip tekrar dene."],
-  ["template.main_source_missing", "Main source seçilen Authoring mode'da kaynak yok."],
+  ["template.main_source_missing", "Gönderilen kaynak olarak seçilen biçimde kaynak yok."],
   ["template.unparseable", "Konu ya da gövde, mailer'ın okuyabileceği bir Go template değil."],
   [
     "template.required_variables_missing",
-    "Gövde, bu template'in Required variable'larından bazılarına artık başvurmuyor.",
+    "Gövde, bu şablonun zorunlu değişkenlerinden bazılarına artık başvurmuyor.",
   ],
   // Marking and releasing a Required variable (ticket 13).
   ["template.required_variable_in_contract", "Bu değişken gönderen servisin sözleşmesinde; panelden çıkarılamaz."],

@@ -53,7 +53,7 @@ test("two versions compare side by side, and restoring one opens a new draft whi
 
   const refusal = page.getByRole("region", { name: "Depodaki sürüm uygulanmadı" });
   await expect(refusal).toContainText("23 Eyl 2026 00:10 tarihinde depodaki sürüm uygulanmadı: bir operatör şablonu değiştirmiş");
-  await expect(refusal).toContainText("Gönderilen sürümü depodaki sürüm değil, bir operatör yayımladı.");
+  await expect(refusal).toContainText("Gönderilen sürümü depodan gelen güncelleme değil, bir operatör yayımladı.");
   await expect(refusal).toContainText("Depodaki sürüm son uygulandıktan sonra bir operatör yeni bir sürüm yazdı");
   await expect(refusal).toContainText("zorla bayrağıyla (--force=club.event-announcement) yeniden koşar");
   await expect(refusal).toContainText("Panelde yapman gereken bir şey yok.");

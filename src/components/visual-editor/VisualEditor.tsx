@@ -395,7 +395,7 @@ function Toolbar({
   return (
     <div
       role="toolbar"
-      aria-label="Visual editör araçları"
+      aria-label="Görsel düzenleyici araçları"
       onKeyDown={move}
       onFocus={(event) => {
         const at = buttons.current.findIndex((element) => element !== null && element === (event.target as Node));
@@ -615,7 +615,7 @@ export function VisualEditor({
         {editor ? (
           <EditorContent editor={editor} />
         ) : (
-          <p className="px-4 py-3 text-xs text-subtle-foreground">Visual editör yükleniyor…</p>
+          <p className="px-4 py-3 text-xs text-subtle-foreground">Görsel düzenleyici yükleniyor…</p>
         )}
         {allow.reason ? <ReasonField value={reason} onChange={changeReason} editable={editable} /> : null}
         {footer}

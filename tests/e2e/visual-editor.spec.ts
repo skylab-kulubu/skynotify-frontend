@@ -26,7 +26,7 @@ export default function Duyuru() {
 /** The document's text area. */
 const textbox = (page: Page) => page.getByRole("textbox", { name: "Görsel kaynağı" });
 
-const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Visual editör araçları" });
+const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Görsel düzenleyici araçları" });
 
 async function insertVariable(page: Page, name: string, how: "known" | "typed") {
   await toolbar(page).getByRole("button", { name: "Değişken ekle" }).click();
@@ -301,7 +301,7 @@ test("a template started in Visual is created with the plain starter and opens o
   const explained = page.getByRole("region", { name: "İlk kaynak" });
   await expect(explained).toContainText("İlk sürüm sade bir HTML başlangıcı olarak yayımlanır");
   await expect(explained).toContainText("Gönderilen kaynak yap");
-  await expect(preview(page, "Posta önizlemesi")).toContainText("Mailin metnini buraya yaz.");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("Postanın metnini yaz.");
 
   await page.getByRole("button", { name: "Oluştur ve yayımla" }).click();
   await expect(textbox(page)).toBeVisible();
@@ -314,5 +314,5 @@ test("a template started in Visual is created with the plain starter and opens o
   const [created] = skynotify.writes();
   expect(created.path).toBe("/templates");
   expect(created.body).toMatchObject({ name: "Bülten", subject: "Eylül bülteni" });
-  expect((created.body as { html_content: string }).html_content).toContain("Mailin metnini buraya yaz.");
+  expect((created.body as { html_content: string }).html_content).toContain("Postanın metnini yaz.");
 });
