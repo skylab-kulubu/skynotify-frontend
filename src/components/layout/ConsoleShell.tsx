@@ -16,6 +16,7 @@ import { RoleGate } from './RoleGate';
 import { SessionEndedDialog } from './SessionEndedDialog';
 import { Sidebar } from './Sidebar';
 import { UserMenu } from './UserMenu';
+import { seesOwnRequestsOnly } from '@/lib/access';
 import { ApiProvider } from '@/lib/api/react';
 import { shellCrumbs } from '@/lib/chrome-breadcrumbs';
 import { isSandbox } from '@/lib/environment';
@@ -44,7 +45,7 @@ export function ConsoleShell({ children, roles, user, config, refreshRoles, team
           // Keeps the collapsed choice people made before the move to skylcn-ui
           storageKey="skylab.mail.sidebar-collapsed"
           sidebar={<Sidebar />}
-          header={<Breadcrumbs items={shellCrumbs(pathname, { teamSeat: teamSeat !== null })} />}
+          header={<Breadcrumbs items={shellCrumbs(pathname, { teamSeat: teamSeat !== null, ownRequests: seesOwnRequestsOnly(roles) })} />}
         >
           <AppShellActions>
             <EnvironmentBadge sandbox={sandbox} />

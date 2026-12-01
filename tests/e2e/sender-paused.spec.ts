@@ -25,7 +25,7 @@ test("the home screen and the send list say the sender is paused, until it runs 
   await expect(notice(page)).toBeVisible();
   await expect(notice(page).getByRole("button")).toHaveCount(0);
   // The rest of the home screen is all still there under it.
-  await expect(page.getByRole("region", { name: "Sayılar" })).toContainText("Bekleyen mail");
+  await expect(page.getByRole("region", { name: "Sayılar" })).toContainText("Sırada bekleyen");
   await expect(page.getByText("Henüz gönderim yok.")).toBeVisible();
 
   const asked = page.waitForRequest((request) => isSummary(request.url()));
@@ -47,7 +47,7 @@ test("the home screen and the send list say the sender is paused, until it runs 
   answered = summaryAnswered(page);
   await page.goto("/");
   await answered;
-  await expect(page.getByRole("region", { name: "Sayılar" })).toContainText("Bekleyen mail");
+  await expect(page.getByRole("region", { name: "Sayılar" })).toContainText("Sırada bekleyen");
   await expect(page.getByText(NOTICE)).toHaveCount(0);
 });
 

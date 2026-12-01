@@ -16,13 +16,13 @@ export function HomeLock({ approver }: { approver: boolean }) {
       title="Gönderim yetkin yok"
       description={
         approver
-          ? 'Onaya sunulan gönderimlere Mail onayları sayfasından karar verebilirsin. Mail hazırlamak için kulüp yönetimine başvur.'
-          : 'Mail hazırlamak ya da onaya sunmak için kulüp yönetimine başvur.'
+          ? 'Onaya sunulan gönderimlere Onaylar sayfasından karar verebilirsin. Gönderim hazırlamak için kulüp yönetimine başvur.'
+          : 'Gönderim hazırlamak ya da onaya sunmak için kulüp yönetimine başvur.'
       }
     >
       {approver ? (
         <Link href={APPROVAL_LIST_PATH} className="text-skylab-300 text-sm hover:underline">
-          Mail onaylarına git
+          Onaylara git
         </Link>
       ) : null}
     </StateCard>

@@ -1,8 +1,8 @@
-// First copied from superadmin (ADR-0017); the labels are SkyNotify's sections, from
+// First copied from superadmin (ADR-0017); the labels are Notify's sections, from
 // the one list the menu uses. Unlike the copy, a crumb says whether its
 // address is a page, so a segment without one is shown as text, not a link
 // to a 404.
-import { NAVIGATION } from '@/lib/access';
+import { NAVIGATION, OWN_REQUESTS_LABEL } from '@/lib/access';
 
 export const CHROME_CRUMB_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
   NAVIGATION.map((item) => [item.href, item.label]),
@@ -66,10 +66,19 @@ export function chromeCrumbs(pathname: string): ChromeCrumb[] {
  * without a page of its own is left out; the action segment of a record's
  * address (Detay, Düzenle, Sürüm geçmişi) names the record's page instead of
  * the id's "Kayıt".
+ *
+ * `ownRequests`: one whose menu is only Yeni gönderim and Onaya sunduklarım
+ * (access.ts seesOwnRequestsOnly; a team leader, the team seat). The mail
+ * approvals carry that name, and the send form stands alone: Gönderimler is
+ * not theirs.
  */
-export function shellCrumbs(pathname: string, { teamSeat = false }: { teamSeat?: boolean } = {}): { href: string; label: string }[] {
-  // A Leader without skynotify:access (ekip-postasi 06): the send form is "Ekibime gönder", and Gönderimler is not theirs.
+export function shellCrumbs(
+  pathname: string,
+  { teamSeat = false, ownRequests = teamSeat }: { teamSeat?: boolean; ownRequests?: boolean } = {},
+): { href: string; label: string }[] {
+  // A Leader without skynotify:access (ekip-postasi 06): the send form is "Ekibime gönder".
   if (teamSeat && pathname === TEAM_SEAT_SEND_PATH) return [{ href: TEAM_SEAT_SEND_PATH, label: TEAM_SEAT_SEND_LABEL }];
+  if (ownRequests && pathname === TEAM_SEAT_SEND_PATH) return [{ href: TEAM_SEAT_SEND_PATH, label: CHROME_CRUMB_LABELS[TEAM_SEAT_SEND_PATH] }];
   const crumbs = chromeCrumbs(pathname);
   const last = crumbs[crumbs.length - 1];
   const beforeLast = crumbs[crumbs.length - 2];
@@ -77,5 +86,5 @@ export function shellCrumbs(pathname: string, { teamSeat = false }: { teamSeat?:
   return [
     ...crumbs.slice(0, -1).filter((crumb) => crumb.isPage),
     { href: last.href, label },
-  ].map(({ href, label: name }) => ({ href, label: name }));
+  ].map(({ href, label: name }) => ({ href, label: ownRequests && href === '/mail-approvals' ? OWN_REQUESTS_LABEL : name }));
 }

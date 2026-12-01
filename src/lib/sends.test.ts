@@ -72,13 +72,13 @@ describe("the home screen's tiles", () => {
   it("count pending mails as the queue's pending and processing rows", () => {
     const tile = byKey(summary()).pending;
     assert.equal(tile.value, 3);
-    assert.equal(tile.unit, "mail");
+    assert.equal(tile.unit, "posta");
   });
 
   it("count mails sent today as the last day of the daily series", () => {
     const tile = byKey(summary()).sentToday;
     assert.equal(tile.value, 12);
-    assert.equal(tile.unit, "mail");
+    assert.equal(tile.unit, "posta");
   });
 
   it("show 0 sent today when the series is empty", () => {
@@ -94,20 +94,16 @@ describe("the home screen's tiles", () => {
     assert.equal(tile.href, "/mail-tasks?status=failed");
   });
 
+  // Özet (2026-12-01): a label and a number, no line under it.
   it("come in a fixed order, each labelled for what it counts, and only the failed one links", () => {
     assert.deepEqual(
-      homeTiles(summary()).map((tile) => [tile.key, tile.label, tile.note, tile.href]),
+      homeTiles(summary()).map((tile) => [tile.key, tile.label, tile.href]),
       [
-        ["pending", "Bekleyen mail", "Kuyrukta gönderilmeyi bekleyen, alıcı başına bir mail", null],
-        ["sentToday", "Bugün gönderilen", "İstanbul saatiyle bugün alıcılara giden mail", null],
-        ["failed", "Başarısız gönderim", "En az bir alıcısına ulaşamayan gönderim", "/mail-tasks?status=failed"],
+        ["pending", "Sırada bekleyen", null],
+        ["sentToday", "Bugün gönderilen", null],
+        ["failed", "Sorunlu gönderim", "/mail-tasks?status=failed"],
       ],
     );
-  });
-
-  // The API says which zone its days are in; "today" is that zone's today.
-  it("say which zone's today they count in, as the API names it", () => {
-    assert.equal(byKey(summary({ time_zone: "UTC" })).sentToday.note, "UTC saatiyle bugün alıcılara giden mail");
   });
 });
 

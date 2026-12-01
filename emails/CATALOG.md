@@ -54,7 +54,7 @@ zaman verdiği değişkenler kullanılır.
 | Etkinlik · Kapı Görevlisi | `event.door-staff-added` | {{.EventName}} etkinliğinde kapı görevlisisin | `FirstName`, `EventId`, `EventName`, `StartsAt`, `EndsAt`, `Venue`, `DoorUrl` |
 | Mail Onayı · Onayını Bekliyor | `mail.approval-requested` | Onayını bekleyen bir gönderim var | `RequesterName`, `TemplateName`, `AudienceName`, `AudienceKind`, `RecipientCount`, `PreviewUrl`, `ApproveUrl` |
 | Mail Onayı · Sonuçlandı | `mail.approval-resolved` | {{if eq .Decision `approved`}}Gönderimin onaylandı ve gitti{{else if eq .Decision `rejected`}}Gönderimin reddedildi{{else if eq .Decision `returned`}}Gönderimin sana geri döndü{{else if eq .Decision `expired`}}Gönderimin süresi doldu{{else if eq .Decision `declined`}}Gönderimdeki düzenleme kabul edilmedi{{else}}Gönderim isteğin sonuçlandı{{end}} | `TemplateName`, `AudienceName`, `AudienceKind`, `RecipientCount`, `Decision`, `DecidedBy`, `DecisionNote`, `RequestUrl`, `DeadlineAt` |
-| Operasyon · Gönderim Hatası | `ops.send-failed` | SkyNotify gönderiminde hata | `TaskId`, `TemplateName`, `FailedCount`, `TotalCount`, `FirstError`, `TaskUrl` |
+| Operasyon · Gönderim Hatası | `ops.send-failed` | Notify gönderiminde hata | `TaskId`, `TemplateName`, `FailedCount`, `TotalCount`, `FirstError`, `TaskUrl` |
 | Kulüp · Takım Üyeliği Değişti | `club.team-membership` | SKY LAB takım üyeliğinde değişiklik | `TeamName`, `Action`, `Role`, `EffectiveAt`, `LeaderName` |
 | Kulüp · Yönetim Grubu Üyeliği Değişti | `club.role-membership` | SKY LAB yönetim yetkilerinde değişiklik | `GroupName`, `Role`, `Action`, `EffectiveAt`, `ActorName` |
 | Kulüp · Grup Üyeliği Değişti | `club.group-membership` | SKY LAB grup üyeliğinde değişiklik | `GroupName`, `Action`, `EffectiveAt`, `ActorName` |

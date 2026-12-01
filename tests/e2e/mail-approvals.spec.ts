@@ -132,8 +132,8 @@ test("a member who sends nothing submits from the send form, held to the Require
   expect(skynotify.sendRequests()).toEqual([]);
 
   // Their own requests, in the menu.
-  await menu(page).getByRole("link", { name: "Mail onayları" }).click();
-  await expect(page.getByRole("heading", { name: "Mail onayları" })).toBeVisible();
+  await menu(page).getByRole("link", { name: "Onaya sunduklarım" }).click();
+  await expect(page).toHaveURL(/\/mail-approvals/);
   await expect(page.getByRole("button", { name: "Hepsi" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("link", { name: "Serbest Gönderim" }).first()).toBeVisible();
   expect(errors).toEqual([]);
@@ -383,28 +383,31 @@ test("a request to one person reads as one, and approving it opens one send", as
 });
 
 // A team leader composes and submits for approval but does not read the
-// send list: the home screen leads to a new send and lists their requests.
-test("one who may compose but not read the sends finds a new send and their own requests at home", async ({ page, skynotify, signIn }) => {
+// send list: their menu is a new send and their own requests, where the
+// home screen leads them (maket-07).
+test("one who may compose but not read the sends lands on their own requests, with a new send at hand", async ({ page, skynotify, signIn }) => {
   await signIn("member");
   submitted(skynotify);
 
   await page.goto("/");
+  await expect(page).toHaveURL("/mail-approvals");
   await expect(page.getByText("Bu sayfayı görme yetkin yok")).toHaveCount(0);
   await expect(menu(page).getByRole("link", { name: "Yeni gönderim" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Onaya sunduklarım" })).toBeVisible();
+  await expect(menu(page).getByRole("link", { name: "Onaya sunduklarım" })).toHaveAttribute("aria-current", "page");
+  for (const name of ["Özet", "Gönderimler", "Şablonlar"]) await expect(menu(page).getByRole("link", { name })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Serbest Gönderim" }).first()).toBeVisible();
   await page.getByRole("button", { name: "Yeni gönderim" }).click();
   await expect(page).toHaveURL("/mail-tasks/create");
 });
 
-test("on the icon rail Mail onayları still says how many requests wait", async ({ page, skynotify, signIn }) => {
+test("on the icon rail Onaylar still says how many requests wait", async ({ page, skynotify, signIn }) => {
   await signIn("approver");
   submitted(skynotify);
 
   await page.goto("/");
-  await expect(menu(page).getByRole("link", { name: "Mail onayları (1 bekleyen)" })).toBeVisible();
+  await expect(menu(page).getByRole("link", { name: "Onaylar (1 bekleyen)" })).toBeVisible();
   await page.keyboard.press("Control+b");
-  await expect(menu(page).getByRole("link", { name: "Mail onayları (1 bekleyen)", exact: true })).toBeVisible();
+  await expect(menu(page).getByRole("link", { name: "Onaylar (1 bekleyen)", exact: true })).toBeVisible();
 });
 
 test("an approver finds a pending request in the menu and the list, and approves it as it is", async ({ page, skynotify, signIn }) => {
@@ -412,7 +415,7 @@ test("an approver finds a pending request in the menu and the list, and approves
   const { id } = submitted(skynotify);
 
   await page.goto("/");
-  await menu(page).getByRole("link", { name: "Mail onayları (1 bekleyen)" }).click();
+  await menu(page).getByRole("link", { name: "Onaylar (1 bekleyen)" }).click();
   await expect(page.getByRole("button", { name: "Bekleyen" })).toHaveAttribute("aria-pressed", "true");
   const row = page.getByRole("row").filter({ hasText: "Serbest Gönderim" });
   await expect(row).toContainText(MEMBER.name);
@@ -439,7 +442,7 @@ test("an approver finds a pending request in the menu and the list, and approves
   await expect(decision(page)).toContainText("Onaylandı ve gönderildi");
   await expect(decision(page).getByRole("link", { name: "Gönderimi gör" })).toHaveAttribute("href", /\/mail-tasks\/show\/b1c2d3e4-/);
   await expect(page.getByRole("list").filter({ hasText: "onayladı; gönderildi" })).toContainText("Zeynep Arslan onayladı; gönderildi");
-  await expect(menu(page).getByRole("link", { name: "Mail onayları", exact: true })).toBeVisible();
+  await expect(menu(page).getByRole("link", { name: "Onaylar", exact: true })).toBeVisible();
 
   const request = skynotify.approvalRequests().at(-1)!;
   expect([request.path, request.body]).toEqual([`/mail_approvals/${id}/approve`, null]);

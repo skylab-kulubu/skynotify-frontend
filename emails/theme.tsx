@@ -236,9 +236,13 @@ interface Credit {
   developer: Developer;
 }
 
-/** SkyNotify sends and renders every mail, so every mail ends with its line. */
+/**
+ * Notify sends and renders every mail, so every mail ends with its line. It
+ * is written as Forms writes its own: "SKY LAB Forms" there, "SKY LAB Notify"
+ * here (Yusuf, 2026-12-01).
+ */
 const SKYNOTIFY: Credit = {
-  product: "SkyNotify",
+  product: "SKY LAB Notify",
   href: "https://notify.yildizskylab.com",
   developer: { name: "Enes Genç", href: "https://enesgenc.dev" },
 };
@@ -250,7 +254,7 @@ const SKYNOTIFY: Credit = {
  *  - account: the account product is e-skylab (Keycloak's sign-in pages and
  *    the account mails), in lower case as its sign-in pages write it.
  *  - forms: credited as Forms' own mails are.
- *  - mail: SkyNotify's own mails; SkyNotify's line says it all.
+ *  - mail: Notify's own mails, named as Forms' are ("SKY LAB Notify"); Notify's line says it all.
  *  - skylab: the club's own mails; SKY LAB is the club, not a product.
  */
 const brands: Record<Brand, { label: string; href: string; credit?: Credit }> = {
@@ -269,7 +273,7 @@ const brands: Record<Brand, { label: string; href: string; credit?: Credit }> = 
       developer: { name: "Yusuf Açmacı", href: "https://www.linkedin.com/in/yusuf-acmaci/" },
     },
   },
-  mail: { label: "SkyNotify", href: "https://notify.yildizskylab.com" },
+  mail: { label: "SKY LAB Notify", href: "https://notify.yildizskylab.com" },
 };
 
 /**
