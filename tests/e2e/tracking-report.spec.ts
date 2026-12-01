@@ -88,10 +88,26 @@ test("a tracking reader sees the counts, the series as a table, the links and ev
   const id = trackedSend(skynotify);
   await page.goto(`/mail-tasks/show/${id}`);
 
+  // The page opens on its recipients, each once, with whether they opened and clicked.
+  const figures = page.locator("[data-slot=stat-card]");
+  await expect(figures.filter({ hasText: "Ulaştı" })).toContainText("4 / 4");
+  await expect(figures.filter({ hasText: "Açan" })).toContainText("1");
+  await expect(figures.filter({ hasText: "Tıklayan" })).toContainText("1");
+  const recipients = page.getByRole("region", { name: "Alıcılar" }).getByRole("table", { name: "Alıcılar" });
+  await expect(recipients.getByRole("columnheader")).toHaveText(["Ayrıntılar", "Kişi", "Durum", "Açtı", "Tıkladı"]);
+  await expect(recipients.getByRole("row", { name: /Deneme Bir/ })).toContainText("1 bağlantı");
+  await expect(recipients.getByRole("row", { name: /Deneme İki/ })).toContainText("Otomatik");
+  await page.getByRole("group", { name: "Gösterilen alıcılar" }).getByRole("button", { name: /^Açmayan/ }).click();
+  await expect(page).toHaveURL(`/mail-tasks/show/${id}?status=not_opened`);
+  await expect(recipients.getByRole("row")).toHaveCount(1 + 1);
+  await expect(recipients.getByRole("row", { name: /Deneme Üç/ })).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Gönderim bölümleri" }).getByRole("link", { name: "Açılma ve tıklama" }).click();
+  await expect(page).toHaveURL(`/mail-tasks/show/${id}?tab=takip`);
   const section = page.getByRole("region", { name: "Açılma ve tıklama" });
   await expect(section.getByText(/^Açılma kesin değildir\. Apple Mail postayı kendisi yükleyebilir/)).toBeVisible();
   await expect(section.locator("[data-slot=stat-card]").filter({ hasText: "Takip edilmeyen" })).toContainText("Hesabı yok: 1");
-  await expect(section.locator("[data-slot=stat-card]").filter({ hasText: "Piksel açılması (otomatik dahil)" })).toContainText("tıklamadan çıkarım hariç");
+  await expect(section.locator("[data-slot=stat-card]").filter({ hasText: "Açılma (otomatik dahil)" })).toContainText("tıklamadan çıkarım hariç");
 
   // The series' accessible twin: the same counts, hour by hour, then by the day.
   await section.getByRole("button", { name: "Tablo olarak göster" }).click();
@@ -126,9 +142,13 @@ test("someone who reads sends but neither holds the role nor sent this one gets 
   await signIn("watcher");
   const id = trackedSend(skynotify);
   await page.goto(`/mail-tasks/show/${id}`);
+  await expect(page.locator("[data-slot=stat-card]").filter({ hasText: "Tıklayan" })).toContainText("1");
+  // Their recipients list has no opens or clicks.
+  await expect(page.getByRole("table", { name: "Alıcılar" }).getByRole("columnheader")).toHaveText(["Ayrıntılar", "Kişi", "Durum"]);
 
+  await page.goto(`/mail-tasks/show/${id}?tab=takip`);
   const section = page.getByRole("region", { name: "Açılma ve tıklama" });
-  await expect(section.locator("[data-slot=stat-card]").filter({ hasText: "Tıklayan" })).toContainText("1");
+  await expect(section.getByText(/^Açılma kesin değildir/)).toBeVisible();
   await expect(section.getByRole("heading", { name: "Kişiler", exact: true })).toHaveCount(0);
   await expect(section.getByText("Deneme Bir")).toHaveCount(0);
   expect(skynotify.trackingRecipientRequests()).toHaveLength(0);
@@ -137,7 +157,7 @@ test("someone who reads sends but neither holds the role nor sent this one gets 
 test("the send's own sender sees its recipients without the role", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
   const id = trackedSend(skynotify, { sentBy: "8d0f5c2e-6b1a-4c3e-9f27-5a1d3b7e9c41" });
-  await page.goto(`/mail-tasks/show/${id}`);
+  await page.goto(`/mail-tasks/show/${id}?tab=takip`);
 
   const section = page.getByRole("region", { name: "Açılma ve tıklama" });
   await expect(section.getByRole("heading", { name: "Kişiler", exact: true })).toBeVisible();
@@ -149,10 +169,10 @@ test("a year after the last mail only the kept totals remain, and nobody is aske
   // Kept totals carry no series and no automatic-only count.
   const kept = { ...REPORT, series: undefined, automated_only_recipients: undefined };
   const id = trackedSend(skynotify, { fixture: { summary: { retained: true, report: kept }, recipients: TRACKED.recipients } });
-  await page.goto(`/mail-tasks/show/${id}`);
+  await page.goto(`/mail-tasks/show/${id}?tab=takip`);
 
   const section = page.getByRole("region", { name: "Açılma ve tıklama" });
-  await expect(section.getByText(/Kişi bazında kayıt 1 yıl sonra silindi\./)).toBeVisible();
+  await expect(section.getByText(/Kişi bazında kayıt 90 gün sonra silindi\./)).toBeVisible();
   await expect(section.locator("[data-slot=stat-card]").filter({ has: page.getByText("Takip edilen", { exact: true }) })).toContainText("3");
   await expect(section.getByText("Zaman içinde")).toHaveCount(0);
   expect(skynotify.trackingRecipientRequests()).toHaveLength(0);
@@ -165,6 +185,11 @@ test("a send that was not tracked has no section and asks for nothing of it", as
   const id = skynotify.addSend({ templateId, listId });
   await page.goto(`/mail-tasks/show/${id}`);
 
+  await expect(page.getByRole("region", { name: "Alıcılar" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Açılma ve tıklama" })).toHaveCount(0);
+  await expect(page.locator("[data-slot=stat-card]")).toHaveText([/Ulaştı/, /Ulaşmayan/]);
+  // An old link to the tab lands on the recipients.
+  await page.goto(`/mail-tasks/show/${id}?tab=takip`);
   await expect(page.getByRole("region", { name: "Alıcılar" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Açılma ve tıklama" })).toHaveCount(0);
   expect(skynotify.requests.filter((request) => request.path.includes("/tracking"))).toHaveLength(0);

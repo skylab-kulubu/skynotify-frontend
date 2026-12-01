@@ -23,6 +23,10 @@ const ECE = { full_name: "Ece Ak", email: "ece@ornek.com" };
 /** Mert's own account: the Erasure command carries his addresses. */
 const MERT_ACCOUNT = { sub: "7b3e9a52-1d4c-4f86-a0e7-2c5d8b1f6a39", emails: ["Mert@Ornek.com"] };
 
+/** One of the four figures over a send. */
+const figure = (page: Page, label: string) => page.locator("[data-slot=stat-card]").filter({ hasText: label });
+/** A send's recipients, one row each. */
+const recipientRows = (page: Page) => page.getByRole("table", { name: "Alıcılar" }).getByRole("row");
 const fact = (page: Page, term: string) => page.locator("dt", { hasText: new RegExp(`^${term}$`) }).locator("xpath=following-sibling::dd[1]");
 const people = (page: Page) => page.getByRole("region", { name: /^Kişiler/ });
 const history = (page: Page) => page.getByRole("region", { name: "Geçmiş" });
@@ -99,11 +103,11 @@ test("an approved request names its erased submitter, approver and person Silinm
   // His send: sent by the erased submitter, its one row emptied of him and still sent.
   await people(page).getByRole("link", { name: "Silinmiş kullanıcı: gönderimi gör" }).click();
   await expect(page).toHaveURL(`/mail-tasks/show/${sends[1]}`);
-  await expect(fact(page, "Kitle")).toHaveText("Silinmiş kullanıcı");
-  await expect(fact(page, "Alıcılar")).toHaveText(/^1 alıcı\s*1 gönderildi$/);
-  const sent = page.getByRole("row").filter({ hasText: "Gönderildi" });
+  await expect(page.getByText(/^Silinmiş kullanıcı · /)).toBeVisible();
+  await expect(figure(page, "Ulaştı")).toContainText("1 / 1");
+  const sent = recipientRows(page).filter({ hasText: "Ulaştı" });
   await expect(sent).toHaveCount(1);
-  await expect(sent.getByRole("cell").first()).toHaveText("Silinmiş kullanıcı");
+  await expect(sent).toContainText("Silinmiş kullanıcı");
   await namesNoTrace(page);
 
   await page.goto("/mail-tasks");
@@ -129,13 +133,14 @@ test("a list send by an erased member keeps every row and count, the erased reci
   skynotify.erase(MERT_ACCOUNT);
 
   await page.goto(`/mail-tasks/show/${send}`);
-  await expect(fact(page, "Kitle")).toHaveText("GECEKODU katılımcıları");
-  await expect(fact(page, "Alıcılar")).toHaveText(/^3 alıcı\s*3 gönderildi$/);
-  const rows = page.getByRole("row").filter({ hasText: "Gönderildi" });
+  await expect(page.getByText(/^GECEKODU katılımcıları · /)).toBeVisible();
+  await expect(figure(page, "Ulaştı")).toContainText("3 / 3");
+  const rows = recipientRows(page).filter({ hasText: "Ulaştı" });
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0).getByRole("cell").first()).toHaveText(/^Ali Can\s*ali@ornek.com$/);
-  await expect(rows.nth(1).getByRole("cell").first()).toHaveText("Silinmiş kullanıcı");
-  await expect(rows.nth(2).getByRole("cell").first()).toHaveText(/^Ece Ak\s*ece@ornek.com$/);
+  await expect(rows.nth(0)).toContainText(/Ali Can\s*ali@ornek.com/);
+  await expect(rows.nth(1)).toContainText("Silinmiş kullanıcı");
+  await expect(rows.nth(1)).not.toContainText("@");
+  await expect(rows.nth(2)).toContainText(/Ece Ak\s*ece@ornek.com/);
   await namesNoTrace(page);
 });
 

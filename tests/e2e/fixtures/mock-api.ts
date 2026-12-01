@@ -1185,7 +1185,12 @@ export class MockSkyNotify {
         : filter === "automated_only" ? row.automated_only && row.open_count > 0
         : false,
       )
-      .sort((a, b) => a.recipient_full_name.localeCompare(b.recipient_full_name));
+      .sort((a, b) => a.recipient_full_name.localeCompare(b.recipient_full_name))
+      // A tracking row is its queue row (q.id): the one the send queued for that address.
+      .map((row) => {
+        const index = send.recipients.findIndex((recipient) => recipient.email === row.recipient_email);
+        return index >= 0 ? { ...row, id: `${send.id}-${index}` } : row;
+      });
     const page = Number(query.get("page") ?? 1);
     const size = Number(query.get("page_size") ?? 25);
     return {
