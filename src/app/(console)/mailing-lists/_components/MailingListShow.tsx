@@ -3,8 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AlertTriangle, Archive, Lock, Pencil, Send, UserPlus } from 'lucide-react';
-import { Badge, Button, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { Button, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { DataTable } from '@/components/tables/DataTable';
 import { PanelDialog } from '@/components/common/PanelDialog';
 import { DangerActions } from '@/components/common/PanelDialog';
@@ -19,6 +20,7 @@ import {
   fetchRecipientPage,
   listActions,
   listHref,
+  listSource,
   removeRecipient,
   toListRow,
   type MailingList,
@@ -51,72 +53,53 @@ function ListDetail({ list }: { list: MailingList }) {
   const [notice, setNotice] = useFlashNotice(listHref.show(list.id));
   const [archiveOpen, setArchiveOpen] = useState(false);
 
-  return (
-    <div className="space-y-6">
-      <div className="space-y-3 border-b border-border-subtle pb-4">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="min-w-0 text-lg font-medium break-words text-foreground">{list.name}</h1>
-            {row.external ? <Badge tone="warning" size="xs">Harici</Badge> : null}
-          </div>
-          {row.external ? (
-            <p className="text-sm break-all text-subtle-foreground">{row.groupPath ?? 'Keycloak grubu'}</p>
-          ) : (
-            <p className="text-sm text-subtle-foreground">Internal liste</p>
-          )}
-        </div>
-        {actions.compose || actions.change ? (
-          <div className="flex flex-wrap gap-2">
-            {actions.compose ? (
-              <NavButton variant="primary" href={composeHref(list.id)}>
-                <Send className="h-4 w-4" aria-hidden />
-                Yeni gönderim
-              </NavButton>
-            ) : null}
-            {actions.change ? (
-              <>
-                <NavButton variant="outline" href={listHref.edit(list.id)}>
-                  <Pencil className="h-4 w-4" aria-hidden />
-                  Düzenle
-                </NavButton>
-                <Button variant="destructive" onClick={() => setArchiveOpen(true)}>
-                  <Archive className="h-4 w-4" aria-hidden />
-                  Arşivle
-                </Button>
-              </>
-            ) : null}
-          </div>
+  // One line under the name: the club group and its path, or when the list was made.
+  const about = row.external
+    ? [listSource(row), row.groupPath].filter(Boolean).join(' · ')
+    : row.createdAt
+      ? `Elle oluşturuldu · ${formatDateTime(row.createdAt)}`
+      : 'Elle oluşturuldu';
+
+  const buttons =
+    actions.compose || actions.change ? (
+      <div className="flex flex-wrap gap-2">
+        {actions.compose ? (
+          <NavButton variant="primary" href={composeHref(list.id)}>
+            <Send className="h-4 w-4" aria-hidden />
+            Yeni gönderim
+          </NavButton>
+        ) : null}
+        {actions.change ? (
+          <>
+            <NavButton variant="outline" href={listHref.edit(list.id)}>
+              <Pencil className="h-4 w-4" aria-hidden />
+              Düzenle
+            </NavButton>
+            <Button variant="outline" onClick={() => setArchiveOpen(true)}>
+              <Archive className="h-4 w-4" aria-hidden />
+              Arşivle
+            </Button>
+          </>
         ) : null}
       </div>
+    ) : null;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={<span className="break-words">{list.name}</span>}
+        description={<span className="break-all">{about}</span>}
+        actions={buttons}
+      />
 
       {notice ? <OutcomeNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
 
       {actions.readOnly ? (
-        <div className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <div className="space-y-1">
-            <p className="font-medium">Salt okunur liste</p>
-            <p className="leading-relaxed">{GROUP_READ_ONLY_REASON}</p>
-          </div>
-        </div>
+        <p className="inline-flex items-center gap-2 text-sm text-subtle-foreground">
+          <Lock className="h-4 w-4 shrink-0" aria-hidden />
+          {GROUP_READ_ONLY_REASON}
+        </p>
       ) : null}
-
-      <dl className="grid gap-4 rounded-lg border border-border-subtle bg-card p-4 sm:grid-cols-3">
-        <div className="min-w-0 space-y-1">
-          <dt className="text-2xs tracking-wider text-subtle-foreground uppercase">Liste ID</dt>
-          <dd className="font-mono text-xs break-all text-secondary-foreground">{list.id}</dd>
-        </div>
-        <div className="min-w-0 space-y-1">
-          <dt className="text-2xs tracking-wider text-subtle-foreground uppercase">Kaynak</dt>
-          <dd className="text-sm text-secondary-foreground">{row.external ? 'Keycloak grubu' : 'SkyNotify'}</dd>
-        </div>
-        {row.createdAt ? (
-          <div className="min-w-0 space-y-1">
-            <dt className="text-2xs tracking-wider text-subtle-foreground uppercase">Oluşturulma</dt>
-            <dd className="text-sm text-secondary-foreground">{formatDateTime(row.createdAt)}</dd>
-          </div>
-        ) : null}
-      </dl>
 
       <Recipients list={list} external={row.external} editable={actions.change} />
 
@@ -166,14 +149,15 @@ function Recipients({ list, external, editable }: { list: MailingList; external:
     }
   }
 
+  // Name, address and the one action: never more than the reader needs to find a person.
   const columns = [
-    { key: 'full_name', header: 'Ad soyad' },
-    { key: 'email', header: 'E-posta' },
+    { key: 'full_name', header: 'Ad soyad', render: (value: string) => <span className="text-foreground">{value}</span> },
+    { key: 'email', header: 'E-posta', render: (value: string) => <span className="break-all">{value}</span> },
     ...(editable
       ? [
           {
             key: 'actions',
-            header: 'İşlemler',
+            header: '',
             render: (_: unknown, recipient: Recipient) => (
               <Button
                 variant="ghost"
@@ -254,13 +238,13 @@ function Recipients({ list, external, editable }: { list: MailingList; external:
       <PanelDialog
         isOpen={toRemove !== null}
         onClose={() => (removing ? undefined : setToRemove(null))}
-        title="Alıcıyı listeden çıkar"
+        title="Listeden çıkar"
       >
         {toRemove ? (
           <>
             <p className="leading-relaxed">
               <strong className="font-medium text-foreground">{toRemove.full_name}</strong> ({toRemove.email}) bu
-              listeden çıkarılacak. Başka listelerdeyse orada kalır; geçmiş gönderimler etkilenmez.
+              listeden çıkarılacak. Başka listelerde kalır.
             </p>
             {removeError ? (
               <p role="alert" className="mt-3 text-destructive">

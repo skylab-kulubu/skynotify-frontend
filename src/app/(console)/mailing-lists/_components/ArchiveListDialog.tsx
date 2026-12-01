@@ -11,7 +11,7 @@ type ListRef = Readonly<{ id: string; name: string }>;
 export function archivedNotice(list: ListRef): NoticeData {
   return {
     tone: 'success',
-    text: `“${list.name}” arşivlendi. Alıcıları ve geçmiş gönderimleri korunuyor.`,
+    text: `“${list.name}” arşivlendi.`,
     restore: { id: list.id, name: list.name },
   };
 }
@@ -37,9 +37,8 @@ export function ArchiveListDialog({
     >
       {(target) => (
         <p className="leading-relaxed">
-          <strong className="font-medium text-foreground">“{target.name}”</strong> arşivlenecek. Alıcıları ve geçmiş
-          gönderimleri silinmez; listeyi Mail listeleri ekranındaki Arşivli filtresinden geri alabilirsin. Arşivdeki
-          bir listeye gönderim yapılamaz.
+          <strong className="font-medium text-foreground">“{target.name}”</strong> arşivlenecek ve ona gönderilemeyecek.
+          Alıcıları ve geçmiş gönderimleri kalır; Arşivli görünümünden geri alabilirsin.
         </p>
       )}
     </ArchiveDialog>

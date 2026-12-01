@@ -53,7 +53,7 @@ function EditForm({ list }: { list: MailingList }) {
   const router = useRouter();
   return (
     <div className="space-y-6">
-      <PageHeader title="Mail listesini düzenle" description={`“${list.name}” listesinin adını değiştir.`} />
+      <PageHeader title="Listeyi düzenle" />
       <ListNameForm
         initialName={list.name}
         submitLabel="Kaydet"
