@@ -49,6 +49,7 @@ import { sendAccess } from '@/lib/send-form/access';
 import { composeHref, formatCount } from '@/lib/sends';
 import { useLastPage } from '@/lib/ui/use-last-page';
 import { ApprovalStateBadge } from './ApprovalParts';
+import { SCROLL_BOX } from '@/components/tables/scroll-box';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 const EMPTY_TEXT: Readonly<Record<ApprovalTab | 'filtered', string>> = {
@@ -204,6 +205,8 @@ export function ApprovalList() {
         <>
           <DataList<ApprovalItem>
             fill
+            tabIndex={0}
+            className={SCROLL_BOX}
             aria-label={title}
             rows={state.status === 'success' ? state.data.items : []}
             loading={state.status === 'loading'}

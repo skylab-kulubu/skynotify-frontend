@@ -53,6 +53,7 @@ import {
 import { useLastPage } from '@/lib/ui/use-last-page';
 import { SenderPausedCheck } from './SenderPaused';
 import { SendStatusBadge } from './StatusBadge';
+import { SCROLL_BOX } from '@/components/tables/scroll-box';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 const EMPTY_TEXT: Readonly<Record<SendKindTab, string>> = {
@@ -232,6 +233,8 @@ export function SendList() {
         <>
           <DataList<Send>
             fill
+            tabIndex={0}
+            className={SCROLL_BOX}
             aria-label="Gönderimler"
             rows={state.status === 'success' ? state.data.items : []}
             loading={state.status === 'loading'}

@@ -12,10 +12,9 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { AlertTriangle, Eye, Inbox, SearchX } from 'lucide-react';
 import {
-  AppShellFill,
   Badge,
   Button,
   DataList,
@@ -81,6 +80,7 @@ import { useLastPage } from '@/lib/ui/use-last-page';
 import { RecipientStatusBadge, SendStatusBadge } from './StatusBadge';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { SentContentDialog } from './SentContentDialog';
+import { SCROLL_BOX } from '@/components/tables/scroll-box';
 import { SendControlBadge, SendControlNotice, SendControls } from './SendControls';
 import { TrackingSection } from './TrackingReport';
 import { ContentViewsSection } from './ContentViews';
@@ -139,10 +139,11 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
   // the filter shows every one it counts: a joined list, or no returned mail.
   const notReachedListed = joined || !(send.recipient_counts.undelivered ?? 0);
   // The recipients' list takes the height left; the other tabs scroll with the page.
-  const Page = tab === 'recipients' && figures.total > 0 ? Fill : Stack;
+  // One element either way, so a change of tab keeps the page (focus, the controls' state).
+  const fill = tab === 'recipients' && figures.total > 0;
 
   return (
-    <Page>
+    <div data-slot={fill ? 'app-shell-fill' : undefined} className={fill ? 'flex flex-col gap-5 md:h-full md:min-h-0' : 'space-y-5'}>
       <PageHeader
         title={templateLabel(send)}
         badge={
@@ -200,16 +201,8 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
           )}
         </section>
       )}
-    </Page>
+    </div>
   );
-}
-
-function Fill({ children }: { children: ReactNode }) {
-  return <AppShellFill className="gap-5">{children}</AppShellFill>;
-}
-
-function Stack({ children }: { children: ReactNode }) {
-  return <div className="space-y-5">{children}</div>;
 }
 
 const TAB_LABEL: Readonly<Record<SendTab, string>> = {
@@ -456,6 +449,8 @@ function RecipientsView({
       </div>
       <DataList<RecipientItem>
         fill
+        tabIndex={0}
+        className={SCROLL_BOX}
         aria-label="Alıcılar"
         rows={items}
         loading={loading}
