@@ -5,28 +5,82 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ROLE, activeNavHref, hasAccess, hasAnyRole, homeScreen, homeView, isApprover, requiredRolesFor, sectionLabel, teamSeatAllows, visibleNavigation } from "./access";
+import {
+  ROLE,
+  activeNavHref,
+  approvalsLabel,
+  hasAccess,
+  hasAnyRole,
+  homeScreen,
+  homeView,
+  isApprover,
+  navigationSections,
+  requiredRolesFor,
+  sectionLabel,
+  seesOwnRequestsOnly,
+  teamSeatAllows,
+  visibleNavigation,
+} from "./access";
 
 const hrefs = (roles: string[]) => visibleNavigation(roles).map((item) => item.href);
+const labels = (roles: string[]) => visibleNavigation(roles).map((item) => item.label);
+const EVERY_ROLE = Object.values(ROLE);
 
 describe("the menu", () => {
-  // Anyone who can use SkyNotify may submit a send for approval, and sees their
+  // Anyone who can use Notify may submit a send for approval, and sees their
   // own requests (ticket 20).
-  it("shows the home screen and the mail approvals to someone with access and no read roles", () => {
-    assert.deepEqual(hrefs(["skynotify:access"]), ["/", "/mail-approvals"]);
+  it("shows only their own requests to someone with access and no read roles", () => {
+    assert.deepEqual(hrefs(["skynotify:access"]), ["/mail-approvals"]);
   });
 
   it("adds each section for its read role", () => {
-    assert.deepEqual(hrefs(["skynotify:access", "skynotify:templates:read"]), ["/", "/mail-tasks/create", "/templates", "/mail-approvals"]);
-    assert.deepEqual(hrefs(["skynotify:access", "skynotify:lists:read"]), ["/", "/mailing-lists", "/mail-approvals"]);
+    assert.deepEqual(hrefs(["skynotify:access", "skynotify:templates:read"]), ["/mail-tasks/create", "/mail-approvals"]);
+    assert.deepEqual(hrefs(["skynotify:access", "skynotify:lists:read"]), ["/mail-approvals", "/mailing-lists"]);
     assert.deepEqual(hrefs(["skynotify:access", "skynotify:mails:read"]), ["/", "/mail-tasks", "/mail-approvals"]);
   });
 
-  it("shows every section to someone with every read role, in a fixed order", () => {
+  // Fatih, Yusuf 2026-12-01: the day's work on top, then Yönetim.
+  it("shows every section to someone with every role, in a fixed order, Yönetim last", () => {
+    const items = visibleNavigation(EVERY_ROLE);
     assert.deepEqual(
-      hrefs(["skynotify:mails:read", "skynotify:lists:read", "skynotify:templates:read", "skynotify:access"]),
-      ["/", "/mail-tasks/create", "/templates", "/mailing-lists", "/mail-tasks", "/mail-approvals"],
+      items.map((item) => item.href),
+      ["/", "/mail-tasks/create", "/mail-tasks", "/mail-approvals", "/templates", "/mailing-lists", "/suppressions"],
     );
+    const { main, admin } = navigationSections(items);
+    assert.deepEqual(main.map((item) => item.label), ["Özet", "Yeni gönderim", "Gönderimler", "Onaylar"]);
+    assert.deepEqual(admin.map((item) => item.label), ["Şablonlar", "Listeler", "Engellenen adresler"]);
+  });
+
+  it("has no Yönetim section for one who may change none of it", () => {
+    const { admin } = navigationSections(visibleNavigation([ROLE.access, ROLE.templatesRead, ROLE.mailsRead, ROLE.mailsApprove]));
+    assert.deepEqual(admin, []);
+  });
+
+  // A team leader (ALGOLAB today) picks a template in the send form; the
+  // template list is for whoever writes them.
+  it("lists Şablonlar for one who writes templates, while a reader still opens them by their address", () => {
+    assert.ok(!hrefs([ROLE.access, ROLE.templatesRead]).includes("/templates"));
+    assert.ok(hrefs([ROLE.access, ROLE.templatesRead, ROLE.templatesWrite]).includes("/templates"));
+    assert.deepEqual(requiredRolesFor("/templates"), [ROLE.templatesRead]);
+  });
+
+  it("lists Özet for one who reads the sends", () => {
+    assert.ok(!hrefs([ROLE.access, ROLE.templatesRead, ROLE.listsRead]).includes("/"));
+    assert.ok(hrefs([ROLE.access, ROLE.mailsRead]).includes("/"));
+  });
+
+  // maket-07: a team leader's menu is a new send and their own requests.
+  it("gives a team leader only Yeni gönderim and Onaya sunduklarım", () => {
+    assert.deepEqual(labels([ROLE.access, ROLE.templatesRead]), ["Yeni gönderim", "Onaya sunduklarım"]);
+    assert.deepEqual(labels([ROLE.access, ROLE.templatesRead, ROLE.mailsSend]), ["Yeni gönderim", "Onaya sunduklarım"]);
+  });
+
+  it("names the mail approvals Onaylar for one who decides them or reads the sends", () => {
+    assert.equal(approvalsLabel([ROLE.access, ROLE.mailsApprove]), "Onaylar");
+    assert.equal(approvalsLabel([ROLE.access, ROLE.mailsRead]), "Onaylar");
+    assert.equal(approvalsLabel([ROLE.access, ROLE.templatesRead]), "Onaya sunduklarım");
+    assert.equal(seesOwnRequestsOnly([ROLE.access, ROLE.templatesRead, ROLE.listsRead]), true);
+    assert.equal(seesOwnRequestsOnly([ROLE.access, ROLE.mailsRead]), false);
   });
 
   // A team leader holds access and templates:read only (ALGOLAB today): the
@@ -38,7 +92,7 @@ describe("the menu", () => {
   });
 
   it("does not count a write role as permission to read the list", () => {
-    assert.deepEqual(hrefs(["skynotify:access", "skynotify:templates:write", "skynotify:mails:send"]), ["/", "/mail-approvals"]);
+    assert.deepEqual(hrefs(["skynotify:access", "skynotify:mails:write", "skynotify:mails:send"]), ["/mail-approvals"]);
   });
 
   it("is empty without skynotify:access, whatever else the token carries", () => {
@@ -55,10 +109,13 @@ describe("the menu", () => {
         "skynotify:lists:read",
         "skynotify:mails:read",
       ]).map((item) => item.label),
-      ["Ana sayfa", "Yeni gönderim", "Mail template'ler", "Mail listeleri", "Gönderimler", "Mail onayları"],
+      ["Özet", "Yeni gönderim", "Gönderimler", "Onaylar", "Listeler"],
     );
-    assert.equal(sectionLabel("/mailing-lists"), "Mail listeleri");
-    assert.equal(sectionLabel("/mail-approvals"), "Mail onayları");
+    assert.equal(sectionLabel("/"), "Özet");
+    assert.equal(sectionLabel("/templates"), "Şablonlar");
+    assert.equal(sectionLabel("/mailing-lists"), "Listeler");
+    assert.equal(sectionLabel("/mail-approvals"), "Onaylar");
+    assert.equal(sectionLabel("/suppressions"), "Engellenen adresler");
   });
 
   // GET /suppressions takes either role (skynotify-backend main.go).
@@ -100,7 +157,7 @@ describe("a page opened by its address", () => {
 });
 
 describe("the menu's current section", () => {
-  const all = visibleNavigation([ROLE.access, ROLE.templatesRead, ROLE.listsRead, ROLE.mailsRead]);
+  const all = visibleNavigation([ROLE.access, ROLE.templatesRead, ROLE.templatesWrite, ROLE.listsRead, ROLE.mailsRead]);
 
   it("is the most specific section the address sits under", () => {
     assert.equal(activeNavHref("/mail-tasks/create", all), "/mail-tasks/create");
@@ -180,17 +237,21 @@ describe("any of some roles", () => {
 // A Leader without skynotify:access (ekip-postasi 06): SkyNotify's team chain
 // answers them only for Team mail, the free announcement and their requests.
 describe("the team seat", () => {
-  it("shows the home screen, the send form and the mail approvals, whatever other SkyNotify role the token carries", () => {
-    const seat = (roles: string[]) => visibleNavigation(roles, { teamSeat: true }).map((item) => item.href);
-    assert.deepEqual(seat([]), ["/", "/mail-tasks/create", "/mail-approvals"]);
-    assert.deepEqual(seat([ROLE.mailsApprove, ROLE.listsRead]), ["/", "/mail-tasks/create", "/mail-approvals"]);
+  it("shows the send form and their own requests, whatever other Notify role the token carries", () => {
+    const seat = (roles: string[]) => visibleNavigation(roles, { teamSeat: true }).map((item) => [item.href, item.label]);
+    const expected = [
+      ["/mail-tasks/create", "Yeni gönderim"],
+      ["/mail-approvals", "Onaya sunduklarım"],
+    ];
+    assert.deepEqual(seat([]), expected);
+    assert.deepEqual(seat([ROLE.mailsApprove, ROLE.listsRead]), expected);
     assert.deepEqual(visibleNavigation([ROLE.mailsApprove]), []);
   });
 
   it("keeps a viewer with access on their roles' menu", () => {
     assert.deepEqual(
       visibleNavigation([ROLE.access], { teamSeat: true }).map((item) => item.href),
-      ["/", "/mail-approvals"],
+      ["/mail-approvals"],
     );
   });
 

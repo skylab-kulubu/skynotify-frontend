@@ -28,7 +28,7 @@ describe("the home screen's lock", () => {
   it("leads an approver to the mail approvals", () => {
     const html = render(true);
     assert.match(html, /href="\/mail-approvals"/);
-    assert.match(text(html), /Mail onaylarına git/);
+    assert.match(text(html), /Onaylara git/);
     assert.doesNotMatch(html, /skynotify:/);
   });
 });
