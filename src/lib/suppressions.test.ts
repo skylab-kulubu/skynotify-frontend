@@ -20,6 +20,7 @@ import {
   rowAction,
   rowDetail,
   sectionParts,
+  shortTime,
   sourceLabel,
   type Suppression,
 } from "./suppressions";
@@ -60,7 +61,12 @@ describe("the suppression list", () => {
     assert.equal(bounce("RCPT TO 550 5.1.1"), "Adres yok");
     assert.equal(bounce("5.4.1 AS(201806281)"), "Adres yok");
     assert.equal(bounce("5.1.2"), "Alan adı bulunamadı");
-    assert.equal(bounce("5.1.10"), "Alan adı posta almıyor");
+    assert.equal(bounce("5.1.10"), "Adres yok");
+    assert.equal(bounce("RCPT TO 550"), "Adres yok");
+    assert.equal(bounce("RCPT TO 551"), "Adres yok");
+    assert.equal(bounce("RCPT TO 553"), "Adres yok");
+    assert.equal(bounce("RCPT TO 554"), "Ulaşmadı");
+    assert.equal(bounce("DATA 550"), "Ulaşmadı");
     assert.equal(bounce("5.2.2", 3), "Posta kutusu dolu (3 kez)");
     assert.equal(bounce("550 5.7.1 rejected"), "Alıcının sunucusu reddetti");
     assert.equal(bounce("5.3.0"), REASON_LABEL.bounce);
@@ -69,8 +75,16 @@ describe("the suppression list", () => {
     assert.equal(reasonText({ reason: "unsubscribed", reason_code: null, count: 1 }), "Abonelikten çıktı");
   });
 
+  it("says a time by day, month and hour, with the year only when it is not this year's", () => {
+    const now = new Date("2026-12-01T12:00:00Z");
+    assert.match(shortTime("2026-11-20T08:00:00Z", now), /^20 Kas \d\d:\d\d$/);
+    assert.match(shortTime("2025-03-04T08:00:00Z", now), /^4 Mar 2025 \d\d:\d\d$/);
+    assert.equal(shortTime(null, now), "—");
+    assert.equal(shortTime("bozuk", now), "—");
+  });
+
   it("keeps a row's source, codes and first time for its detail", () => {
-    assert.match(rowDetail({ source: "smtp", reason_code: "550 5.1.1", first_seen: "2026-11-11T08:00:00Z" }), /^Gönderimde ret · 550 5\.1\.1 · ilk .+2026$/);
+    assert.match(rowDetail({ source: "smtp", reason_code: "550 5.1.1", first_seen: "2026-11-11T08:00:00Z" }), /^Gönderimde ret · 550 5\.1\.1 · ilk 11 Kas( 2026)? \d\d:\d\d$/);
     assert.equal(rowDetail({ source: "link", reason_code: null, first_seen: "" }), "Çıkış bağlantısı · ilk —");
   });
 });

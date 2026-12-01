@@ -62,15 +62,16 @@ export const REASON_LABEL: Readonly<Record<SuppressionReason, string>> = {
 
 /**
  * What a bounce's enhanced status code (RFC 3463, the subject and detail after
- * the class) says, in words. 5.4.1 is how Microsoft 365, where most of the
- * club's addresses live, refuses an address it does not have.
+ * the class) says, in words. 5.1.10 and 5.4.1 are how Exchange Online, where
+ * most of the club's addresses live, refuses an address it does not have
+ * (RecipientNotFound; access denied by directory-based edge blocking).
  */
 const BOUNCE_REASON: Readonly<Record<string, string>> = {
   "1.1": "Adres yok",
   "1.2": "Alan adı bulunamadı",
   "1.3": "Adres hatalı",
   "1.6": "Adres taşınmış",
-  "1.10": "Alan adı posta almıyor",
+  "1.10": "Adres yok",
   "2.1": "Posta kutusu kapalı",
   "2.2": "Posta kutusu dolu",
   "4.1": "Adres yok",
@@ -79,12 +80,17 @@ const BOUNCE_REASON: Readonly<Record<string, string>> = {
 
 const ENHANCED_CODE = /\b[45]\.(\d{1,3})\.(\d{1,3})\b/;
 
+/** A relay's refusal of the recipient without an enhanced code ("RCPT TO 550", skynotify-backend internal/mailer/suppression.go): no such mailbox. */
+const RECIPIENT_REFUSED = /^RCPT TO 55[013]$/;
+
 /** Why an address is blocked, as a person reads it: "Adres yok", "Abonelikten çıktı", "Posta kutusu dolu (3 kez)". */
 export function reasonText(row: Pick<Suppression, "reason" | "reason_code" | "count">): string {
   let text = REASON_LABEL[row.reason];
   if (row.reason === "bounce") {
-    const code = ENHANCED_CODE.exec(row.reason_code ?? "");
+    const reasonCode = row.reason_code?.trim() ?? "";
+    const code = ENHANCED_CODE.exec(reasonCode);
     if (code) text = BOUNCE_REASON[`${code[1]}.${code[2]}`] ?? (code[1] === "7" ? "Alıcının sunucusu reddetti" : text);
+    else if (RECIPIENT_REFUSED.test(reasonCode)) text = "Adres yok";
   }
   return row.count > 1 ? `${text} (${row.count} kez)` : text;
 }
@@ -127,17 +133,19 @@ export function exemptNote(row: Pick<Suppression, "exempt_flagged_at">): string 
   return row.exempt_flagged_at ? `Hesap postası gitti · ${formatDateTime(row.exempt_flagged_at)}` : null;
 }
 
-const SHORT_DATE = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium" });
+const DAY_TIME = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const YEAR_DAY_TIME = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-/** "20 Kas 2026"; "—" without a valid time. */
-export function shortDate(value: string | null | undefined): string {
+/** "20 Kas 11:00", with the year when it is not this year's; "—" without a valid time. */
+export function shortTime(value: string | null | undefined, now: Date = new Date()): string {
   const date = value ? new Date(value) : null;
-  return date && !Number.isNaN(date.getTime()) ? SHORT_DATE.format(date) : "—";
+  if (!date || Number.isNaN(date.getTime())) return "—";
+  return (date.getFullYear() === now.getFullYear() ? DAY_TIME : YEAR_DAY_TIME).format(date);
 }
 
 /** What the list no longer shows of a row: where it came from with its codes, and the first time. */
 export function rowDetail(row: Pick<Suppression, "source" | "reason_code" | "first_seen">): string {
-  return `${sourceLabel(row)} · ilk ${shortDate(row.first_seen)}`;
+  return `${sourceLabel(row)} · ilk ${shortTime(row.first_seen)}`;
 }
 
 export async function removeSuppression(api: ApiClient, id: string): Promise<void> {

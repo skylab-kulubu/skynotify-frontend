@@ -86,11 +86,10 @@ function ListDetail({ list }: { list: MailingList }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={<span className="break-words">{list.name}</span>}
-        description={<span className="break-all">{about}</span>}
-        actions={buttons}
-      />
+      {/* The buttons sit on their own row under the title, so a phone keeps the list's name. */}
+      <PageHeader title={list.name} description={<span className="break-all">{about}</span>}>
+        {buttons}
+      </PageHeader>
 
       {notice ? <OutcomeNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
 

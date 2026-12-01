@@ -7,7 +7,7 @@
 // (skymail-bounce-isleme 08), the second reverses an unsubscribe and reads
 // the reversals.
 
-import { useState, type FormEvent } from 'react';
+import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Button, FilterPills, Notice, Pagination, SearchInput, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useCan } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -42,7 +42,7 @@ import {
   rowAction,
   rowDetail,
   sectionParts,
-  shortDate,
+  shortTime,
   type Page,
   type ReasonFilter,
   type Reactivation,
@@ -54,6 +54,21 @@ import { loadFailureArt } from '@/components/common/load-failure';
 type View = ReasonFilter | 'reactivations';
 
 const REACTIVATIONS_VIEW = { value: 'reactivations', label: 'Geri alınanlar' } as const;
+
+// Tailwind's sm: a phone keeps the address and the reason, and leaves the time out.
+const WIDE = '(min-width: 40rem)';
+
+function useWide(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const query = window.matchMedia(WIDE);
+      query.addEventListener('change', changed);
+      return () => query.removeEventListener('change', changed);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => true,
+  );
+}
 
 const dash = <span className="text-subtle-foreground">—</span>;
 
@@ -76,6 +91,7 @@ export function SuppressionsPage() {
   const canManage = useCan(ROLE.suppressionsManage);
   const powers = { canManage, canReactivate };
   const parts = sectionParts(powers);
+  const wide = useWide();
   const [view, setView] = useState<'list' | 'reactivations'>('list');
   const [reason, setReason] = useState<ReasonFilter>('all');
   const [page, setPage] = useState(1);
@@ -118,21 +134,22 @@ export function SuppressionsPage() {
 
   // Address, why, when, and the one action; where it came from and its codes are in its dialog.
   const listColumns = [
-    { key: 'address', header: 'Adres', render: (value: string) => <span className="break-all text-foreground">{value}</span> },
+    { key: 'address', header: 'Adres', render: (value: string) => <span className="break-all whitespace-normal text-foreground">{value}</span> },
     {
       key: 'reason',
       header: 'Neden',
       render: (_: unknown, row: Suppression) => {
         const flag = exemptNote(row);
+        // Wraps on a phone rather than push the action out of sight.
         return (
-          <>
+          <span className="block whitespace-normal">
             {reasonText(row)}
             {flag ? <span className="text-2xs block text-warning">{flag}</span> : null}
-          </>
+          </span>
         );
       },
     },
-    { key: 'last_seen', header: 'Son', render: (value: string) => (value ? shortDate(value) : dash) },
+    ...(wide ? [{ key: 'last_seen', header: 'Son kez', render: (value: string) => (value ? shortTime(value) : dash) }] : []),
     ...(parts.actions
       ? [
           {
@@ -155,10 +172,10 @@ export function SuppressionsPage() {
 
   // Who, when and why; never the address.
   const reactivationColumns = [
-    { key: 'reactivated_at', header: 'Geri alındı', render: (value: string) => shortDate(value) },
+    { key: 'reactivated_at', header: 'Geri alındı', render: (value: string) => shortTime(value) },
     { key: 'actor', header: 'Kim', render: (_: unknown, row: Reactivation) => <span className="break-all">{reactivatedBy(row)}</span> },
     { key: 'reason', header: 'Gerekçe', render: (value: string | null) => (value ? <span className="whitespace-pre-wrap">{value}</span> : dash) },
-    { key: 'unsubscribed_at', header: 'Çıktı', render: (value: string) => shortDate(value) },
+    { key: 'unsubscribed_at', header: 'Çıktı', render: (value: string) => shortTime(value) },
   ];
 
   const current = view === 'list' ? suppressions : reactivations;
@@ -359,7 +376,10 @@ function ReactivateDialog({
   return (
     <PanelDialog isOpen={row !== null} onClose={close} title="Çıkışı geri al">
       <div className="space-y-3">
-        <p className="break-all text-foreground">{row?.address}</p>
+        <div className="space-y-1">
+          <p className="break-all text-foreground">{row?.address}</p>
+          {row ? <p className="text-xs text-subtle-foreground">{rowDetail(row)}</p> : null}
+        </div>
         <Notice tone="warning">{REACTIVATE_WARNING}</Notice>
         <FormField
           label="Gerekçe"
