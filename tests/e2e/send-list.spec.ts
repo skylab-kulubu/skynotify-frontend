@@ -71,6 +71,17 @@ test("a search narrows the list and lives in the address", async ({ page, skynot
   await page.goto("/mail-tasks?kind=system&q=kod");
   await expect(page.getByRole("searchbox", { name: "Gönderim ara" })).toHaveValue("kod");
   await expect(rows(page).filter({ hasText: "Giriş kodu" })).toHaveCount(2);
+
+  // The back button changes the search from outside: the box follows the address.
+  await kindTab(page, /Elle gönderilenler/).click();
+  await expect(page).toHaveURL("/mail-tasks?q=kod");
+  await page.getByRole("searchbox", { name: "Gönderim ara" }).fill("bülten");
+  await expect(page).toHaveURL(/q=b%C3%BClten/);
+  await page.goBack();
+  await expect(page).toHaveURL("/mail-tasks?kind=system&q=kod");
+  await expect(page.getByRole("searchbox", { name: "Gönderim ara" })).toHaveValue("kod");
+  await page.waitForTimeout(600);
+  await expect(page).toHaveURL("/mail-tasks?kind=system&q=kod");
 });
 
 test("the home screen sums up the sends people make, its tiles and its last five alike", async ({ page, skynotify, signIn }) => {

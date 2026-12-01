@@ -144,6 +144,12 @@ export function SendList() {
   // The search box keeps what is typed; the address follows once typing stops.
   const [typed, setTyped] = useState(view.q);
   const settled = useSettled(typed);
+  // A search the address changed from outside (the back button, a link, a tab) shows in the box.
+  const [addressQ, setAddressQ] = useState(view.q);
+  if (view.q !== addressQ) {
+    setAddressQ(view.q);
+    if (typed.trim() !== view.q) setTyped(view.q);
+  }
   useEffect(() => {
     if (settled.trim() !== view.q) router.replace(sendListHref({ ...view, q: settled, page: 1 }), { scroll: false });
     // Only a new settled search moves the address; the view's own changes do not.

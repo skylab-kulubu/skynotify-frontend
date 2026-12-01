@@ -223,14 +223,6 @@ function pageFromSearch(raw: string | null): number {
   return /^\d+$/.test(value) && Number(value) >= 1 ? Number(value) : 1;
 }
 
-function withSearch(path: string, status: string, page: number): string {
-  const params = new URLSearchParams();
-  if (status !== "all") params.set("status", status);
-  if (page > 1) params.set("page", String(page));
-  const search = params.toString();
-  return search ? `${path}?${search}` : path;
-}
-
 // ---------------------------------------------------------------------------
 // The send list: /mail-tasks?kind=system&status=failed&q=bülten&page=2
 
