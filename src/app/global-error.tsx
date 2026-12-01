@@ -21,7 +21,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
     <html lang="tr">
       <body className="antialiased">
         {unstable_isUnrecognizedActionError(error) ? (
-          <StateCard loading title="SkyNotify güncellendi, sayfa yenileniyor" />
+          <StateCard loading title="Notify güncellendi, sayfa yenileniyor" />
         ) : (
           <ServerErrorScenePage onAction={reset} />
         )}

@@ -14,7 +14,7 @@
  */
 import type { ApiClient, ApiPage } from "./api/client";
 import { ApiError } from "./api/errors";
-import { CLUB_TIME_ZONE, formatClubTime } from "./format";
+import { formatClubTime } from "./format";
 import { pageRange } from "./list-view";
 import { mailRecipientLabel, recipientLabel } from "./people";
 
@@ -486,48 +486,24 @@ export type HomeTile = Readonly<{
   label: string;
   value: number;
   /** What the number counts: a mail goes to one recipient, a send to its whole audience. */
-  unit: "mail" | "gönderim";
-  note: string;
+  unit: "posta" | "gönderim";
   href: string | null;
 }>;
-
-function zoneName(timeZone: string): string {
-  return timeZone === CLUB_TIME_ZONE ? "İstanbul" : timeZone;
-}
 
 /**
  * The stat row. Each tile counts something different, so each carries its
  * unit: pending and sent-today count mails (queue rows, one per recipient),
- * failed counts sends — the same number as the failed list's total.
+ * failed counts sends — the same number as the failed list's total. Sent
+ * today counts every mail, automatic ones too: the summary does not split
+ * the day by kind yet (only by stream, which is not the send list's kind).
  */
 export function homeTiles(summary: SendSummary): HomeTile[] {
   const { pending, processing } = summary.queue_counts;
   const today = summary.daily_sent.at(-1);
   return [
-    {
-      key: "pending",
-      label: "Bekleyen mail",
-      value: pending + processing,
-      unit: "mail",
-      note: "Kuyrukta gönderilmeyi bekleyen, alıcı başına bir mail",
-      href: null,
-    },
-    {
-      key: "sentToday",
-      label: "Bugün gönderilen",
-      value: today?.sent ?? 0,
-      unit: "mail",
-      note: `${zoneName(summary.time_zone)} saatiyle bugün alıcılara giden mail`,
-      href: null,
-    },
-    {
-      key: "failed",
-      label: "Başarısız gönderim",
-      value: summary.send_counts.failed,
-      unit: "gönderim",
-      note: "En az bir alıcısına ulaşamayan gönderim",
-      href: sendListHref({ status: "failed" }),
-    },
+    { key: "pending", label: "Sırada bekleyen", value: pending + processing, unit: "posta", href: null },
+    { key: "sentToday", label: "Bugün gönderilen", value: today?.sent ?? 0, unit: "posta", href: null },
+    { key: "failed", label: "Sorunlu gönderim", value: summary.send_counts.failed, unit: "gönderim", href: sendListHref({ status: "failed" }) },
   ];
 }
 

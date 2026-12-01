@@ -19,7 +19,7 @@ const TEXT = {
   invalid: "Gönderilen bilgiler geçersiz. Alanları kontrol edip tekrar dene.",
   conflict: "Bu kayıt mevcut bir kayıtla çakışıyor.",
   tooMany: "Kısa sürede çok fazla istek gönderildi. Biraz bekleyip tekrar dene.",
-  unavailable: "SkyNotify şu anda yanıt vermiyor. Biraz sonra tekrar dene.",
+  unavailable: "Notify şu anda yanıt vermiyor. Biraz sonra tekrar dene.",
   serverError: "Sunucuda beklenmeyen bir hata oluştu. Tekrar dene; sürerse yöneticine haber ver.",
   unreachable: "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.",
 } as const;
