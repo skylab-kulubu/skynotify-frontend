@@ -18,7 +18,6 @@ import {
   DataList,
   FilterPills,
   Pagination,
-  StatCard,
   StateCard,
   TabsNav,
   type DataListColumn,
@@ -76,6 +75,7 @@ import {
 import { useLastPage } from '@/lib/ui/use-last-page';
 import { RecipientStatusBadge, SendStatusBadge } from './StatusBadge';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
+import { FigureLine, type Figure } from '@/components/common/FigureLine';
 import { SentContentDialog } from './SentContentDialog';
 import { SendControlBadge, SendControlNotice, SendControls } from './SendControls';
 import { TrackingSection } from './TrackingReport';
@@ -153,18 +153,27 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
 
       <SendControlNotice send={send} />
 
-      <div className={`grid grid-cols-2 gap-2 ${tracked ? 'lg:grid-cols-4' : ''}`}>
-        <StatCard label="Ulaştı" value={`${formatCount(figures.reached)} / ${formatCount(figures.total)}`} hint={figures.reachedHint} />
-        {tracked ? <TrackingFigure label="Açan" summary={summary} part={(data) => data.unique_likely_human_opens} /> : null}
-        {tracked ? <TrackingFigure label="Tıklayan" summary={summary} part={(data) => data.unique_clickers} /> : null}
-        <StatCard
-          label="Ulaşmayan"
-          value={formatCount(figures.notReached)}
-          hint={figures.notReachedHint}
-          valueTone={figures.notReached > 0 ? 'danger' : 'default'}
-          href={figures.notReached > 0 && notReachedListed && tab === 'recipients' ? sendHref(send.id, { status: 'failed' }) : undefined}
+      <section aria-label="Sayılar">
+        <FigureLine
+          figures={[
+            { key: 'reached', label: 'Ulaştı', value: `${formatCount(figures.reached)} / ${formatCount(figures.total)}`, hint: figures.reachedHint },
+            ...(tracked
+              ? [
+                  trackingFigure('opened', 'Açan', summary, (data) => data.unique_likely_human_opens),
+                  trackingFigure('clicked', 'Tıklayan', summary, (data) => data.unique_clickers),
+                ]
+              : []),
+            {
+              key: 'notReached',
+              label: 'Ulaşmayan',
+              value: formatCount(figures.notReached),
+              hint: figures.notReachedHint,
+              tone: figures.notReached > 0 ? 'bad' : 'idle',
+              href: figures.notReached > 0 && notReachedListed && tab === 'recipients' ? sendHref(send.id, { status: 'failed' }) : undefined,
+            },
+          ]}
         />
-      </div>
+      </section>
 
       <TabsNav
         aria-label="Gönderim bölümleri"
@@ -227,19 +236,16 @@ function SendLine({ send }: { send: Send }) {
 }
 
 /** Açan or Tıklayan, with its share of the tracked; a dash while the summary loads or when its counts are withheld. */
-function TrackingFigure({
-  label,
-  summary,
-  part,
-}: {
-  label: string;
-  summary: Query<TrackingSummary | null>;
-  part: (report: NonNullable<TrackingSummary['report']>) => number;
-}) {
+function trackingFigure(
+  key: string,
+  label: string,
+  summary: Query<TrackingSummary | null>,
+  part: (report: NonNullable<TrackingSummary['report']>) => number,
+): Figure {
   const report = summary.status === 'success' ? summary.data?.report ?? null : null;
-  if (!report) return <StatCard label={label} value="—" />;
+  if (!report) return { key, label, value: '—' };
   const value = part(report);
-  return <StatCard label={label} value={formatCount(value)} hint={shareOf(value, report.tracked_recipients) ?? undefined} />;
+  return { key, label, value: formatCount(value), hint: shareOf(value, report.tracked_recipients) ?? undefined };
 }
 
 // ---------------------------------------------------------------------------

@@ -1,10 +1,10 @@
 'use client';
 
-// Özet answers "did my mail go out?": the stat row, the last 30 days as an
-// area chart and the last five sends, all from one summary call of the sends
+// Özet answers "did my mail go out?": a line of figures, the last 30 days as
+// an area chart and the last five sends, all from one summary call of the sends
 // people make (the summary's kind=bulk,single; the queue's waiting mail stays
 // whole). The layout and the pieces follow Forms' dashboard (forms-frontend
-// `src/app/admin/page.js`): stat tiles, a trend section, a recent-items list.
+// `src/app/admin/page.js`): small figures, a trend section, a recent-items list.
 // One who may not read the sends but may compose one (a team leader, the
 // team seat) goes on to their own requests, Onaya sunduklarım, where their
 // menu starts; the lock only one who can do neither.
@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ArrowRight, Send } from 'lucide-react';
-import { Button, Notice, StateCard, StatusDot } from '@skylab-kulubu/skylcn-ui';
+import { Button, Notice, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { hasAccess, homeScreen, homeView, sectionLabel } from '@/lib/access';
@@ -38,7 +38,8 @@ import { DailySentChart } from './DailySentChart';
 import { SectionTitle } from './SectionTitle';
 import { SendItem } from './SendItem';
 import { SenderPausedNotice } from './SenderPaused';
-import { SKYLCN_TONE, TONE_TEXT, type Tone } from '@/components/common/ToneBadge';
+import { FigureLine, type Figure } from '@/components/common/FigureLine';
+import type { Tone } from '@/components/common/ToneBadge';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 const DAYS = 30;
@@ -103,10 +104,8 @@ function Summary() {
       {summary && senderPaused(summary) ? <SenderPausedNotice /> : null}
       {summary && bulkHeldText(summary) ? <Notice tone="warning">{bulkHeldText(summary)}</Notice> : null}
 
-      <section aria-label="Sayılar" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        {summary
-          ? homeTiles(summary).map((tile) => <StatTile key={tile.key} tile={tile} />)
-          : Array.from({ length: 3 }, (_, i) => <div key={i} className="shimmer-block h-[5.25rem] rounded-md" />)}
+      <section aria-label="Sayılar">
+        {summary ? <FigureLine figures={homeTiles(summary).map(tileFigure)} /> : <div className="shimmer-block h-5 w-full max-w-md rounded-md" />}
       </section>
 
       {/* relative: the visually hidden table is positioned inside the section, not against the page. */}
@@ -186,43 +185,12 @@ const TILE_TONE: Readonly<Record<HomeTile['key'], Tone>> = {
   failed: 'bad',
 };
 
-function StatTile({ tile }: { tile: HomeTile }) {
+/** A tile of the summary as a figure on the line. */
+function tileFigure(tile: HomeTile): Figure {
   // A zero is good news for pending and failed; only a number that asks for
   // attention keeps its colour.
   const tone = tile.value === 0 && tile.key !== 'sentToday' ? 'idle' : TILE_TONE[tile.key];
-  const body = (
-    <>
-      <StatusDot tone={SKYLCN_TONE[tone]} />
-      <span className="min-w-0 flex-1">
-        <span className="text-2xs block truncate text-subtle-foreground">{tile.label}</span>
-        <span className="flex items-baseline gap-1.5">
-          <span className={`text-2xl leading-tight font-semibold tabular-nums ${TONE_TEXT[tone]}`}>
-            {formatCount(tile.value)}
-          </span>
-          <span className="text-xs text-muted-foreground">{tile.unit}</span>
-        </span>
-      </span>
-      {tile.href ? (
-        <ArrowRight
-          className="h-3.5 w-3.5 shrink-0 text-faint-foreground transition-all group-hover/tile:translate-x-0.5 group-hover/tile:text-muted-foreground"
-          aria-hidden
-        />
-      ) : null}
-    </>
-  );
-  const className =
-    'flex items-center gap-3 rounded-md border border-border-subtle bg-card px-3.5 py-3 transition-colors';
-
-  return tile.href ? (
-    <Link
-      href={tile.href}
-      className={`group/tile ${className} focus-visible:ring-ring hover:border-border hover:bg-accent focus-visible:ring-2 outline-hidden`}
-    >
-      {body}
-    </Link>
-  ) : (
-    <div className={className}>{body}</div>
-  );
+  return { key: tile.key, label: tile.label, value: formatCount(tile.value), unit: tile.unit, tone, dot: true, href: tile.href ?? undefined };
 }
 
 function RecentSends({ sends, timeZone }: { sends: readonly SendRecord[]; timeZone: string }) {

@@ -24,7 +24,7 @@ const ECE = { full_name: "Ece Ak", email: "ece@ornek.com" };
 const MERT_ACCOUNT = { sub: "7b3e9a52-1d4c-4f86-a0e7-2c5d8b1f6a39", emails: ["Mert@Ornek.com"] };
 
 /** One of the four figures over a send. */
-const figure = (page: Page, label: string) => page.locator("[data-slot=stat-card]").filter({ hasText: label });
+const figure = (page: Page, label: string) => page.locator("[data-slot=figure]").filter({ hasText: label });
 /** A send's recipients, one row each. */
 const recipientRows = (page: Page) => page.getByRole("table", { name: "Alıcılar" }).getByRole("row");
 const fact = (page: Page, term: string) => page.locator("dt", { hasText: new RegExp(`^${term}$`) }).locator("xpath=following-sibling::dd[1]");

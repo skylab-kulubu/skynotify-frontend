@@ -10,9 +10,10 @@
 
 import { useState } from 'react';
 import { AlertTriangle, Clock } from 'lucide-react';
-import { Badge, Button, FilterPills, Notice, Pagination, StatCard, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { Badge, Button, FilterPills, Notice, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { AreaChart } from '@skylab-kulubu/skylcn-ui/charts';
 import { useConsole } from '@/components/layout/ConsoleContext';
+import { FigureLine } from '@/components/common/FigureLine';
 import { DataTable } from '@/components/tables/DataTable';
 import { useApiLoad, type Query } from '@/lib/api/react';
 import { pageCount } from '@/lib/list-view';
@@ -158,27 +159,34 @@ function TrackingFigures({ report }: { report: TrackingAggregate }) {
     return share ? `Takip edilenlere oranı: ${share}` : undefined;
   };
   return (
-    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-      <StatCard label="Takip edilen" value={formatCount(tracked)} hint="kişi" />
-      <StatCard
-        label="Takip edilmeyen"
-        value={formatCount(untracked.total)}
-        hint={untracked.parts.length > 0 ? untracked.parts.join(' · ') : 'kişi'}
-      />
-      {/* unique_opens: everyone whose pixel loaded, Apple Mail's and scanners' too; an open inferred from a click is not in it. */}
-      <StatCard
-        label="Açılma (otomatik dahil)"
-        value={formatCount(report.unique_opens)}
-        hint={[ofTracked(report.unique_opens), 'tıklamadan çıkarım hariç'].filter(Boolean).join(' · ')}
-      />
-      {report.automated_only_recipients !== undefined ? (
-        <StatCard
-          label="Yalnız otomatik açılma"
-          value={formatCount(report.automated_only_recipients)}
-          hint={ofTracked(report.automated_only_recipients) ?? 'kişi'}
-        />
-      ) : null}
-    </div>
+    <FigureLine
+      figures={[
+        { key: 'tracked', label: 'Takip edilen', value: formatCount(tracked), hint: 'kişi' },
+        {
+          key: 'untracked',
+          label: 'Takip edilmeyen',
+          value: formatCount(untracked.total),
+          hint: untracked.parts.length > 0 ? untracked.parts.join(' · ') : 'kişi',
+        },
+        // unique_opens: everyone whose pixel loaded, Apple Mail's and scanners' too; an open inferred from a click is not in it.
+        {
+          key: 'opens',
+          label: 'Açılma (otomatik dahil)',
+          value: formatCount(report.unique_opens),
+          hint: [ofTracked(report.unique_opens), 'tıklamadan çıkarım hariç'].filter(Boolean).join(' · '),
+        },
+        ...(report.automated_only_recipients !== undefined
+          ? [
+              {
+                key: 'automated',
+                label: 'Yalnız otomatik açılma',
+                value: formatCount(report.automated_only_recipients),
+                hint: ofTracked(report.automated_only_recipients) ?? 'kişi',
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }
 
