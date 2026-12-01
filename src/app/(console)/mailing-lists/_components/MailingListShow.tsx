@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AlertTriangle, Archive, Lock, Pencil, Send, UserPlus } from 'lucide-react';
-import { Button, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { AppShellFill, Button, DataListFooter, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { DataTable } from '@/components/tables/DataTable';
@@ -84,8 +84,9 @@ function ListDetail({ list }: { list: MailingList }) {
       </div>
     ) : null;
 
+  // As in Forms, the recipients keep to the screen: their rows scroll, the paging stays at the foot.
   return (
-    <div className="space-y-6">
+    <AppShellFill className="gap-6">
       {/* The buttons sit on their own row under the title, so a phone keeps the list's name. */}
       <PageHeader title={list.name} description={<span className="break-all">{about}</span>}>
         {buttons}
@@ -110,7 +111,7 @@ function ListDetail({ list }: { list: MailingList }) {
           router.push(listHref.index);
         }}
       />
-    </div>
+    </AppShellFill>
   );
 }
 
@@ -160,7 +161,7 @@ function Recipients({ list, external, editable }: { list: MailingList; external:
             render: (_: unknown, recipient: Recipient) => (
               <Button
                 variant="ghost"
-                size="sm"
+                size="xs"
                 onClick={() => {
                   setRemoveError(null);
                   setToRemove(recipient);
@@ -177,7 +178,7 @@ function Recipients({ list, external, editable }: { list: MailingList; external:
   ];
 
   return (
-    <section aria-labelledby="recipients-heading" className="space-y-3">
+    <section aria-labelledby="recipients-heading" className="flex flex-col gap-3 md:min-h-0 md:flex-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="recipients-heading" className="text-base font-medium text-foreground">
           Alıcılar
@@ -204,19 +205,19 @@ function Recipients({ list, external, editable }: { list: MailingList; external:
           </Button>
         </StateCard>
       ) : (
-        <div className="space-y-2">
+        <>
           <DataTable
+            fill
             data={state.data.recipients}
             columns={columns}
             emptyText={external ? 'Bu grupta e-posta adresi olan üye yok.' : 'Bu listede henüz alıcı yok.'}
           />
-          <Pagination
-            aria-label="Alıcı sayfaları"
-            current={page}
-            totalPages={lastPage ?? 1}
-            onPageChange={setPage}
-          />
-        </div>
+          {(lastPage ?? 1) > 1 ? (
+            <DataListFooter className="justify-end">
+              <Pagination aria-label="Alıcı sayfaları" current={page} totalPages={lastPage ?? 1} onPageChange={setPage} />
+            </DataListFooter>
+          ) : null}
+        </>
       )}
 
       <AddRecipientModal

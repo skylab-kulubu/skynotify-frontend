@@ -34,7 +34,7 @@ export function RowActions({
       {onArchive ? (
         <Button
           variant="ghost"
-          size="sm"
+          size="xs"
           onClick={onArchive}
           className="hover:text-destructive"
           aria-label={`${target} arşivle`}
@@ -43,7 +43,7 @@ export function RowActions({
         </Button>
       ) : null}
       {onRestore ? (
-        <Button variant="link" size="sm" onClick={onRestore} disabled={restoring} aria-label={`${target} geri al`}>
+        <Button variant="link" size="xs" onClick={onRestore} disabled={restoring} aria-label={`${target} geri al`}>
           {restoring ? 'Geri alınıyor…' : 'Geri al'}
         </Button>
       ) : null}
