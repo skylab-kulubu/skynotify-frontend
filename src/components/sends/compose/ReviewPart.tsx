@@ -13,9 +13,9 @@ import type { AudienceLine } from '@/lib/send-form/steps';
 
 function Fact({ term, children }: { term: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-0.5 border-b border-border-subtle py-3 last:border-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+    <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle py-3 last:border-0">
       <dt className="shrink-0 text-sm text-muted-foreground">{term}</dt>
-      <dd className="min-w-0 text-sm break-words text-foreground sm:text-right">{children}</dd>
+      <dd className="min-w-0 text-right text-sm break-words text-foreground">{children}</dd>
     </div>
   );
 }
