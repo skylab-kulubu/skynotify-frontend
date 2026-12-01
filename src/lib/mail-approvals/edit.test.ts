@@ -195,7 +195,7 @@ describe("an approver's edit", () => {
     const start = inputFromVariables(reminder, { EventName: "GECEKODU", TicketUrl: "" }).input;
     assert.deepEqual(editedVariables(reminder, { EventName: "GECEKODU", TicketUrl: "" }, start, { values: { EventName: " ", TicketUrl: "" }, rich: {} }), {
       ok: false,
-      problems: { EventName: "EventName boş bırakılamaz: bir Required variable." },
+      problems: { EventName: "EventName boş bırakılamaz." },
     });
   });
 });
@@ -329,12 +329,12 @@ describe("a submission from the send form", () => {
     assert.equal("recipients" in hundred.request && hundred.request.recipients.length, 100);
     assert.deepEqual(approvalRequest(planOf(draft({ audience: "people", list: null, people: crowd(101) })), { lists: true }), {
       ok: false,
-      problem: "Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim için bir mail listesi seç.",
+      problem: "Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim için bir liste seç.",
     });
     assert.deepEqual(approvalRequest(planOf(draft({ audience: "people", list: null, people: crowd(101) })), { lists: false }), {
       ok: false,
       problem:
-        "Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim bir mail listesine gider; bu hesap mail listelerini göremez.",
+        "Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim bir listeye gider; listeleri göremezsin.",
     });
   });
 });

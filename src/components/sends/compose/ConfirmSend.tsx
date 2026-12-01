@@ -101,7 +101,7 @@ export function ConfirmSend({
         <div className="space-y-3">
           {confirming.retry.uncertain.length > 0 ? (
             <Notice tone="warning">
-              <p className="font-medium">Bu kişilere gönderim açılmış olabilir; yeniden göndermek aynı maili ikinci kez gönderebilir:</p>
+              <p className="font-medium">Bu kişilere gönderim açılmış olabilir; yeniden göndermek aynı postayı ikinci kez gönderebilir:</p>
               <p className="mt-1 break-words">{confirming.retry.uncertain.map(person).join(', ')}</p>
             </Notice>
           ) : null}
@@ -135,13 +135,13 @@ export function ConfirmSend({
           {confirming?.kind === 'resendList' ? (
             <div className="mt-3">
               <Notice tone="warning">
-                Bu listeye az önceki gönderim açılmış olabilir. Yeniden göndermek listedeki herkese aynı maili ikinci kez gönderebilir.
+                Bu listeye az önceki gönderim açılmış olabilir. Yeniden göndermek listedeki herkese aynı postayı ikinci kez gönderebilir.
               </Notice>
             </div>
           ) : null}
           {submission ? (
             <p className="mt-3 text-xs text-subtle-foreground">
-              {draftNote ?? 'Yalnız yayımlanmış sürüm gönderilir.'} Bir onaycı onaylayınca gönderilir; onaycı değişkenleri düzenleyebilir
+              {draftNote ?? 'Yalnız yayımlanmış sürüm gönderilir.'} Bir onaycı onaylayınca gönderilir; onaycı alanları düzenleyebilir
               ya da gerekçesiyle reddedebilir. 7 gün içinde karar verilmezse süresi dolar ve gönderilmez.
             </p>
           ) : (

@@ -27,7 +27,7 @@ export type PeopleCheck = Readonly<{
   none: boolean;
 }>;
 
-export const NAME_EXPECTED = "Bu mail alıcıyı adıyla anıyor ({{.FullName}}); adı boş giderse selamlama eksik kalır.";
+export const NAME_EXPECTED = "Bu posta alıcıyı adıyla anıyor; adı boş giderse selamlama eksik kalır.";
 
 export const EMAIL_MISSING = "E-posta adresini yaz.";
 

@@ -197,15 +197,15 @@ describe("a send's requests", () => {
   it("say what keeps them from going: no template, no list, an empty Required variable, an address that is not one", () => {
     assert.deepEqual(sendPlan(draft({ template: null, list: null })), {
       ok: false,
-      problems: { template: "Gönderilecek Mail template'i seç.", list: "Gönderilecek mail listesini seç.", people: null, fields: {} },
+      problems: { template: "Gönderilecek şablonu seç.", list: "Gönderilecek listeyi seç.", people: null, fields: {} },
       warnings: { fields: {}, people: [], lines: [] },
     });
     const required = sendPlan(draft({ template: template({ contract_required_variables: [{ name: "DetailsUrl", reason: "Etkinliğin sayfası." }] }), fields: { values: { EventName: "x" }, rich: {} } }));
-    assert.deepEqual(required.ok ? null : required.problems.fields, { DetailsUrl: "DetailsUrl boş bırakılamaz: bir Required variable." });
+    assert.deepEqual(required.ok ? null : required.problems.fields, { DetailsUrl: "DetailsUrl boş bırakılamaz." });
     const nobody = sendPlan(draft({ audience: "people", people: [{ name: "Ayşe", email: "ayse@" }] }));
     assert.deepEqual(nobody.ok ? null : nobody.problems.people?.rows, [{ email: "Geçerli bir e-posta adresi gir." }]);
     const freeWithoutTemplate = sendPlan(draft({ what: "free", template: null }));
-    assert.equal(freeWithoutTemplate.ok ? null : freeWithoutTemplate.problems.template, "Serbest duyuru template'i (free.basic) SkyNotify'da yok ya da arşivlenmiş; serbest duyuru gönderilemez.");
+    assert.equal(freeWithoutTemplate.ok ? null : freeWithoutTemplate.problems.template, "Serbest duyuru şu an gönderilemiyor: çerçevesi Notify'da yok ya da arşivlenmiş.");
   });
 
   it("to a list asks for tracking only when the form passes it, and the request for approval carries it", () => {
@@ -244,8 +244,8 @@ describe("a send's requests", () => {
     assert.deepEqual(free.warnings.lines, ["Konu: Konuda geçiyor: boş giderse konu eksik görünür.", "Gövde: Gövde boş: duyuru metinsiz gider."]);
     const nameless = sendPlan(draft({ audience: "people", people: [{ name: "", email: "ayse@ornek.com" }] }));
     assert.ok(nameless.ok);
-    assert.deepEqual(nameless.warnings.people, ["Bu mail alıcıyı adıyla anıyor ({{.FullName}}); adı boş giderse selamlama eksik kalır."]);
-    assert.deepEqual(nameless.warnings.lines, ["1. kişi (ayse@ornek.com): Bu mail alıcıyı adıyla anıyor ({{.FullName}}); adı boş giderse selamlama eksik kalır."]);
+    assert.deepEqual(nameless.warnings.people, ["Bu posta alıcıyı adıyla anıyor; adı boş giderse selamlama eksik kalır."]);
+    assert.deepEqual(nameless.warnings.lines, ["1. kişi (ayse@ornek.com): Bu posta alıcıyı adıyla anıyor; adı boş giderse selamlama eksik kalır."]);
   });
 });
 
@@ -282,7 +282,7 @@ describe("sending", () => {
     const outcomes = await sendToPeople(api, REQUESTS, { canSeeSends: true, onEach: (done) => progress.push(done) });
     assert.deepEqual(outcomes, [
       { name: "Ayşe", email: "ayse@ornek.com", status: "sent", sendId: TASK_ID },
-      { name: "Ali", email: "ali@ornek.c", status: "final", reason: "SkyNotify bu adresi geçerli bir e-posta adresi saymadı." },
+      { name: "Ali", email: "ali@ornek.c", status: "final", reason: "Notify bu adresi geçerli bir e-posta adresi saymadı." },
       {
         name: "Veli",
         email: "veli@ornek.com",
@@ -333,11 +333,11 @@ describe("a failed send, in plain words", () => {
   it("is final when refused: a missing role, an archived template, an address that is not one, a body the server refused", () => {
     assert.deepEqual(sendFailure(new ApiError(403, "server.forbidden"), "list", person), {
       kind: "final",
-      reason: "Mail listesine doğrudan gönderme yetkin yok.",
+      reason: "Bu listeye doğrudan gönderme yetkin yok.",
     });
     assert.deepEqual(sendFailure(new ApiError(403, "server.forbidden"), "person", person), {
       kind: "final",
-      reason: "Doğrudan mail gönderme yetkin yok.",
+      reason: "Doğrudan gönderme yetkin yok.",
     });
     assert.deepEqual(sendFailure(new ApiError(403, "server.forbidden"), "form", person), {
       kind: "final",
@@ -345,13 +345,13 @@ describe("a failed send, in plain words", () => {
     });
     assert.deepEqual(sendFailure(new ApiError(404, "server.not_found"), "person", person), {
       kind: "final",
-      reason: "Mail template arşivlenmiş ya da artık yok; arşivlenmiş bir template gönderilmez.",
+      reason: "Şablon arşivlenmiş ya da artık yok; arşivlenmiş bir şablon gönderilmez.",
     });
     const invalid = new ApiError(400, "validation.error", "x", { errors: [{ field: "recipient_email", code: "invalid_email" }] });
-    assert.deepEqual(sendFailure(invalid, "person", person), { kind: "final", reason: "SkyNotify bu adresi geçerli bir e-posta adresi saymadı." });
+    assert.deepEqual(sendFailure(invalid, "person", person), { kind: "final", reason: "Notify bu adresi geçerli bir e-posta adresi saymadı." });
     assert.deepEqual(sendFailure(new ApiError(422, "template.unparseable"), "list", person), {
       kind: "final",
-      reason: "SkyNotify gönderimi reddetti: Konu ya da gövde, mailer'ın okuyabileceği bir Go template değil.",
+      reason: "Notify gönderimi reddetti: Konu ya da gövde, mailer'ın okuyabileceği bir Go template değil.",
     });
   });
 
@@ -382,7 +382,7 @@ describe("a failed send, in plain words", () => {
     const archived = scriptedClient(json(404, { code: "server.not_found" }));
     assert.equal(
       await whyNotFound(archived.api, { templateId: "t", list: { id: LIST_ID, name: "x", external: false } }),
-      "Bu Mail template arşivlenmiş; arşivlenmiş bir template gönderilmez. Başka bir template seç ya da template'i geri getir.",
+      "Bu şablon arşivlenmiş; arşivlenmiş bir şablon gönderilmez. Başka bir şablon seç ya da şablonu geri getir.",
     );
     const listGone = scriptedClient(json(200, template()), json(404, { code: "server.not_found" }));
     assert.equal(
@@ -393,7 +393,7 @@ describe("a failed send, in plain words", () => {
     const emptyGroup = scriptedClient(json(200, template()), json(200, { id: LIST_ID, name: "Grup", source: "keycloak" }));
     assert.equal(
       await whyNotFound(emptyGroup.api, { templateId: "t", list: { id: LIST_ID, name: "Grup", external: true } }),
-      "Keycloak grubunda üye yok; boş bir gruba gönderim açılmaz.",
+      "Kulüp grubunda üye yok; boş bir gruba gönderim açılmaz.",
     );
   });
 });
@@ -495,7 +495,7 @@ describe("what the form offers and shows", () => {
         },
       ],
     });
-    assert.equal(publishedOnlyNote(drafted), "Bu template'te yayımlanmamış bir taslak var (Mehmet Kaya). Gönderilen: yayımlanmış sürüm.");
+    assert.equal(publishedOnlyNote(drafted), "Bu şablonda yayımlanmamış bir taslak var (Mehmet Kaya). Yayımlanmış sürüm gider.");
   });
 
   it("previews exactly what will be sent: an empty field as nothing, and a recipient", () => {

@@ -1,9 +1,11 @@
 'use client';
 
 // The send form's last step (Gözden geçir): the send read back before it goes
-// or is submitted for approval — to whom, what, its subject, whether it is
-// tracked — and what may be a slip in it. What used to be said in the last
-// dialog is said here; the dialog only asks.
+// or is submitted for approval — to whom, what, its subject, its purpose,
+// whether it is tracked — and what may be a slip in it. What used to be said
+// in the last dialog is said here; the dialog only asks. The purpose's
+// category and tracking are changed under "Diğer seçenekler", so they are
+// read here.
 
 import type { ReactNode } from 'react';
 import { Notice } from '@skylab-kulubu/skylcn-ui';
@@ -22,7 +24,8 @@ export function ReviewPart({
   line,
   what,
   subject,
-  tracked,
+  purpose,
+  tracking,
   untrackedNote,
   warnings,
   guestsNote,
@@ -32,7 +35,10 @@ export function ReviewPart({
   what: string;
   /** The subject as the sample recipient gets it. */
   subject: string;
-  tracked: boolean;
+  /** The purpose in words (purposeText); null when the send carries none. */
+  purpose: string | null;
+  /** Open and click tracking: on, off where it may be asked for, or nothing to say. */
+  tracking: 'on' | 'off' | null;
   untrackedNote: string | null;
   /** What may be a slip (sendPlan's warnings), in words. */
   warnings: readonly string[];
@@ -53,10 +59,11 @@ export function ReviewPart({
         </Fact>
         <Fact term="İçerik">{what}</Fact>
         <Fact term="Konu">{subject.trim() === '' ? '—' : subject}</Fact>
-        {tracked ? (
+        {purpose ? <Fact term="Amaç">{purpose}</Fact> : null}
+        {tracking ? (
           <Fact term="Açılma ve tıklama">
-            Takip edilir
-            {untrackedNote ? <span className="block text-xs text-muted-foreground">{untrackedNote}</span> : null}
+            {tracking === 'on' ? 'Takip edilir' : 'Takip edilmez'}
+            {tracking === 'on' && untrackedNote ? <span className="block text-xs text-muted-foreground">{untrackedNote}</span> : null}
           </Fact>
         ) : null}
       </dl>

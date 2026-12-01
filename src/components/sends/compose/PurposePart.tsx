@@ -3,24 +3,24 @@
 // The send's purpose, its category and the statement it goes with
 // (send-form/purpose.ts), on the form's own controls: FilterPills, Select
 // and the box the tracking choice uses. Shown only while the backend takes a
-// purpose.
+// purpose. In two parts on the form's last step: the purpose and the
+// statement it needs (`main`), always in view; the category, which is
+// rarely changed, and the list's own event statement (`more`), under
+// "Diğer seçenekler".
 
 import type { ReactNode } from 'react';
-import { FilterPills, Notice, Select } from '@skylab-kulubu/skylcn-ui';
+import { FilterPills, Select } from '@skylab-kulubu/skylcn-ui';
 import type { ListRow } from '@/lib/mailing-lists';
 import {
   CLUB,
   COMMERCIAL_STATEMENT,
   KIND_OPTIONS,
   OWN_EVENT_STATEMENT,
-  PURPOSE_LABEL,
   PURPOSE_OPTIONS,
   SOURCE_OPTIONS,
   TRANSACTIONAL_STATEMENT,
-  guestsSkippedNote,
   ownEventOffered,
   purposeChoosable,
-  purposeFields,
   purposeOf,
   sourceOf,
   teamOptions,
@@ -46,6 +46,7 @@ function Statement({ checked, onChange, disabled, children }: { checked: boolean
 }
 
 export function PurposePart({
+  part,
   choice,
   onChoice,
   audience,
@@ -56,6 +57,8 @@ export function PurposePart({
   problem,
   disabled,
 }: {
+  /** The purpose and its statement, or the category and the own event statement. */
+  part: 'main' | 'more';
   choice: PurposeChoice;
   onChoice: (choice: PurposeChoice) => void;
   audience: PurposeAudience;
@@ -74,24 +77,33 @@ export function PurposePart({
   const team = choice.team || source !== CLUB;
   const teams = teamOptions(lists);
   const set = (change: Partial<PurposeChoice>) => onChoice({ ...choice, ...change });
-  const guestsNote = guestsSkippedNote(purposeFields(choice, audience, list, listConsent), audience, list, listConsent);
+  // A team asked for and none picked is the category's problem; anything else, the statement's.
+  const teamMissing = purpose === 'duyuru' && choice.team && source === CLUB;
+  const shownProblem = problem && (part === 'more') === teamMissing ? problem : null;
+
+  if (part === 'main') {
+    return (
+      <div className="space-y-3">
+        {purposeChoosable(audience) ? (
+          <FilterPills aria-label="Amaç" value={purpose} options={PURPOSE_OPTIONS} onValueChange={(next: Purpose) => set({ purpose: next })} />
+        ) : null}
+        {purpose === 'islem' ? (
+          <Statement checked={choice.transactional} onChange={(checked) => set({ transactional: checked })} disabled={disabled}>
+            {TRANSACTIONAL_STATEMENT}
+          </Statement>
+        ) : (
+          <Statement checked={choice.commercialAbsent} onChange={(checked) => set({ commercialAbsent: checked })} disabled={disabled}>
+            {COMMERCIAL_STATEMENT}
+          </Statement>
+        )}
+        {shownProblem ? <p role="alert" className="text-xs text-destructive">{shownProblem}</p> : null}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">
-      {purposeChoosable(audience) ? (
-        <FilterPills aria-label="Amaç" value={purpose} options={PURPOSE_OPTIONS} onValueChange={(next: Purpose) => set({ purpose: next })} />
-      ) : (
-        <p className="text-sm text-foreground">
-          <span className="text-xs text-subtle-foreground">Amaç: </span>
-          {PURPOSE_LABEL.duyuru}
-        </p>
-      )}
-
-      {purpose === 'islem' ? (
-        <Statement checked={choice.transactional} onChange={(checked) => set({ transactional: checked })} disabled={disabled}>
-          {TRANSACTIONAL_STATEMENT}
-        </Statement>
-      ) : (
+      {purpose === 'islem' ? null : (
         <>
           <div className="flex flex-wrap items-center gap-2">
             <FilterPills
@@ -115,18 +127,14 @@ export function PurposePart({
             <FilterPills aria-label="Tür" value={choice.kind} options={KIND_OPTIONS} onValueChange={(next: CategoryKind) => set({ kind: next })} />
           </div>
           {categoryProblem ? <p role="alert" className="text-xs text-destructive">{categoryProblem}</p> : null}
-          <Statement checked={choice.commercialAbsent} onChange={(checked) => set({ commercialAbsent: checked })} disabled={disabled}>
-            {COMMERCIAL_STATEMENT}
-          </Statement>
           {ownEventOffered(audience, listConsent) ? (
             <Statement checked={choice.ownEvent} onChange={(checked) => set({ ownEvent: checked })} disabled={disabled}>
               {OWN_EVENT_STATEMENT}
             </Statement>
           ) : null}
-          {guestsNote ? <Notice tone="info">{guestsNote}</Notice> : null}
         </>
       )}
-      {problem ? <p role="alert" className="text-xs text-destructive">{problem}</p> : null}
+      {shownProblem ? <p role="alert" className="text-xs text-destructive">{shownProblem}</p> : null}
     </div>
   );
 }

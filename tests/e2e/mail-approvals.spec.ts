@@ -63,7 +63,7 @@ const decision = (page: Page) => page.getByRole("region", { name: "Karar" });
 const notice = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
 const menu = (page: Page) => page.getByRole("complementary", { name: "Gezinme" });
 const listRadio = (page: Page, name: string) =>
-  page.getByRole("group", { name: "Mail listesi" }).getByRole("radio", { name: new RegExp(name) });
+  page.getByRole("group", { name: "Liste", exact: true }).getByRole("radio", { name: new RegExp(name) });
 /** A fact about the request, by its term: its definition. */
 const fact = (page: Page, term: string) => page.locator("dt", { hasText: new RegExp(`^${term}$`) }).locator("xpath=following-sibling::dd[1]");
 /** The request's people, one to a line. */
@@ -91,23 +91,23 @@ test("a member who sends nothing submits from the send form, held to the Require
   await page.goto(`/mail-tasks/create?mail_list_id=${gecekodu}`);
   await changeAudience(page);
   await expect(listRadio(page, "GECEKODU katılımcıları")).toBeChecked();
-  await expect(page.getByText("Mail listesine doğrudan gönderme yetkin yok")).toBeVisible();
+  await expect(page.getByText("Bu listeye doğrudan gönderme yetkin yok")).toBeVisible();
   await next(page);
 
   // A Required variable left empty keeps it from going for approval, as it would a send.
-  await page.getByRole("button", { name: "Mail template" }).click();
-  await page.getByRole("group", { name: "Mail template" }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
+  await page.getByRole("radio", { name: /^Şablondan/ }).click();
+  await page.getByRole("group", { name: "Şablon", exact: true }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
   await next(page);
-  await expect(page.getByText("EventName boş bırakılamaz: bir Required variable.")).toBeVisible();
+  await expect(page.getByText("EventName boş bırakılamaz.", { exact: true })).toBeVisible();
   await expect(page.getByLabel("EventName")).toBeFocused();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Serbest duyuru" }).click();
+  await page.getByRole("radio", { name: /^Serbest duyuru/ }).click();
   await page.getByLabel("Konu").fill("GECEKODU başvuruları açıldı");
   await body(page).click();
   await page.keyboard.type("Başvurular açıldı.");
   await next(page);
-  await expect(page.getByText("Mail listesine doğrudan gönderme yetkin yok")).toBeVisible();
+  await expect(page.getByText("Bu listeye doğrudan gönderme yetkin yok")).toBeVisible();
   await expect(page.getByRole("button", { name: "Gönder…", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Onaya sun…" }).click();
   const confirm = dialog(page, "Onaya sun");
@@ -165,7 +165,7 @@ test("a sender who may send can still submit several people as one request, the 
   await page.getByLabel("2. kişinin adı soyadı").fill("Mert Demir");
   await page.getByLabel("2. kişinin e-posta adresi").fill("mert@ornek.com");
   await next(page);
-  await page.getByRole("group", { name: "Mail template" }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
+  await page.getByRole("group", { name: "Şablon", exact: true }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
   await page.getByLabel("EventName").fill("GECEKODU");
   await next(page);
   await expect(page.getByRole("button", { name: "Gönder…", exact: true })).toBeVisible();
@@ -189,7 +189,7 @@ test("a sender who may send can still submit several people as one request, the 
   await next(page);
   await page.getByLabel("EventName").fill("");
   await next(page);
-  await expect(page.getByText("EventName boş bırakılamaz: bir Required variable.")).toBeVisible();
+  await expect(page.getByText("EventName boş bırakılamaz.", { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await changeAudience(page);
   await expect(page.getByLabel("3. kişinin e-posta adresi")).toHaveAttribute("aria-invalid", "true");
@@ -235,7 +235,7 @@ test("one person goes for approval among the recipients too, and a missing role 
   await page.getByLabel("1. kişinin adı soyadı").fill("Ali Can");
   await page.getByLabel("1. kişinin e-posta adresi").fill("ali@ornek.com");
   await next(page);
-  await page.getByRole("group", { name: "Mail template" }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
+  await page.getByRole("group", { name: "Şablon", exact: true }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
   await page.getByLabel("EventName").fill("GECEKODU");
   await next(page);
   await page.getByRole("button", { name: "Onaya sun…" }).click();
@@ -270,7 +270,7 @@ test("more than 100 people are pointed to a mailing list", async ({ page, skynot
 
   // Held on Kime, before anything else is written.
   await next(page);
-  await expect(page.getByText("Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim için bir mail listesi seç.")).toBeVisible();
+  await expect(page.getByText("Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim için bir liste seç.")).toBeVisible();
   await expect(page.locator('[aria-current="step"]')).toHaveText(/Kime/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(skynotify.approvalRequests()).toEqual([]);

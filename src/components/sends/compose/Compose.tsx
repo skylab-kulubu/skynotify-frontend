@@ -16,7 +16,7 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Check, CheckCircle2, ClipboardCheck, Send as SendIcon } from 'lucide-react';
+import { Check, CheckCircle2, ChevronRight, ClipboardCheck, Send as SendIcon } from 'lucide-react';
 import { Button, Notice, StateCard, Stepper } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { FormActions } from '@/components/common/FormActions';
@@ -51,7 +51,19 @@ import {
   untrackedCount,
   untrackedRecipientsNote,
 } from '@/lib/send-form/tracking';
-import { CATEGORY_REFUSALS, PURPOSE_START, guestsSkippedNote, purposeFields, purposeProblem, type PurposeChoice } from '@/lib/send-form/purpose';
+import {
+  CATEGORY_REFUSALS,
+  CLUB,
+  PURPOSE_START,
+  guestsSkippedNote,
+  purposeFields,
+  purposeOf,
+  purposeProblem,
+  purposeText,
+  sourceOf,
+  teamNames,
+  type PurposeChoice,
+} from '@/lib/send-form/purpose';
 import {
   AUDIENCE_STEP,
   CONTENT_STEP,
@@ -292,6 +304,13 @@ export function Compose({
     (sending.listFailure && categoryRefusal(sending.listFailure.code, sending.listFailure.reason)) ??
     (submitting.failure && categoryRefusal(submitting.failure.code, submitting.failure.text)) ??
     null;
+  // "Diğer seçenekler" starts closed, and opens itself for a problem inside it: a refused category, a team asked for and not picked.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const teamMissing = purposeShown && purposeOf(purposeChoice, audience) === 'duyuru' && purposeChoice.team && sourceOf(purposeChoice, list) === CLUB;
+  const moreProblem = categoryProblem !== null || teamMissing;
+  useEffect(() => {
+    if (moreProblem) setMoreOpen(true);
+  }, [moreProblem]);
   // Why the actions do not go, beside them as well as on hover.
   const sendBlock = held ? 'Önce yeniden göndermeyi onayla.' : purposeBlock;
 
@@ -426,7 +445,7 @@ export function Compose({
     return (
       <div className="space-y-6">
         <PageHeader title={SEND_FORM_TITLE} />
-        <StateCard icon={CheckCircle2} tone="brand" title="Gönderim kuyruğa alındı" description={sending.queued}>
+        <StateCard icon={CheckCircle2} tone="brand" title="Gönderime alındı" description={sending.queued}>
           <Button variant="outline" onClick={startOver}>
             Yeni gönderim
           </Button>
@@ -436,7 +455,6 @@ export function Compose({
   }
 
   const failure = sending.listFailure;
-  const sendsAnything = access.send.list || access.send.people;
   const line = audienceLine({ audience, list, size: sizeKnown, rows: people, formSource, teams: chosenTeams });
   const tracked =
     check.ok &&
@@ -448,6 +466,20 @@ export function Compose({
   const untrackedNote = check.ok && tracked ? untrackedRecipientsNote(untrackedCount(check.plan, list, sizeKnown ?? null)) : null;
   const guestsNote = purpose && audience !== 'team' ? guestsSkippedNote(purpose, audience, list, trackingMode.listConsent) : null;
   const subject = template ? fillSampleValues(template.subject, sample, { as: 'text' }) : '';
+  // What is rarely changed waits under "Diğer seçenekler": the category and the own event statement, and tracking.
+  const categoryOffered = purposeShown && purposeOf(purposeChoice, audience) === 'duyuru';
+  const moreOffered = categoryOffered || trackingShown;
+  const purposeProps = {
+    choice: purposeChoice,
+    onChoice: setPurposeChoice,
+    audience: audience === 'team' ? ('list' as const) : audience,
+    list,
+    lists,
+    categoryProblem,
+    listConsent: trackingMode.listConsent,
+    problem: attempts > 0 ? purposeBlock : null,
+    disabled: busy,
+  };
   const enterGoesOn = next;
 
   const refusalNotice = refusal ? (
@@ -474,22 +506,7 @@ export function Compose({
 
   return (
     <div ref={rootRef} className="space-y-6">
-      <PageHeader
-        title={resubmit ? 'İsteği yeniden sun' : teamSeat ? TEAM_SEAT_SEND_LABEL : SEND_FORM_TITLE}
-        description={
-          teamSeat
-            ? resubmit
-              ? 'Duyuruyu ya da ekipleri değiştirip yeniden onaya sun; 7 günlük süre yeniden başlar.'
-              : 'Ekiplerine bir duyuru yaz ve onaya sun: bir onaycı onaylayınca ekip üyelerine gider.'
-            : resubmit
-            ? audience === 'form'
-              ? "Mail template'ini ve içeriği düzenleyip aynı sabit Forms alıcılarıyla yeniden onaya sun. Alıcıları yenilemek için Forms'tan yeni bir istek hazırla."
-              : "Değişkenleri, Mail template'i ya da kitleyi değiştirip yeniden onaya sun. Yeniden sunulan istek template'in şimdi yayımlanmış sürümüyle gider ve 7 günlük süre yeniden başlar."
-            : sendsAnything
-              ? "Bir Mail template'i ya da serbest bir duyuruyu bir mail listesine ya da tek tek kişilere gönder; gönderemediğini onaya sun. Yalnız yayımlanmış sürüm gönderilir."
-              : "Bir Mail template'i ya da serbest bir duyuruyu onaya sun: bir onaycı onaylayınca gönderilir. Yalnız yayımlanmış sürüm gönderilir."
-        }
-      />
+      <PageHeader title={resubmit ? 'İsteği yeniden sun' : teamSeat ? TEAM_SEAT_SEND_LABEL : SEND_FORM_TITLE} />
 
       {intro}
 
@@ -501,8 +518,8 @@ export function Compose({
           {!teamSeat && !prefill && presetListId && !preset ? (
             <Notice tone="warning">
               {access.list
-                ? 'Bağlantıdaki mail listesi bulunamadı: arşivlenmiş ya da artık yok. Aşağıdan bir liste seç.'
-                : 'Bu bağlantı bir mail listesine gönderim için, ama bu hesap mail listelerini göremez: kişileri aşağıda ekleyebilirsin.'}
+                ? 'Bağlantıdaki liste bulunamadı: arşivlenmiş ya da artık yok. Aşağıdan bir liste seç.'
+                : 'Bu bağlantı bir listeye gönderim için; listeleri göremediğin için kişileri aşağıya ekle.'}
             </Notice>
           ) : null}
           <AudiencePart
@@ -562,7 +579,7 @@ export function Compose({
             {stepHeading}
             <AudienceRow line={line} onChange={audience === 'form' ? null : () => goTo(AUDIENCE_STEP)} disabled={busy} />
             {teamSeat ? (
-              free ? null : <Notice tone="warning">{contentProblems?.template ?? 'Serbest duyuru şu an hazırlanamıyor: çerçevesi SkyNotify\'da yok.'}</Notice>
+              free ? null : <Notice tone="warning">{contentProblems?.template ?? 'Serbest duyuru şu an hazırlanamıyor: çerçevesi Notify\'da yok.'}</Notice>
             ) : (
               <div className="space-y-3">
                 <WhatPart
@@ -579,7 +596,7 @@ export function Compose({
             )}
             {template ? (
               fields.length === 0 ? (
-                <p className="text-xs text-subtle-foreground">Bu template doldurulacak bir değişken kullanmıyor.</p>
+                <p className="text-xs text-subtle-foreground">Bu şablonda doldurulacak alan yok.</p>
               ) : (
                 <VariableFields
                   fields={fields}
@@ -589,6 +606,7 @@ export function Compose({
                   problems={contentProblems?.fields ?? null}
                   warnings={check.warnings.fields}
                   onSend={enterGoesOn}
+                  tuck
                 />
               )
             ) : null}
@@ -607,7 +625,8 @@ export function Compose({
             line={line}
             what={what === 'free' ? 'Serbest duyuru' : template ? template.name : '—'}
             subject={subject}
-            tracked={tracked}
+            purpose={purpose ? purposeText(purpose, teamNames(lists)) : null}
+            tracking={tracked ? 'on' : trackingShown ? 'off' : null}
             untrackedNote={untrackedNote}
             warnings={check.warnings.lines}
             guestsNote={guestsNote}
@@ -621,29 +640,34 @@ export function Compose({
               addressesNote={!access.list}
             />
           ) : purposeShown ? (
-            <PurposePart
-              choice={purposeChoice}
-              onChoice={setPurposeChoice}
-              audience={audience}
-              list={list}
-              lists={lists}
-              categoryProblem={categoryProblem}
-              listConsent={trackingMode.listConsent}
-              problem={attempts > 0 ? purposeBlock : null}
-              disabled={busy}
-            />
+            <PurposePart part="main" {...purposeProps} />
           ) : null}
-          {trackingShown ? (
-            <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-foreground">
-              <input
-                type="checkbox"
-                checked={trackingTicked}
-                onChange={(event) => setTrackingTicked(event.target.checked)}
-                disabled={busy}
-                className="accent-skylab-500 h-4 w-4 shrink-0 cursor-pointer"
-              />
-              {TRACKING_LABEL}
-            </label>
+          {moreOffered ? (
+            <details
+              open={moreOpen}
+              onToggle={(event) => setMoreOpen(event.currentTarget.open)}
+              className="group rounded-md border border-border-subtle"
+            >
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3.5 py-2.5 text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+                <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
+                Diğer seçenekler
+              </summary>
+              <div className="space-y-4 border-t border-border-subtle px-3.5 py-3">
+                {categoryOffered ? <PurposePart part="more" {...purposeProps} /> : null}
+                {trackingShown ? (
+                  <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={trackingTicked}
+                      onChange={(event) => setTrackingTicked(event.target.checked)}
+                      disabled={busy}
+                      className="accent-skylab-500 h-4 w-4 shrink-0 cursor-pointer"
+                    />
+                    {TRACKING_LABEL}
+                  </label>
+                ) : null}
+              </div>
+            </details>
           ) : null}
           {audienceNote ? <Notice tone="info">{audienceNote}</Notice> : null}
 

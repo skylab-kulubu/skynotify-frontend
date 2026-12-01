@@ -119,7 +119,7 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["news_send.not_enabled", "Haberden gönderim şu an kapalı."],
   ["news_send.not_found", "Bu adreste yayımlanmış bir haber yok: adres (slug) yanlış ya da kayıt arşivlenmiş."],
   ["news_send.private_record", "Bu kayıt herkese açık değil; şimdilik yalnız herkese açık haber gönderilir."],
-  ["news_send.template_missing", "Haber şablonu (club.news) SkyNotify'da yok ya da yayımlanmamış."],
+  ["news_send.template_missing", "Haber şablonu (club.news) Notify'da yok ya da yayımlanmamış."],
   ["news_send.cms_unavailable", "İçerik sistemine ulaşılamadı. Biraz sonra tekrar dene."],
   ["news_send.audience_unavailable", "Alıcılar core'dan okunamadı; hiçbir şey kuyruğa alınmadı. Biraz sonra tekrar dene."],
   ["news_send.teams_invalid", "Tüm üyelere gönderimde ekip seçilmez; ekiplere gönderimde en az bir ekip seç."],

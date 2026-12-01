@@ -18,7 +18,7 @@ export type Audience = 'list' | 'people' | 'form' | 'team';
 function audienceOptions(access: SendAccess, teams: boolean): Array<{ value: Audience; label: string }> {
   return [
     ...(teams ? [{ value: 'team' as const, label: 'Ekibim' }] : []),
-    ...(access.list ? [{ value: 'list' as const, label: 'Mail listesi' }] : []),
+    ...(access.list ? [{ value: 'list' as const, label: 'Liste' }] : []),
     ...(access.people ? [{ value: 'people' as const, label: 'Kişiler' }] : []),
   ];
 }
@@ -28,11 +28,11 @@ function listChoice(list: ListRow): Choice {
   return { name: list.name, detail: list.external ? 'Kulüp grubu' : undefined };
 }
 
-/** How many a list sends to, said under it: undefined while counting, null when unknown. */
+/** How many a list sends to, said under it: undefined while counting, null when unknown. A group counts its members. */
 function sizeText(list: ListRow, size: number | null | undefined): string {
-  if (size === undefined) return 'Alıcılar sayılıyor…';
-  if (size === null) return 'Alıcı sayısı alınamadı.';
-  return list.external ? `${formatCount(size)} üye. E-posta adresi olmayan üyeye gönderilmez.` : `${formatCount(size)} alıcı.`;
+  if (size === undefined) return 'Kişiler sayılıyor…';
+  if (size === null) return 'Kişi sayısı alınamadı.';
+  return list.external ? `${formatCount(size)} üye` : `${formatCount(size)} kişi`;
 }
 
 /** Who it goes to: the Leader's Teams, a mailing list or Keycloak group with its size, or people one by one. */
@@ -96,14 +96,14 @@ export function AudiencePart({
       ) : audience === 'list' ? (
         <>
           <ChoiceList
-            legend="Mail listesi"
+            legend="Liste"
             items={lists}
             value={listId}
             onChange={onList}
             searchLabel="Liste ara"
             searchText={(candidate) => candidate.name}
             choice={listChoice}
-            empty="Gönderilebilecek bir mail listesi yok."
+            empty="Gönderilebilecek bir liste yok."
             error={listProblem}
           />
           {list ? (

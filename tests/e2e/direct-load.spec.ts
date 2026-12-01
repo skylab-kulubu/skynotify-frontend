@@ -84,5 +84,5 @@ test("the send form, opened in a tab that draws no frames, loads its templates a
   await expect(page.getByText("Template'ler ve listeler yükleniyor")).toHaveCount(0);
   await page.getByRole("radio", { name: "GECEKODU katılımcıları" }).check();
   await page.getByRole("button", { name: "Devam", exact: true }).click();
-  await expect(page.getByRole("group", { name: "Mail template" }).getByRole("radio")).toHaveCount(1, { timeout: 5_000 });
+  await expect(page.getByRole("group", { name: "Şablon", exact: true }).getByRole("radio")).toHaveCount(1, { timeout: 5_000 });
 });

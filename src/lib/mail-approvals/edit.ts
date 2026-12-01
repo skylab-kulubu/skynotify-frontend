@@ -279,8 +279,8 @@ export type ApprovalRequest =
 export function approvalCrowd(count: number, { lists }: { lists: boolean }): string | null {
   if (count <= APPROVAL_PEOPLE_LIMIT) return null;
   const crowd = lists
-    ? "Daha kalabalık bir gönderim için bir mail listesi seç."
-    : `Daha kalabalık bir gönderim bir mail listesine gider; bu hesap mail listelerini göremez.`;
+    ? "Daha kalabalık bir gönderim için bir liste seç."
+    : `Daha kalabalık bir gönderim bir listeye gider; listeleri göremezsin.`;
   return `Onaya en çok ${APPROVAL_PEOPLE_LIMIT} kişi sunulur; burada ${count} kişi var. ${crowd}`;
 }
 
