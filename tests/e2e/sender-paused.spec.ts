@@ -14,8 +14,8 @@ const NOTICE = "Gönderim duraklatıldı: yeni gönderimler kuyruğa alınıyor 
 const notice = (page: Page) => page.getByRole("status").filter({ hasText: NOTICE });
 const isSummary = (url: string | URL) => new URL(url).pathname.endsWith("/mail_tasks/summary");
 const summaryAnswered = (page: Page) => page.waitForResponse((response) => isSummary(response.url()));
-/** The send list has loaded: it counts its sends. */
-const sendCount = (page: Page) => page.getByText("0 gönderim", { exact: true });
+/** The send list has loaded: it says it has no sends. */
+const sendCount = (page: Page) => page.getByText("Henüz gönderim yok.", { exact: true });
 
 test("the home screen and the send list say the sender is paused, until it runs again", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
