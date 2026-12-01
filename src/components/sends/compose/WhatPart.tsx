@@ -41,7 +41,7 @@ export function WhatPart({
         onValueChange={(value) => onWhat(value as What)}
         className="grid grid-cols-1 gap-2 sm:grid-cols-2"
       >
-        <RadioCard value="free" label="Serbest duyuru" description="Konuyu ve metni sen yazarsın" />
+        <RadioCard value="free" label="Serbest duyuru" description="Metni sen yazarsın" />
         <RadioCard value="template" label="Şablondan" description="Hazır bir şablonu doldurursun" />
       </RadioGroup>
       {what === 'free' ? (

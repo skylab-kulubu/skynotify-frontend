@@ -426,7 +426,7 @@ test("a list send that may already be open is held back until a re-send is confi
 
   await held.getByRole("button", { name: "Yine de yeniden gönder…" }).click();
   const again = dialog(page, "Listeye yeniden gönder");
-  await expect(again).toContainText("Yeniden göndermek listedeki herkese aynı maili ikinci kez gönderebilir.");
+  await expect(again).toContainText("Yeniden göndermek listedeki herkese aynı postayı ikinci kez gönderebilir.");
   await expect(again).toContainText("“GECEKODU katılımcıları” listesi (3 alıcı)");
   await again.getByRole("button", { name: "Yine de yeniden gönder" }).click();
 
@@ -509,7 +509,7 @@ test("people are sent to one by one; one whose send may be open is said so, and 
   // Sending again takes a confirmation that names who may get the mail twice, and goes only to them.
   await summary.getByRole("button", { name: "Yeniden gönder…" }).click();
   const again = dialog(page, "Kişilere yeniden gönder");
-  await expect(again).toContainText("aynı maili ikinci kez gönderebilir");
+  await expect(again).toContainText("aynı postayı ikinci kez gönderebilir");
   await expect(again).toContainText("Ali Can <ali@ornek.com>");
   expect(skynotify.sendRequests()).toHaveLength(3);
   await again.getByRole("button", { name: "Yine de yeniden gönder" }).click();
@@ -573,7 +573,7 @@ test("who may send what: people only with mails:send, who is told to ask about a
   await context.clearCookies();
   await signIn("watcher");
   await page.goto("/mail-tasks/create");
-  await expect(page.getByText("Doğrudan gönderme yetkin yok: gönderim onaya sunulur")).toBeVisible();
+  await expect(page.getByText("Doğrudan gönderme yetkin yok; bir onaycı onaylayınca")).toBeVisible();
   await page.getByLabel("1. kişinin e-posta adresi").fill("ayse@ornek.com");
   await next(page);
   await page.getByLabel("Konu").fill("Duyuru");
