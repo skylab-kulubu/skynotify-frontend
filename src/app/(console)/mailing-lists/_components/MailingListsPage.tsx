@@ -121,7 +121,7 @@ export function MailingListsPage() {
         </StateCard>
       ) : (
         <>
-          <DataTable fill data={state.data.rows} columns={columns} emptyText={EMPTY_TEXT[view.lifecycle]} />
+          <DataTable fill label="Listeler" data={state.data.rows} columns={columns} emptyText={EMPTY_TEXT[view.lifecycle]} />
           {(list.lastPage ?? 1) > 1 ? (
             <DataListFooter className="justify-end">
               <Pagination

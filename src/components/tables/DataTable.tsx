@@ -7,6 +7,8 @@
 // the height left in a flex column (AppShellFill) from md up, as Forms' lists
 // do: the rows scroll under a header that stays, the page's paging below.
 
+import { SCROLL_BOX } from './scroll-box';
+
 interface DataTableProps<T> {
   data: T[];
   columns: {
@@ -19,6 +21,8 @@ interface DataTableProps<T> {
   emptyText?: string;
   /** Takes the height left in a flex column and scrolls its rows inside it, from md up. */
   fill?: boolean;
+  /** A filled table's name: its scroll box is a region the keyboard can reach. */
+  label?: string;
 }
 
 // Sticky, so a filled table keeps its column names; the shadow is the line under them, which a sticky cell's border would not keep.
@@ -26,9 +30,12 @@ const HEADER =
   'text-3xs tracking-label text-subtle-foreground bg-background sticky top-0 z-10 px-3 py-2 text-left font-medium uppercase shadow-[inset_0_-1px_0_var(--color-border-subtle)]';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows are plain API objects
-export function DataTable<T extends Record<string, any>>({ data, columns, emptyText = 'Veri bulunamadı', fill = false }: DataTableProps<T>) {
+export function DataTable<T extends Record<string, any>>({ data, columns, emptyText = 'Veri bulunamadı', fill = false, label }: DataTableProps<T>) {
   return (
-    <div className={`border-border-subtle relative overflow-x-auto rounded-lg border ${fill ? 'scrollbar md:min-h-0 md:flex-1 md:overflow-y-auto' : ''}`}>
+    <div
+      className={`border-border-subtle relative overflow-x-auto rounded-lg border ${fill ? `scrollbar md:flex-1 md:overflow-y-auto ${SCROLL_BOX}` : ''}`}
+      {...(fill ? { tabIndex: 0, role: 'region', 'aria-label': label } : {})}
+    >
       <table className="min-w-full">
         <thead>
           <tr>

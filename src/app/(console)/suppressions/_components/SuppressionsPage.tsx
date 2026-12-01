@@ -212,11 +212,11 @@ export function SuppressionsPage() {
 
       {view === 'list' ? (
         <Loaded query={suppressions} title="Engellenen adresler">
-          {(data) => <DataTable fill data={data.rows} columns={listColumns} emptyText={search ? 'Bu aramaya uyan adres yok.' : 'Engellenen adres yok.'} />}
+          {(data) => <DataTable fill label="Engellenen adresler" data={data.rows} columns={listColumns} emptyText={search ? 'Bu aramaya uyan adres yok.' : 'Engellenen adres yok.'} />}
         </Loaded>
       ) : (
         <Loaded query={reactivations} title="Geri alınanlar">
-          {(data) => <DataTable fill data={data.rows} columns={reactivationColumns} emptyText="Geri alınan çıkış yok." />}
+          {(data) => <DataTable fill label="Geri alınanlar" data={data.rows} columns={reactivationColumns} emptyText="Geri alınan çıkış yok." />}
         </Loaded>
       )}
 
