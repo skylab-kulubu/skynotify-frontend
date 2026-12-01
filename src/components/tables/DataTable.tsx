@@ -28,7 +28,7 @@ const HEADER =
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows are plain API objects
 export function DataTable<T extends Record<string, any>>({ data, columns, emptyText = 'Veri bulunamadı', fill = false }: DataTableProps<T>) {
   return (
-    <div className={`border-border-subtle overflow-x-auto rounded-lg border ${fill ? 'scrollbar md:min-h-0 md:flex-1 md:overflow-y-auto' : ''}`}>
+    <div className={`border-border-subtle relative overflow-x-auto rounded-lg border ${fill ? 'scrollbar md:min-h-0 md:flex-1 md:overflow-y-auto' : ''}`}>
       <table className="min-w-full">
         <thead>
           <tr>
