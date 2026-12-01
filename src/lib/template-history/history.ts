@@ -33,9 +33,9 @@ export const HISTORY_PAGE_SIZE = 20;
 
 export type HistoryState = VersionPageQuery["state"];
 
-/** The Hepsi · Yayımlanmış · Taslak filter, in the order it is shown. */
+/** The Tümü · Yayımlanmış · Taslak filter, in the order it is shown. */
 export const HISTORY_FILTERS: ReadonlyArray<{ value: HistoryState; label: string }> = [
-  { value: "all", label: "Hepsi" },
+  { value: "all", label: "Tümü" },
   { value: "published", label: "Yayımlanmış" },
   { value: "draft", label: "Taslak" },
 ];
@@ -61,7 +61,7 @@ export function historyQuery(view: HistoryView): VersionPageQuery {
 
 /** Who wrote a version, in the words every template screen uses: "sen" for the viewer. */
 export function authorLabel(author: VersionAuthor, viewerSub: string | null): string {
-  if (author.kind === "template_seed") return "Template seed";
+  if (author.kind === "template_seed") return "Depodan";
   return writtenBy(author, viewerSub) ? "sen" : authorName(author);
 }
 
@@ -263,7 +263,7 @@ export function comparisonFacts(older: Compared, newer: Compared): ComparisonFac
   return [
     fact("Ad", "text", older.name ?? null, newer.name ?? null),
     fact("Konu", "text", older.subject, newer.subject),
-    fact("Main source", "mode", mode(older), mode(newer)),
+    fact("Gönderilen kaynak", "mode", mode(older), mode(newer)),
     {
       label: "Gövde",
       kind: "body",
@@ -307,7 +307,7 @@ export function restoreOutcome(
   if (status === 201) {
     return {
       openEditor: true,
-      text: `Sürüm #${from.seq} yeni bir taslak olarak geri getirildi (#${version.seq}). Canlı mail değişmedi; yayımlayana kadar gönderilen sürüm aynı kalır.`,
+      text: `Sürüm #${from.seq} yeni bir taslak olarak geri getirildi (#${version.seq}). Yayımlayana kadar gönderilen posta değişmez.`,
     };
   }
   if (version.published_at !== null) {
@@ -315,7 +315,7 @@ export function restoreOutcome(
   }
   return {
     openEditor: true,
-    text: `Süren taslağın (#${version.seq}) zaten sürüm #${from.seq} ile aynı; yeni taslak açılmadı. Canlı mail değişmedi.`,
+    text: `Süren taslağın (#${version.seq}) zaten sürüm #${from.seq} ile aynı; yeni taslak açılmadı.`,
   };
 }
 

@@ -211,7 +211,7 @@ test("an erased operator's versions and draft read as Silinmiş kullanıcı, nev
   await expect(version(3)).toContainText("Silinmiş kullanıcı");
   await expect(version(2)).toContainText("Gönderilen");
   await expect(version(2)).toContainText("Silinmiş kullanıcı");
-  await expect(version(1)).toContainText("Template seed");
+  await expect(version(1)).toContainText("Depodan");
   await expect(page.getByRole("list", { name: "Sürümler" })).not.toContainText(/\bsen\b/);
   await namesNoTrace(page);
 });

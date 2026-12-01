@@ -52,7 +52,7 @@ const listRadio = (page: Page, name: string) =>
   page.getByRole("group", { name: "Mail listesi" }).getByRole("radio", { name: new RegExp(name) });
 
 const body = (page: Page) => page.getByRole("textbox", { name: "Gövde" });
-const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Visual editör araçları" });
+const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Görsel düzenleyici araçları" });
 const send = (page: Page) => page.getByRole("button", { name: "Gönder…", exact: true });
 const dialog = (page: Page, name = "Şimdi gönder (onaysız)") => page.getByRole("dialog", { name });
 

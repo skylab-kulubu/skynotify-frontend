@@ -41,7 +41,12 @@ function resetPassword(skynotify: MockSkyNotify, operatorRequired: string[] = []
   }).id;
 }
 
-const panelOf = (page: Page) => page.getByRole("region", { name: "Required variable'lar" });
+const panelOf = (page: Page) => page.getByRole("region", { name: "Zorunlu değişkenler" });
+/** The panel is closed until opened, or until it has something to say. */
+async function openPanel(page: Page) {
+  if ((await panelOf(page).locator("details").getAttribute("open")) === null) await panelOf(page).locator("summary").click();
+  await expect(panelOf(page).locator("details")).toHaveAttribute("open", "");
+}
 const rowOf = (page: Page, name: string) => panelOf(page).getByRole("listitem").filter({ hasText: `{{.${name}}}` });
 const draftSaves = (skynotify: MockSkyNotify, id: string) =>
   skynotify.requests.filter((request) => request.method === "POST" && request.path === `/templates/${id}/drafts`);
@@ -51,6 +56,7 @@ test("a save that deletes the password-reset link is refused, naming the variabl
   const id = resetPassword(skynotify);
 
   await page.goto(`/templates/edit/${id}`);
+  await openPanel(page);
   const link = rowOf(page, "link");
   await expect(link).toContainText(RESET_REASON);
   await expect(link).toContainText("Sözleşme");
@@ -60,7 +66,7 @@ test("a save that deletes the password-reset link is refused, naming the variabl
 
   // The link deleted: the panel warns before the save, and the server refuses it by name, with why.
   await writeSource(page, "html", RESET_HTML.replace(BUTTON, "").replace(FALLBACK, ""));
-  await expect(preview(page, "Mail önizlemesi")).not.toContainText("Yeni Parola Belirle");
+  await expect(preview(page, "Posta önizlemesi")).not.toContainText("Yeni Parola Belirle");
   await expect(link).toContainText("Düzenlediğin gövde buna artık başvurmuyor");
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
   const refusal = page.getByRole("alert").filter({ hasText: "Kaydedilmedi" });
@@ -75,7 +81,7 @@ test("a save that deletes the password-reset link is refused, naming the variabl
     .replace(BUTTON, `<!-- ${BUTTON} -->`)
     .replace(FALLBACK, `<!-- ${FALLBACK} -->`);
   await writeSource(page, "html", commented);
-  await expect(preview(page, "Mail önizlemesi")).toContainText("Parolanı yeniden belirle");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("Parolanı yeniden belirle");
   await expect(link).toContainText("Kaydedilmedi: gövde bu değişkene başvurmuyor.");
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
   await expect.poll(() => draftSaves(skynotify, id).length).toBe(2);
@@ -90,7 +96,7 @@ test("a save that deletes the password-reset link is refused, naming the variabl
   // Kept inside a conditional section, the link counts: that saves.
   const conditional = commented.replace(`<!-- ${BUTTON} -->`, `{{if .link}}${BUTTON}{{end}}`);
   await writeSource(page, "html", conditional);
-  await expect(preview(page, "Mail önizlemesi")).toContainText("Yeni Parola Belirle");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("Yeni Parola Belirle");
   await expect(link).not.toContainText("başvurmuyor");
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Taslak kaydedildi" })).toBeVisible();
@@ -101,6 +107,7 @@ test("an operator marks what the sent mail references and releases only what ope
   await signIn("writer");
   const id = resetPassword(skynotify);
   await page.goto(`/templates/edit/${id}`);
+  await openPanel(page);
 
   // What the published body references and is not required yet; the link is required already.
   const panel = panelOf(page);
@@ -119,7 +126,7 @@ test("an operator marks what the sent mail references and releases only what ope
   const edited = RESET_HTML.replace(GREETING, "<p>{{.username}} hesabının parolasını sıfırlamak için bir istek aldık.</p>");
   await writeSource(page, "html", edited);
   await expect(panel).toContainText("Yalnız taslağında geçiyor: {{.username}}");
-  await expect(panel).toContainText("Taslağı yayımladıktan sonra burada işaretleyebilirsin.");
+  await expect(panel).toContainText("Taslağı yayımladıktan sonra zorunlu işaretleyebilirsin.");
   await expect(panel.getByRole("button", { name: /username/ })).toHaveCount(0);
   await expect(rowOf(page, "firstName")).toContainText("Düzenlediğin gövde buna artık başvurmuyor");
 
@@ -150,10 +157,11 @@ test("a publish is refused when the draft dropped a variable marked since it was
   await signIn("writer");
   const id = resetPassword(skynotify);
   await page.goto(`/templates/edit/${id}`);
+  await openPanel(page);
 
   const withoutName = RESET_HTML.replace(GREETING, "<p>Parolanı sıfırlamak için bir istek aldık.</p>");
   await writeSource(page, "html", withoutName);
-  await expect(preview(page, "Mail önizlemesi")).not.toContainText("Merhaba");
+  await expect(preview(page, "Posta önizlemesi")).not.toContainText("Merhaba");
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Taslak kaydedildi" })).toBeVisible();
 
@@ -179,6 +187,7 @@ test("a variable the contract took over since the page opened is not released, a
   await signIn("writer");
   const id = resetPassword(skynotify, ["linkExpirationMinutes"]);
   await page.goto(`/templates/edit/${id}`);
+  await openPanel(page);
   const row = rowOf(page, "linkExpirationMinutes");
   await expect(row.getByRole("button", { name: /^Çıkar/ })).toBeVisible();
 
@@ -199,7 +208,7 @@ test("a variable the contract took over since the page opened is not released, a
   await expect(panel.getByRole("alert").filter({ hasText: "çıkarılamaz" })).toHaveText(
     "{{.linkExpirationMinutes}} gönderen servisin sözleşmesinde; panelden çıkarılamaz.",
   );
-  const stale = panel.getByRole("status").filter({ hasText: "Panel güncel olmayabilir" });
+  const stale = panel.getByRole("status").filter({ hasText: "Bu liste güncel olmayabilir" });
   await expect(stale).toContainText("Notify şu anda yanıt vermiyor.");
   await expect(row).not.toContainText(reason);
   await stale.getByRole("button", { name: "Yeniden dene" }).click();
@@ -215,6 +224,7 @@ test("mark and release wait while a save is in flight, and a mark on its way kee
   await signIn("writer");
   const id = resetPassword(skynotify, ["linkExpirationMinutes"]);
   await page.goto(`/templates/edit/${id}`);
+  await openPanel(page);
   const panel = panelOf(page);
   const mark = panel.getByRole("button", { name: "{{.firstName}} değişkenini zorunlu işaretle" });
   const release = rowOf(page, "linkExpirationMinutes").getByRole("button", { name: "Çıkar {{.linkExpirationMinutes}}" });
@@ -245,6 +255,8 @@ test("a save refused while a release was on its way does not bring the released 
   await page.goto(`/templates/edit/${id}`);
   await writeSource(page, "html", RESET_HTML.replace(GREETING, "<p>Parolanı sıfırlamak için bir istek aldık.</p>"));
   await expect(rowOf(page, "firstName")).toContainText("Düzenlediğin gövde buna artık başvurmuyor");
+  // The body dropped a Required variable: the panel opened itself to say so.
+  await expect(panelOf(page).locator("details")).toHaveAttribute("open", "");
 
   // The release reaches the server after the save, and is answered first.
   const release = skynotify.hold("DELETE", `/templates/${id}/required-variables/firstName`, "request");
@@ -271,7 +283,7 @@ test("a variable someone marked since the page opened is shown, pointed at, when
   await signIn("writer");
   const id = resetPassword(skynotify);
   await page.goto(`/templates/edit/${id}`);
-  await expect(preview(page, "Mail önizlemesi")).toContainText("Merhaba");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("Merhaba");
   skynotify.row(id).operator_required_variables = ["firstName"];
 
   await writeSource(page, "html", RESET_HTML.replace(GREETING, "<p>Parolanı sıfırlamak için bir istek aldık.</p>"));
@@ -305,12 +317,13 @@ test("a mark the server refuses for another variable names that one, with why", 
   }).id;
   await page.goto(`/templates/edit/${id}`);
   await expect(rowOf(page, "code")).toContainText("Gönderilen sürüm buna başvurmuyor");
+  await expect(panelOf(page).locator("details")).toHaveAttribute("open", "");
 
   await panelOf(page).getByRole("button", { name: "{{.firstName}} değişkenini zorunlu işaretle" }).click();
   const refusal = panelOf(page).getByRole("alert").filter({ hasText: "işaretlenemedi" });
   await expect(refusal).toContainText("{{.firstName}} işaretlenemedi");
   await expect(refusal).toContainText(`{{.code}} ${codeReason} (gönderen servisin sözleşmesi)`);
-  await expect(refusal).not.toContainText("{{.firstName}} gönderilen mailde geçmiyor");
+  await expect(refusal).not.toContainText("{{.firstName}} gönderilen postada geçmiyor");
   expect(skynotify.row(id).operator_required_variables).toEqual([]);
 });
 
@@ -318,6 +331,7 @@ test("marking on a template archived since the page opened is refused as not fou
   await signIn("writer");
   const id = resetPassword(skynotify);
   await page.goto(`/templates/edit/${id}`);
+  await openPanel(page);
   const mark = panelOf(page).getByRole("button", { name: "{{.firstName}} değişkenini zorunlu işaretle" });
   await expect(mark).toBeVisible();
   skynotify.row(id).archived_at = "2026-09-23T07:30:00Z";
@@ -331,10 +345,11 @@ test("a reader sees the Required variables locked and read-only", async ({ page,
   await signIn("reader");
   const id = resetPassword(skynotify, ["firstName"]);
   await page.goto(`/templates/show/${id}`);
+  await openPanel(page);
 
   await expect(rowOf(page, "link")).toContainText(RESET_REASON);
   await expect(rowOf(page, "firstName")).toContainText("Bir operatör bu değişkeni zorunlu işaretledi.");
-  await expect(panelOf(page).getByRole("button")).toHaveCount(0);
+  await expect(panelOf(page).getByRole("button", { name: /Çıkar|işaretle/ })).toHaveCount(0);
   await expect(panelOf(page)).not.toContainText("Zorunlu işaretle");
   expect(skynotify.writes()).toHaveLength(0);
 });

@@ -14,6 +14,7 @@ import { useApi } from '@/lib/api/react';
 import { LIFECYCLE_FILTERS, type Lifecycle } from '@/lib/list-view';
 import type { NoticeData } from '@/lib/notice';
 import { fetchNotificationTypes, type NotificationTypeSummary } from '@/lib/notification-types';
+import { formatClubTime } from '@/lib/format';
 import {
   TEMPLATE_PAGE_SIZE,
   archiveTemplate,
@@ -23,20 +24,18 @@ import {
   templateActions,
   templateHref,
   toTemplateRow,
-  type AuthoringMode,
   type TemplateActions,
   type TemplateRow,
 } from '@/lib/templates';
 import { useArchivableList, type ArchivableRecord } from '@/lib/ui/use-archivable-list';
-import { DraftIndicator } from './DraftIndicator';
-import { MainSource, TemplateName } from './TemplateRowParts';
+import { SystemNote, TemplateName, TemplateStatus } from './TemplateRowParts';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 const EMPTY_TEXT: Readonly<Record<Lifecycle, string>> = {
-  current: 'Henüz Mail template yok.',
-  inactive: 'Arşivlenmiş Mail template yok.',
-  all: 'Hiç Mail template yok.',
+  current: 'Henüz şablon yok.',
+  inactive: 'Arşivlenmiş şablon yok.',
+  all: 'Hiç şablon yok.',
 };
 
 /** What the page says after an archive: the template is kept, and can come back. */
@@ -84,9 +83,11 @@ export function TemplatesPage() {
 
   const rowActions = (row: TemplateRow) => {
     const actions = templateActions(row, roles);
+    // Said only where Arşivle would be: a reader is offered nothing either way.
+    if (actions.systemNote) return canWrite ? <SystemNote /> : null;
     return (
       <RowActions
-        target={`“${row.name}” Mail template'ini`}
+        target={`“${row.name}” şablonunu`}
         onArchive={actions.archive ? () => list.askArchive(row) : undefined}
         onRestore={actions.restore ? () => list.restore(row) : undefined}
         restoring={list.isRestoring(row.id)}
@@ -97,7 +98,7 @@ export function TemplatesPage() {
   const columns = [
     {
       key: 'name',
-      header: 'Mail template',
+      header: 'Şablon',
       render: (_: unknown, row: TemplateRow) => (
         <div className="max-w-[20rem] min-w-[14rem]">
           <TemplateName row={row} actions={templateActions(row, roles)} notification={typeOf(row)} />
@@ -114,49 +115,47 @@ export function TemplatesPage() {
       ),
     },
     {
-      key: 'mainSource',
-      header: 'Main source',
-      render: (value: AuthoringMode | null) => <MainSource mode={value} />,
+      key: 'status',
+      header: 'Durum',
+      render: (_: unknown, row: TemplateRow) => <TemplateStatus row={row} />,
     },
     {
-      key: 'drafts',
-      header: 'Taslak',
-      render: (_: unknown, row: TemplateRow) =>
-        row.drafts ? <DraftIndicator drafts={row.drafts} /> : <span className="text-subtle-foreground">—</span>,
+      key: 'updatedAt',
+      header: 'Güncellendi',
+      render: (value: string) => <span className="text-xs whitespace-nowrap text-secondary-foreground">{formatClubTime(value)}</span>,
     },
-    ...(canWrite ? [{ key: 'actions', header: 'İşlemler', render: (_: unknown, row: TemplateRow) => rowActions(row) }] : []),
+    ...(canWrite ? [{ key: 'actions', header: '', render: (_: unknown, row: TemplateRow) => rowActions(row) }] : []),
   ];
 
   return (
     <div className="space-y-5">
       <PageHeader
         title={sectionLabel('/templates')}
-        description="Kulübün gönderdiği her mailin konusu ve gövdesi. Gönderilen, her Mail template'in yayımlanmış sürümüdür."
-        actions={canWrite ? <NavButton variant="primary" href={templateHref.create}><Plus aria-hidden />Yeni template</NavButton> : null}
+        actions={canWrite ? <NavButton variant="primary" href={templateHref.create}><Plus aria-hidden />Yeni şablon</NavButton> : null}
       />
 
       {list.notice ? <OutcomeNotice {...list.notice} /> : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <FilterPills
-          aria-label="Gösterilen Mail template'ler"
+          aria-label="Gösterilen şablonlar"
           value={view.lifecycle}
           options={LIFECYCLE_FILTERS}
           onValueChange={(next) => list.show({ lifecycle: next, page: 1 })}
         />
         {/* Present from the start, so a screen reader hears the count change with the filter. */}
         <p className="text-xs text-subtle-foreground tabular-nums" aria-live="polite">
-          {state.status === 'success' ? `${state.data.total} Mail template` : ''}
+          {state.status === 'success' ? `${state.data.total} şablon` : ''}
         </p>
       </div>
 
       {state.status === 'loading' ? (
-        <StateCard loading title="Mail template'ler yükleniyor" />
+        <StateCard loading title="Şablonlar yükleniyor" />
       ) : state.status === 'error' ? (
         <StateCard
           {...loadFailureArt(state.error)}
           tone="danger"
-          title="Mail template'ler yüklenemedi"
+          title="Şablonlar yüklenemedi"
           description={state.error.message}
         >
           <Button variant="outline" onClick={() => void state.reload()}>
@@ -176,7 +175,7 @@ export function TemplatesPage() {
             )}
           />
           <Pagination
-            aria-label="Mail template sayfaları"
+            aria-label="Şablon sayfaları"
             current={view.page}
             totalPages={list.lastPage ?? 1}
             onPageChange={(next) => list.show({ ...view, page: next })}
@@ -186,15 +185,14 @@ export function TemplatesPage() {
 
       <ArchiveDialog
         {...list.archiveDialog}
-        title="Mail template'i arşivle"
+        title="Şablonu arşivle"
         archive={archive}
         isFinalRefusal={isSystemArchiveRefusal}
       >
         {(template) => (
           <p className="leading-relaxed">
-            <strong className="font-medium text-foreground">“{template.name}”</strong> arşivlenecek. Sürümleri ve
-            geçmiş gönderimleri silinmez; Mail template&apos;ler ekranındaki Arşivli filtresinden geri alabilirsin.
-            Arşivdeki bir Mail template ile gönderim yapılamaz.
+            <strong className="font-medium text-foreground">“{template.name}”</strong> arşivlenecek ve onunla gönderim
+            yapılamayacak. Sürümleri ve geçmiş gönderimleri silinmez; Arşivli süzgecinden geri alabilirsin.
           </p>
         )}
       </ArchiveDialog>
@@ -202,7 +200,7 @@ export function TemplatesPage() {
   );
 }
 
-/** One template as a phone shows it: everything the table's columns hold, stacked, then its actions. */
+/** One template as a phone shows it: the table's columns, stacked, then its actions. */
 function TemplateItem({
   row,
   actions,
@@ -221,12 +219,11 @@ function TemplateItem({
         <span className="text-subtle-foreground">Konu: </span>
         {row.subject}
       </p>
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 text-xs">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="text-subtle-foreground">Main source</span>
-          <MainSource mode={row.mainSource} />
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5 text-xs">
+        <TemplateStatus row={row} />
+        <span className="text-subtle-foreground">
+          Güncellendi: <span className="text-secondary-foreground">{formatClubTime(row.updatedAt)}</span>
         </span>
-        {row.drafts ? <DraftIndicator drafts={row.drafts} /> : null}
       </div>
       {children}
     </li>

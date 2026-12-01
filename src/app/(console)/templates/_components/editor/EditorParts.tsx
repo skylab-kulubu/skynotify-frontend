@@ -1,29 +1,53 @@
 'use client';
 
-import { Lock } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { variableAction } from '@/lib/mail-render/go-template';
 import type { SampleValues } from '@/lib/mail-render/preview';
 import type { Blocker, EditableMode } from '@/lib/template-editor/editor-state';
 import type { MissingVariable, VersionProblem } from '@/lib/template-editor/refusals';
-import { AUTHORING_MODE_LABEL, SYSTEM_TEMPLATE_NOTE, type MailTemplate } from '@/lib/templates';
+import { AUTHORING_MODE_LABEL } from '@/lib/templates';
 import { Button, Input, Notice } from '@skylab-kulubu/skylcn-ui';
 
-/** The Template key, read-only here: a service may address the template by it (ADR-0045). */
-export function TemplateKey({ template }: { template: MailTemplate }) {
+/**
+ * A panel that stays closed until asked for: its title and a few words of
+ * where it stands on one line. `attention` opens it — a refusal it explains,
+ * a warning in it — and the operator closes it again when done.
+ */
+export function Disclosure({
+  title,
+  summary,
+  attention = false,
+  headingId,
+  children,
+}: {
+  title: string;
+  /** Where it stands, beside the title: a count, the setting. */
+  summary?: ReactNode;
+  attention?: boolean;
+  /** The id a surrounding region is labelled by. */
+  headingId?: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(attention);
+  useEffect(() => {
+    if (attention) setOpen(true);
+  }, [attention]);
   return (
-    <div className="space-y-1.5">
-      <p className="text-xs font-medium text-secondary-foreground">Template key</p>
-      <p className="flex h-8 items-center rounded-md border border-border-subtle bg-card px-3 font-mono text-xs break-all text-secondary-foreground">
-        {template.key ?? <span className="font-sans text-subtle-foreground">Yok</span>}
-      </p>
-      {template.system ? (
-        <p className="flex items-start gap-1.5 text-xs text-subtle-foreground">
-          <Lock className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-          {SYSTEM_TEMPLATE_NOTE} Adı, konusu ve gövdesi burada düzenlenir; Template key değişmez.
-        </p>
-      ) : null}
-    </div>
+    <details
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className="group rounded-lg border border-border bg-card"
+    >
+      <summary className="focus-visible:ring-ring flex cursor-pointer list-none items-center gap-2 rounded-lg px-4 py-2.5 outline-hidden select-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+        <h2 id={headingId} className="text-sm font-medium">
+          {title}
+        </h2>
+        {summary ? <span className="min-w-0 truncate text-xs text-subtle-foreground">{summary}</span> : null}
+      </summary>
+      <div className="space-y-3 border-t border-border-subtle px-4 py-3">{children}</div>
+    </details>
   );
 }
 
@@ -142,12 +166,9 @@ export function SamplePanel({
         Örnek değerler ({names.length})
       </summary>
       <div className="space-y-3 border-t border-border-subtle px-4 py-3">
-        <p className="text-xs text-subtle-foreground">
-          Önizleme bu değerlerle dolar; kaydedilmez, gönderilmez. Yazdıkların bu tarayıcıda bu template için saklanır.
-          Değeri olmayan değişken önizlemede «Ad» olarak görünür.
-        </p>
+        <p className="text-xs text-subtle-foreground">Yalnız önizleme için; kaydedilmez, gönderilmez.</p>
         {names.length === 0 ? (
-          <p className="text-xs text-subtle-foreground">Bu template değişken kullanmıyor.</p>
+          <p className="text-xs text-subtle-foreground">Bu şablon değişken kullanmıyor.</p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {names.map((name) => (
