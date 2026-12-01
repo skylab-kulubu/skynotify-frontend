@@ -9,9 +9,9 @@ import { FormField } from '@/components/common/FormField';
  */
 export type Choice = {
   name: string;
-  /** Beside the name: System, Harici. */
+  /** Beside the name: Sistem. */
   tag?: ReactNode;
-  /** Under the name: a template's key, a list's group. */
+  /** Under the name: what kind of list it is. */
   detail?: ReactNode;
 };
 

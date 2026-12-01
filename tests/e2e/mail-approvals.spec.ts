@@ -63,11 +63,14 @@ const decision = (page: Page) => page.getByRole("region", { name: "Karar" });
 const notice = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
 const menu = (page: Page) => page.getByRole("complementary", { name: "Gezinme" });
 const listRadio = (page: Page, name: string) =>
-  page.getByRole("group", { name: "Mail listesi" }).getByRole("radio", { name: new RegExp(name) });
+  page.getByRole("group", { name: "Liste", exact: true }).getByRole("radio", { name: new RegExp(name) });
 /** A fact about the request, by its term: its definition. */
 const fact = (page: Page, term: string) => page.locator("dt", { hasText: new RegExp(`^${term}$`) }).locator("xpath=following-sibling::dd[1]");
 /** The request's people, one to a line. */
 const people = (page: Page) => page.getByRole("region", { name: /^Kişiler/ });
+/** The send form's steps (Kime, İçerik, Gözden geçir): Devam, and from İçerik back to Kime. */
+const next = (page: Page) => page.getByRole("button", { name: "Devam", exact: true }).click();
+const changeAudience = (page: Page) => page.getByRole("button", { name: "Değiştir", exact: true }).click();
 
 /** A request by the member, for free.basic to a list of three. */
 function submitted(skynotify: MockSkyNotify, overrides: Partial<Parameters<MockSkyNotify["addApproval"]>[0]> = {}) {
@@ -86,26 +89,30 @@ test("a member who sends nothing submits from the send form, held to the Require
   const gecekodu = skynotify.addList({ name: "GECEKODU katılımcıları", recipients: PARTICIPANTS });
 
   await page.goto(`/mail-tasks/create?mail_list_id=${gecekodu}`);
+  await changeAudience(page);
   await expect(listRadio(page, "GECEKODU katılımcıları")).toBeChecked();
-  await expect(page.getByText("Mail listesine doğrudan gönderme yetkin yok")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Gönder…", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Bu listeye doğrudan gönderme yetkin yok")).toBeVisible();
+  await next(page);
 
   // A Required variable left empty keeps it from going for approval, as it would a send.
-  await page.getByRole("button", { name: "Mail template" }).click();
-  await page.getByRole("group", { name: "Mail template" }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
-  await page.getByRole("button", { name: "Onaya sun…" }).click();
-  await expect(page.getByText("EventName boş bırakılamaz: bir Required variable.")).toBeVisible();
-  await expect(page.getByText("Gönderim henüz onaya sunulamaz: işaretli yerleri düzelt.")).toBeVisible();
+  await page.getByRole("radio", { name: /^Şablondan/ }).click();
+  await page.getByRole("group", { name: "Şablon", exact: true }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
+  await next(page);
+  await expect(page.getByText("EventName boş bırakılamaz.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("EventName")).toBeFocused();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Serbest duyuru" }).click();
+  await page.getByRole("radio", { name: /^Serbest duyuru/ }).click();
   await page.getByLabel("Konu").fill("GECEKODU başvuruları açıldı");
   await body(page).click();
   await page.keyboard.type("Başvurular açıldı.");
+  await next(page);
+  await expect(page.getByText("Bu listeye doğrudan gönderme yetkin yok")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Gönder…", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Onaya sun…" }).click();
   const confirm = dialog(page, "Onaya sun");
   await expect(confirm).toContainText("Serbest duyuru “GECEKODU başvuruları açıldı”");
-  await expect(confirm).toContainText("“GECEKODU katılımcıları” listesi (3 alıcı)");
+  await expect(confirm).toContainText("“GECEKODU katılımcıları” listesi (3 kişi)");
   await expect(confirm).toContainText("7 gün içinde karar verilmezse süresi dolar ve gönderilmez.");
   await confirm.getByRole("button", { name: "Onaya sun", exact: true }).click();
 
@@ -146,9 +153,6 @@ test("a sender who may send can still submit several people as one request, the 
   const { id } = reminder(skynotify);
 
   await page.goto("/mail-tasks/create");
-  await expect(page.getByRole("button", { name: "Gönder…", exact: true })).toBeVisible();
-  await page.getByRole("group", { name: "Mail template" }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
-  await page.getByLabel("EventName").fill("GECEKODU");
   await page.getByLabel("1. kişinin adı soyadı").fill("Ali Can");
   await page.getByLabel("1. kişinin e-posta adresi").fill("ali@ornek.com");
   await page.getByRole("button", { name: "Kişi ekle" }).click();
@@ -158,13 +162,17 @@ test("a sender who may send can still submit several people as one request, the 
   await page.getByLabel("3. kişinin e-posta adresi").fill("zeynep@ornek.com");
 
   // The same address in another case is caught as a send would catch it.
-  await page.getByRole("button", { name: "Onaya sun…" }).click();
+  await next(page);
   await expect(page.getByText("Bu adres 1. satırda da var; herkese bir kez gönderilir.")).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByLabel("2. kişinin adı soyadı").fill("Mert Demir");
   await page.getByLabel("2. kişinin e-posta adresi").fill("mert@ornek.com");
+  await next(page);
+  await page.getByRole("group", { name: "Şablon", exact: true }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
+  await page.getByLabel("EventName").fill("GECEKODU");
+  await next(page);
+  await expect(page.getByRole("button", { name: "Gönder…", exact: true })).toBeVisible();
 
-  // An address the API refuses is marked on its row.
+  // An address the API refuses is marked on its row, and the form goes back to Kime for it.
   skynotify.refuseApproval("submit", {
     status: 400,
     body: { code: "validation.error", message: "x", params: { errors: [{ field: "recipients[2].email", code: "invalid_email" }] } },
@@ -176,19 +184,24 @@ test("a sender who may send can still submit several people as one request, the 
   await confirm.getByRole("button", { name: "Onaya sun", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "onaya sunulamadı" })).toContainText("Bazı adresler kabul edilmedi: işaretli kişileri düzelt.");
   await expect(page.getByLabel("3. kişinin e-posta adresi")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("3. kişinin e-posta adresi")).toBeFocused();
   await expect(page.getByText("Bu geçerli bir e-posta adresi değil.")).toBeVisible();
   // The mark stays on the refused address while other rows and fields change, the form's own problems beside it.
   await page.getByLabel("1. kişinin adı soyadı").fill("Ali Can Yıldız");
+  await next(page);
   await page.getByLabel("EventName").fill("");
-  await page.getByRole("button", { name: "Onaya sun…" }).click();
-  await expect(page.getByText("EventName boş bırakılamaz: bir Required variable.")).toBeVisible();
-  await expect(page.getByLabel("3. kişinin e-posta adresi")).toHaveAttribute("aria-invalid", "true");
+  await next(page);
+  await expect(page.getByText("EventName boş bırakılamaz.", { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByLabel("EventName").fill("GECEKODU");
+  await changeAudience(page);
+  await expect(page.getByLabel("3. kişinin e-posta adresi")).toHaveAttribute("aria-invalid", "true");
   await page.getByLabel("1. kişinin adı soyadı").fill("Ali Can");
   await page.getByLabel("3. kişinin e-posta adresi").fill("zeynep.kaya@ornek.com");
   await expect(page.getByText("Bu geçerli bir e-posta adresi değil.")).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: "onaya sunulamadı" })).toHaveCount(0);
+  await next(page);
+  await page.getByLabel("EventName").fill("GECEKODU");
+  await next(page);
 
   await page.getByRole("button", { name: "Onaya sun…" }).click();
   await dialog(page, "Onaya sun").getByRole("button", { name: "Onaya sun", exact: true }).click();
@@ -221,10 +234,12 @@ test("one person goes for approval among the recipients too, and a missing role 
   });
 
   await page.goto("/mail-tasks/create");
-  await page.getByRole("group", { name: "Mail template" }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
-  await page.getByLabel("EventName").fill("GECEKODU");
   await page.getByLabel("1. kişinin adı soyadı").fill("Ali Can");
   await page.getByLabel("1. kişinin e-posta adresi").fill("ali@ornek.com");
+  await next(page);
+  await page.getByRole("group", { name: "Şablon", exact: true }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
+  await page.getByLabel("EventName").fill("GECEKODU");
+  await next(page);
   await page.getByRole("button", { name: "Onaya sun…" }).click();
   await expect(dialog(page, "Onaya sun")).toContainText("Ali Can <ali@ornek.com>");
   await dialog(page, "Onaya sun").getByRole("button", { name: "Onaya sun", exact: true }).click();
@@ -250,16 +265,15 @@ test("more than 100 people are pointed to a mailing list", async ({ page, skynot
   await page.goto("/mail-tasks/create");
   await page.getByRole("button", { name: "Kişiler", exact: true }).click();
   await expect(page.getByText("Onaya en çok 100 kişi sunulur.")).toBeVisible();
-  await page.getByLabel("Konu").fill("Duyuru");
-  await body(page).click();
-  await page.keyboard.type("Merhaba.");
   await page.getByRole("button", { name: "Toplu ekle" }).click();
   await page.getByLabel("Kişileri yapıştır").fill(Array.from({ length: 101 }, (_, index) => `kisi${index + 1}@ornek.com`).join("\n"));
   await page.getByRole("button", { name: "Listeye ekle" }).click();
   await expect(page.getByText("101 kişi")).toBeVisible();
 
-  await page.getByRole("button", { name: "Onaya sun…" }).click();
-  await expect(page.getByText("Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim için bir liste seç.")).toBeVisible();
+  // Held on Kime, before anything else is written.
+  await next(page);
+  await expect(page.getByText("Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim için bir liste seç.")).toBeFocused();
+  await expect(page.locator('[aria-current="step"]')).toHaveText(/Kime/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(skynotify.approvalRequests()).toEqual([]);
 });
@@ -337,11 +351,15 @@ test("resubmitting a request to several people, and starting a new one from it, 
 
   await page.goto(`/mail-approvals/show/${rejected}`);
   await decision(page).getByRole("button", { name: "Düzenleyip yeniden sun" }).click();
+  await expect(page.getByText(/^Kime:\s*Kişiler\s*3 kişi$/)).toBeVisible();
+  await changeAudience(page);
   await expect(page.getByRole("button", { name: "Kişiler", exact: true })).toHaveAttribute("aria-pressed", "true");
   for (const [index, person] of PARTICIPANTS.entries()) {
     await expect(page.getByLabel(`${index + 1}. kişinin adı soyadı`)).toHaveValue(person.full_name);
     await expect(page.getByLabel(`${index + 1}. kişinin e-posta adresi`)).toHaveValue(person.email);
   }
+  await next(page);
+  await next(page);
   await page.getByRole("button", { name: "Yeniden onaya sun…" }).click();
   await expect(dialog(page, "Yeniden onaya sun")).toContainText("3 kişi, her biri ayrı bir gönderim");
   await dialog(page, "Yeniden onaya sun").getByRole("button", { name: "Yeniden onaya sun" }).click();
@@ -355,7 +373,10 @@ test("resubmitting a request to several people, and starting a new one from it, 
 
   await page.goto(`/mail-approvals/show/${expired}`);
   await decision(page).getByRole("button", { name: "Aynı değerlerle yeni gönderim" }).click();
+  await changeAudience(page);
   await expect(page.getByLabel("3. kişinin e-posta adresi")).toHaveValue("mert@ornek.com");
+  await next(page);
+  await next(page);
   await page.getByRole("button", { name: "Onaya sun…" }).click();
   await dialog(page, "Onaya sun").getByRole("button", { name: "Onaya sun", exact: true }).click();
   await expect(page).toHaveURL(/\/mail-approvals\/show\//);
@@ -544,12 +565,15 @@ test("a rejection takes a reason, which the submitter reads before editing and r
   await expect(page).toHaveURL(`/mail-approvals/edit/${id}`);
   await expect(page.getByRole("heading", { name: "İsteği yeniden sun" })).toBeVisible();
   await expect(page.getByText("Gerekçe: Tarih yanlış: son gün 7 Nisan.")).toBeVisible();
-  await expect(listRadio(page, "GECEKODU katılımcıları")).toBeChecked();
   await expect(page.getByLabel("Konu")).toHaveValue("GECEKODU başvuruları açıldı");
+  await changeAudience(page);
+  await expect(listRadio(page, "GECEKODU katılımcıları")).toBeChecked();
+  await next(page);
   await expect(body(page)).toContainText("Başvurular 5 Nisan'a kadar açık.");
   await body(page).click();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("Başvurular 7 Nisan'a kadar açık.");
+  await next(page);
   await page.getByRole("button", { name: "Yeniden onaya sun…" }).click();
   await dialog(page, "Yeniden onaya sun").getByRole("button", { name: "Yeniden onaya sun" }).click();
 
@@ -586,6 +610,7 @@ test("an expired request offers no action, and its submitter starts a new one fr
   await expect(page).toHaveURL(`/mail-tasks/create?from_approval=${id}`);
   await expect(page.getByText("“Serbest Gönderim” isteğinin değerleriyle dolduruldu")).toBeVisible();
   await expect(page.getByLabel("Konu")).toHaveValue("GECEKODU başvuruları açıldı");
+  await next(page);
   await page.getByRole("button", { name: "Onaya sun…" }).click();
   await dialog(page, "Onaya sun").getByRole("button", { name: "Onaya sun", exact: true }).click();
   await expect(page).toHaveURL(/\/mail-approvals\/show\//);
@@ -687,6 +712,7 @@ test("the submitter declines a returned edit, sees the decision, and resubmits f
   await decision(page).getByRole("button", { name: "Düzenleyip yeniden sun" }).click();
   await expect(page.getByText("Onaycının düzenlemesini kabul etmedin (“Konu böyle kalsın.”)")).toBeVisible();
   await expect(page.getByLabel("Konu")).toHaveValue(SUBMITTED.Subject);
+  await next(page);
   await page.getByRole("button", { name: "Yeniden onaya sun…" }).click();
   await dialog(page, "Yeniden onaya sun").getByRole("button", { name: "Yeniden onaya sun" }).click();
   await expect(page).toHaveURL(`/mail-approvals/show/${id}`);

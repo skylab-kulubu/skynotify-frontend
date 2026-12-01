@@ -272,19 +272,27 @@ export type ApprovalRequest =
   | TeamApprovalRequest;
 
 /**
+ * Why `count` people cannot go as one request for approval: more than a
+ * request takes, pointed to a list (`lists`: the viewer can pick one). Null
+ * when they can.
+ */
+export function approvalCrowd(count: number, { lists }: { lists: boolean }): string | null {
+  if (count <= APPROVAL_PEOPLE_LIMIT) return null;
+  const crowd = lists
+    ? "Daha kalabalık bir gönderim için bir liste seç."
+    : `Daha kalabalık bir gönderim bir listeye gider; listeleri göremezsin.`;
+  return `Onaya en çok ${APPROVAL_PEOPLE_LIMIT} kişi sunulur; burada ${count} kişi var. ${crowd}`;
+}
+
+/**
  * A send plan as one request for approval: its people — each of the form's
  * filled rows, in order — or its list. More people than a request takes
  * are pointed to a list; `lists` says whether the viewer can pick one.
  */
 export function approvalRequest(plan: SendPlan, { lists }: { lists: boolean }): { ok: true; request: ApprovalRequest } | { ok: false; problem: string } {
   if (plan.kind === "list" || plan.kind === "form" || plan.kind === "team") return { ok: true, request: plan.request };
-  const count = plan.requests.length;
-  if (count > APPROVAL_PEOPLE_LIMIT) {
-    const crowd = lists
-      ? "Daha kalabalık bir gönderim için bir liste seç."
-      : `Daha kalabalık bir gönderim bir listeye gider; bu hesap listeleri göremez.`;
-    return { ok: false, problem: `Onaya en çok ${APPROVAL_PEOPLE_LIMIT} kişi sunulur; burada ${count} kişi var. ${crowd}` };
-  }
+  const crowd = approvalCrowd(plan.requests.length, { lists });
+  if (crowd) return { ok: false, problem: crowd };
   const [first] = plan.requests;
   const { purpose, category, transactional_statement, commercial_content_absent } = first;
   const purposeFields = Object.fromEntries(

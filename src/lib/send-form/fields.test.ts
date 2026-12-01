@@ -62,10 +62,10 @@ describe("a template's variable fields", () => {
         label: "VerifyURL",
         kind: "url",
         required: true,
-        why: "Required variable: Sertifika sayfasının adresi; kaldırılırsa katılımcı sertifikasına ulaşamaz.",
+        why: "Zorunlu: Sertifika sayfasının adresi; kaldırılırsa katılımcı sertifikasına ulaşamaz.",
         inSubject: false,
       },
-      { name: "Note", label: "Note", kind: "text", required: true, why: "Required variable: bu template'te zorunlu işaretlenmiş.", inSubject: false },
+      { name: "Note", label: "Note", kind: "text", required: true, why: "Zorunlu alan.", inSubject: false },
     ]);
   });
 
@@ -145,7 +145,7 @@ describe("the values a send carries", () => {
     });
     assert.deepEqual(fieldProblems(fields, { values: {}, rich: {} }), {});
     const certificate = variableFields(CERTIFICATE);
-    assert.deepEqual(fieldProblems(certificate, { values: { Note: "x" }, rich: {} }), { VerifyURL: "VerifyURL boş bırakılamaz: bir Required variable." });
+    assert.deepEqual(fieldProblems(certificate, { values: { Note: "x" }, rich: {} }), { VerifyURL: "VerifyURL boş bırakılamaz." });
     assert.equal(bodyVariables(certificate, { values: { Note: "x" }, rich: {} }).ok, false);
     assert.equal(bodyVariables(certificate, { values: { Note: "x", VerifyURL: "https://skyl.app/v" }, rich: {} }).ok, true);
   });

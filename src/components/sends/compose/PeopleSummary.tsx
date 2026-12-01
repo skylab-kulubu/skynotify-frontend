@@ -9,7 +9,7 @@ import { Button, Notice } from '@skylab-kulubu/skylcn-ui';
 import { NavButton } from '@/components/common/NavButton';
 
 const BADGE: Readonly<Record<PersonOutcome['status'], { tone: Tone; label: string }>> = {
-  sent: { tone: 'good', label: 'Kuyruğa alındı' },
+  sent: { tone: 'good', label: 'Gönderime alındı' },
   final: { tone: 'bad', label: 'Açılamadı' },
   notSent: { tone: 'busy', label: 'Gönderilmedi' },
   uncertain: { tone: 'busy', label: 'Açılmış olabilir' },

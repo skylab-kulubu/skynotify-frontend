@@ -121,7 +121,7 @@ export type SendWarnings = Readonly<{
 export const unnamedRespondents = (count: number) =>
   `Forms kaynağında ${formatCount(count)} yanıtlayanın adı yok: alıcının adı yerine yedek metin gider, yedek yoksa boş kalır.`;
 
-export const NO_FREE_TEMPLATE = `Serbest duyuru template'i (${FREE_TEMPLATE_KEY}) SkyNotify'da yok ya da arşivlenmiş; serbest duyuru gönderilemez.`;
+export const NO_FREE_TEMPLATE = "Serbest duyuru şu an gönderilemiyor: çerçevesi Notify'da yok ya da arşivlenmiş.";
 
 /** The requests a draft sends, or what keeps it from going out; and either way, what may be a slip in it. */
 export function sendPlan(
@@ -129,8 +129,8 @@ export function sendPlan(
 ): { ok: true; plan: SendPlan; warnings: SendWarnings } | { ok: false; problems: SendProblems; warnings: SendWarnings } {
   const { template } = draft;
   const fields = template ? variableFields(template) : [];
-  const templateProblem = template ? null : draft.what === "free" ? NO_FREE_TEMPLATE : "Gönderilecek Mail template'i seç.";
-  const listProblem = draft.audience === "list" && !draft.list ? "Gönderilecek mail listesini seç." : null;
+  const templateProblem = template ? null : draft.what === "free" ? NO_FREE_TEMPLATE : "Gönderilecek şablonu seç.";
+  const listProblem = draft.audience === "list" && !draft.list ? "Gönderilecek listeyi seç." : null;
   const nameExpected = template ? usesRecipientName(template, { fields, values: fieldValues(fields, draft.fields) }) : false;
   const people = draft.audience === "people" ? peopleProblems(draft.people, { nameExpected }) : null;
   const variables = template ? bodyVariables(fields, draft.fields) : null;
@@ -333,10 +333,10 @@ export function sendFailure(error: unknown, to: "list" | "person" | "form", chec
       kind: "final",
       reason:
         to === "list"
-          ? "Mail listesine doğrudan gönderme yetkin yok."
+          ? "Bu listeye doğrudan gönderme yetkin yok."
           : to === "form"
             ? "Forms yanıtlayanlarına doğrudan gönderme yetkin yok. “Onaya sun…” ile onaya sunabilirsin."
-            : "Doğrudan mail gönderme yetkin yok.",
+            : "Doğrudan gönderme yetkin yok.",
     };
   }
   if (status === 404) {
@@ -344,15 +344,15 @@ export function sendFailure(error: unknown, to: "list" | "person" | "form", chec
       kind: "final",
       reason:
         to === "list"
-          ? "Mail template ya da liste bulunamadı: template arşivlenmiş, liste arşivlenmiş ya da Keycloak grubu boş olabilir."
-          : "Mail template arşivlenmiş ya da artık yok; arşivlenmiş bir template gönderilmez.",
+          ? "Şablon ya da liste bulunamadı: şablon ya da liste arşivlenmiş, ya da kulüp grubu boş olabilir."
+          : "Şablon arşivlenmiş ya da artık yok; arşivlenmiş bir şablon gönderilmez.",
     };
   }
   if (refusal.code === "validation.error" && invalidField(refusal) === "recipient_email") {
-    return { kind: "final", reason: "SkyNotify bu adresi geçerli bir e-posta adresi saymadı." };
+    return { kind: "final", reason: "Notify bu adresi geçerli bir e-posta adresi saymadı." };
   }
   if (PURPOSE_REFUSALS.has(refusal.code)) return { kind: "final", reason: refusal.message, code: refusal.code };
-  return { kind: "final", reason: `SkyNotify gönderimi reddetti: ${apiErrorMessage(refusal)}` };
+  return { kind: "final", reason: `Notify gönderimi reddetti: ${apiErrorMessage(refusal)}` };
 }
 
 /** The first field a validation error names (`params.errors[].field`). */
@@ -377,7 +377,7 @@ export async function whyNotFound(api: ApiClient, { templateId, list }: { templa
     await fetchTemplate(api, templateId);
   } catch (error) {
     return isNotFound(error)
-      ? "Bu Mail template arşivlenmiş; arşivlenmiş bir template gönderilmez. Başka bir template seç ya da template'i geri getir."
+      ? "Bu şablon arşivlenmiş; arşivlenmiş bir şablon gönderilmez. Başka bir şablon seç ya da şablonu geri getir."
       : fallback;
   }
   if (!list) return fallback;
@@ -386,7 +386,7 @@ export async function whyNotFound(api: ApiClient, { templateId, list }: { templa
   } catch (error) {
     return isNotFound(error) ? "Bu liste arşivlenmiş ya da artık yok. Başka bir liste seç." : fallback;
   }
-  return list.external ? "Keycloak grubunda üye yok; boş bir gruba gönderim açılmaz." : fallback;
+  return list.external ? "Kulüp grubunda üye yok; boş bir gruba gönderim açılmaz." : fallback;
 }
 
 const PICKER_PAGE = 100;
@@ -445,7 +445,7 @@ export function publishedOnlyNote(template: Pick<MailTemplate, "drafts">): strin
   const drafts = template.drafts ?? [];
   if (drafts.length === 0) return null;
   const who = drafts.map((draft) => authorName(draft.author)).join(", ");
-  return `Bu template'te yayımlanmamış ${drafts.length === 1 ? "bir taslak" : `${drafts.length} taslak`} var (${who}). Gönderilen: yayımlanmış sürüm.`;
+  return `Bu şablonda yayımlanmamış ${drafts.length === 1 ? "bir taslak" : `${drafts.length} taslak`} var (${who}). Yayımlanmış sürüm gider.`;
 }
 
 /** Who the preview reads as when no person is named: the mailer fills these per recipient. */
