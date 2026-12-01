@@ -155,7 +155,7 @@ export function requiredPanel({
 export type PanelProblem = Readonly<{ text: string; blockers: readonly MissingVariable[] }>;
 
 const PUBLISH_FIRST =
-  "SkyNotify yalnız yayımlanmış gövdenin başvurduğu değişkeni zorunlu işaretler; ona başvuran taslağı yayımladıktan sonra işaretleyebilirsin.";
+  "Yalnız yayımlanmış gövdedeki bir değişken zorunlu işaretlenebilir; ona başvuran taslağı yayımladıktan sonra işaretle.";
 
 /**
  * Why marking or releasing `name` failed. Marking is refused by what the
@@ -172,20 +172,20 @@ export function requiredVariableProblem(error: unknown, name: string): PanelProb
       const missing = problem.kind === "missing-variables" ? problem.missing : [];
       const others = missing.filter((entry) => entry.name !== name);
       if (missing.length > others.length) {
-        const text = `${variable} gönderilen mailde geçmiyor. ${PUBLISH_FIRST}`;
-        return others.length === 0 ? said(text) : said(`${text} Gönderilen mail şunlara da başvurmuyor:`, others);
+        const text = `${variable} gönderilen postada geçmiyor. ${PUBLISH_FIRST}`;
+        return others.length === 0 ? said(text) : said(`${text} Gönderilen posta şunlara da başvurmuyor:`, others);
       }
       if (others.length > 0) {
         return said(
-          `${variable} işaretlenemedi: SkyNotify her işaretlemede bütün Required variable'ları gönderilen maile karşı denetler, ve gönderilen mail şunlara başvurmuyor. Önce onlara başvuran bir sürümü yayımla.`,
+          `${variable} işaretlenemedi: gönderilen posta şunlara başvurmuyor. Önce onlara başvuran bir sürümü yayımla.`,
           others,
         );
       }
-      return said(`${variable} işaretlenemedi: gönderilen mail bu template'in Required variable'larının hepsine başvurmuyor.`);
+      return said(`${variable} işaretlenemedi: gönderilen posta bu şablonun bütün zorunlu değişkenlerine başvurmuyor.`);
     }
     case "template.unparseable":
       return said(
-        "Gönderilen gövde mailer'ın okuyabileceği bir Go template değil; SkyNotify değişkenlerini okuyamadığı için zorunlu işaretleyemiyor.",
+        "Gönderilen gövde okunamıyor; değişkenleri zorunlu işaretlenemez.",
       );
     // Releasing one the contract took over since the panel was loaded.
     case "template.required_variable_in_contract":

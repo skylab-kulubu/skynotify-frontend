@@ -143,7 +143,7 @@ export const templateHref = {
 /** The Authoring modes as the glossary names them. */
 export const AUTHORING_MODE_LABEL: Readonly<Record<AuthoringMode, string>> = {
   jsx: "JSX",
-  visual: "Visual",
+  visual: "Görsel",
   html: "HTML",
 };
 
@@ -157,7 +157,7 @@ export function mainSourceLabel(mode: AuthoringMode | null): string {
 }
 
 /** Why a System template has no Arşivle, short enough to stand on its row. */
-export const SYSTEM_TEMPLATE_NOTE = "Bir servis bunu Template key ile gönderir; arşivlenemez.";
+export const SYSTEM_TEMPLATE_NOTE = "Bir servis bunu şablon kimliğiyle gönderir; arşivlenemez.";
 
 /** What an author with no name on record is called. */
 export const UNKNOWN_AUTHOR = "Adı bilinmeyen operatör";
@@ -209,6 +209,10 @@ export type TemplateRow = Readonly<{
   mainSource: AuthoringMode | null;
   drafts: DraftsInProgress | null;
   archivedAt: string | null;
+  /** It has a published version: something is sent. */
+  published: boolean;
+  /** When the row last changed (a publish, a rename). */
+  updatedAt: string;
 }>;
 
 /** The drafts in progress, the viewer's marked. */
@@ -240,6 +244,8 @@ export function toTemplateRow(template: MailTemplate, viewerSub: string | null):
     mainSource: isAuthoringMode(template.main_mode) ? template.main_mode : null,
     drafts: draftsInProgress(template.drafts ?? [], viewerSub),
     archivedAt: template.archived_at,
+    published: template.published_version_id !== null,
+    updatedAt: template.updated_at,
   };
 }
 
@@ -325,6 +331,8 @@ export function setContentSensitive(api: ApiClient, templateId: string, sensitiv
 export function contentVisibility(template: Pick<MailTemplate, "content_sensitive" | "content_sensitive_locked">): {
   shown: boolean;
   locked: boolean;
+  /** A few words for the closed panel's line. */
+  summary: string;
   text: string;
 } | null {
   if (template.content_sensitive_locked === undefined) return null;
@@ -332,6 +340,7 @@ export function contentVisibility(template: Pick<MailTemplate, "content_sensitiv
     return {
       shown: false,
       locked: true,
+      summary: "Her zaman maskeli",
       text: "Bu şablonun postası giriş/doğrulama kodu ya da tek kullanımlık bağlantı taşır: içeriği her zaman maskeli açılır, kodlar ve bağlantılar gizlenir.",
     };
   }
@@ -339,6 +348,7 @@ export function contentVisibility(template: Pick<MailTemplate, "content_sensitiv
     return {
       shown: true,
       locked: false,
+      summary: "Maskesiz",
       text: "Gönderimlerin içeriği gönderildiği hâliyle açılır: gönderen, toplu gönderimlerde gönderme yetkisi olanlar ve yöneticiler açabilir.",
     };
   }
@@ -346,12 +356,14 @@ export function contentVisibility(template: Pick<MailTemplate, "content_sensitiv
     return {
       shown: false,
       locked: false,
+      summary: "Maskeli",
       text: "Gönderimlerin içeriği maskeli saklanır ve açılır: kodlar ve tek kullanımlık bağlantılar gönderim bitince gizlenir, gerisi görünür. Her açılış kaydedilir.",
     };
   }
   return {
     shown: false,
     locked: false,
+    summary: "Ayarlanmadı",
     text: "Ayarlanmadı: tekil postalarda içerik maskeli (kodlar ve bağlantılar gizli), liste ve gruba giden gönderimlerde gönderildiği hâliyle açılır.",
   };
 }

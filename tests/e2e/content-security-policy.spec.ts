@@ -61,7 +61,7 @@ test("the template editor, Monaco and the mail preview run under it", async ({ p
 
   await page.goto(`/templates/edit/${id}`);
   await page.waitForFunction(() => "monaco" in window);
-  const body = preview(page, "Mail önizlemesi");
+  const body = preview(page, "Posta önizlemesi");
   await expect(body).toContainText("stilli metin");
   // The mail's own <style> block applied inside the frame.
   await expect(body.locator(".boyali")).toHaveCSS("color", "rgb(255, 0, 0)");

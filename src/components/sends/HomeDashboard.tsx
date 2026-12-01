@@ -1,13 +1,16 @@
 'use client';
 
-// The home screen answers "did my mail go out?": the stat row, the last 30
-// days as an area chart and the last five sends, all from one summary call.
-// The layout and the pieces follow SkyForms' dashboard (forms-frontend
+// Özet answers "did my mail go out?": the stat row, the last 30 days as an
+// area chart and the last five sends, all from one summary call of the sends
+// people make (the summary's kind=bulk,single; the queue's waiting mail stays
+// whole). The layout and the pieces follow Forms' dashboard (forms-frontend
 // `src/app/admin/page.js`): stat tiles, a trend section, a recent-items list.
-// One who may not read the sends but may compose one (a team leader) gets
-// ComposerHome instead; the lock only one who can do neither.
+// One who may not read the sends but may compose one (a team leader, the
+// team seat) goes on to their own requests, Onaya sunduklarım, where their
+// menu starts; the lock only one who can do neither.
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ArrowRight, Send } from 'lucide-react';
 import { Button, Notice, StateCard, StatusDot } from '@skylab-kulubu/skylcn-ui';
@@ -21,6 +24,7 @@ import {
   dayTitle,
   formatCount,
   homeTiles,
+  MANUAL_KINDS,
   SEND_LIST_PATH,
   senderPaused,
   type DailyPoint,
@@ -28,7 +32,7 @@ import {
   type Send as SendRecord,
   type SendSummary,
 } from '@/lib/sends';
-import { ComposerHome } from './ComposerHome';
+import { APPROVAL_LIST_PATH } from '@/lib/mail-approvals/approvals';
 import { HomeLock } from './HomeLock';
 import { DailySentChart } from './DailySentChart';
 import { SectionTitle } from './SectionTitle';
@@ -42,6 +46,7 @@ const RECENT = 5;
 
 export function HomeDashboard() {
   const { roles, confirmRoles, teamSeat } = useConsole();
+  const router = useRouter();
   const [confirmed, setConfirmed] = useState(false);
   // The home screen needs only skynotify:access; its summary needs mails:read.
   // One who can do neither has the token refreshed once before the lock.
@@ -61,18 +66,23 @@ export function HomeDashboard() {
   }, [needsCheck, confirmed, confirmRoles]);
 
   const screen = homeScreen(roles, { confirmed });
-  if (seat) return <ComposerHome teamSeat />;
-  if (screen === 'composer') return <ComposerHome />;
+  const elsewhere = seat || screen === 'composer';
+  useEffect(() => {
+    if (elsewhere) router.replace(APPROVAL_LIST_PATH);
+  }, [elsewhere, router]);
+
+  if (elsewhere) return <StateCard loading title="Yükleniyor" />;
   return (
     <div className="space-y-6">
-      <PageHeader title={sectionLabel('/')} description="Kulübün gönderdiği mailler bir bakışta." />
+      <PageHeader title={sectionLabel('/')} />
       {screen === 'summary' ? <Summary /> : screen === 'checking' ? null : <HomeLock approver={screen === 'lockedApprover'} />}
     </div>
   );
 }
 
 function Summary() {
-  const state = useApiQuery<SendSummary>('/mail_tasks/summary', { days: DAYS, recent: RECENT });
+  // The sends people make: the mail services send by themselves (codes, tickets) stay on the list's other tab.
+  const state = useApiQuery<SendSummary>('/mail_tasks/summary', { days: DAYS, recent: RECENT, kind: MANUAL_KINDS });
 
   if (state.status === 'error') {
     return (
@@ -101,8 +111,8 @@ function Summary() {
 
       {/* relative: the visually hidden table is positioned inside the section, not against the page. */}
       <section aria-labelledby="daily-sent-title" className="relative">
-        <SectionTitle id="daily-sent-title" aside={summary ? `Toplam ${formatCount(windowTotal)} mail` : null}>
-          Son {DAYS} günde gönderilen mail
+        <SectionTitle id="daily-sent-title" aside={summary ? `Toplam ${formatCount(windowTotal)} posta` : null}>
+          Son {DAYS} günde gönderilen posta
         </SectionTitle>
         {summary ? (
           <>
@@ -150,11 +160,11 @@ function DailyTable({ points }: { points: readonly DailyPoint[] }) {
   return (
     <div className="sr-only">
       <table>
-        <caption>Son {DAYS} günde gün gün gönderilen mail</caption>
+        <caption>Son {DAYS} günde gün gün gönderilen posta</caption>
         <thead>
           <tr>
             <th scope="col">Gün</th>
-            <th scope="col">Gönderilen mail</th>
+            <th scope="col">Gönderilen posta</th>
           </tr>
         </thead>
         <tbody>
@@ -191,7 +201,6 @@ function StatTile({ tile }: { tile: HomeTile }) {
           </span>
           <span className="text-xs text-muted-foreground">{tile.unit}</span>
         </span>
-        <span className="text-3xs block text-subtle-foreground">{tile.note}</span>
       </span>
       {tile.href ? (
         <ArrowRight

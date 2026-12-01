@@ -213,6 +213,12 @@ export type ListFixture = {
 /** A queue row's status: what the mailer has done with one recipient's mail. */
 type QueueStatus = "pending" | "sent" | "failed";
 
+/** mail_task_kind(): a send to many is bulk, a System template's single mail system, any other single mail a person's. */
+function sendKind(send: SendRecord): "bulk" | "single" | "system" {
+  if (send.list || send.approved) return "bulk";
+  return send.template.system ? "system" : "single";
+}
+
 /** A send the mock opened, as the send routes read it back. */
 type SendRecord = {
   id: string;
@@ -852,7 +858,24 @@ export class MockSkyNotify {
     }
     const viewer: Viewer = { sub: personOf(profile).sub, can };
     if (method === "GET" && path === "/mail_tasks") {
-      const sends = [...this.sends.keys()].reverse().map((id) => this.readSend(id, false, viewer).body);
+      // kind takes one value or several, comma separated (skynotify-backend feat/kind-coklu); q matches the template and the list.
+      const kinds = (query.get("kind") ?? "").split(",").map((kind) => kind.trim()).filter(Boolean);
+      if (kinds.some((kind) => !["bulk", "single", "system"].includes(kind))) {
+        return refuse(400, "validation.error", { kind: "must be one of bulk, single, system" });
+      }
+      const search = query.get("q")?.trim().toLocaleLowerCase("tr-TR") ?? "";
+      const sends = [...this.sends.keys()]
+        .reverse()
+        .map((id) => this.sends.get(id)!)
+        .filter((send) => kinds.length === 0 || kinds.includes(sendKind(send)))
+        .filter(
+          (send) =>
+            !search ||
+            [send.template.name, send.template.key ?? "", send.template.subject, send.list?.name ?? ""].some((text) =>
+              text.toLocaleLowerCase("tr-TR").includes(search),
+            ),
+        )
+        .map((send) => this.readSend(send.id, false, viewer).body);
       return this.page(sends, query);
     }
     if (method === "GET" && path === "/mail_tasks/summary") {
@@ -1150,6 +1173,7 @@ export class MockSkyNotify {
         },
         status: counts.failed > 0 ? "failed" : counts.pending > 0 || counts.sent === 0 ? "sending" : "sent",
         recipient_counts: counts,
+        kind: sendKind(send),
         body_variables: null,
         content_access: content.access,
         content_expires_at: content.expires_at,
@@ -1185,7 +1209,12 @@ export class MockSkyNotify {
         : filter === "automated_only" ? row.automated_only && row.open_count > 0
         : false,
       )
-      .sort((a, b) => a.recipient_full_name.localeCompare(b.recipient_full_name));
+      .sort((a, b) => a.recipient_full_name.localeCompare(b.recipient_full_name))
+      // A tracking row is its queue row (q.id): the one the send queued for that address.
+      .map((row) => {
+        const index = send.recipients.findIndex((recipient) => recipient.email === row.recipient_email);
+        return index >= 0 ? { ...row, id: `${send.id}-${index}` } : row;
+      });
     const page = Number(query.get("page") ?? 1);
     const size = Number(query.get("page_size") ?? 25);
     return {

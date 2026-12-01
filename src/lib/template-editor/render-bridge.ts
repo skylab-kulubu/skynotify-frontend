@@ -131,7 +131,7 @@ export function createRenderBridge({
     const request = renderRequest(`r${requests}`, input);
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
-        finish(failure(`Render ${Math.round(answerWithinMs / 1000)} saniye içinde bitmedi; kod hiç bitmeyen bir döngüde olabilir.`));
+        finish(failure(`Önizleme ${Math.round(answerWithinMs / 1000)} saniye içinde bitmedi; kod bitmeyen bir döngüde olabilir.`));
         drop(used);
       }, answerWithinMs);
       function finish(result: RenderResult | null) {

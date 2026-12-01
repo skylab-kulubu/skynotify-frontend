@@ -80,7 +80,9 @@ test("the send form, opened in a tab that draws no frames, loads its templates a
   await withoutFrames(page);
 
   await page.goto("/mail-tasks/create");
-  await expect(page.getByRole("group", { name: "Mail template" }).getByRole("radio")).toHaveCount(1, { timeout: 5_000 });
-  await expect(page.getByText("GECEKODU katılımcıları")).toBeVisible();
-  await expect(page.getByText("Template'ler ve listeler yükleniyor")).toHaveCount(0);
+  await expect(page.getByText("GECEKODU katılımcıları")).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByText("Şablonlar ve listeler yükleniyor")).toHaveCount(0);
+  await page.getByRole("radio", { name: "GECEKODU katılımcıları" }).check();
+  await page.getByRole("button", { name: "Devam", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Şablon", exact: true }).getByRole("radio")).toHaveCount(1, { timeout: 5_000 });
 });

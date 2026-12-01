@@ -59,7 +59,7 @@ test.describe("on a phone", () => {
     expect(box.height).toBe(36);
     await page.getByRole("button", { name: "Menüyü aç" }).click();
     const drawer = page.getByRole("dialog");
-    await expect(drawer.getByRole("link", { name: "Ana sayfa" })).toBeVisible();
+    await expect(drawer.getByRole("link", { name: "Özet" })).toBeVisible();
     await expect(drawer.getByText(NAME)).toHaveCount(0);
   });
 });

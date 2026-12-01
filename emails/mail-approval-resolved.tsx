@@ -78,7 +78,7 @@ export default function MailApprovalResolved() {
   const declined = elseIfEq("Decision", "declined");
 
   return (
-    <Shell preview={`SkyNotify onay isteği sonuçlandı: ${v("TemplateName")}`} brand="mail" reason={null}>
+    <Shell preview={`Notify onay isteği sonuçlandı: ${v("TemplateName")}`} brand="mail" reason={null}>
       {approved}
       <Context tone="ok">Onaylandı</Context>
       {rejected}

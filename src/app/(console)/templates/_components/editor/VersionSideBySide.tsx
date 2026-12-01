@@ -40,7 +40,7 @@ function VersionColumn({
         </div>
         {version ? (
           <p className="text-xs text-subtle-foreground">
-            {versionLine(version, viewerSub)} · Main source {AUTHORING_MODE_LABEL[version.main_mode]}
+            {versionLine(version, viewerSub)} · Gönderilen kaynak {AUTHORING_MODE_LABEL[version.main_mode]}
           </p>
         ) : null}
       </div>

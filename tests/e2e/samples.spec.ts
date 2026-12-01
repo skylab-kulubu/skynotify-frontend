@@ -21,7 +21,7 @@ test("a template the repo does not have previews with realistic values, and type
   });
 
   await page.goto(`/templates/edit/${id}`);
-  const body = preview(page, "Mail önizlemesi");
+  const body = preview(page, "Posta önizlemesi");
   await expect(body).toContainText("Merhaba Ayşe, GECEKODU 2026 için yerin ayrıldı.");
   await expect(body).toContainText("«Seat»");
   await expect(page.getByText("GECEKODU 2026 kaydın")).toBeVisible();
@@ -33,6 +33,6 @@ test("a template the repo does not have previews with realistic values, and type
   await expect(body).toContainText("B-12");
 
   await page.reload();
-  await expect(preview(page, "Mail önizlemesi")).toContainText("Merhaba Zeynep");
-  await expect(preview(page, "Mail önizlemesi")).toContainText("B-12");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("Merhaba Zeynep");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("B-12");
 });

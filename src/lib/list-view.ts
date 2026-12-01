@@ -10,11 +10,11 @@
 
 export type Lifecycle = "current" | "inactive" | "all";
 
-/** The Aktif · Arşivli · Hepsi filter, in the order it is shown. */
+/** The Aktif · Arşivli · Tümü filter, in the order it is shown. */
 export const LIFECYCLE_FILTERS: ReadonlyArray<{ value: Lifecycle; label: string }> = [
   { value: "current", label: "Aktif" },
   { value: "inactive", label: "Arşivli" },
-  { value: "all", label: "Hepsi" },
+  { value: "all", label: "Tümü" },
 ];
 
 export type ListView = Readonly<{ lifecycle: Lifecycle; page: number }>;

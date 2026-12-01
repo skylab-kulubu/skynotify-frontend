@@ -11,6 +11,7 @@ import {
   TRANSACTIONAL_STATEMENT,
   approvalPurposeText,
   categoryOf,
+  categoryText,
   categoryTeam,
   guestsSkippedNote,
   listConsentAvailable,
@@ -180,6 +181,16 @@ const draft = (change: Partial<SendDraft>): SendDraft => ({
   list: internal,
   people: [],
   ...change,
+});
+
+describe("a duyuru's category in words", () => {
+  it("names the club or the team, and the kind; nothing for an islem or a send without one", () => {
+    const team = "3f0c1a52-0000-4000-8000-0000000000aa";
+    assert.equal(categoryText({ purpose: "duyuru", category: "club:haber" }), "Kulüp geneli · Haber");
+    assert.equal(categoryText({ purpose: "duyuru", category: `team:${team}:duyuru` }, () => "WEBLAB"), "Ekip: WEBLAB · Duyuru");
+    assert.equal(categoryText({ purpose: "islem", transactional_statement: true }), null);
+    assert.equal(categoryText({ purpose: "duyuru" }), null);
+  });
 });
 
 describe("a send plan with a purpose", () => {

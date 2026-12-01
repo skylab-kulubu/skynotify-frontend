@@ -54,7 +54,7 @@ export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
     try {
       const { id, tracking } = await sendToList(api, request);
       const dropped = trackingDropped(request.tracking, tracking);
-      const text = `Gönderim kuyruğa alındı: ${what}, “${list.name}” listesine.${dropped ? ` ${dropped}` : ''}`;
+      const text = `Gönderime alındı: ${what}, “${list.name}” listesine.${dropped ? ` ${dropped}` : ''}`;
       setUncertain(null);
       if (canSeeSends) {
         flashNotice(sendHref(id), { tone: dropped ? 'warning' : 'success', text });
@@ -94,7 +94,7 @@ export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
     setListFailure(null);
     try {
       const id = await sendToFormSource(api, request);
-      const text = `Gönderim kuyruğa alındı: ${what}, “${title}” formunun sabit alıcılarına.`;
+      const text = `Gönderime alındı: ${what}, “${title}” formunun sabit alıcılarına.`;
       if (canSeeSends) {
         flashNotice(sendHref(id), { tone: 'success', text });
         router.push(sendHref(id));
@@ -104,7 +104,7 @@ export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
     } catch (error) {
       const refusal = asApiError(error);
       const failure = refusal.code.startsWith('form_source.') || refusal.status === 404
-        ? { kind: 'final' as const, reason: refusal.status === 404 ? 'Forms kaynağı veya Mail template bulunamadı. Forms’tan yeniden hazırla.' : apiErrorMessage(refusal) }
+        ? { kind: 'final' as const, reason: refusal.status === 404 ? 'Forms kaynağı ya da şablon bulunamadı. Forms’tan yeniden hazırla.' : apiErrorMessage(refusal) }
         : sendFailure(error, 'form', { canSeeSends });
       setListFailure(failure.kind === 'uncertain'
         ? { kind: 'uncertain', reason: 'Gönderim açılmış olabilir. Aynı içerikle yeniden denersen sunucu aynı gönderimi döndürür; alıcı kaynağı ikinci kez kullanılamaz.' }

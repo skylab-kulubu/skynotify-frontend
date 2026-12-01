@@ -35,9 +35,7 @@ export function DraftIndicator({ drafts }: { drafts: DraftsInProgress }) {
         <span className="inline-flex max-w-full items-center gap-1.5 text-warning">
           <PenLine className="h-3 w-3 shrink-0" aria-hidden />
           <span className="truncate">
-            {/* The table's column already says Taslak; a phone's stacked row does not. */}
-            <span className="md:hidden">Taslak: </span>
-            {author.name}
+            {`Taslak: ${author.name}`}
           </span>
           {author.mine ? <MineMark /> : null}
         </span>

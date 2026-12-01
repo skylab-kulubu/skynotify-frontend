@@ -94,7 +94,7 @@ export function NewsSendForm({ slug, problem }: { slug: string; problem?: string
   const availability = useApiLoad((api, signal) => fetchNewsAvailability(api, signal), 'news-availability');
 
   if (!access.prepare) {
-    return <StateCard icon={AlertTriangle} tone="warning" title="Haberden gönderim için yetkin yok" description="Haberi göndermek ya da hazırlamak için SkyNotify'da gönderim yetkisi gerekiyor." />;
+    return <StateCard icon={AlertTriangle} tone="warning" title="Haberden gönderim için yetkin yok" description="Haberi göndermek ya da hazırlamak için Notify'da gönderim yetkisi gerekiyor." />;
   }
   if (availability.status === 'loading') return <StateCard loading title="Haberden gönderim hazırlanıyor" />;
   if (availability.status === 'error') {
@@ -107,7 +107,7 @@ export function NewsSendForm({ slug, problem }: { slug: string; problem?: string
     );
   }
   if (!availability.data.available) {
-    return <StateCard icon={AlertTriangle} tone="warning" title="Haberden gönderim kapalı" description="SkyNotify'da haberden gönderim henüz açılmadı." />;
+    return <StateCard icon={AlertTriangle} tone="warning" title="Haberden gönderim kapalı" description="Notify'da haberden gönderim henüz açılmadı." />;
   }
   if (problem) return <StateCard icon={SearchX} title="Haber adresi geçersiz" description={problem} />;
   if (!slug) return <SlugPicker />;

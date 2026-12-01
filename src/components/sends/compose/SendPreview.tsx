@@ -25,9 +25,6 @@ export function SendPreview({ template, sample, sampleName = null }: { template:
       </div>
       {template ? (
         <>
-          <p className="text-xs text-subtle-foreground">
-            Yayımlanmış sürüm, bu gönderimin değerleriyle: boş bir alan mailde de boş. Alıcının adı ve adresi her alıcı için doldurulur.
-          </p>
           {sampleName ? (
             <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               {sampleName}
@@ -46,7 +43,7 @@ export function SendPreview({ template, sample, sampleName = null }: { template:
           sample={sample}
           scheme={scheme}
           className="h-40"
-          emptyText="Bir Mail template seçince önizleme burada."
+          emptyText="Şablon seçince önizleme burada görünür."
         />
       )}
     </section>

@@ -397,7 +397,7 @@ function reportRefusals(print: (line: string) => void, refusals: Refusal[], hide
   print(`\nReddedilenlerin hepsini zorlamak için: ${SEED_COMMAND} --force=${keys}`);
   print(`Her şablonu zorlamak için: ${SEED_COMMAND} --force-all`);
   print(
-    "Zorlamak operatörün çalışmasını silmez: sürümleri SkyNotify'da şablonun geçmişinde kalır ve oradan geri getirilebilir.",
+    "Zorlamak operatörün çalışmasını silmez: sürümleri Notify'da şablonun geçmişinde kalır ve oradan geri getirilebilir.",
   );
   print("Repo, operatörün yayımladığı içeriği aynen tutarsa seed o şablonda çakışmadan geçer.");
   // A seed that forces nothing (the SkyNotify rename window's) leaves these

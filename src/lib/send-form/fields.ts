@@ -109,9 +109,9 @@ export function variableFields(template: FieldSource): VariableField[] {
 
   return names.map((name) => {
     const why = contract.has(name)
-      ? `Required variable: ${contract.get(name) ?? "gönderen servisin sözleşmesinde."}`
+      ? `Zorunlu: ${contract.get(name) ?? "gönderen servis bekliyor."}`
       : operator.has(name)
-        ? "Required variable: bu template'te zorunlu işaretlenmiş."
+        ? "Zorunlu alan."
         : null;
     const kind: FieldKind = markup.has(name) ? "rich" : kindByName(name);
     return { name, label: LABELS.get(name) ?? name, kind, required: why !== null, why, inSubject: inSubject.includes(name) };
@@ -191,9 +191,9 @@ export function fieldProblems(fields: readonly VariableField[], input: FieldInpu
     if (field.kind === "rich") {
       const body = richBody(input, field.name);
       if (!body.ok) problems[field.name] = `${field.label} gönderilemez: ${body.problems.join("; ")}`;
-      else if (field.required && body.html === "") problems[field.name] = `${field.label} boş bırakılamaz: bir Required variable.`;
+      else if (field.required && body.html === "") problems[field.name] = `${field.label} boş bırakılamaz.`;
     } else if (field.required && (input.values[field.name] ?? "").trim() === "") {
-      problems[field.name] = `${field.label} boş bırakılamaz: bir Required variable.`;
+      problems[field.name] = `${field.label} boş bırakılamaz.`;
     }
   }
   return problems;

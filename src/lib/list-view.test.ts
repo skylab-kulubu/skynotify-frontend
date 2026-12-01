@@ -1,5 +1,5 @@
 /**
- * A management list's view — which records (Aktif · Arşivli · Hepsi) and which
+ * A management list's view — which records (Aktif · Arşivli · Tümü) and which
  * page — lives in the address, so a refresh, the back button or a shared link
  * shows the same rows. These tests pin the address ↔ view ↔ API query mapping.
  */
@@ -21,13 +21,13 @@ import {
 const view = (search: string) => readListView(new URLSearchParams(search));
 
 describe("the archive filter", () => {
-  it("offers Aktif, Arşivli and Hepsi in that order, as the API's lifecycle values", () => {
+  it("offers Aktif, Arşivli and Tümü in that order, as the API's lifecycle values", () => {
     assert.deepEqual(
       LIFECYCLE_FILTERS.map((filter) => [filter.value, filter.label]),
       [
         ["current", "Aktif"],
         ["inactive", "Arşivli"],
-        ["all", "Hepsi"],
+        ["all", "Tümü"],
       ],
     );
   });

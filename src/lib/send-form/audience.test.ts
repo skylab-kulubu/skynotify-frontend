@@ -55,7 +55,7 @@ describe("the people a send goes to", () => {
   it("warn about a missing name when the mail greets people by it, and still send", () => {
     const check = peopleProblems([row("", "ayse@ornek.com"), row("Ali", "ali@ornek.com")], { nameExpected: true });
     assert.deepEqual(check.rows, [{}, {}]);
-    assert.deepEqual(check.warnings, ["Bu mail alıcıyı adıyla anıyor ({{.FullName}}); adı boş giderse selamlama eksik kalır.", null]);
+    assert.deepEqual(check.warnings, ["Bu posta alıcıyı adıyla anıyor; adı boş giderse selamlama eksik kalır.", null]);
     assert.equal(peopleReady(check), true);
     assert.deepEqual(peopleProblems([row("", "ayse@ornek.com")]).warnings, [null]);
   });

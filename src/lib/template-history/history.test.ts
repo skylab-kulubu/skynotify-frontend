@@ -178,7 +178,7 @@ describe("who wrote a version", () => {
   // The seed's token has a name of its own (a service account); what counts is that a seed wrote it.
   it("is the Template seed, whatever name its token carried", () => {
     const seeded = summary(2, { author: { kind: "template_seed", sub: "svc-1", name: "service-account-skynotify-seed" } });
-    assert.deepEqual(versionAuthor(seeded, VIEWER), { label: "Template seed", kind: "seed", beforeHistory: false });
+    assert.deepEqual(versionAuthor(seeded, VIEWER), { label: "Depodan", kind: "seed", beforeHistory: false });
   });
 
   it("is an operator nobody recorded the name of", () => {
@@ -191,7 +191,7 @@ describe("who wrote a version", () => {
     const migrated = summary(1, { author: { kind: "operator", sub: null, name: null } });
     assert.deepEqual(versionAuthor(migrated, VIEWER), { label: "Adı bilinmeyen operatör", kind: "unknown", beforeHistory: true });
     const seeded = summary(1, { author: { kind: "template_seed", sub: null, name: null } });
-    assert.deepEqual(versionAuthor(seeded, VIEWER), { label: "Template seed", kind: "seed", beforeHistory: true });
+    assert.deepEqual(versionAuthor(seeded, VIEWER), { label: "Depodan", kind: "seed", beforeHistory: true });
   });
 
   // Only the migration wrote a first version with no one on record; a later one without a subject is not older than the history.
@@ -382,7 +382,7 @@ describe("what a comparison says in words", () => {
       [
         ["Ad", true],
         ["Konu", true],
-        ["Main source", true],
+        ["Gönderilen kaynak", true],
         ["Gövde", true],
       ],
     );
@@ -394,7 +394,7 @@ describe("what a comparison says in words", () => {
     assert.deepEqual(comparisonFacts(older, newer).slice(0, 3), [
       { label: "Ad", kind: "text", older: "Hoş geldin", newer: "Hoş geldin maili", same: false },
       { label: "Konu", kind: "text", older: "Merhaba {{.FirstName}}", newer: "SKY LAB'e hoş geldin", same: false },
-      { label: "Main source", kind: "mode", older: "HTML", newer: "JSX", same: false },
+      { label: "Gönderilen kaynak", kind: "mode", older: "HTML", newer: "JSX", same: false },
     ]);
   });
 
@@ -443,7 +443,7 @@ describe("restoring a version", () => {
     const outcome = restoreOutcome({ status: 201, version: version(6, { published_at: null }) }, { seq: 2 });
     assert.deepEqual(outcome, {
       openEditor: true,
-      text: "Sürüm #2 yeni bir taslak olarak geri getirildi (#6). Canlı mail değişmedi; yayımlayana kadar gönderilen sürüm aynı kalır.",
+      text: "Sürüm #2 yeni bir taslak olarak geri getirildi (#6). Yayımlayana kadar gönderilen posta değişmez.",
     });
   });
 
@@ -452,7 +452,7 @@ describe("restoring a version", () => {
     const outcome = restoreOutcome({ status: 200, version: version(5, { published_at: null }) }, { seq: 2 });
     assert.deepEqual(outcome, {
       openEditor: true,
-      text: "Süren taslağın (#5) zaten sürüm #2 ile aynı; yeni taslak açılmadı. Canlı mail değişmedi.",
+      text: "Süren taslağın (#5) zaten sürüm #2 ile aynı; yeni taslak açılmadı.",
     });
   });
 

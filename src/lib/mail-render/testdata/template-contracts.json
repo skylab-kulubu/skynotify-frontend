@@ -1991,7 +1991,7 @@
     ]
   },
   "ops.send-failed": {
-    "subject": "SkyNotify gönderiminde hata",
+    "subject": "Notify gönderiminde hata",
     "system": false,
     "contentSensitive": false,
     "variables": [

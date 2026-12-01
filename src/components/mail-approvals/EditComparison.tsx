@@ -48,9 +48,9 @@ export function EditComparison({
   return (
     <div className="space-y-4">
       {/* A phone reads each change as a block, before above after; a wider screen as a table. */}
-      <ul className="divide-y divide-border-subtle rounded-lg border border-border text-xs sm:hidden" aria-label="Değişen değişkenler">
+      <ul className="divide-y divide-border-subtle rounded-lg border border-border text-xs sm:hidden" aria-label="Değişen alanlar">
         {changes.length === 0 ? (
-          <li className="px-3 py-3 text-subtle-foreground">Hiçbir değişken değişmedi.</li>
+          <li className="px-3 py-3 text-subtle-foreground">Hiçbir alan değişmedi.</li>
         ) : (
           changes.map((change) => {
             const field = fieldOf(change.name);
@@ -79,11 +79,11 @@ export function EditComparison({
       </ul>
       <div className="hidden overflow-x-auto rounded-lg border border-border sm:block">
         <table className="w-full table-fixed text-left text-xs">
-          <caption className="sr-only">Değişen değişkenler</caption>
+          <caption className="sr-only">Değişen alanlar</caption>
           <thead className="text-2xs text-subtle-foreground">
             <tr className="border-b border-border">
               <th scope="col" className="w-1/4 px-3 py-2 font-medium">
-                Değişken
+                Alan
               </th>
               <th scope="col" className="px-3 py-2 font-medium">
                 {labels[0]}
@@ -97,7 +97,7 @@ export function EditComparison({
             {changes.length === 0 ? (
               <tr>
                 <td colSpan={3} className="px-3 py-3 text-subtle-foreground">
-                  Hiçbir değişken değişmedi.
+                  Hiçbir alan değişmedi.
                 </td>
               </tr>
             ) : (
@@ -108,7 +108,6 @@ export function EditComparison({
                   <tr key={change.name} className="align-top">
                     <th scope="row" className="px-3 py-2 font-medium text-secondary-foreground">
                       {field?.label ?? change.name}
-                      {field && field.label !== field.name ? <code className="text-2xs block font-normal text-subtle-foreground">{field.name}</code> : null}
                     </th>
                     <td className="px-3 py-2">
                       <Value value={change.before} kind={kind} />

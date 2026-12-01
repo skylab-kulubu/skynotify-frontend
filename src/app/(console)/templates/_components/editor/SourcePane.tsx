@@ -7,22 +7,22 @@ import { EDITABLE_MODES, type EditableMode } from '@/lib/template-editor/editor-
 
 const CodeEditor = dynamic(() => import('./CodeEditor'), {
   ssr: false,
-  loading: () => <p className="p-4 text-xs text-subtle-foreground">Kod editörü yükleniyor…</p>,
+  loading: () => <p className="p-4 text-xs text-subtle-foreground">Kod düzenleyici yükleniyor…</p>,
 });
 
 /** The Visual editor speaks of the template it is in. */
 const TEMPLATE_WORDING = {
-  knownVariables: "Bu template'in bildiği değişkenler",
-  noKnownVariables: 'Bu template henüz değişken kullanmıyor; adını yazarak ekleyebilirsin.',
-  placeholder: 'Mailin metnini yaz; başlık, buton, görsel ve değişkenleri üstteki çubuktan ekle.',
+  knownVariables: 'Bu şablonun bildiği değişkenler',
+  noKnownVariables: 'Bu şablon henüz değişken kullanmıyor; adını yazarak ekleyebilirsin.',
+  placeholder: 'Postanın metnini yaz; başlık, buton, görsel ve değişkenleri üstteki çubuktan ekle.',
 };
 
 const VisualEditor = dynamic(() => import('@/components/visual-editor/VisualEditor'), {
   ssr: false,
-  loading: () => <p className="p-4 text-xs text-subtle-foreground">Visual editör yükleniyor…</p>,
+  loading: () => <p className="p-4 text-xs text-subtle-foreground">Görsel düzenleyici yükleniyor…</p>,
 });
 
-/** One tab per Authoring mode the editor writes, marking the Main source. */
+/** One tab per Authoring mode the editor writes, marking the Main source ("Gönderilen"). */
 export function SourceTabs({
   active,
   main,
@@ -41,7 +41,7 @@ export function SourceTabs({
   idPrefix: string;
 }) {
   return (
-    <div role="tablist" aria-label="Authoring mode" className="flex flex-wrap gap-1 border-b border-border">
+    <div role="tablist" aria-label="Düzenleme biçimi" className="flex flex-wrap gap-1 border-b border-border">
       {EDITABLE_MODES.map((mode) => {
         const selected = mode === active;
         return (
@@ -69,12 +69,8 @@ export function SourceTabs({
           >
             <span className="font-medium">{AUTHORING_MODE_LABEL[mode]}</span>
             {mode === main ? (
-              // English glossary term: upper-cased as Turkish it would read "MAİN".
-              <span
-                lang="en"
-                className="text-3xs border-skylab-400/40 bg-skylab-400/10 text-skylab-300 rounded border px-1.5 py-0.5 font-medium tracking-[0.1em] uppercase"
-              >
-                Main source
+              <span className="text-2xs border-skylab-400/40 bg-skylab-400/10 text-skylab-300 rounded border px-1.5 py-0.5 font-medium">
+                Gönderilen
               </span>
             ) : null}
             {!present(mode) ? <span className="text-2xs text-subtle-foreground">yok</span> : null}
@@ -137,7 +133,7 @@ export function SourcePanel({
               value={source}
               onChange={onChange}
               variables={variables}
-              label="Visual kaynağı"
+              label={`${AUTHORING_MODE_LABEL.visual} kaynağı`}
               editable={!readOnly}
               wording={TEMPLATE_WORDING}
             />

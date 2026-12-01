@@ -195,7 +195,7 @@ describe("an approver's edit", () => {
     const start = inputFromVariables(reminder, { EventName: "GECEKODU", TicketUrl: "" }).input;
     assert.deepEqual(editedVariables(reminder, { EventName: "GECEKODU", TicketUrl: "" }, start, { values: { EventName: " ", TicketUrl: "" }, rich: {} }), {
       ok: false,
-      problems: { EventName: "EventName boş bırakılamaz: bir Required variable." },
+      problems: { EventName: "EventName boş bırakılamaz." },
     });
   });
 });
@@ -329,12 +329,12 @@ describe("a submission from the send form", () => {
     assert.equal("recipients" in hundred.request && hundred.request.recipients.length, 100);
     assert.deepEqual(approvalRequest(planOf(draft({ audience: "people", list: null, people: crowd(101) })), { lists: true }), {
       ok: false,
-      problem: "Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim için bir mail listesi seç.",
+      problem: "Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim için bir liste seç.",
     });
     assert.deepEqual(approvalRequest(planOf(draft({ audience: "people", list: null, people: crowd(101) })), { lists: false }), {
       ok: false,
       problem:
-        "Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim bir mail listesine gider; bu hesap mail listelerini göremez.",
+        "Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim bir listeye gider; listeleri göremezsin.",
     });
   });
 });
@@ -482,7 +482,7 @@ describe("the send form filled from a request", () => {
     assert.equal(gone.what, "template");
     assert.equal(gone.listId, null);
     assert.deepEqual(gone.notes, [
-      "İsteğin Mail template'i (“Eski duyuru”) artık gönderilemiyor: arşivlenmiş ya da silinmiş. Bir template seç.",
+      "İsteğin şablonu (“Eski duyuru”) artık gönderilemiyor: arşivlenmiş ya da silinmiş. Bir şablon seç.",
       "İsteğin listesi (“Eski liste”) artık yok ya da arşivlenmiş. Bir liste seç.",
     ]);
 
@@ -491,7 +491,7 @@ describe("the send form filled from a request", () => {
     assert.deepEqual(blind.notes, ["İstek “GECEKODU katılımcıları” listesine gidiyordu; bu hesap mail listelerini göremez. Bir kişi seç."]);
 
     const odd = composePrefill(approval({ body_variables: { ...SUBMITTED, BodyHtml: "<div>x</div>" } }), { templates: [FREE], lists, access: member });
-    assert.deepEqual(odd.notes, ["Gövde Visual editöre birebir aktarılamadı: gönderilmeden önce bak."]);
+    assert.deepEqual(odd.notes, ["Gövde görsel düzenleyiciye birebir aktarılamadı: göndermeden önce bak."]);
   });
 });
 
@@ -589,13 +589,13 @@ describe("why the mail is not shown both ways", () => {
   it("tells a missing role from a version that could not be read", () => {
     assert.equal(
       pinnedSourceNote({ status: "noRole" }),
-      "Mailin iki hâli burada yan yana gösterilemiyor; değişen değişkenler yukarıda.",
+      "E-postanın iki hâli burada yan yana gösterilemiyor; değişen alanlar yukarıda.",
     );
     assert.equal(
       pinnedSourceNote({ status: "unreadable" }),
-      "Mail template'in bu isteğin bağlı olduğu sürümü okunamadı; mailin iki hâli yan yana gösterilemiyor. Değişen değişkenler yukarıda.",
+      "Şablonun bu isteğin bağlı olduğu sürümü okunamadı; e-postanın iki hâli yan yana gösterilemiyor. Değişen alanlar yukarıda.",
     );
-    assert.equal(pinnedSourceNote({ status: "loading" }), "Mailin iki hâli hazırlanıyor…");
+    assert.equal(pinnedSourceNote({ status: "loading" }), "E-postanın iki hâli hazırlanıyor…");
     assert.equal(pinnedSourceNote({ status: "ready", source: FREE_SOURCE }), null);
   });
 });

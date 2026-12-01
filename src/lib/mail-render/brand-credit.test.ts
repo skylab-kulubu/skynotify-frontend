@@ -65,11 +65,11 @@ const BRAND_OF: Record<string, Brand> = {
 };
 
 /** The name beside the logo, and the footer's credit lines, last one last. */
-const SKYNOTIFY_LINE = "SkyNotify by WEBLAB Developed by Enes Genç";
+const SKYNOTIFY_LINE = "SKY LAB Notify by WEBLAB Developed by Enes Genç";
 const SIGNED: Record<Brand, { name: string; credits: string[] }> = {
   account: { name: "e-skylab", credits: ["e-skylab by WEBLAB Developed by Yusuf Açmacı", SKYNOTIFY_LINE] },
   forms: { name: "SKY LAB Forms", credits: ["SKY LAB Forms by WEBLAB Developed by Fatih Naz", SKYNOTIFY_LINE] },
-  mail: { name: "SkyNotify", credits: [SKYNOTIFY_LINE] },
+  mail: { name: "SKY LAB Notify", credits: [SKYNOTIFY_LINE] },
   skylab: { name: "SKY LAB", credits: [SKYNOTIFY_LINE] },
 };
 
