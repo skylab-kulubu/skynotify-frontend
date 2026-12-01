@@ -1,7 +1,9 @@
 /**
  * The send form (ticket 16): a Mail template or a free announcement, to a
- * mailing list or to people one by one. superadmin links an Event's list to
- * /mail-tasks/create?mail_list_id=<id>, so that list is preselected. A free
+ * mailing list or to people one by one, in three steps: Kime, İçerik,
+ * Gözden geçir (Notify yeni gönderim, 2026-12-01). superadmin links an
+ * Event's list to /mail-tasks/create?mail_list_id=<id>, so that list is
+ * preselected and the form opens on İçerik. A free
  * announcement's body is written in the Visual editor and goes out as
  * markup the server's allow-list keeps. People are sent to one by one, and
  * one who fails does not stop the others. A send that may already be open is
@@ -55,6 +57,12 @@ const body = (page: Page) => page.getByRole("textbox", { name: "Gövde" });
 const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Visual editör araçları" });
 const send = (page: Page) => page.getByRole("button", { name: "Gönder…", exact: true });
 const dialog = (page: Page, name = "Şimdi gönder (onaysız)") => page.getByRole("dialog", { name });
+const step = (page: Page) => page.locator('[aria-current="step"]');
+/** Devam: on to the next step. */
+const next = (page: Page) => page.getByRole("button", { name: "Devam", exact: true }).click();
+/** From İçerik back to Kime. */
+const changeAudience = (page: Page) => page.getByRole("button", { name: "Değiştir", exact: true }).click();
+const review = (page: Page) => page.getByRole("region", { name: "Gözden geçir" });
 
 async function typeWith(page: Page, mark: "Kalın" | "İtalik", text: string) {
   await toolbar(page).getByRole("button", { name: mark }).click();
@@ -74,7 +82,12 @@ test("superadmin's link preselects the list, and so does the list's own Yeni gö
   const gecekodu = skynotify.addList({ name: "GECEKODU katılımcıları", recipients: PARTICIPANTS });
   const weblab = skynotify.addList({ name: "WEBLAB", source: "keycloak", groupPath: "/UYELER/ARGE/WEBLAB", recipients: PARTICIPANTS.slice(0, 2) });
 
+  // The list is settled: the form opens on İçerik, the list named above it.
   await page.goto(`/mail-tasks/create?mail_list_id=${gecekodu}`);
+  await expect(step(page)).toHaveText(/İçerik/);
+  await expect(page.getByText(/^Kime:\s*GECEKODU katılımcıları\s*3 kişi$/)).toBeVisible();
+  await changeAudience(page);
+  await expect(step(page)).toHaveText(/Kime/);
   await expect(listRadio(page, "GECEKODU katılımcıları")).toBeChecked();
   await expect(listRadio(page, "Beta kullanıcıları")).not.toBeChecked();
   await expect(page.getByText("3 alıcı.")).toBeVisible();
@@ -83,16 +96,18 @@ test("superadmin's link preselects the list, and so does the list's own Yeni gö
   await page.goto(`/mailing-lists/show/${weblab}`);
   await page.getByRole("button", { name: "Yeni gönderim" }).click();
   await expect(page).toHaveURL(`/mail-tasks/create?mail_list_id=${weblab}`);
+  await changeAudience(page);
   await expect(listRadio(page, "WEBLAB")).toBeChecked();
   await expect(page.getByText("2 üye. E-posta adresi olmayan üyeye gönderilmez.")).toBeVisible();
 
-  // A list that is gone is said to be, and nothing is picked for the sender.
+  // A list that is gone is said to be, and nothing is picked for the sender: the form opens on Kime.
   await page.goto("/mail-tasks/create?mail_list_id=3f0c1a52-0000-4000-8000-00000000dead");
+  await expect(step(page)).toHaveText(/Kime/);
   await expect(page.getByText("Bağlantıdaki mail listesi bulunamadı")).toBeVisible();
   await expect(page.getByRole("group", { name: "Mail listesi" }).getByRole("radio", { checked: true })).toHaveCount(0);
 });
 
-test("a template or a list is picked by the name it shows; its key, tag or group is said after the name", async ({ page, skynotify, signIn }) => {
+test("a list is picked by its name, a club group said to be one; then a template by the name it shows, its key and tag said after the name", async ({ page, skynotify, signIn }) => {
   await signIn("sender");
   skynotify.addTemplate({
     name: "Sandbox testi",
@@ -116,7 +131,25 @@ test("a template or a list is picked by the name it shows; its key, tag or group
   skynotify.addList({ name: "GECEKODU katılımcıları", recipients: PARTICIPANTS });
   skynotify.addList({ name: "WEBLAB", source: "keycloak", groupPath: "/UYELER/ARGE/WEBLAB", recipients: PARTICIPANTS.slice(0, 2) });
 
+  // Kime: nothing picked holds the form there.
   await page.goto("/mail-tasks/create");
+  await expect(step(page)).toHaveText(/Kime/);
+  await next(page);
+  await expect(page.getByText("Gönderilecek mail listesini seç.")).toBeVisible();
+  await expect(step(page)).toHaveText(/Kime/);
+
+  const lists = page.getByRole("group", { name: "Mail listesi" });
+  const weblab = lists.getByRole("radio", { name: "WEBLAB", exact: true });
+  await weblab.check();
+  await expect(weblab).toBeChecked();
+  await expect(weblab).toHaveAccessibleDescription("Kulüp grubu");
+  await expect(lists).not.toContainText("/UYELER/ARGE/WEBLAB");
+  await expect(page.getByText("2 üye. E-posta adresi olmayan üyeye gönderilmez.")).toBeVisible();
+  await expect(lists.getByRole("radio", { name: "GECEKODU katılımcıları", exact: true })).toHaveAccessibleDescription("");
+  await next(page);
+
+  await expect(step(page)).toHaveText(/İçerik/);
+  await expect(page.getByText(/^Kime:\s*WEBLAB\s*2 kişi$/)).toBeVisible();
   const templates = page.getByRole("group", { name: "Mail template" });
   const sandbox = templates.getByRole("radio", { name: "Sandbox testi", exact: true });
   await sandbox.check();
@@ -127,13 +160,11 @@ test("a template or a list is picked by the name it shows; its key, tag or group
     "System Template key: mail.approval-resolved",
   );
 
-  const lists = page.getByRole("group", { name: "Mail listesi" });
-  const weblab = lists.getByRole("radio", { name: "WEBLAB", exact: true });
-  await weblab.check();
+  // Back and forth keeps what was picked.
+  await page.getByRole("button", { name: "Geri", exact: true }).click();
   await expect(weblab).toBeChecked();
-  await expect(weblab).toHaveAccessibleDescription("Harici /UYELER/ARGE/WEBLAB");
-  await expect(page.getByText("2 üye. E-posta adresi olmayan üyeye gönderilmez.")).toBeVisible();
-  await expect(lists.getByRole("radio", { name: "GECEKODU katılımcıları", exact: true })).toHaveAccessibleDescription("Internal liste");
+  await next(page);
+  await expect(sandbox).toBeChecked();
 });
 
 test("a free announcement written in the Visual editor goes to a list as the allow-listed markup", async ({ page, skynotify, signIn }) => {
@@ -194,10 +225,14 @@ test("a free announcement written in the Visual editor goes to a list as the all
   await expect(mail.locator("blockquote")).toHaveText("Bir gecede bir ürün.");
   await expect(mail.getByRole("link", { name: "burada" })).toBeVisible();
 
+  // Gözden geçir reads the send back; the dialog only asks.
+  await next(page);
+  await expect(review(page)).toContainText("GECEKODU katılımcıları · 3 kişi");
+  await expect(review(page)).toContainText("GECEKODU başvuruları açıldı");
+  await expect(review(page)).not.toContainText("Göndermeden önce bak");
   await send(page).click();
   await expect(dialog(page)).toContainText("Serbest duyuru “GECEKODU başvuruları açıldı”");
   await expect(dialog(page)).toContainText("“GECEKODU katılımcıları” listesi (3 alıcı)");
-  await expect(dialog(page)).not.toContainText("Göndermeden önce bak");
   await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
 
   await expect(page).toHaveURL(/\/mail-tasks\/show\/b1c2d3e4-/);
@@ -264,6 +299,8 @@ test("a free announcement greets each recipient by name, in its subject and in i
   const mail = preview(page, "Gönderim önizlemesi");
   await expect(mail.locator(".t-body p")).toHaveText("Merhaba Ayşe Yılmaz, kaydın alındı.");
 
+  await next(page);
+  await expect(review(page)).toContainText("Sayın Ayşe Yılmaz");
   await send(page).click();
   await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
   await expect(page).toHaveURL(/\/mail-tasks\/show\/b1c2d3e4-/);
@@ -285,6 +322,7 @@ test("a list send that may already be open is held back until a re-send is confi
   await page.getByLabel("Konu").fill("Duyuru");
   await body(page).click();
   await page.keyboard.type("Merhaba.");
+  await next(page);
   await send(page).click();
   await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
 
@@ -311,32 +349,44 @@ test("people are sent to one by one; one whose send may be open is said so, and 
   skynotify.refuseSingle("ali@ornek.com", SERVER_ERROR);
 
   await page.goto("/mail-tasks/create");
-  await pickReminder(page);
   await page.getByRole("button", { name: "Kişiler" }).click();
 
-  // An address that is not one stops the send, and the focus goes to it; a missing name is only pointed out.
+  // An address that is not one holds Kime, and the focus goes to it; Enter goes on as Devam does.
   await page.getByLabel("1. kişinin e-posta adresi").fill("ayse@ornek.com");
   await page.getByRole("button", { name: "Kişi ekle" }).click();
   await page.getByLabel("2. kişinin adı soyadı").fill("Ali Can");
   await page.getByLabel("2. kişinin e-posta adresi").fill("ali@");
-  await page.getByLabel("EventName").fill("GECEKODU");
-  await page.getByLabel("DetailsUrl").fill("https://skyl.app/gecekodu");
-  await expect(page.getByText("Bu mail alıcıyı adıyla anıyor ({{.FullName}}); adı boş giderse selamlama eksik kalır.")).toBeVisible();
-  await page.getByLabel("DetailsUrl").press("Enter");
+  await page.getByLabel("2. kişinin e-posta adresi").press("Enter");
   await expect(page.getByText("Geçerli bir e-posta adresi gir.")).toBeVisible();
   await expect(page.getByLabel("2. kişinin e-posta adresi")).toBeFocused();
-  await expect(dialog(page)).toHaveCount(0);
+  await expect(step(page)).toHaveText(/Kime/);
 
   await page.getByLabel("2. kişinin e-posta adresi").fill("ali@ornek.com");
   await page.getByRole("button", { name: "Kişi ekle" }).click();
   await page.getByLabel("3. kişinin adı soyadı").fill("Zeynep Kaya");
   await page.getByLabel("3. kişinin e-posta adresi").fill("zeynep@ornek.com");
-  await send(page).click();
-  await expect(dialog(page)).toContainText("Göndermeden önce bak");
-  await expect(dialog(page)).toContainText("1. kişi (ayse@ornek.com): Bu mail alıcıyı adıyla anıyor");
-  await dialog(page).getByRole("button", { name: "İptal" }).click();
+  await next(page);
+
+  // An empty field holds İçerik only when it is a Required variable; then the review points out the missing name.
+  await expect(page.getByText(/^Kime:\s*Kişiler\s*3 kişi$/)).toBeVisible();
+  await pickReminder(page);
+  await page.getByLabel("EventName").fill("GECEKODU");
+  await page.getByLabel("DetailsUrl").fill("https://skyl.app/gecekodu");
+  await next(page);
+  await expect(review(page)).toContainText("Göndermeden önce bak");
+  await expect(review(page)).toContainText("1. kişi (ayse@ornek.com): Bu mail alıcıyı adıyla anıyor");
+  await expect(dialog(page)).toHaveCount(0);
+
+  // The name is added where the person is: back on Kime, where the row says so too.
+  await page.getByRole("button", { name: "Geri", exact: true }).click();
+  await changeAudience(page);
+  await expect(page.getByText("Bu mail alıcıyı adıyla anıyor ({{.FullName}}); adı boş giderse selamlama eksik kalır.")).toBeVisible();
   await page.getByLabel("1. kişinin adı soyadı").fill("Ayşe Yılmaz");
+  await next(page);
+  await expect(page.getByLabel("EventName")).toHaveValue("GECEKODU");
   await expect(preview(page, "Gönderim önizlemesi")).toContainText("Merhaba Ayşe Yılmaz, GECEKODU yarın.");
+  await next(page);
+  await expect(review(page)).not.toContainText("Göndermeden önce bak");
 
   await send(page).click();
   await expect(dialog(page)).toContainText("3 kişi, her biri ayrı bir gönderim");
@@ -389,6 +439,7 @@ test("a template archived since the page opened is refused, said to be, and not 
   // Without free.basic, the form starts on a Mail template.
   await page.getByRole("group", { name: "Mail template" }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
   await page.getByLabel("EventName").fill("GECEKODU");
+  await next(page);
   await send(page).click();
   skynotify.archiveTemplate(id);
   await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
@@ -413,10 +464,12 @@ test("who may send what: people only with mails:send, who is told to ask about a
   await expect(page.getByRole("button", { name: "Mail listesi" })).toHaveCount(0);
   expect(skynotify.requests.some((request) => request.path.startsWith("/mailing_lists"))).toBe(false);
 
-  await pickReminder(page);
   await page.getByLabel("1. kişinin adı soyadı").fill("Ayşe Yılmaz");
   await page.getByLabel("1. kişinin e-posta adresi").fill("ayse@ornek.com");
+  await next(page);
+  await pickReminder(page);
   await page.getByLabel("EventName").fill("GECEKODU");
+  await next(page);
   await send(page).click();
   await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
   await expect(page.getByRole("region", { name: "Gönderim sonucu" })).toContainText(
@@ -428,8 +481,11 @@ test("who may send what: people only with mails:send, who is told to ask about a
   await context.clearCookies();
   await signIn("watcher");
   await page.goto("/mail-tasks/create");
-  await expect(page.getByLabel("Konu")).toBeVisible();
   await expect(page.getByText("Doğrudan gönderme yetkin yok: gönderim onaya sunulur")).toBeVisible();
+  await page.getByLabel("1. kişinin e-posta adresi").fill("ayse@ornek.com");
+  await next(page);
+  await page.getByLabel("Konu").fill("Duyuru");
+  await next(page);
   await expect(page.getByRole("button", { name: "Onaya sun…" })).toBeVisible();
   await expect(send(page)).toHaveCount(0);
   await page.goto("/mail-tasks");
@@ -444,18 +500,26 @@ test("someone who sends to people and reads lists starts on people, sent at once
 
   await page.goto("/mail-tasks/create");
   await expect(page.getByRole("button", { name: "Kişiler" })).toHaveAttribute("aria-pressed", "true");
-  await expect(send(page)).toBeVisible();
-  await pickReminder(page);
   await page.getByLabel("1. kişinin adı soyadı").fill("Ayşe Yılmaz");
   await page.getByLabel("1. kişinin e-posta adresi").fill("ayse@ornek.com");
+  await next(page);
+  await pickReminder(page);
   await page.getByLabel("EventName").fill("GECEKODU");
-  // Enter sends, as the main action does.
+  // Enter goes on, as Devam does.
   await page.getByLabel("EventName").press("Enter");
+  await expect(step(page)).toHaveText(/Gözden geçir/);
+  await send(page).click();
   await expect(dialog(page)).toBeVisible();
   await dialog(page).getByRole("button", { name: "İptal" }).click();
 
+  await page.getByRole("button", { name: "Geri", exact: true }).click();
+  await changeAudience(page);
   await page.getByRole("button", { name: "Mail listesi" }).click();
-  await expect(send(page)).toHaveCount(0);
   await expect(page.getByText("Mail listesine doğrudan gönderme yetkin yok")).toBeVisible();
+  await listRadio(page, "GECEKODU katılımcıları").check();
+  await next(page);
+  await next(page);
+  await expect(page.getByText("Mail listesine doğrudan gönderme yetkin yok")).toBeVisible();
+  await expect(send(page)).toHaveCount(0);
   expect(skynotify.sendRequests()).toEqual([]);
 });

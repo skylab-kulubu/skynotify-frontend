@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, FilterPills, Notice } from '@skylab-kulubu/skylcn-ui';
+import { FilterPills, Notice } from '@skylab-kulubu/skylcn-ui';
 import type { ListRow } from '@/lib/mailing-lists';
 import { formatCount } from '@/lib/sends';
 import type { SendAccess } from '@/lib/send-form/access';
@@ -23,13 +23,9 @@ function audienceOptions(access: SendAccess, teams: boolean): Array<{ value: Aud
   ];
 }
 
-/** A mailing list as the picker says it: by name, with its Harici tag and group, or as an internal list. */
+/** A mailing list as the picker says it: by its name; a club group says it is one, without its path. */
 function listChoice(list: ListRow): Choice {
-  return {
-    name: list.name,
-    tag: list.external ? <Badge tone="warning" size="xs">Harici</Badge> : undefined,
-    detail: list.external ? (list.groupPath ?? 'Keycloak grubu') : 'Internal liste',
-  };
+  return { name: list.name, detail: list.external ? 'Kulüp grubu' : undefined };
 }
 
 /** How many a list sends to, said under it: undefined while counting, null when unknown. */
@@ -105,7 +101,7 @@ export function AudiencePart({
             value={listId}
             onChange={onList}
             searchLabel="Liste ara"
-            searchText={(candidate) => `${candidate.name} ${candidate.groupPath ?? ''}`}
+            searchText={(candidate) => candidate.name}
             choice={listChoice}
             empty="Gönderilebilecek bir mail listesi yok."
             error={listProblem}

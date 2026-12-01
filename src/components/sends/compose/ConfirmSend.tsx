@@ -8,9 +8,6 @@ import { formatCount } from '@/lib/sends';
 import { peopleSentApart, type PersonRow } from '@/lib/send-form/audience';
 import { confirmTitle } from '@/lib/send-form/confirm';
 import type { FormSourceSendRequest, ListSendRequest, Retry, SendPlan, SingleSendRequest } from '@/lib/send-form/send';
-import { untrackedCount, untrackedRecipientsNote } from '@/lib/send-form/tracking';
-import { COMMERCIAL_STATEMENT, guestsSkippedNote, ownEventText, purposeText, statementText, teamNames, type StoredPurpose } from '@/lib/send-form/purpose';
-import { TEAM_PURPOSE_TEXT } from '@/lib/send-form/teams';
 import type { Progress } from './use-sending';
 import { Notice } from '@skylab-kulubu/skylcn-ui';
 
@@ -53,19 +50,19 @@ function audienceText(list: ListRow | null, size: number | null) {
   return `“${list.name}” listesi (${count})`;
 }
 
-/** The last word before a send opens: what goes, to whom, how many, and anything that may be a slip or a duplicate. */
+/**
+ * The last word before a send opens: what goes, to whom and how many, and a
+ * send that may mail someone twice. The rest — purpose, tracking, what may be
+ * a slip — is read back on the form's last step (ReviewPart).
+ */
 export function ConfirmSend({
   confirming,
   what: formWhat,
   list: formList,
   size: formSize,
   draftNote,
-  warnings,
   progress,
   submitting = false,
-  trackingAlways = false,
-  listConsent = false,
-  teams = [],
   teamsText = null,
   onCancel,
   onConfirm,
@@ -75,17 +72,9 @@ export function ConfirmSend({
   list: ListRow | null;
   size: number | null;
   draftNote: string | null;
-  /** What may be a slip, in words (sendPlan's warnings). */
-  warnings: readonly string[];
   progress: Progress | null;
   /** A submission for approval is on its way. */
   submitting?: boolean;
-  /** SkyNotify tracks every send (tracking_always): a Forms source's too, which asks for nothing. */
-  trackingAlways?: boolean;
-  /** The backend holds guests to their announcement consent (list_consent_available). */
-  listConsent?: boolean;
-  /** The lists the form offers, for a team category's name. */
-  teams?: readonly ListRow[];
   /** A Team request (ekip-postasi 05): whom it goes to, in words. */
   teamsText?: string | null;
   onCancel: () => void;
@@ -106,20 +95,6 @@ export function ConfirmSend({
   const source = (confirming?.kind === 'send' || confirming?.kind === 'submit') && confirming.plan.kind === 'form' ? confirming.plan.source : null;
   const plan = confirming?.kind === 'send' || confirming?.kind === 'submit' || confirming?.kind === 'resendList' ? confirming.plan : null;
   const toTeams = plan?.kind === 'team';
-  const tracked =
-    plan !== null &&
-    (plan.kind === 'list'
-      ? plan.request.tracking === true
-      : plan.kind === 'people'
-        ? plan.requests.some((request) => request.tracking === true)
-        : trackingAlways);
-  const untrackedNote = plan && tracked ? untrackedRecipientsNote(untrackedCount(plan, list, size)) : null;
-  const purposeOf: StoredPurpose | null = plan === null || plan.kind === 'team' ? null : plan.kind === 'people' ? (plan.requests[0] ?? null) : plan.request;
-  // A Team request's purpose is fixed: duyuru, each Team with its own category.
-  const purpose = toTeams ? TEAM_PURPOSE_TEXT : purposeOf ? purposeText(purposeOf, teamNames(teams)) : null;
-  const statement = toTeams ? COMMERCIAL_STATEMENT : purposeOf ? statementText(purposeOf) : null;
-  const ownEvent = purposeOf ? ownEventText(purposeOf) : null;
-  const guestsNote = plan && plan.kind !== 'team' && purposeOf ? guestsSkippedNote(purposeOf, plan.kind, list, listConsent) : null;
   return (
     <PanelDialog isOpen={confirming !== null} onClose={busy ? () => {} : onCancel} title={title}>
       {confirming?.kind === 'retryPeople' ? (
@@ -156,43 +131,11 @@ export function ConfirmSend({
                 <dd className="mt-1 max-h-32 overflow-y-auto text-xs text-muted-foreground">{people.map(({ name, email }) => name || email).join(', ')}</dd>
               ) : null}
             </div>
-            {purpose ? (
-              <div>
-                <dt className="text-xs text-subtle-foreground">Amaç</dt>
-                <dd className="text-foreground">{purpose}</dd>
-                {statement ? <dd className="mt-1 text-xs text-muted-foreground">Beyan: {statement}</dd> : null}
-                {ownEvent ? <dd className="mt-1 text-xs text-muted-foreground">Beyan: {ownEvent}</dd> : null}
-              </div>
-            ) : null}
-            {tracked ? (
-              <div>
-                <dt className="text-xs text-subtle-foreground">Takip</dt>
-                <dd className="text-foreground">Açık</dd>
-                {untrackedNote ? <dd className="mt-1 text-xs text-muted-foreground">{untrackedNote}</dd> : null}
-              </div>
-            ) : null}
           </dl>
-          {guestsNote ? (
-            <div className="mt-3">
-              <Notice tone="info">{guestsNote}</Notice>
-            </div>
-          ) : null}
           {confirming?.kind === 'resendList' ? (
             <div className="mt-3">
               <Notice tone="warning">
                 Bu listeye az önceki gönderim açılmış olabilir. Yeniden göndermek listedeki herkese aynı maili ikinci kez gönderebilir.
-              </Notice>
-            </div>
-          ) : null}
-          {warnings.length > 0 ? (
-            <div className="mt-3">
-              <Notice tone="warning">
-                <p className="font-medium">Göndermeden önce bak:</p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-4">
-                  {warnings.map((warning) => (
-                    <li key={warning}>{warning}</li>
-                  ))}
-                </ul>
               </Notice>
             </div>
           ) : null}
