@@ -65,7 +65,8 @@ export function chromeCrumbs(pathname: string): ChromeCrumb[] {
  * link (and on a phone the one before the last is the way back). A segment
  * without a page of its own is left out; the action segment of a record's
  * address (Detay, Düzenle, Sürüm geçmişi) names the record's page instead of
- * the id's "Kayıt".
+ * the id's "Kayıt" until the page gives its heading (`recordTitle`), which
+ * then ends the trail: "Gönderimler › Kasım bülteni".
  *
  * `ownRequests`: one whose menu is only Yeni gönderim and Onaya sunduklarım
  * (access.ts seesOwnRequestsOnly; a team leader, the team seat). The mail
@@ -74,7 +75,11 @@ export function chromeCrumbs(pathname: string): ChromeCrumb[] {
  */
 export function shellCrumbs(
   pathname: string,
-  { teamSeat = false, ownRequests = teamSeat }: { teamSeat?: boolean; ownRequests?: boolean } = {},
+  {
+    teamSeat = false,
+    ownRequests = teamSeat,
+    recordTitle,
+  }: { teamSeat?: boolean; ownRequests?: boolean; recordTitle?: string } = {},
 ): { href: string; label: string }[] {
   // A Leader without skynotify:access (ekip-postasi 06): the send form is "Ekibime gönder".
   if (teamSeat && pathname === TEAM_SEAT_SEND_PATH) return [{ href: TEAM_SEAT_SEND_PATH, label: TEAM_SEAT_SEND_LABEL }];
@@ -82,7 +87,10 @@ export function shellCrumbs(
   const crumbs = chromeCrumbs(pathname);
   const last = crumbs[crumbs.length - 1];
   const beforeLast = crumbs[crumbs.length - 2];
-  const label = beforeLast && !beforeLast.isPage && last.label === 'Kayıt' ? beforeLast.label : last.label;
+  const record = beforeLast && !beforeLast.isPage && last.label === 'Kayıt';
+  // A record's page ends the trail in its heading (the list's or template's name) once it has one.
+  const named = record && last.isPage ? recordTitle?.trim() : undefined;
+  const label = named || (record ? beforeLast.label : last.label);
   return [
     ...crumbs.slice(0, -1).filter((crumb) => crumb.isPage),
     { href: last.href, label },

@@ -74,6 +74,26 @@ describe("the trail in the shell header", () => {
     ]);
   });
 
+  it("ends a record's trail in the heading its page shows, once it shows one", () => {
+    const named = (path: string, recordTitle: string) => shellCrumbs(path, { recordTitle }).map((c) => [c.label, c.href]);
+    assert.deepEqual(named(`/mail-tasks/show/${ID}`, "Kasım bülteni"), [
+      ["Gönderimler", "/mail-tasks"],
+      ["Kasım bülteni", `/mail-tasks/show/${ID}`],
+    ]);
+    assert.deepEqual(named(`/mailing-lists/edit/${ID}`, " Listeyi düzenle "), [
+      ["Listeler", "/mailing-lists"],
+      ["Listeyi düzenle", `/mailing-lists/edit/${ID}`],
+    ]);
+    // Not a record's page: the section's own name stays.
+    assert.deepEqual(named("/mail-tasks", "Gönderimler listesi"), [["Gönderimler", "/mail-tasks"]]);
+    assert.deepEqual(named("/mailing-lists/create", "Yeni liste"), [
+      ["Listeler", "/mailing-lists"],
+      ["Yeni", "/mailing-lists/create"],
+    ]);
+    // A blank heading leaves the page kind.
+    assert.deepEqual(named(`/mail-approvals/show/${ID}`, "  ").at(-1), ["Detay", `/mail-approvals/show/${ID}`]);
+  });
+
   it("keeps a section, its create page and the home screen as they are", () => {
     assert.deepEqual(trail("/"), [["Özet", "/"]]);
     assert.deepEqual(trail("/mailing-lists"), [["Listeler", "/mailing-lists"]]);

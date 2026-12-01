@@ -12,6 +12,7 @@ import { usePathname } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
 import { ConsoleProvider, type ConsoleUser, type RefreshRoles } from './ConsoleContext';
 import { EnvironmentBadge, EnvironmentStrip } from './EnvironmentStrip';
+import { RecordTitleProvider, useRecordTitleFor } from './RecordTitle';
 import { RoleGate } from './RoleGate';
 import { SessionEndedDialog } from './SessionEndedDialog';
 import { Sidebar } from './Sidebar';
@@ -34,28 +35,36 @@ type ConsoleShellProps = Readonly<{
   teamSeat?: readonly TeamAudience[] | null;
 }>;
 
-export function ConsoleShell({ children, roles, user, config, refreshRoles, teamSeat = null }: ConsoleShellProps) {
+/** The breadcrumb row: a record's page ends the trail in the heading it shows (RecordTitle). */
+function ShellCrumbs({ teamSeat, roles }: { teamSeat: boolean; roles: readonly string[] }) {
   const pathname = usePathname() || '/';
+  const recordTitle = useRecordTitleFor(pathname);
+  return <Breadcrumbs items={shellCrumbs(pathname, { teamSeat, ownRequests: seesOwnRequestsOnly(roles), recordTitle })} />;
+}
+
+export function ConsoleShell({ children, roles, user, config, refreshRoles, teamSeat = null }: ConsoleShellProps) {
   const sandbox = isSandbox(config.apiUrl);
   return (
     <ConsoleProvider roles={roles} user={user} config={config} teamSeat={teamSeat} refreshRoles={refreshRoles}>
       <ApiProvider baseUrl={config.apiUrl}>
-        <EnvironmentStrip sandbox={sandbox} />
-        <AppShell
-          // Keeps the collapsed choice people made before the move to skylcn-ui
-          storageKey="skylab.mail.sidebar-collapsed"
-          sidebar={<Sidebar />}
-          header={<Breadcrumbs items={shellCrumbs(pathname, { teamSeat: teamSeat !== null, ownRequests: seesOwnRequestsOnly(roles) })} />}
-        >
-          <AppShellActions>
-            <EnvironmentBadge sandbox={sandbox} />
-            <UserMenu name={user.name} email={user.email} accountUrl={config.accountUrl} />
-          </AppShellActions>
-          <RoleGate>{children}</RoleGate>
-        </AppShell>
-        <Suspense fallback={null}>
-          <SessionEndedDialog />
-        </Suspense>
+        <RecordTitleProvider>
+          <EnvironmentStrip sandbox={sandbox} />
+          <AppShell
+            // Keeps the collapsed choice people made before the move to skylcn-ui
+            storageKey="skylab.mail.sidebar-collapsed"
+            sidebar={<Sidebar />}
+            header={<ShellCrumbs teamSeat={teamSeat !== null} roles={roles} />}
+          >
+            <AppShellActions>
+              <EnvironmentBadge sandbox={sandbox} />
+              <UserMenu name={user.name} email={user.email} accountUrl={config.accountUrl} />
+            </AppShellActions>
+            <RoleGate>{children}</RoleGate>
+          </AppShell>
+          <Suspense fallback={null}>
+            <SessionEndedDialog />
+          </Suspense>
+        </RecordTitleProvider>
       </ApiProvider>
     </ConsoleProvider>
   );
