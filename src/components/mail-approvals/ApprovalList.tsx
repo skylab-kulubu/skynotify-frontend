@@ -72,6 +72,7 @@ export function ApprovalList() {
   const ownOnly = seesOwnRequestsOnly(roles);
   // One who only submits lands here (their home): a new send starts here, as in their menu.
   const canCompose = ownOnly && (sendAccess(roles).people || teamSeat !== null);
+  const composeLabel = teamSeat ? TEAM_SEAT_SEND_LABEL : 'Yeni gönderim';
   // The address names the page for everyone; one who only submits calls it by their menu's name.
   useEffect(() => {
     if (ownOnly) document.title = `${title} | SKY LAB Notify`;
@@ -157,9 +158,10 @@ export function ApprovalList() {
         title={title}
         actions={
           canCompose ? (
-            <NavButton variant="primary" href={composeHref()}>
+            // On a phone the button is its icon, leaving the title its room.
+            <NavButton variant="primary" href={composeHref()} aria-label={composeLabel}>
               <Plus aria-hidden />
-              {teamSeat ? TEAM_SEAT_SEND_LABEL : 'Yeni gönderim'}
+              <span className="hidden sm:inline">{composeLabel}</span>
             </NavButton>
           ) : undefined
         }

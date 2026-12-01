@@ -494,7 +494,7 @@ test("an approver edits a request and returns it; the submitter sees the edit be
   await page.goto("/mail-approvals");
   await page.getByRole("button", { name: /^Kararını bekleyen/ }).click();
   await expect(page).toHaveURL("/mail-approvals?state=returned");
-  await page.getByRole("row").filter({ hasText: "İsteyene döndü" }).getByRole("link", { name: SUBMITTED.Subject }).click();
+  await page.getByRole("row").filter({ hasText: "İsteyene döndü" }).getByRole("link", { name: "GECEKODU 2026 başvuruları açıldı" }).click();
 
   await expect(decision(page)).toContainText("Zeynep Arslan düzenleyip sana geri gönderdi");
   await expect(decision(page)).toContainText("Onaycının notu: “Yılı ekledim.”");
