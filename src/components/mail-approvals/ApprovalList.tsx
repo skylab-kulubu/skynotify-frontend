@@ -8,12 +8,13 @@
 // to take off. Five columns at most: what it is about, to whom, who asked
 // (when-asked for one's own), how long is left, and its state. One who only
 // submits knows the page as Onaya sunduklarım (approvalsLabel): it is their
-// home, with a new send at hand.
+// home, with a new send at hand. As in Forms, the list keeps to the screen:
+// its rows scroll under the header and the paging stays at the foot.
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { Plus } from 'lucide-react';
-import { ActiveFilters, Button, DataList, FilterPills, Pagination, StateCard, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
+import { ActiveFilters, AppShellFill, Button, DataList, DataListFooter, FilterPills, Pagination, StateCard, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Audience } from '@/components/sends/Audience';
@@ -45,7 +46,7 @@ import {
 import { NavButton } from '@/components/common/NavButton';
 import { TEAM_SEAT_SEND_LABEL } from '@/lib/chrome-breadcrumbs';
 import { sendAccess } from '@/lib/send-form/access';
-import { composeHref } from '@/lib/sends';
+import { composeHref, formatCount } from '@/lib/sends';
 import { useLastPage } from '@/lib/ui/use-last-page';
 import { ApprovalStateBadge } from './ApprovalParts';
 import { loadFailureArt } from '@/components/common/load-failure';
@@ -152,8 +153,12 @@ export function ApprovalList() {
     { id: 'state', width: { base: '8.5rem', sm: '11rem' }, header: 'Durum', cell: (item) => <StateCell item={item} now={now} /> },
   ];
 
+  const total = state.status === 'success' ? state.data.total : null;
+  const rows = state.status === 'success' ? state.data.items.length : 0;
+  const first = (view.page - 1) * APPROVAL_PAGE_SIZE + 1;
+
   return (
-    <div className="space-y-4">
+    <AppShellFill>
       <PageHeader
         title={title}
         actions={
@@ -196,8 +201,9 @@ export function ApprovalList() {
           </Button>
         </StateCard>
       ) : (
-        <div className="space-y-2">
+        <>
           <DataList<ApprovalItem>
+            fill
             aria-label={title}
             rows={state.status === 'success' ? state.data.items : []}
             loading={state.status === 'loading'}
@@ -207,17 +213,22 @@ export function ApprovalList() {
             rowLabel={(item) => approvalSubject(item)}
             empty={{ title: empty }}
           />
-          {lastPage && lastPage > 1 ? (
-            <Pagination
-              aria-label="İstek sayfaları"
-              current={view.page}
-              totalPages={lastPage}
-              onPageChange={(next) => show({ ...view, page: next })}
-            />
-          ) : null}
-        </div>
+          <DataListFooter>
+            <span className="tabular-nums" aria-live="polite">
+              {total !== null && rows > 0 ? `${formatCount(total)} istekten ${formatCount(first)}–${formatCount(first + rows - 1)}` : ''}
+            </span>
+            {lastPage && lastPage > 1 ? (
+              <Pagination
+                aria-label="İstek sayfaları"
+                current={view.page}
+                totalPages={lastPage}
+                onPageChange={(next) => show({ ...view, page: next })}
+              />
+            ) : null}
+          </DataListFooter>
+        </>
       )}
-    </div>
+    </AppShellFill>
   );
 }
 

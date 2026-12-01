@@ -7,15 +7,19 @@
 // tıklama holds the chart, the links and the per-person record; İçerik says
 // whether the content can be opened and who opened it masked. The tab, the
 // filter and the page live in the address (`?tab=takip`, `?status=failed&page=2`).
+// On Alıcılar, as in Forms, the page keeps to the screen: the recipients scroll
+// under their header and the paging stays at the foot (from md up).
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AlertTriangle, Eye, Inbox, SearchX } from 'lucide-react';
 import {
+  AppShellFill,
   Badge,
   Button,
   DataList,
+  DataListFooter,
   FilterPills,
   Pagination,
   StatCard,
@@ -134,9 +138,11 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
   // list it (it went out: sent), so the figure links to the filter only where
   // the filter shows every one it counts: a joined list, or no returned mail.
   const notReachedListed = joined || !(send.recipient_counts.undelivered ?? 0);
+  // The recipients' list takes the height left; the other tabs scroll with the page.
+  const Page = tab === 'recipients' && figures.total > 0 ? Fill : Stack;
 
   return (
-    <div className="space-y-5">
+    <Page>
       <PageHeader
         title={templateLabel(send)}
         badge={
@@ -181,7 +187,7 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
       ) : tab === 'content' ? (
         <ContentTab send={send} />
       ) : (
-        <section aria-labelledby="recipients-title">
+        <section aria-labelledby="recipients-title" className="flex flex-col md:min-h-0 md:flex-1">
           <h2 id="recipients-title" className="sr-only">
             Alıcılar
           </h2>
@@ -194,8 +200,16 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
           )}
         </section>
       )}
-    </div>
+    </Page>
   );
+}
+
+function Fill({ children }: { children: ReactNode }) {
+  return <AppShellFill className="gap-5">{children}</AppShellFill>;
+}
+
+function Stack({ children }: { children: ReactNode }) {
+  return <div className="space-y-5">{children}</div>;
 }
 
 const TAB_LABEL: Readonly<Record<SendTab, string>> = {
@@ -256,12 +270,13 @@ const EMPTY_TEXT: Readonly<Record<RecipientFilter, string>> = {
   sent: 'Ulaşan alıcı yok.',
 };
 
+/** The name, and the address beside it on a wide screen (under it on a narrow one). */
 function Person({ row }: { row: RecipientRow }) {
   const { name, address } = mailRecipientLabel(row.recipient_full_name, row.recipient_email);
   return (
-    <span className="flex min-w-0 flex-col">
+    <span className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-2">
       <span className="truncate text-sm font-medium text-foreground">{name}</span>
-      {address ? <span className="truncate text-xs text-muted-foreground">{address}</span> : null}
+      {address ? <span className="text-2xs truncate text-subtle-foreground">{address}</span> : null}
     </span>
   );
 }
@@ -430,8 +445,8 @@ function RecipientsView({
   const first = (page - 1) * RECIPIENT_PAGE_SIZE + 1;
 
   return (
-    <div className="space-y-3">
-      <div className="max-w-full overflow-x-auto">
+    <div className="flex flex-col gap-3 md:min-h-0 md:flex-1">
+      <div className="max-w-full shrink-0 overflow-x-auto">
         <FilterPills
           aria-label="Gösterilen alıcılar"
           value={filter}
@@ -440,6 +455,7 @@ function RecipientsView({
         />
       </div>
       <DataList<RecipientItem>
+        fill
         aria-label="Alıcılar"
         rows={items}
         loading={loading}
@@ -458,8 +474,8 @@ function RecipientsView({
         )}
         empty={{ title: EMPTY_TEXT[filter] }}
       />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
+      <DataListFooter>
+        <span className="tabular-nums" aria-live="polite">
           {total !== null && items.length > 0
             ? `${formatCount(total)} kişiden ${formatCount(first)}–${formatCount(first + items.length - 1)}`
             : ''}
@@ -467,7 +483,7 @@ function RecipientsView({
         {lastPage > 1 ? (
           <Pagination aria-label="Alıcı sayfaları" current={page} totalPages={lastPage} onPageChange={(next) => onShow({ status: filter, page: next })} />
         ) : null}
-      </div>
+      </DataListFooter>
       {opened ? (
         <SentContentDialog sendId={send.id} rowId={opened.rowId} recipient={opened.recipient} onClose={() => setOpened(null)} />
       ) : null}
