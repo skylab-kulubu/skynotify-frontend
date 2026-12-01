@@ -22,7 +22,12 @@ import {
   dayLabel,
   fetchRecipientPage,
   fetchSend,
+  fetchSendCount,
   fetchSendPage,
+  KIND_TABS,
+  peopleLabel,
+  reachedLabel,
+  statusFilters,
   fetchSenderPaused,
   formatSendTime,
   homeTiles,
@@ -40,7 +45,6 @@ import {
   senderPaused,
   sendHref,
   sendListHref,
-  STATUS_FILTERS,
   templateLabel,
   type SendAudience,
   type SendSummary,
@@ -178,46 +182,71 @@ describe("the daily chart", () => {
 });
 
 describe("the send list's address", () => {
-  it("offers Hepsi · Gönderiliyor · Gönderildi · Başarısız", () => {
+  it("offers Elle gönderilenler · Otomatik postalar, and Tümü · Gönderiliyor · Sorunlu", () => {
     assert.deepEqual(
-      STATUS_FILTERS.map((filter) => [filter.value, filter.label]),
+      KIND_TABS.map((tab) => [tab.value, tab.label]),
       [
-        ["all", "Hepsi"],
+        ["manual", "Elle gönderilenler"],
+        ["system", "Otomatik postalar"],
+      ],
+    );
+    assert.deepEqual(
+      statusFilters("all").map((filter) => [filter.value, filter.label]),
+      [
+        ["all", "Tümü"],
         ["sending", "Gönderiliyor"],
-        ["sent", "Gönderildi"],
-        ["failed", "Başarısız"],
+        ["failed", "Sorunlu"],
       ],
     );
   });
 
-  it("reads the status, whatever its case, and the page", () => {
-    assert.deepEqual(readSendListView(params("status=failed&page=3")), { status: "failed", page: 3 });
-    assert.deepEqual(readSendListView(params("status=Sending")), { status: "sending", page: 1 });
-    assert.deepEqual(readSendListView(params("status=%20sent%20")), { status: "sent", page: 1 });
+  it("keeps Gönderildi for an old link that asks for it", () => {
+    assert.deepEqual(
+      statusFilters("sent").map((filter) => filter.value),
+      ["all", "sending", "sent", "failed"],
+    );
   });
 
-  // The API answers 400 to any other status; the list shows everything instead.
-  it("falls back to every send on the first page for anything else", () => {
+  it("reads the kind, the status, whatever its case, the search and the page", () => {
+    assert.deepEqual(readSendListView(params("status=failed&page=3")), { kind: "manual", status: "failed", q: "", page: 3 });
+    assert.deepEqual(readSendListView(params("kind=System&status=Sending")), { kind: "system", status: "sending", q: "", page: 1 });
+    assert.deepEqual(readSendListView(params("status=%20sent%20&q=%20b%C3%BClten%20")), { kind: "manual", status: "sent", q: "bülten", page: 1 });
+  });
+
+  // The API answers 400 to any other status or kind; the list shows the default instead.
+  it("falls back to the people's sends, every status, the first page for anything else", () => {
     for (const search of ["", "status=pending", "status=empty", "status=constructor", "status=all"]) {
       assert.equal(readSendListView(params(search)).status, "all", search);
+    }
+    for (const search of ["kind=bulk", "kind=single", "kind=", "kind=manual"]) {
+      assert.equal(readSendListView(params(search)).kind, "manual", search);
     }
     for (const page of ["0", "-2", "2.5", "abc", ""]) {
       assert.equal(readSendListView(params(`page=${page}`)).page, 1, page);
     }
   });
 
-  it("writes the status and page, leaving out the defaults", () => {
+  it("cuts a search to what the API takes", () => {
+    assert.equal(readSendListView(params(`q=${"ğ".repeat(250)}`)).q.length, 200);
+  });
+
+  it("writes the view, leaving out the defaults", () => {
+    assert.equal(sendListHref(), "/mail-tasks");
     assert.equal(sendListHref({ status: "all" }), "/mail-tasks");
     assert.equal(sendListHref({ status: "failed" }), "/mail-tasks?status=failed");
     assert.equal(sendListHref({ status: "failed", page: 1 }), "/mail-tasks?status=failed");
     assert.equal(sendListHref({ status: "sent", page: 3 }), "/mail-tasks?status=sent&page=3");
-    assert.equal(sendListHref({ status: "all", page: 2 }), "/mail-tasks?page=2");
+    assert.equal(sendListHref({ kind: "system", q: " kod ", page: 2 }), "/mail-tasks?kind=system&q=kod&page=2");
+    assert.equal(sendListHref({ kind: "manual", q: "  " }), "/mail-tasks");
   });
 
-  it("round-trips every filter", () => {
-    for (const filter of STATUS_FILTERS) {
-      const search = new URL(sendListHref({ status: filter.value, page: 2 }), "http://x").searchParams;
-      assert.deepEqual(readSendListView(search), { status: filter.value, page: 2 });
+  it("round-trips every tab and filter", () => {
+    for (const tab of KIND_TABS) {
+      for (const filter of statusFilters("sent")) {
+        const view = { kind: tab.value, status: filter.value, q: "Kasım bülteni", page: 2 };
+        const search = new URL(sendListHref(view), "http://x").searchParams;
+        assert.deepEqual(readSendListView(search), view);
+      }
     }
   });
 });
@@ -232,21 +261,46 @@ describe("the send form's address", () => {
 });
 
 describe("a page of sends", () => {
-  it("asks for the chosen status and the page's slice, and keeps the total", async () => {
+  it("asks for the people's sends (bulk and single), the chosen status and the page's slice, and keeps the total", async () => {
     const { api, calls } = scriptedClient(json(200, [], { "X-Total-Count": "31" }));
 
-    const page = await fetchSendPage(api, { status: "failed", page: 2 });
+    const page = await fetchSendPage(api, { kind: "manual", status: "failed", q: "", page: 2 });
 
-    assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks?status=failed&_start=${SEND_PAGE_SIZE}&_end=${2 * SEND_PAGE_SIZE}`);
+    assert.equal(
+      calls[0].url,
+      `${TEST_BASE_URL}/mail_tasks?kind=bulk%2Csingle&status=failed&_start=${SEND_PAGE_SIZE}&_end=${2 * SEND_PAGE_SIZE}`,
+    );
     assert.deepEqual(page, { items: [], total: 31 });
   });
 
-  it("sends no status for Hepsi", async () => {
+  it("asks for system mail on the Otomatik postalar tab, with the search, and no status for Tümü", async () => {
     const { api, calls } = scriptedClient(json(200, []));
 
-    await fetchSendPage(api, { status: "all", page: 1 });
+    await fetchSendPage(api, { kind: "system", status: "all", q: "giriş kodu", page: 1 });
 
-    assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks?_start=0&_end=${SEND_PAGE_SIZE}`);
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks?kind=system&q=giri%C5%9F+kodu&_start=0&_end=${SEND_PAGE_SIZE}`);
+  });
+
+  it("counts the other tab with one row", async () => {
+    const { api, calls } = scriptedClient(json(200, [], { "X-Total-Count": "1204" }));
+
+    assert.equal(await fetchSendCount(api, { kind: "system", status: "failed", q: "" }), 1204);
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks?kind=system&status=failed&_start=0&_end=1`);
+  });
+});
+
+describe("a send's row", () => {
+  it("says how many the mail reached, of all, a report of a missing address not counted", () => {
+    assert.equal(reachedLabel({ pending: 0, processing: 0, sent: 10, failed: 0 }), "10 / 10");
+    assert.equal(reachedLabel({ pending: 2, processing: 0, sent: 7, failed: 1, undelivered: 1 }), "6 / 10");
+    assert.equal(reachedLabel({ pending: 0, processing: 0, sent: 0, failed: 0 }), "—");
+    assert.equal(reachedLabel({ pending: 0, processing: 0, sent: 1198, failed: 6 }), "1.198 / 1.204");
+  });
+
+  it("names how many people it went to", () => {
+    assert.equal(peopleLabel({ pending: 0, processing: 0, sent: 1, failed: 0 }), "1 kişi");
+    assert.equal(peopleLabel({ pending: 1, processing: 1, sent: 1200, failed: 2 }), "1.204 kişi");
+    assert.equal(peopleLabel({ pending: 0, processing: 0, sent: 0, failed: 0 }), "");
   });
 });
 

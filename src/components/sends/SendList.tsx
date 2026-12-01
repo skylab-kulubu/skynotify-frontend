@@ -1,16 +1,24 @@
 'use client';
 
-// The send list: every send newest first, filtered by the status the API
-// derives from its recipients. The filter and the page live in the address
-// (`?status=failed&page=2`), so the home screen's failed tile, a bookmark and
-// the back button all land on the same list.
+// The send list: the sends people make on one tab, the mail services and
+// Notify send by themselves on the other, newest first, narrowed by status and
+// a search. The view lives in the address (`?kind=system&status=failed&q=…&page=2`),
+// so the home screen's failed tile, a bookmark and the back button all land on
+// the same list.
 
-import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
-import { Button, FilterPills, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
+import {
+  Button,
+  DataList,
+  FilterPills,
+  Pagination,
+  SearchInput,
+  StateCard,
+  type DataListColumn,
+} from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { NavButton } from '@/components/common/NavButton';
 import { sectionLabel } from '@/lib/access';
@@ -21,35 +29,97 @@ import { newsAccess, newsSendHref } from '@/lib/news-send';
 import {
   audienceLabel,
   composeHref,
+  fetchSendCount,
   fetchSendPage,
   formatCount,
   formatSendTime,
+  KIND_TABS,
+  MAX_SEND_SEARCH,
+  peopleLabel,
+  reachedLabel,
   readSendListView,
-  recipientsLabel,
-  recipientSummary,
   SEND_PAGE_SIZE,
   sendHref,
   sendListHref,
-  STATUS_FILTERS,
+  statusFilters,
   templateLabel,
   type Send,
-  type SendFilter,
+  type SendKindTab,
   type SendListView,
-  type SendStatus,
 } from '@/lib/sends';
 import { useLastPage } from '@/lib/ui/use-last-page';
-import { Audience } from './Audience';
-import { SendItem } from './SendItem';
 import { SenderPausedCheck } from './SenderPaused';
 import { SendStatusBadge } from './StatusBadge';
 import { loadFailureArt } from '@/components/common/load-failure';
 
-const EMPTY_TEXT: Readonly<Record<SendFilter, string>> = {
-  all: 'Henüz gönderim yok.',
-  sending: 'Şu anda gönderilmekte olan bir gönderim yok.',
-  sent: 'Tamamlanmış gönderim yok.',
-  failed: 'Başarısız gönderim yok.',
+const EMPTY_TEXT: Readonly<Record<SendKindTab, string>> = {
+  manual: 'Henüz gönderim yok.',
+  system: 'Otomatik posta yok.',
 };
+
+function Line({ title, sub }: { title: string; sub?: string }) {
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className="truncate text-sm font-medium text-foreground">{title}</span>
+      {sub ? <span className="truncate text-xs text-muted-foreground">{sub}</span> : null}
+    </span>
+  );
+}
+
+/** Who it went to: a list or a group with how many people, one person with the address. */
+function Audience({ send }: { send: Send }) {
+  const audience = audienceLabel(send.audience);
+  const sub = audience.kind === 'person' && audience.detail ? audience.detail : peopleLabel(send.recipient_counts);
+  return <Line title={audience.name} sub={sub} />;
+}
+
+function Quiet({ children }: { children: string }) {
+  return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
+}
+
+const COLUMNS: DataListColumn<Send>[] = [
+  {
+    id: 'send',
+    width: 'minmax(0,2fr)',
+    header: 'Gönderim',
+    // A phone shows this column and the status only: who and when go under the name.
+    cell: (send) => (
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate text-sm font-medium text-foreground">{templateLabel(send)}</span>
+        <span className="truncate text-xs text-muted-foreground md:hidden">
+          {audienceLabel(send.audience).name} · {formatSendTime(send.created_at)}
+        </span>
+      </span>
+    ),
+  },
+  {
+    id: 'audience',
+    width: 'minmax(0,1.6fr)',
+    from: 'md',
+    header: 'Kime',
+    cell: (send) => <Audience send={send} />,
+  },
+  { id: 'status', width: '8rem', header: 'Durum', cell: (send) => <SendStatusBadge status={send.status} /> },
+  { id: 'reached', width: '7.5rem', from: 'lg', header: 'Ulaşan', cell: (send) => <Quiet>{reachedLabel(send.recipient_counts)}</Quiet> },
+  {
+    id: 'created_at',
+    width: '9rem',
+    from: 'sm',
+    header: 'Tarih',
+    align: 'end',
+    cell: (send) => <Quiet>{formatSendTime(send.created_at)}</Quiet>,
+  },
+];
+
+/** value, once it has stopped changing for a moment: typing asks the server once, not per key. */
+function useSettled<T>(value: T, ms = 400): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(value), ms);
+    return () => window.clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
+}
 
 export function SendList() {
   const router = useRouter();
@@ -58,29 +128,58 @@ export function SendList() {
   const canCompose = sendAccess(roles).people;
   const canNews = newsAccess(roles).prepare;
   const view = readSendListView(useSearchParams());
-  const state = useApiLoad((api, signal) => fetchSendPage(api, view, signal), `${view.status}:${view.page}`);
+  const key = `${view.kind}:${view.status}:${view.q}`;
+  const state = useApiLoad((api, signal) => fetchSendPage(api, view, signal), `${key}:${view.page}`);
+  const other: SendKindTab = view.kind === 'manual' ? 'system' : 'manual';
+  const otherCount = useApiLoad((api, signal) => fetchSendCount(api, { ...view, kind: other }, signal), `${key}:count`);
   const lastPage =
     state.status === 'success'
       ? knownPageCount({ total: state.data.total, rows: state.data.items.length }, view.page, SEND_PAGE_SIZE)
       : null;
 
-  function show(next: SendListView) {
-    router.push(sendListHref(next), { scroll: false });
+  function show(next: Partial<SendListView>) {
+    router.push(sendListHref({ ...view, page: 1, ...next }), { scroll: false });
   }
 
+  // The search box keeps what is typed; the address follows once typing stops.
+  const [typed, setTyped] = useState(view.q);
+  const settled = useSettled(typed);
+  useEffect(() => {
+    if (settled.trim() !== view.q) router.replace(sendListHref({ ...view, q: settled, page: 1 }), { scroll: false });
+    // Only a new settled search moves the address; the view's own changes do not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled]);
+
   // A stale link past the end moves to the last page there is.
-  useLastPage(view.page, lastPage, (page) => router.replace(sendListHref({ status: view.status, page }), { scroll: false }));
+  useLastPage(view.page, lastPage, (page) => router.replace(sendListHref({ ...view, page }), { scroll: false }));
+
+  const counts: Partial<Record<SendKindTab, number>> = {};
+  if (state.status === 'success' && state.data.total !== null) counts[view.kind] = state.data.total;
+  if (otherCount.status === 'success' && otherCount.data !== null) counts[other] = otherCount.data;
+
+  const total = state.status === 'success' ? state.data.total : null;
+  const first = (view.page - 1) * SEND_PAGE_SIZE + 1;
+  const rows = state.status === 'success' ? state.data.items.length : 0;
 
   return (
     <div className="space-y-4">
       <PageHeader
         title={sectionLabel('/mail-tasks')}
-        description="Her gönderimin durumu alıcılarının kuyruktaki durumundan çıkar: bir alıcısı bile başarısızsa gönderim başarısızdır."
         actions={
           canCompose || canNews ? (
             <>
-              {canNews ? <NavButton variant="outline" href={newsSendHref('')}>Haberden gönder</NavButton> : null}
-              {canCompose ? <NavButton variant="primary" href={composeHref()}><Plus aria-hidden />Yeni gönderim</NavButton> : null}
+              {/* Until the new send's first step offers News (Yeni gönderim), the list keeps its way in. */}
+              {canNews ? (
+                <NavButton variant="outline" href={newsSendHref('')} className="max-sm:hidden">
+                  Haberden gönder
+                </NavButton>
+              ) : null}
+              {canCompose ? (
+                <NavButton variant="primary" href={composeHref()}>
+                  <Plus aria-hidden />
+                  Yeni gönderim
+                </NavButton>
+              ) : null}
             </>
           ) : undefined
         }
@@ -90,84 +189,63 @@ export function SendList() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <FilterPills
-          aria-label="Gösterilen gönderimler"
-          value={view.status}
-          options={STATUS_FILTERS}
-          onValueChange={(next) => show({ status: next, page: 1 })}
+          aria-label="Gönderim türü"
+          value={view.kind}
+          options={KIND_TABS.map((tab) => ({ ...tab, count: counts[tab.value] }))}
+          onValueChange={(kind) => show({ kind })}
         />
-        {/* Present from the start, so a screen reader hears the count change with the filter. */}
-        <p className="text-xs text-subtle-foreground tabular-nums" aria-live="polite">
-          {state.status === 'success' && state.data.total !== null ? `${formatCount(state.data.total)} gönderim` : ''}
-        </p>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <FilterPills
+            aria-label="Durum"
+            value={view.status}
+            options={statusFilters(view.status)}
+            onValueChange={(status) => show({ status })}
+          />
+          <SearchInput
+            value={typed}
+            onValueChange={setTyped}
+            maxLength={MAX_SEND_SEARCH}
+            placeholder="Şablon, liste ya da kişi ara"
+            aria-label="Gönderim ara"
+            className="w-full sm:w-64"
+          />
+        </div>
       </div>
 
-      {state.status === 'loading' ? (
-        <StateCard loading title="Gönderimler yükleniyor" />
-      ) : state.status === 'error' ? (
+      {state.status === 'error' ? (
         <StateCard {...loadFailureArt(state.error)} tone="danger" title="Gönderimler yüklenemedi" description={state.error.message}>
           <Button variant="outline" onClick={() => void state.reload()}>
             Tekrar dene
           </Button>
         </StateCard>
       ) : (
-        <div className="space-y-2">
-          <ResponsiveTable<Send>
-            rows={state.data.items}
-            emptyText={EMPTY_TEXT[view.status]}
-            renderItem={(send) => <SendItem send={send} />}
-            columns={[
-              {
-                key: 'template_name',
-                header: 'Mail template',
-                render: (_, send) => (
-                  <Link
-                    href={sendHref(send.id)}
-                    className="hover:text-skylab-300 block max-w-[16rem] truncate font-medium text-foreground transition-colors"
-                  >
-                    {templateLabel(send)}
-                  </Link>
-                ),
-              },
-              {
-                key: 'audience',
-                header: 'Kitle',
-                render: (_, send) => <Audience audience={audienceLabel(send.audience)} className="max-w-[16rem]" />,
-              },
-              {
-                key: 'status',
-                header: 'Durum',
-                render: (value: SendStatus) => <SendStatusBadge status={value} />,
-              },
-              {
-                key: 'recipient_counts',
-                header: 'Alıcılar',
-                render: (_, send) => <RecipientCounts send={send} />,
-              },
-              {
-                key: 'created_at',
-                header: 'Tarih',
-                render: (value: string) => <span className="text-muted-foreground tabular-nums">{formatSendTime(value)}</span>,
-              },
-            ]}
+        <div className="space-y-3">
+          <DataList<Send>
+            aria-label="Gönderimler"
+            rows={state.status === 'success' ? state.data.items : []}
+            loading={state.status === 'loading'}
+            columns={COLUMNS}
+            getRowId={(send) => send.id}
+            rowHref={(send) => sendHref(send.id)}
+            rowLabel={(send) => templateLabel(send)}
+            empty={{ title: view.q ? 'Aramaya uyan gönderim yok.' : EMPTY_TEXT[view.kind] }}
           />
-          <Pagination
-            aria-label="Gönderim sayfaları"
-            current={view.page}
-            totalPages={lastPage ?? 1}
-            onPageChange={(next) => show({ ...view, page: next })}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* Present from the start, so a screen reader hears the count change with the filter. */}
+            <span className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
+              {total !== null && rows > 0 ? `${formatCount(total)} gönderimden ${formatCount(first)}–${formatCount(first + rows - 1)}` : ''}
+            </span>
+            {(lastPage ?? 1) > 1 ? (
+              <Pagination
+                aria-label="Gönderim sayfaları"
+                current={view.page}
+                totalPages={lastPage ?? 1}
+                onPageChange={(page) => router.push(sendListHref({ ...view, page }), { scroll: false })}
+              />
+            ) : null}
+          </div>
         </div>
       )}
     </div>
-  );
-}
-
-function RecipientCounts({ send }: { send: Send }) {
-  const { total, parts } = recipientSummary(send.recipient_counts);
-  return (
-    <span className="flex flex-col">
-      <span className="text-secondary-foreground tabular-nums">{recipientsLabel(total)}</span>
-      {parts.length > 0 ? <span className="text-2xs text-subtle-foreground tabular-nums">{parts.join(' · ')}</span> : null}
-    </span>
   );
 }
