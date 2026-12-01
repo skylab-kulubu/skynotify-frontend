@@ -20,6 +20,7 @@
 @import '@skylab-kulubu/skylcn-ui/sources/button.css';
 @import '@skylab-kulubu/skylcn-ui/sources/card.css';
 @import '@skylab-kulubu/skylcn-ui/sources/charts.css';
+@import '@skylab-kulubu/skylcn-ui/sources/data-list.css';
 @import '@skylab-kulubu/skylcn-ui/sources/dialog.css';
 @import '@skylab-kulubu/skylcn-ui/sources/display-extra.css';
 @import '@skylab-kulubu/skylcn-ui/sources/error-scene.css';
@@ -38,6 +39,7 @@
 @import '@skylab-kulubu/skylcn-ui/sources/select.css';
 @import '@skylab-kulubu/skylcn-ui/sources/state-card.css';
 @import '@skylab-kulubu/skylcn-ui/sources/switch.css';
+@import '@skylab-kulubu/skylcn-ui/sources/tabs-nav.css';
 @import '@skylab-kulubu/skylcn-ui/sources/task-page.css';
 @import '@skylab-kulubu/skylcn-ui/sources/tooltip.css';
 

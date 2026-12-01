@@ -13,6 +13,12 @@ import type { MockSkyNotify } from "./fixtures/mock-api";
 import { VIEWER } from "./fixtures/session";
 
 const PIXEL_HOST = "iz.example.test";
+
+/** A recipient's row on the Alıcılar tab opens to their details; their mail opens from there. */
+async function openMail(page: Page, name: string) {
+  await page.getByRole("table", { name: "Alıcılar" }).getByRole("row", { name: new RegExp(name) }).click();
+  await page.getByRole("button", { name: `${name}: içeriği gör` }).click();
+}
 const SOMEONE_ELSE = "0c9e4f6a-1b2d-4c3e-8f7a-9d0e1f2a3b4c";
 
 function newsletter(skynotify: MockSkyNotify) {
@@ -59,10 +65,11 @@ test("the sender opens a recipient's mail as sent, with remote images held back 
   const listId = skynotify.addList({ name: "WebLab", recipients: [{ full_name: "Ali Can", email: "ali@ornek.com" }, { full_name: "Ece Ak", email: "ece@ornek.com" }] });
   const sendId = skynotify.addSend({ templateId, listId, variables: { Heading: "Ekim buluşması" }, sentBy: SOMEONE_ELSE });
 
-  await page.goto(`/mail-tasks/show/${sendId}`);
+  await page.goto(`/mail-tasks/show/${sendId}?tab=icerik`);
   await expect(page.getByText(/Her alıcının postasını gönderildiği hâliyle açabilirsin\. İçerik .+ tarihine kadar saklanır\./)).toBeVisible();
+  await page.getByRole("navigation", { name: "Gönderim bölümleri" }).getByRole("link", { name: /Alıcılar/ }).click();
 
-  await page.getByRole("button", { name: "Ali Can: içeriği gör" }).click();
+  await openMail(page, "Ali Can");
   const dialog = page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText("Ekim buluşması", { exact: true })).toBeVisible();
@@ -112,11 +119,12 @@ test("a mail with a code or a one-time link opens whole, its link masked and mar
     if (response.url().includes("/content")) answers.push(await response.text());
   });
 
-  await page.goto(`/mail-tasks/show/${sendId}`);
+  await page.goto(`/mail-tasks/show/${sendId}?tab=icerik`);
   await expect(page.getByText(/kodlar ve tek kullanımlık bağlantılar güvenlik için gizlendi/)).toBeVisible();
   await expect(page.getByText(/içeriği gizli/)).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Gönderim bölümleri" }).getByRole("link", { name: /Alıcılar/ }).click();
 
-  await page.getByRole("button", { name: "Ali Can: içeriği gör" }).click();
+  await openMail(page, "Ali Can");
   const dialog = page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" });
   await expect(dialog.getByText(/Kodlar ve tek kullanımlık bağlantılar güvenlik için gizlendi/)).toBeVisible();
   await expect(dialog.getByText(/Gizlenen alanlar: link/)).toBeVisible();
@@ -142,7 +150,7 @@ test("a mail with a code or a link emptied before such content was kept says it 
     variables: { link: "https://sso.example.test/reset?key=secret", firstName: "Ali" },
     cleared: true,
   });
-  await page.goto(`/mail-tasks/show/${sendId}`);
+  await page.goto(`/mail-tasks/show/${sendId}?tab=icerik`);
   await expect(page.getByText(/Bu postanın içeriği saklanmadı/)).toBeVisible();
   await expect(page.getByText(/içeriği gizli/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /içeriği gör/ })).toHaveCount(0);
@@ -171,10 +179,10 @@ function sends(skynotify: MockSkyNotify) {
 test("someone who sends to lists cannot open another's single mail, and an emptied send says why", async ({ page, skynotify, signIn }) => {
   await signIn("sender");
   const { welcome, old } = sends(skynotify);
-  await page.goto(`/mail-tasks/show/${welcome}`);
+  await page.goto(`/mail-tasks/show/${welcome}?tab=icerik`);
   await expect(page.getByText(/Bu gönderimin içeriğini göremezsin/)).toBeVisible();
   await expect(page.getByRole("button", { name: /içeriği gör/ })).toHaveCount(0);
-  await page.goto(`/mail-tasks/show/${old}`);
+  await page.goto(`/mail-tasks/show/${old}?tab=icerik`);
   await expect(page.getByText(/İçerik saklama süresi dolduğu için silindi/)).toBeVisible();
   await expect(page.getByRole("button", { name: /içeriği gör/ })).toHaveCount(0);
 });
@@ -182,7 +190,7 @@ test("someone who sends to lists cannot open another's single mail, and an empti
 test("someone who only reads sends cannot open a list send's content", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
   const { listSend } = sends(skynotify);
-  await page.goto(`/mail-tasks/show/${listSend}`);
+  await page.goto(`/mail-tasks/show/${listSend}?tab=icerik`);
   await expect(page.getByText(/Bu gönderimin içeriğini göremezsin/)).toBeVisible();
   await expect(page.getByRole("button", { name: /içeriği gör/ })).toHaveCount(0);
 });
@@ -191,7 +199,7 @@ test("the administrator opens a single mail whose template may be shown", async 
   await signIn("admin");
   const { welcome } = sends(skynotify);
   await page.goto(`/mail-tasks/show/${welcome}`);
-  await page.getByRole("button", { name: "Ali Can: içeriği gör" }).click();
+  await openMail(page, "Ali Can");
   const dialog = page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" });
   await expect(dialog.getByText("SKY LAB ekosistemine hoş geldin", { exact: true })).toBeVisible();
   await expect(dialog.locator("iframe").contentFrame().getByText("Hoş geldin Ali Can")).toBeVisible();
@@ -211,7 +219,7 @@ test("a mail that starts with a byte-order mark is held back all the same", asyn
   const sendId = skynotify.addSend({ templateId, listId, sentBy: SOMEONE_ELSE });
 
   await page.goto(`/mail-tasks/show/${sendId}`);
-  await page.getByRole("button", { name: "Ali Can: içeriği gör" }).click();
+  await openMail(page, "Ali Can");
   const frame = page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" }).locator("iframe");
   await expect(frame).toHaveAttribute("srcdoc", /^<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:;[^"]*"><meta name="referrer" content="no-referrer">\uFEFF<!DOCTYPE html>/);
   await expect(frame.contentFrame().getByText("Merhaba Ali Can")).toBeVisible();
