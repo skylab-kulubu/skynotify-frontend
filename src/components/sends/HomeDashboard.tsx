@@ -1,7 +1,9 @@
 'use client';
 
 // The home screen answers "did my mail go out?": the stat row, the last 30
-// days as an area chart and the last five sends, all from one summary call.
+// days as an area chart and the last five sends, all from one summary call,
+// of the sends people make (the summary's kind=bulk,single; the queue's
+// waiting mail stays whole).
 // The layout and the pieces follow SkyForms' dashboard (forms-frontend
 // `src/app/admin/page.js`): stat tiles, a trend section, a recent-items list.
 // One who may not read the sends but may compose one (a team leader) gets
@@ -21,6 +23,7 @@ import {
   dayTitle,
   formatCount,
   homeTiles,
+  MANUAL_KINDS,
   SEND_LIST_PATH,
   senderPaused,
   type DailyPoint,
@@ -72,7 +75,8 @@ export function HomeDashboard() {
 }
 
 function Summary() {
-  const state = useApiQuery<SendSummary>('/mail_tasks/summary', { days: DAYS, recent: RECENT });
+  // The sends people make: the mail services send by themselves (codes, tickets) stay on the list's other tab.
+  const state = useApiQuery<SendSummary>('/mail_tasks/summary', { days: DAYS, recent: RECENT, kind: MANUAL_KINDS });
 
   if (state.status === 'error') {
     return (

@@ -72,3 +72,15 @@ test("a search narrows the list and lives in the address", async ({ page, skynot
   await expect(page.getByRole("searchbox", { name: "Gönderim ara" })).toHaveValue("kod");
   await expect(rows(page).filter({ hasText: "Giriş kodu" })).toHaveCount(2);
 });
+
+test("the home screen sums up the sends people make, its tiles and its last five alike", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  seed(skynotify);
+
+  const asked = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return url.pathname.endsWith("/mail_tasks/summary") && url.searchParams.get("days") !== "1";
+  });
+  await page.goto("/");
+  expect(new URL((await asked).url()).searchParams.get("kind")).toBe("bulk,single");
+});

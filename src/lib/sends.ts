@@ -238,9 +238,12 @@ export type SendKindTab = "manual" | "system";
 
 export type SendListView = Readonly<{ kind: SendKindTab; status: SendFilter; q: string; page: number }>;
 
-/** skynotify-backend's `kind` values (mail_task_kind()) behind each tab. */
+/** The sends people make, as skynotify-backend's `kind` (mail_task_kind()) names them: the list's first tab and the home screen. */
+export const MANUAL_KINDS = "bulk,single";
+
+/** skynotify-backend's `kind` values behind each tab. */
 const KIND_QUERY: Readonly<Record<SendKindTab, string>> = {
-  manual: "bulk,single",
+  manual: MANUAL_KINDS,
   system: "system",
 };
 
