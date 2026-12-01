@@ -536,7 +536,7 @@ export const CONTENT_MISSING_TEXT: Readonly<Record<SentContent["access"], string
  * cannot be dismissed: it goes away when SkyNotify sends again.
  */
 export const SENDER_PAUSED_TEXT =
-  "Gönderim duraklatıldı: yeni gönderimler kuyruğa alınıyor ama hiçbiri gönderilmiyor (geri yükleme sürüyor).";
+  "Gönderim duraklatıldı: yeni gönderimler sıraya alınıyor ama hiçbiri gönderilmiyor (geri yükleme sürüyor).";
 
 /** Whether the summary says the sender is paused: only a `true` does; a missing field does not. */
 export function senderPaused(summary: SendSummary): boolean {
@@ -634,8 +634,8 @@ export type AudienceLabel = Readonly<{
 }>;
 
 const UNNAMED: Readonly<Record<AudienceLabel["kind"], string>> = {
-  list: "Mail listesi",
-  group: "Keycloak grubu",
+  list: "Liste",
+  group: "Kulüp grubu",
   person: "Tek kişi",
   people: "Kişiler",
   form: "Forms formu",
@@ -662,7 +662,7 @@ export function audienceLabel(audience: SendAudience): AudienceLabel {
 }
 
 export function templateLabel(send: { template_name: string | null }): string {
-  return send.template_name?.trim() || "Mail template yok";
+  return send.template_name?.trim() || "Şablon yok";
 }
 
 const COUNT = new Intl.NumberFormat("tr-TR");
@@ -709,8 +709,8 @@ const QUEUE_GRACE_MS = 60_000;
 export function noRecipientsNote(createdAt: string, now: Date = new Date()): string {
   const age = now.getTime() - new Date(createdAt).getTime();
   return age < QUEUE_GRACE_MS
-    ? "Alıcılar kuyruğa yazılıyor. Birkaç saniye sonra sayfayı yenile."
-    : "Bu gönderimde kimse kuyruğa alınmadı: Mail template işlenemedi ya da kitlede kimse yoktu. Kimseye mail gitmedi; gönderim başarısız sayılır.";
+    ? "Alıcılar sıraya alınıyor. Birkaç saniye sonra sayfayı yenile."
+    : "Kimseye posta gitmedi: şablon oluşturulamadı ya da alıcı yoktu.";
 }
 
 /** A send's time, as every screen shows it (src/lib/format.ts). */

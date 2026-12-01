@@ -9,7 +9,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
-const NOTICE = "Gönderim duraklatıldı: yeni gönderimler kuyruğa alınıyor ama hiçbiri gönderilmiyor (geri yükleme sürüyor).";
+const NOTICE = "Gönderim duraklatıldı: yeni gönderimler sıraya alınıyor ama hiçbiri gönderilmiyor (geri yükleme sürüyor).";
 
 const notice = (page: Page) => page.getByRole("status").filter({ hasText: NOTICE });
 const isSummary = (url: string | URL) => new URL(url).pathname.endsWith("/mail_tasks/summary");

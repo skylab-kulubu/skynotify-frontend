@@ -138,7 +138,7 @@ describe("a paused sender", () => {
   it("is said in one calm sentence", () => {
     assert.equal(
       SENDER_PAUSED_TEXT,
-      "Gönderim duraklatıldı: yeni gönderimler kuyruğa alınıyor ama hiçbiri gönderilmiyor (geri yükleme sürüyor).",
+      "Gönderim duraklatıldı: yeni gönderimler sıraya alınıyor ama hiçbiri gönderilmiyor (geri yükleme sürüyor).",
     );
   });
 
@@ -465,7 +465,7 @@ describe("the audience of a send", () => {
   it("falls back to a label only for a Keycloak group with no name", () => {
     const label = audienceLabel(audience({ mail_list_id: "group-2", name: null, source: "keycloak" }));
     assert.equal(label.kind, "group");
-    assert.equal(label.name, "Keycloak grubu");
+    assert.equal(label.name, "Kulüp grubu");
   });
 
   it("names the one recipient of a single send, with the address underneath", () => {
@@ -505,8 +505,8 @@ describe("the audience of a send", () => {
 describe("a send's Mail template", () => {
   it("is shown by name, with a label when the send has none", () => {
     assert.equal(templateLabel({ template_name: "Bülten" }), "Bülten");
-    assert.equal(templateLabel({ template_name: null }), "Mail template yok");
-    assert.equal(templateLabel({ template_name: "  " }), "Mail template yok");
+    assert.equal(templateLabel({ template_name: null }), "Şablon yok");
+    assert.equal(templateLabel({ template_name: "  " }), "Şablon yok");
   });
 });
 
@@ -558,8 +558,8 @@ describe("a send's recipients", () => {
   // mail_task_status: no queue rows is sending for a minute, then failed.
   it("explain a send that queued no one", () => {
     const created = "2026-09-23T06:00:00Z";
-    assert.match(noRecipientsNote(created, new Date("2026-09-23T06:00:30Z")), /kuyruğa yazılıyor/);
-    assert.match(noRecipientsNote(created, new Date("2026-09-23T06:05:00Z")), /kimse kuyruğa alınmadı/);
+    assert.match(noRecipientsNote(created, new Date("2026-09-23T06:00:30Z")), /sıraya alınıyor/);
+    assert.match(noRecipientsNote(created, new Date("2026-09-23T06:05:00Z")), /Kimseye posta gitmedi/);
   });
 });
 

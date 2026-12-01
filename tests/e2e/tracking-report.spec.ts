@@ -88,6 +88,10 @@ test("a tracking reader sees the counts, the series as a table, the links and ev
   const id = trackedSend(skynotify);
   await page.goto(`/mail-tasks/show/${id}`);
 
+  // The trail ends in the send's name, not in the page kind.
+  await expect(page.getByRole("navigation", { name: "Sayfa yolu" })).toContainText("Ekim bülteni");
+  await expect(page.getByRole("navigation", { name: "Sayfa yolu" })).not.toContainText("Detay");
+
   // The page opens on its recipients, each once, with whether they opened and clicked.
   const figures = page.locator("[data-slot=stat-card]");
   await expect(figures.filter({ hasText: "Ulaştı" })).toContainText("4 / 4");
