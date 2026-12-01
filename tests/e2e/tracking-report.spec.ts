@@ -93,7 +93,7 @@ test("a tracking reader sees the counts, the series as a table, the links and ev
   await expect(page.getByRole("navigation", { name: "Sayfa yolu" })).not.toContainText("Detay");
 
   // The page opens on its recipients, each once, with whether they opened and clicked.
-  const figures = page.locator("[data-slot=stat-card]");
+  const figures = page.locator("[data-slot=figure]");
   await expect(figures.filter({ hasText: "Ulaştı" })).toContainText("4 / 4");
   await expect(figures.filter({ hasText: "Açan" })).toContainText("1");
   await expect(figures.filter({ hasText: "Tıklayan" })).toContainText("1");
@@ -110,8 +110,8 @@ test("a tracking reader sees the counts, the series as a table, the links and ev
   await expect(page).toHaveURL(`/mail-tasks/show/${id}?tab=takip`);
   const section = page.getByRole("region", { name: "Açılma ve tıklama" });
   await expect(section.getByText(/^Açılma kesin değildir\. Apple Mail postayı kendisi yükleyebilir/)).toBeVisible();
-  await expect(section.locator("[data-slot=stat-card]").filter({ hasText: "Takip edilmeyen" })).toContainText("Hesabı yok: 1");
-  await expect(section.locator("[data-slot=stat-card]").filter({ hasText: "Açılma (otomatik dahil)" })).toContainText("tıklamadan çıkarım hariç");
+  await expect(section.locator("[data-slot=figure]").filter({ hasText: "Takip edilmeyen" })).toContainText("Hesabı yok: 1");
+  await expect(section.locator("[data-slot=figure]").filter({ hasText: "Açılma (otomatik dahil)" })).toContainText("tıklamadan çıkarım hariç");
 
   // The series' accessible twin: the same counts, hour by hour, then by the day.
   await section.getByRole("button", { name: "Tablo olarak göster" }).click();
@@ -146,7 +146,7 @@ test("someone who reads sends but neither holds the role nor sent this one gets 
   await signIn("watcher");
   const id = trackedSend(skynotify);
   await page.goto(`/mail-tasks/show/${id}`);
-  await expect(page.locator("[data-slot=stat-card]").filter({ hasText: "Tıklayan" })).toContainText("1");
+  await expect(page.locator("[data-slot=figure]").filter({ hasText: "Tıklayan" })).toContainText("1");
   // Their recipients list has no opens or clicks.
   await expect(page.getByRole("table", { name: "Alıcılar" }).getByRole("columnheader")).toHaveText(["Ayrıntılar", "Kişi", "Durum"]);
 
@@ -177,7 +177,7 @@ test("a year after the last mail only the kept totals remain, and nobody is aske
 
   const section = page.getByRole("region", { name: "Açılma ve tıklama" });
   await expect(section.getByText(/Kişi bazında kayıt 90 gün sonra silindi\./)).toBeVisible();
-  await expect(section.locator("[data-slot=stat-card]").filter({ has: page.getByText("Takip edilen", { exact: true }) })).toContainText("3");
+  await expect(section.locator("[data-slot=figure]").filter({ has: page.getByText("Takip edilen", { exact: true }) })).toContainText("3");
   await expect(section.getByText("Zaman içinde")).toHaveCount(0);
   expect(skynotify.trackingRecipientRequests()).toHaveLength(0);
 });
@@ -191,7 +191,7 @@ test("a send that was not tracked has no section and asks for nothing of it", as
 
   await expect(page.getByRole("region", { name: "Alıcılar" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Açılma ve tıklama" })).toHaveCount(0);
-  await expect(page.locator("[data-slot=stat-card]")).toHaveText([/Ulaştı/, /Ulaşmayan/]);
+  await expect(page.locator("[data-slot=figure]")).toHaveText([/Ulaştı/, /Ulaşmayan/]);
   // An old link to the tab lands on the recipients.
   await page.goto(`/mail-tasks/show/${id}?tab=takip`);
   await expect(page.getByRole("region", { name: "Alıcılar" })).toBeVisible();
