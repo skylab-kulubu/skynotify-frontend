@@ -3,10 +3,11 @@
 // The send's purpose, its category and the statement it goes with
 // (send-form/purpose.ts), on the form's own controls: FilterPills, Select
 // and the box the tracking choice uses. Shown only while the backend takes a
-// purpose.
+// purpose. The guests a duyuru skips are said in the send's read-back
+// (ReviewPart), beside it.
 
 import type { ReactNode } from 'react';
-import { FilterPills, Notice, Select } from '@skylab-kulubu/skylcn-ui';
+import { FilterPills, Select } from '@skylab-kulubu/skylcn-ui';
 import type { ListRow } from '@/lib/mailing-lists';
 import {
   CLUB,
@@ -17,10 +18,8 @@ import {
   PURPOSE_OPTIONS,
   SOURCE_OPTIONS,
   TRANSACTIONAL_STATEMENT,
-  guestsSkippedNote,
   ownEventOffered,
   purposeChoosable,
-  purposeFields,
   purposeOf,
   sourceOf,
   teamOptions,
@@ -74,7 +73,6 @@ export function PurposePart({
   const team = choice.team || source !== CLUB;
   const teams = teamOptions(lists);
   const set = (change: Partial<PurposeChoice>) => onChoice({ ...choice, ...change });
-  const guestsNote = guestsSkippedNote(purposeFields(choice, audience, list, listConsent), audience, list, listConsent);
 
   return (
     <div className="space-y-3">
@@ -123,7 +121,6 @@ export function PurposePart({
               {OWN_EVENT_STATEMENT}
             </Statement>
           ) : null}
-          {guestsNote ? <Notice tone="info">{guestsNote}</Notice> : null}
         </>
       )}
       {problem ? <p role="alert" className="text-xs text-destructive">{problem}</p> : null}
