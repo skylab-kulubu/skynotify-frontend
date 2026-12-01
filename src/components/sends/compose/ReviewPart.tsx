@@ -9,6 +9,7 @@
 
 import type { ReactNode } from 'react';
 import { Notice } from '@skylab-kulubu/skylcn-ui';
+import { OWN_EVENT_SUMMARY } from '@/lib/send-form/purpose';
 import type { AudienceLine } from '@/lib/send-form/steps';
 
 function Fact({ term, children }: { term: string; children: ReactNode }) {
@@ -25,6 +26,8 @@ export function ReviewPart({
   what,
   subject,
   purpose,
+  category,
+  ownEvent,
   tracking,
   untrackedNote,
   warnings,
@@ -35,8 +38,12 @@ export function ReviewPart({
   what: string;
   /** The subject as the sample recipient gets it. */
   subject: string;
-  /** The purpose in words (purposeText); null when the send carries none. */
+  /** The purpose in words; null when the send carries none. */
   purpose: string | null;
+  /** A duyuru's category in words (categoryText); null for none. */
+  category: string | null;
+  /** The list's own event statement is ticked: said, since it sends to guests without their consent. */
+  ownEvent: boolean;
   /** Open and click tracking: on, off where it may be asked for, or nothing to say. */
   tracking: 'on' | 'off' | null;
   untrackedNote: string | null;
@@ -60,6 +67,8 @@ export function ReviewPart({
         <Fact term="İçerik">{what}</Fact>
         <Fact term="Konu">{subject.trim() === '' ? '—' : subject}</Fact>
         {purpose ? <Fact term="Amaç">{purpose}</Fact> : null}
+        {category ? <Fact term="Kategori">{category}</Fact> : null}
+        {ownEvent ? <Fact term="Beyan">{OWN_EVENT_SUMMARY}</Fact> : null}
         {tracking ? (
           <Fact term="Açılma ve tıklama">
             {tracking === 'on' ? 'Takip edilir' : 'Takip edilmez'}

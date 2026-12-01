@@ -36,6 +36,9 @@ describe("the send form's steps", () => {
     assert.equal(stepToFix({ ...NOTHING, list: "x", fields: { EventName: "boş" } }), AUDIENCE_STEP);
     assert.equal(stepToFix({ ...NOTHING, fields: { EventName: "boş" } }), CONTENT_STEP);
     assert.equal(stepToFix(NOTHING), null);
+    // More people than a request for approval takes are Kime's, whatever else is wrong.
+    assert.equal(stepToFix(NOTHING, { crowded: true }), AUDIENCE_STEP);
+    assert.equal(stepToFix({ ...NOTHING, fields: { EventName: "boş" } }, { crowded: true }), AUDIENCE_STEP);
   });
 
   it("open on İçerik only when the audience came with the form and may be sent to", () => {
@@ -43,6 +46,8 @@ describe("the send form's steps", () => {
     assert.equal(openingStep({ audienceGiven: true, problems: { ...NOTHING, template: "Şablon seç." } }), CONTENT_STEP);
     // A request whose only person was left out opens on Kime.
     assert.equal(openingStep({ audienceGiven: true, problems: { ...NOTHING, people: peopleProblems([{ name: "", email: "" }]) } }), AUDIENCE_STEP);
+    // A Forms transfer of more people than a request for approval takes opens on Kime.
+    assert.equal(openingStep({ audienceGiven: true, problems: null, crowded: true }), AUDIENCE_STEP);
   });
 });
 

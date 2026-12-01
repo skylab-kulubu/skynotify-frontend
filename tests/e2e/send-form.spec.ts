@@ -237,7 +237,7 @@ test("a free announcement written in the Visual editor goes to a list as the all
   await expect(review(page)).not.toContainText("Göndermeden önce bak");
   await send(page).click();
   await expect(dialog(page)).toContainText("Serbest duyuru “GECEKODU başvuruları açıldı”");
-  await expect(dialog(page)).toContainText("“GECEKODU katılımcıları” listesi (3 alıcı)");
+  await expect(dialog(page)).toContainText("“GECEKODU katılımcıları” listesi (3 kişi)");
   await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
 
   await expect(page).toHaveURL(/\/mail-tasks\/show\/b1c2d3e4-/);
@@ -372,8 +372,12 @@ test("the statement a send needs stays in view; its category and tracking wait u
   await page.keyboard.type("Merhaba.");
   await next(page);
 
-  await expect(review(page)).toContainText("Duyuru · Kulüp geneli · Duyuru");
+  await expect(review(page)).toContainText(/Amaç\s*Duyuru/);
+  await expect(review(page)).toContainText(/Kategori\s*Kulüp geneli · Duyuru/);
   await expect(review(page)).toContainText("Takip edilmez");
+  // The guests a duyuru skips are said in view, not under the closed options.
+  const guests = page.getByText("Hesabı olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır.");
+  await expect(guests).toBeVisible();
   await expect(page.getByRole("button", { name: "Kulüp geneli" })).toBeHidden();
   await expect(page.getByLabel("Açılma ve tıklama takibi")).toBeHidden();
   const statement = page.getByLabel("Postanın asıl amacı tanıtım değildir. Kısa sponsor teşekkürü ve logo serbesttir.");
@@ -385,8 +389,12 @@ test("the statement a send needs stays in view; its category and tracking wait u
   await page.getByText("Diğer seçenekler").click();
   await page.getByRole("button", { name: "Haber", exact: true }).click();
   await page.getByLabel("Açılma ve tıklama takibi").check();
-  await expect(review(page)).toContainText("Duyuru · Kulüp geneli · Haber");
+  await expect(review(page)).toContainText(/Kategori\s*Kulüp geneli · Haber/);
   await expect(review(page)).toContainText("Takip edilir");
+  // The own event statement lifts the guests' consent: the read-back says so, and no guest is skipped.
+  await page.getByLabel("Bu posta listenin oluşturulduğu etkinlik ya da çalışmayla ilgili (oturum saati, yer değişikliği, iptal).").check();
+  await expect(review(page)).toContainText(/Beyan\s*Listenin etkinliği ya da çalışmasıyla ilgili; duyuru izni olmayan misafirlere de gider\./);
+  await expect(guests).toHaveCount(0);
 
   await page.getByRole("button", { name: "Onaya sun…" }).click();
   await dialog(page, "Onaya sun").getByRole("button", { name: "Onaya sun", exact: true }).click();
@@ -400,6 +408,7 @@ test("the statement a send needs stays in view; its category and tracking wait u
       purpose: "duyuru",
       category: "club:haber",
       commercial_content_absent: true,
+      own_event_statement: true,
     },
   ]);
 });
@@ -427,7 +436,7 @@ test("a list send that may already be open is held back until a re-send is confi
   await held.getByRole("button", { name: "Yine de yeniden gönder…" }).click();
   const again = dialog(page, "Listeye yeniden gönder");
   await expect(again).toContainText("Yeniden göndermek listedeki herkese aynı postayı ikinci kez gönderebilir.");
-  await expect(again).toContainText("“GECEKODU katılımcıları” listesi (3 alıcı)");
+  await expect(again).toContainText("“GECEKODU katılımcıları” listesi (3 kişi)");
   await again.getByRole("button", { name: "Yine de yeniden gönder" }).click();
 
   await expect(page).toHaveURL(/\/mail-tasks\/show\/b1c2d3e4-/);

@@ -37,9 +37,13 @@ export function contentHeld(problems: SendProblems | null): boolean {
   return Boolean(problems.template || Object.keys(problems.fields).length > 0);
 }
 
-/** The first step with something to fix; null when nothing keeps the send from going. */
-export function stepToFix(problems: SendProblems | null): SendStep | null {
-  if (audienceHeld(problems)) return AUDIENCE_STEP;
+/**
+ * The first step with something to fix; null when nothing keeps the send
+ * from going. `crowded`: more people than a request for approval takes, for
+ * a send that can only go for approval (Kime's to fix).
+ */
+export function stepToFix(problems: SendProblems | null, { crowded = false }: { crowded?: boolean } = {}): SendStep | null {
+  if (crowded || audienceHeld(problems)) return AUDIENCE_STEP;
   if (contentHeld(problems)) return CONTENT_STEP;
   return null;
 }
@@ -47,10 +51,19 @@ export function stepToFix(problems: SendProblems | null): SendStep | null {
 /**
  * Where the form opens: on İçerik when the audience came with it — a list's
  * link, a request filled in again, a Forms source — and may be sent to; else
- * on Kime.
+ * on Kime, as for more people than a request for approval takes (`crowded`,
+ * a Forms transfer of over 100).
  */
-export function openingStep({ audienceGiven, problems }: { audienceGiven: boolean; problems: SendProblems | null }): SendStep {
-  return audienceGiven && !audienceHeld(problems) ? CONTENT_STEP : AUDIENCE_STEP;
+export function openingStep({
+  audienceGiven,
+  problems,
+  crowded = false,
+}: {
+  audienceGiven: boolean;
+  problems: SendProblems | null;
+  crowded?: boolean;
+}): SendStep {
+  return audienceGiven && !crowded && !audienceHeld(problems) ? CONTENT_STEP : AUDIENCE_STEP;
 }
 
 /** Who the send goes to, in a line: a name, and how many when known. */

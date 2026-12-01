@@ -46,7 +46,7 @@ const person = ({ name, email }: PersonRow) => (name ? `${name} <${email}>` : em
 
 function audienceText(list: ListRow | null, size: number | null) {
   if (!list) return '';
-  const count = size === null ? 'alıcı sayısı bilinmiyor' : list.external ? `${formatCount(size)} üye` : `${formatCount(size)} alıcı`;
+  const count = size === null ? 'kişi sayısı bilinmiyor' : `${formatCount(size)} kişi`;
   return `“${list.name}” listesi (${count})`;
 }
 

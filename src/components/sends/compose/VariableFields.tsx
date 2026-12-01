@@ -14,7 +14,7 @@ import { enterSends } from './PeopleEditor';
 
 const VisualEditor = dynamic(() => import('@/components/visual-editor/VisualEditor'), {
   ssr: false,
-  loading: () => <p className="rounded-lg border border-border p-4 text-xs text-subtle-foreground">Düzenleyici yükleniyor…</p>,
+  loading: () => <p className="rounded-lg border border-border p-4 text-xs text-subtle-foreground">Görsel düzenleyici yükleniyor…</p>,
 });
 
 /** The Visual editor speaks of the announcement it writes; its toolbar offers only what the server keeps. */

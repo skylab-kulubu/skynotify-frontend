@@ -201,14 +201,14 @@ function ComposeCatalog({ from, forms, formSource }: { from: From | null; forms?
   const teamsAnswer = teamsLoad.status === 'success' ? teamsLoad.data : null;
   const teamRequest = catalog.status === 'success' && (catalog.data.approval?.team_ids?.length ?? 0) > 0;
   if (catalog.status === 'loading' || ((seat || teamRequest) && teamsLoad.status === 'loading')) {
-    return <StateCard loading title="Template'ler ve listeler yükleniyor" />;
+    return <StateCard loading title="Şablonlar ve listeler yükleniyor" />;
   }
   if (catalog.status === 'error') {
     if (from && catalog.error.status === 404) {
       return (
         <StateCard icon={SearchX} title="İstek bulunamadı" description="Bu adreste bir onay isteği yok ya da görme yetkin yok.">
           <Link href={APPROVAL_LIST_PATH} className="text-skylab-300 text-sm hover:underline">
-            Mail onaylarına dön
+            Onaylara dön
           </Link>
         </StateCard>
       );
@@ -260,7 +260,7 @@ function ComposeCatalog({ from, forms, formSource }: { from: From | null; forms?
           Eski aktarım: “{forms.formTitle}” formundan {forms.recipients.length} kişi eklendi; bu gönderimde kalıcı Forms bağlantısı tutulmaz. Arşivlenen, geçici ve düzeltme istenen yanıtlar dahil değildir.
           {forms.skippedCount > 0 && ` E-posta adresi alınamayan veya kullanılamayan ${forms.skippedCount} yanıt atlandı.`}
           {forms.duplicateCount > 0 && ` Aynı adrese ait ${forms.duplicateCount} tekrar çıkarıldı.`}
-          {forms.recipients.length > APPROVAL_PEOPLE_LIMIT && ` Onaya en çok ${APPROVAL_PEOPLE_LIMIT} kişi sunulabilir; daha kalabalık bir gönderim için mevcut mail listesi yolunu kullan.`}
+          {forms.recipients.length > APPROVAL_PEOPLE_LIMIT && ` Onaya en çok ${APPROVAL_PEOPLE_LIMIT} kişi sunulabilir; daha kalabalık bir gönderim için bir liste kullan.`}
         </Notice>}
       />
     );

@@ -112,7 +112,7 @@ test("a member who sends nothing submits from the send form, held to the Require
   await page.getByRole("button", { name: "Onaya sun…" }).click();
   const confirm = dialog(page, "Onaya sun");
   await expect(confirm).toContainText("Serbest duyuru “GECEKODU başvuruları açıldı”");
-  await expect(confirm).toContainText("“GECEKODU katılımcıları” listesi (3 alıcı)");
+  await expect(confirm).toContainText("“GECEKODU katılımcıları” listesi (3 kişi)");
   await expect(confirm).toContainText("7 gün içinde karar verilmezse süresi dolar ve gönderilmez.");
   await confirm.getByRole("button", { name: "Onaya sun", exact: true }).click();
 
@@ -272,7 +272,7 @@ test("more than 100 people are pointed to a mailing list", async ({ page, skynot
 
   // Held on Kime, before anything else is written.
   await next(page);
-  await expect(page.getByText("Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim için bir liste seç.")).toBeVisible();
+  await expect(page.getByText("Onaya en çok 100 kişi sunulur; burada 101 kişi var. Daha kalabalık bir gönderim için bir liste seç.")).toBeFocused();
   await expect(page.locator('[aria-current="step"]')).toHaveText(/Kime/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(skynotify.approvalRequests()).toEqual([]);

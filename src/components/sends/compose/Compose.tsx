@@ -59,7 +59,8 @@ import {
   purposeFields,
   purposeOf,
   purposeProblem,
-  purposeText,
+  PURPOSE_LABEL,
+  categoryText,
   sourceOf,
   teamNames,
   type PurposeChoice,
@@ -233,14 +234,18 @@ export function Compose({
   const check = sendPlan(draft);
   const failing = check.ok ? null : check.problems;
   const held = repeatsUncertainSend(draft, sending.uncertain);
+  // A resubmission only goes for approval; anything else goes at once where the viewer may send it.
+  const direct = !resubmit && directSend(access, audience, { legacyForms });
+  // More people than a request for approval takes are held on Kime when the send can only go for approval.
+  const crowd = audience === 'people' && !direct ? approvalCrowd(sentRowIndexes(people).length, { lists: access.list }) : null;
 
   // The step on screen. The form opens on İçerik when the audience came with it (a list's link, a
-  // request, a Forms source) and may be sent to.
+  // request, a Forms source) and may be sent to; a crowd too large for approval opens on Kime, said at once.
   const [step, setStep] = useState<SendStep>(() =>
-    openingStep({ audienceGiven: prefill !== null || preset !== null, problems: failing }),
+    openingStep({ audienceGiven: prefill !== null || preset !== null, problems: failing, crowded: crowd !== null }),
   );
   // The last step the sender tried to leave, or to send from: its problems, and those before it, are shown.
-  const [tried, setTried] = useState(-1);
+  const [tried, setTried] = useState(() => (crowd !== null ? AUDIENCE_STEP : -1));
   const audienceProblems = tried >= AUDIENCE_STEP ? failing : null;
   const contentProblems = tried >= CONTENT_STEP ? failing : null;
   // What to focus once the step is drawn: the first thing to fix, or the step itself.
@@ -252,9 +257,11 @@ export function Compose({
 
   useEffect(() => {
     if (focusing.count === 0) return;
-    const invalid = focusing.on === 'invalid' ? rootRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') : null;
+    // The first field marked invalid, or a step's own problem (the crowd on Kime), whichever comes first.
+    const invalid = focusing.on === 'invalid' ? rootRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-step-problem]') : null;
     if (invalid) {
       invalid.focus();
+      invalid.scrollIntoView({ block: 'center' });
       return;
     }
     rootRef.current?.scrollIntoView({ block: 'start' });
@@ -269,12 +276,8 @@ export function Compose({
     what === 'free' ? `Serbest duyuru${current.Subject ? ` “${current.Subject}”` : ''}` : template ? `“${template.name}”` : '';
   const draftNote = template ? publishedOnlyNote(template) : null;
   const busy = sending.progress !== null || submitting.busy;
-  // A resubmission only goes for approval; anything else goes at once where the viewer may send it.
-  const direct = !resubmit && directSend(access, audience, { legacyForms });
   const forApproval = check.ok ? approvalRequest(check.plan, { lists: access.list }) : null;
   const approvalProblem = intent === 'submit' && attempts > 0 && forApproval && !forApproval.ok ? forApproval.problem : null;
-  // More people than a request for approval takes are held on Kime when the send can only go for approval.
-  const crowd = audience === 'people' && !direct ? approvalCrowd(sentRowIndexes(people).length, { lists: access.list }) : null;
   const audienceNote = approvalNote(access, audience, { resubmit: resubmit !== null, legacyForms });
   const refusal = submitting.failure ? refusalNow(submitting.failure, people) : null;
   // A refusal that marks people or drops Teams takes the sender back to Kime, to the first mark.
@@ -305,7 +308,8 @@ export function Compose({
     (submitting.failure && categoryRefusal(submitting.failure.code, submitting.failure.text)) ??
     null;
   // "Diğer seçenekler" starts closed, and opens itself for a problem inside it: a refused category, a team asked for and not picked.
-  const [moreOpen, setMoreOpen] = useState(false);
+  // A request filled in again with the own event statement ticked opens it too: that statement lifts the guests' consent.
+  const [moreOpen, setMoreOpen] = useState(() => purposeChoice.ownEvent);
   const teamMissing = purposeShown && purposeOf(purposeChoice, audience) === 'duyuru' && purposeChoice.team && sourceOf(purposeChoice, list) === CLUB;
   const moreProblem = categoryProblem !== null || teamMissing;
   useEffect(() => {
@@ -335,7 +339,7 @@ export function Compose({
   /** Whether the send may go from the last step; if not, the sender is taken to what holds it. */
   function ready(): boolean {
     setTried(REVIEW_STEP);
-    const fix = check.ok ? null : stepToFix(check.problems);
+    const fix = stepToFix(check.ok ? null : check.problems, { crowded: crowd !== null });
     if (fix === null) return true;
     setStep(fix);
     setFocusing((previous) => ({ count: previous.count + 1, on: 'invalid' }));
@@ -554,7 +558,7 @@ export function Compose({
           {audienceNote ? <Notice tone="info">{audienceNote}</Notice> : null}
           {teamsUnavailable && teams.length === 0 ? <Notice tone="warning">{teamsUnavailable}</Notice> : null}
           {crowd && tried >= AUDIENCE_STEP ? (
-            <p role="alert" className="text-xs text-destructive">
+            <p role="alert" tabIndex={-1} data-step-problem className="text-xs text-destructive outline-none">
               {crowd}
             </p>
           ) : null}
@@ -625,7 +629,9 @@ export function Compose({
             line={line}
             what={what === 'free' ? 'Serbest duyuru' : template ? template.name : '—'}
             subject={subject}
-            purpose={purpose ? purposeText(purpose, teamNames(lists)) : null}
+            purpose={purpose ? PURPOSE_LABEL[purpose.purpose] : null}
+            category={purpose ? categoryText(purpose, teamNames(lists)) : null}
+            ownEvent={purpose?.own_event_statement === true}
             tracking={tracked ? 'on' : trackingShown ? 'off' : null}
             untrackedNote={untrackedNote}
             warnings={check.warnings.lines}

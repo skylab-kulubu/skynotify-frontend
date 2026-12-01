@@ -351,7 +351,7 @@ describe("a failed send, in plain words", () => {
     assert.deepEqual(sendFailure(invalid, "person", person), { kind: "final", reason: "Notify bu adresi geçerli bir e-posta adresi saymadı." });
     assert.deepEqual(sendFailure(new ApiError(422, "template.unparseable"), "list", person), {
       kind: "final",
-      reason: "Notify gönderimi reddetti: Konu ya da gövde, mailer'ın okuyabileceği bir Go template değil.",
+      reason: "Notify gönderimi reddetti: Konu ya da gövde okunamıyor: şablonun söz dizimi bozuk.",
     });
   });
 
