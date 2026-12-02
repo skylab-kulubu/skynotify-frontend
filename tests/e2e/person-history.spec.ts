@@ -76,6 +76,35 @@ test("a reader of the sends finds every mail to an address, newest first, each a
   await page.goBack();
   await expect(box(page)).toHaveValue("AYSE@ornek.com");
   await expect(list(page).getByRole("row")).toHaveCount(3);
+  expect(historyReads(skynotify)).toHaveLength(2);
+
+  // From the menu: an empty box, nothing asked.
+  await menu(page).getByRole("link", { name: "Özet" }).click();
+  await expect(page).toHaveURL("/");
+  await menu(page).getByRole("link", { name: "Kişi geçmişi" }).click();
+  await expect(page).toHaveURL("/people");
+  await expect(box(page)).toHaveValue("");
+  await expect(list(page)).toHaveCount(0);
+  expect(historyReads(skynotify)).toHaveLength(2);
+});
+
+test("signing out forgets the tab's last search", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  seed(skynotify);
+  const saved = () => page.evaluate(() => window.sessionStorage.getItem("notify.kisi-gecmisi"));
+
+  await page.goto("/people");
+  await search(page, "ayse@ornek.com");
+  await expect(list(page).getByRole("row")).toHaveCount(3);
+  expect(await saved()).not.toBeNull();
+
+  await page.getByRole("button", { name: /^Hesap:/ }).click();
+  // The sign-out ends at Keycloak, which the tests' browser never reaches.
+  const leaving = page.waitForRequest((request) => request.url().startsWith("https://keycloak.e2e.invalid/"));
+  await page.getByRole("menuitem", { name: "Çıkış yap" }).click();
+  await leaving;
+  await page.goto("/login");
+  expect(await saved()).toBeNull();
 });
 
 test("a mail's content opens in the send page's window", async ({ page, skynotify, signIn }) => {
@@ -112,6 +141,9 @@ test("the API's refusals: an address it does not take under the box, a missing r
   await page.goto("/people");
   await search(page, "ayse@ornek.com");
   await expect(page.getByText("Geçerli bir e-posta adresi yaz.")).toBeVisible();
+  // Typing again: the answer about the old address goes.
+  await box(page).fill("ece@ornek.co");
+  await expect(page.getByText("Geçerli bir e-posta adresi yaz.")).toHaveCount(0);
 
   answer = { status: 403, code: "server.forbidden" };
   await search(page, "ece@ornek.com");

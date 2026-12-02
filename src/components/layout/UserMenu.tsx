@@ -28,6 +28,7 @@ import { ChevronDown, LogOut, Palette, UserRound } from 'lucide-react';
 import { useRef } from 'react';
 import { signOutOfKeycloak } from '@/lib/auth/actions';
 import { displayPersonName } from '@/lib/chrome-role';
+import { forgetSearch } from '@/lib/recipient-history';
 
 /*
  * The account button, the same in every SKY LAB product's top bar (Microsoft 365 / Google
@@ -106,7 +107,11 @@ export function UserMenu({
             </MenuSubContent>
           </MenuSub>
           <MenuSeparator />
-          <MenuItem icon={LogOut} destructive onClick={() => signOutForm.current?.requestSubmit()}>
+          <MenuItem icon={LogOut} destructive onClick={() => {
+              // The tab's last Kişi geçmişi search is this person's; it leaves with them.
+              forgetSearch();
+              signOutForm.current?.requestSubmit();
+            }}>
             Çıkış yap
           </MenuItem>
         </DropdownMenuContent>

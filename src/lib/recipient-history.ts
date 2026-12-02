@@ -216,27 +216,82 @@ export function personName(items: readonly HistoryItem[], email: string): string
   return items.find((item) => item.recipient_full_name?.trim())?.recipient_full_name?.trim() || normalizeAddress(email);
 }
 
-const LAST_SEARCH_KEY = "notify.kisi-gecmisi";
+export const LAST_SEARCH_KEY = "notify.kisi-gecmisi";
+
+type SearchStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+/** The tab's storage, or null where it is blocked or there is no window. */
+function tabStore(): SearchStore | null {
+  try {
+    return typeof window === "undefined" ? null : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * The last address searched in this tab, so the back button from a send
  * returns to it. Kept for the tab only (sessionStorage), never in the address
- * bar, where it would reach the history and the server's logs.
+ * bar, where it would reach the history and the server's logs; and kept with
+ * the person who searched (their subject), so someone else signing in on the
+ * same tab never reads it, nor is recorded as reading it.
  */
-export function rememberSearch(email: string | null): void {
+export function rememberSearch(sub: string | null | undefined, email: string | null, store: SearchStore | null = tabStore()): void {
   try {
-    if (email) window.sessionStorage.setItem(LAST_SEARCH_KEY, email);
-    else window.sessionStorage.removeItem(LAST_SEARCH_KEY);
+    if (email && sub) store?.setItem(LAST_SEARCH_KEY, JSON.stringify({ sub, email }));
+    else store?.removeItem(LAST_SEARCH_KEY);
   } catch {
     // Storage blocked: the search is simply not remembered.
   }
 }
 
-export function recalledSearch(): string | null {
+/** The address `sub` last searched in this tab; null for anyone else's, or a value that is not an address. */
+export function recalledSearch(sub: string | null | undefined, store: SearchStore | null = tabStore()): string | null {
+  if (!sub) return null;
   try {
-    const email = window.sessionStorage.getItem(LAST_SEARCH_KEY);
-    return email && addressProblem(email) === null ? email : null;
+    const saved: unknown = JSON.parse(store?.getItem(LAST_SEARCH_KEY) ?? "null");
+    if (typeof saved !== "object" || saved === null) return null;
+    const { sub: owner, email } = saved as { sub?: unknown; email?: unknown };
+    return owner === sub && typeof email === "string" && addressProblem(email) === null ? email : null;
   } catch {
     return null;
   }
+}
+
+/** Forgets the tab's last search: at sign-out, before the session ends. */
+export function forgetSearch(store: SearchStore | null = tabStore()): void {
+  rememberSearch(null, null, store);
+}
+
+// When the back button last brought the operator back to Kişi geçmişi from a send.
+let returnedAt = Number.NEGATIVE_INFINITY;
+let listening = false;
+/** How long that return counts: the page asks just after it renders; a visit from the menu later does not. */
+const RETURN_WINDOW_MS = 3000;
+
+/**
+ * Called when the operator leaves for a send: the next back-button step that
+ * lands on Kişi geçmişi asks about the remembered address again. Coming in
+ * from the menu, or by any other way, opens an empty box and asks nothing.
+ */
+export function expectReturn(): void {
+  if (typeof window === "undefined" || listening) return;
+  listening = true;
+  // In the capture phase, ahead of the router's own listener.
+  const back = () => {
+    window.removeEventListener("popstate", back, { capture: true });
+    listening = false;
+    if (window.location.pathname === HISTORY_PATH) returnedAt = Date.now();
+  };
+  window.addEventListener("popstate", back, { capture: true });
+}
+
+/** Whether this visit is the back button's return from a send. */
+export function returnedFromSend(now = Date.now()): boolean {
+  return now - returnedAt < RETURN_WINDOW_MS;
+}
+
+/** The return has been answered: a later visit from the menu starts empty. */
+export function forgetReturn(): void {
+  returnedAt = Number.NEGATIVE_INFINITY;
 }

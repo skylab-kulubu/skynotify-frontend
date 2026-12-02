@@ -5,15 +5,21 @@ import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
 import {
   addressProblem,
   clickedText,
+  LAST_SEARCH_KEY,
   failureReason,
+  forgetReturn,
+  forgetSearch,
   fetchHistoryPage,
   historyFacts,
   historyFailure,
   historyStatus,
   openedText,
   personName,
+  recalledSearch,
+  rememberSearch,
   sendKindLabel,
   subjectText,
+  returnedFromSend,
   type HistoryItem,
 } from "./recipient-history";
 
@@ -140,5 +146,51 @@ describe("Kişi geçmişi", () => {
   it("names the person as the newest mail did, else by the address", () => {
     assert.equal(personName([item({ recipient_full_name: "" }), item({ recipient_full_name: "Ayşe Yılmaz" })], "ayse@ornek.com"), "Ayşe Yılmaz");
     assert.equal(personName([], " ayse@ornek.com "), "ayse@ornek.com");
+  });
+
+  describe("the remembered search", () => {
+    const tab = () => {
+      const items = new Map<string, string>();
+      return {
+        items,
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => void items.set(key, value),
+        removeItem: (key: string) => void items.delete(key),
+      };
+    };
+    const A = "0c9e4f6a-1b2d-4c3e-8f7a-9d0e1f2a3b4c";
+    const B = "5d1f7a3b-2c4e-4d6f-8a9b-0c1d2e3f4a5b";
+
+    it("gives the address back only to the person who searched it", () => {
+      const store = tab();
+      rememberSearch(A, "ayse@ornek.com", store);
+      assert.equal(recalledSearch(A, store), "ayse@ornek.com");
+      assert.equal(recalledSearch(B, store), null);
+      assert.equal(recalledSearch(null, store), null);
+    });
+
+    it("keeps nothing for one without a subject, and ignores what is not its own record", () => {
+      const store = tab();
+      rememberSearch(null, "ayse@ornek.com", store);
+      assert.equal(store.items.size, 0);
+      store.setItem(LAST_SEARCH_KEY, "ayse@ornek.com");
+      assert.equal(recalledSearch(A, store), null);
+      store.setItem(LAST_SEARCH_KEY, JSON.stringify({ sub: A, email: "ayse" }));
+      assert.equal(recalledSearch(A, store), null);
+    });
+
+    it("is gone after sign-out", () => {
+      const store = tab();
+      rememberSearch(A, "ayse@ornek.com", store);
+      forgetSearch(store);
+      assert.equal(store.items.has(LAST_SEARCH_KEY), false);
+      assert.equal(recalledSearch(A, store), null);
+    });
+
+    it("does not count a visit as the back button's return unless one was expected", () => {
+      assert.equal(returnedFromSend(), false);
+      forgetReturn();
+      assert.equal(returnedFromSend(), false);
+    });
   });
 });

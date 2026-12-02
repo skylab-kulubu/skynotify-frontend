@@ -20,6 +20,7 @@ import {
   type DataListColumn,
 } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useConsole } from '@/components/layout/ConsoleContext';
 import { FigureLine } from '@/components/common/FigureLine';
 import { NavButton } from '@/components/common/NavButton';
 import { loadFailureArt } from '@/components/common/load-failure';
@@ -35,6 +36,7 @@ import {
   clickedText,
   failureReason,
   fetchHistoryPage,
+  forgetReturn,
   historyFacts,
   historyFailure,
   historyStatus,
@@ -43,7 +45,9 @@ import {
   openedText,
   personName,
   recalledSearch,
+  expectReturn,
   rememberSearch,
+  returnedFromSend,
   sendKindLabel,
   sendName,
   subjectText,
@@ -89,15 +93,27 @@ type Search = Readonly<{ email: string; page: number }>;
 export function PersonHistory() {
   const [typed, setTyped] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  // Typed into since the last search: the API's answer about the old address no longer stands under the box.
+  const [edited, setEdited] = useState(false);
   const [search, setSearch] = useState<Search | null>(null);
 
-  // Back from a send: the last address searched in this tab, asked about again.
+  // Back from a send (the back button only): the address this person last searched in this tab, asked about again.
+  const { user } = useConsole();
+  const sub = user.sub ?? null;
   useEffect(() => {
-    const email = recalledSearch();
-    if (!email) return;
-    setTyped(email);
-    setSearch({ email, page: 1 });
-  }, []);
+    const restore = () => {
+      if (!returnedFromSend()) return;
+      forgetReturn();
+      const email = recalledSearch(sub);
+      if (!email) return;
+      setTyped(email);
+      setSearch({ email, page: 1 });
+    };
+    restore();
+    // The router renders this page before the back button's popstate is dispatched: ask again just after.
+    const later = [0, 50, 200].map((ms) => window.setTimeout(restore, ms));
+    return () => later.forEach((timer) => window.clearTimeout(timer));
+  }, [sub]);
 
   const state = useApiLoad(
     (api, signal) => (search ? fetchHistoryPage(api, search.email, search.page, signal) : Promise.resolve(null)),
@@ -110,22 +126,24 @@ export function PersonHistory() {
     setProblem(found);
     if (found) return;
     const email = normalizeAddress(typed);
-    rememberSearch(email);
+    rememberSearch(sub, email);
+    setEdited(false);
     setSearch({ email, page: 1 });
   };
 
   const type = (next: string) => {
     setTyped(next);
     setProblem(null);
+    setEdited(true);
     // Emptied (its clear button too): nothing searched.
     if (!next.trim()) {
       setSearch(null);
-      rememberSearch(null);
+      rememberSearch(sub, null);
     }
   };
 
   const failure = state.status === 'error' ? historyFailure(state.error) : null;
-  const shownProblem = problem ?? (failure?.kind === 'address' ? failure.text : null);
+  const shownProblem = problem ?? (failure?.kind === 'address' && !edited ? failure.text : null);
 
   return (
     <AppShellFill>
@@ -248,7 +266,7 @@ function MailPanel({ item, onOpen }: { item: HistoryItem; onOpen: () => void }) 
       {/* The relay's own reply, as the send's page shows it; a known reason is already a fact above. */}
       {item.error?.trim() && failureReason(item.error) === null ? <p className="text-xs break-words text-destructive">{item.error}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <NavButton variant="outline" size="sm" href={sendHref(item.task_id)} aria-label={`${subject}: gönderimi aç`}>
+        <NavButton variant="outline" size="sm" href={sendHref(item.task_id)} onClick={() => expectReturn()} aria-label={`${subject}: gönderimi aç`}>
           Gönderimi aç
         </NavButton>
         {item.content === 'available' ? (
