@@ -5,8 +5,9 @@
 // reached them, and for a tracked send whether they opened and clicked it; a
 // row opens to its details (attempts, error, the mail as sent). Açılma ve
 // tıklama holds the chart, the links and the per-person record; İçerik says
-// whether the content can be opened and who opened it. The tab, the
-// filter and the page live in the address (`?tab=takip`, `?status=failed&page=2`).
+// whether the content can be opened and who opened it; Geçmiş what happened
+// to the send and who did it. The tab, the filter and the page live in the
+// address (`?tab=takip`, `?tab=gecmis`, `?status=failed&page=2`).
 // On Alıcılar, as in Forms, the page keeps to the screen: the recipients scroll
 // under their header and the paging stays at the foot (from md up).
 
@@ -84,6 +85,7 @@ import { SCROLL_BOX } from '@/components/tables/scroll-box';
 import { SendControlBadge, SendControlNotice, SendControls } from './SendControls';
 import { TrackingSection } from './TrackingReport';
 import { ContentViewsSection } from './ContentViews';
+import { SendHistory } from './SendHistory';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 /**
@@ -129,7 +131,8 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
   const people = report ? trackingPeopleView(roles, user.sub, send, report) : 'none';
 
   const hasContent = send.content_access !== undefined || readsContentViews(roles);
-  const tabs: SendTab[] = ['recipients', ...(tracked ? (['tracking'] as const) : []), ...(hasContent ? (['content'] as const) : [])];
+  // Geçmiş for everyone here: the page itself is for whoever reads sends, as the history is.
+  const tabs: SendTab[] = ['recipients', ...(tracked ? (['tracking'] as const) : []), ...(hasContent ? (['content'] as const) : []), 'history'];
   const asked = readSendTab(useSearchParams());
   const tab = tabs.includes(asked) ? asked : 'recipients';
   const figures = sendFigures(send.recipient_counts);
@@ -196,6 +199,8 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
         <TrackingSection send={send} summary={summary} />
       ) : tab === 'content' ? (
         <ContentTab send={send} />
+      ) : tab === 'history' ? (
+        <SendHistory send={send} />
       ) : (
         <section aria-labelledby="recipients-title" className="flex flex-col md:min-h-0 md:flex-1">
           <h2 id="recipients-title" className="sr-only">
@@ -218,6 +223,7 @@ const TAB_LABEL: Readonly<Record<SendTab, string>> = {
   recipients: 'Alıcılar',
   tracking: 'Açılma ve tıklama',
   content: 'İçerik',
+  history: 'Geçmiş',
 };
 
 /** "GECEKODU üyeleri · 24 Kas 14:02": who it went to (a list linked for one who reads lists) and when. */

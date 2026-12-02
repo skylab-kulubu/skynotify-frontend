@@ -52,6 +52,8 @@
  *    send (`refuseListSend`). Both answer 201
  *    `{id}`, and the send can be read back — alone, with its recipients'
  *    queue, or in `GET /mail_tasks`, newest first;
+ *  - `GET /mail_tasks/:id/events` (mails:read) answers what a test set with
+ *    `setEvents` (skynotify-backend B3), none otherwise;
  *  - `GET /mail_tasks/summary` (mails:read; `days` 1..90, `recent` 1..20)
  *    counts the queue and the sends, zero-fills the days up to the mock's
  *    today and gives the latest sends; `sender_paused` is what a test set
@@ -239,6 +241,8 @@ type SendRecord = {
   tracking?: TrackingFixture;
   /** Who opened its masked content, newest first (`recordContentViews`). */
   contentViews?: ContentViewFixture[];
+  /** Its history (`setEvents`): the events, or the answer the route gives instead. */
+  events?: unknown[] | Answer;
 };
 
 /** One opening of a sensitive send's mail, as `GET /mail_tasks/:id/content-views` gives it. */
@@ -512,6 +516,8 @@ export class MockSkyNotify {
     status?: QueueStatus;
     cleared?: boolean;
     masked?: boolean;
+    /** When it was made, instead of the mock's next minute. */
+    createdAt?: string;
   }): string {
     const list = input.listId ? this.lists.get(input.listId) ?? null : null;
     const recipients = list ? list.recipients : input.recipients ?? [];
@@ -522,6 +528,7 @@ export class MockSkyNotify {
     const id = (answer.body as { id: string }).id;
     this.sends.get(id)!.cleared = input.cleared ?? false;
     this.sends.get(id)!.masked = input.masked ?? false;
+    if (input.createdAt) this.sends.get(id)!.created_at = input.createdAt;
     return id;
   }
 
@@ -548,6 +555,11 @@ export class MockSkyNotify {
   /** Who opened the send's content, newest first; its row ids are `${sendId}-${index}`. */
   recordContentViews(id: string, views: ContentViewFixture[]) {
     this.sends.get(id)!.contentViews = views;
+  }
+
+  /** The send's history, as `GET /mail_tasks/:id/events` gives it, or the answer the route gives instead (a 403). */
+  setEvents(id: string, events: unknown[] | Answer) {
+    this.sends.get(id)!.events = events;
   }
 
   /** The requests for who opened a send's content. */
@@ -861,25 +873,55 @@ export class MockSkyNotify {
     }
     const viewer: Viewer = { sub: personOf(profile).sub, can };
     if (method === "GET" && path === "/mail_tasks") {
-      // kind takes one value or several, comma separated (skynotify-backend feat/kind-coklu); q matches the template and the list.
+      // kind takes one value or several, comma separated (skynotify-backend feat/kind-coklu); q matches the template and the list;
+      // from/to are calendar days in Europe/Istanbul; sent_by a subject; _sort created_at or open_rate, _order asc or desc (B1).
       const kinds = (query.get("kind") ?? "").split(",").map((kind) => kind.trim()).filter(Boolean);
       if (kinds.some((kind) => !["bulk", "single", "system"].includes(kind))) {
         return refuse(400, "validation.error", { kind: "must be one of bulk, single, system" });
       }
+      const sort = query.get("_sort") ?? "created_at";
+      const order = query.get("_order") ?? "desc";
+      if (!["created_at", "open_rate"].includes(sort) || !["asc", "desc"].includes(order)) return refuse(400, "validation.error");
+      const day = (name: "from" | "to") => {
+        const value = query.get(name);
+        if (value === null) return null;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+        return Date.parse(`${value}T${name === "from" ? "00:00:00.000" : "23:59:59.999"}+03:00`);
+      };
+      const from = day("from");
+      const to = day("to");
+      if (from === undefined || to === undefined) return refuse(400, "validation.error");
+      const sentBy = query.get("sent_by");
       const search = query.get("q")?.trim().toLocaleLowerCase("tr-TR") ?? "";
+      const rate = (send: SendRecord): number | null => {
+        const report = send.tracking?.summary.report as { unique_likely_human_opens?: number; tracked_recipients?: number } | null | undefined;
+        return report?.tracked_recipients ? (report.unique_likely_human_opens ?? 0) / report.tracked_recipients : null;
+      };
       const sends = [...this.sends.keys()]
         .reverse()
         .map((id) => this.sends.get(id)!)
         .filter((send) => kinds.length === 0 || kinds.includes(sendKind(send)))
+        .filter((send) => from === null || Date.parse(send.created_at) >= from)
+        .filter((send) => to === null || Date.parse(send.created_at) <= to)
+        .filter((send) => sentBy === null || send.sent_by === sentBy)
         .filter(
           (send) =>
             !search ||
             [send.template.name, send.template.key ?? "", send.template.subject, send.list?.name ?? ""].some((text) =>
               text.toLocaleLowerCase("tr-TR").includes(search),
             ),
-        )
-        .map((send) => this.readSend(send.id, false).body);
-      return this.page(sends, query);
+        );
+      const direction = order === "asc" ? 1 : -1;
+      sends.sort((a, b) => {
+        if (sort === "open_rate") {
+          const [x, y] = [rate(a), rate(b)];
+          // Sends with no rate last, either way.
+          if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+          if (x !== y) return (x - y) * direction;
+        }
+        return (Date.parse(a.created_at) - Date.parse(b.created_at)) * (sort === "open_rate" ? -1 : direction);
+      });
+      return this.page(sends.map((send) => this.readSend(send.id, false).body), query);
     }
     if (method === "GET" && path === "/mail_tasks/summary") {
       return can("skynotify:mails:read") ? this.sendSummary(query) : refuse(403, "server.forbidden");
@@ -902,6 +944,15 @@ export class MockSkyNotify {
       const start = Number(query.get("_start") ?? 0);
       const end = Number(query.get("_end") ?? 10);
       return { status: 200, body: views.slice(start, end), headers: { "X-Total-Count": String(views.length) } };
+    }
+    // A send's history (skynotify-backend B3): mails:read, oldest first.
+    const eventsMatch = /^\/mail_tasks\/([^/]+)\/events$/.exec(path);
+    if (method === "GET" && eventsMatch) {
+      if (!can("skynotify:mails:read")) return refuse(403, "server.forbidden");
+      const send = this.sends.get(eventsMatch[1]);
+      if (!send) return refuse(404, "server.not_found");
+      const events = send.events ?? [];
+      return Array.isArray(events) ? { status: 200, body: events } : events;
     }
     const trackingMatch = /^\/mail_tasks\/([^/]+)\/tracking(\/recipients)?$/.exec(path);
     if (method === "GET" && trackingMatch) return this.trackingRead(trackingMatch[1], Boolean(trackingMatch[2]), query, viewer);
