@@ -934,6 +934,10 @@ export class MockSkyNotify {
     if (method === "GET" && path === "/mail_tasks/summary") {
       return can("skynotify:mails:read") ? this.sendSummary(query) : refuse(403, "server.forbidden");
     }
+    // Kişi geçmişi (skynotify-backend #151): every mail to one address, newest first.
+    if (method === "GET" && path === "/recipients/history") {
+      return can("skynotify:mails:read") ? this.recipientHistory(query) : refuse(403, "server.forbidden");
+    }
     const contentMatch = /^\/mail_tasks\/([^/]+)\/queue\/([^/]+)\/content$/.exec(path);
     if (method === "GET" && contentMatch) {
       return can("skynotify:mails:read") ? this.sentContent(contentMatch[1], contentMatch[2]) : refuse(403, "server.forbidden");
@@ -1208,6 +1212,64 @@ export class MockSkyNotify {
         masked_by: access === "masked" ? "variables" : null,
       },
     };
+  }
+
+  /**
+   * `GET /recipients/history?email=`, as internal/handlers/recipient_history.go
+   * answers it: the address whole and case-insensitively, newest first, each
+   * row with its send and its opens and clicks; 400 validation.error for what
+   * is not an address.
+   */
+  private recipientHistory(query: URLSearchParams): Answer {
+    const email = query.get("email")?.trim().toLowerCase() ?? "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return refuse(400, "validation.error", { email: "must be an address" });
+    const rows = [...this.sends.values()].reverse().flatMap((send) =>
+      send.recipients
+        .map((recipient, index) => ({ recipient, index }))
+        .filter(({ recipient }) => recipient.email.toLowerCase() === email)
+        .map(({ recipient, index }) => {
+          const opened = send.tracking?.recipients.find((row) => row.recipient_email === recipient.email);
+          return {
+            id: `${send.id}-${index}`,
+            task_id: send.id,
+            recipient_email: recipient.email,
+            recipient_full_name: recipient.full_name,
+            recipient_sub: null,
+            status: recipient.status,
+            error: recipient.status === "failed" ? "suppressed: dsn 5.1.1" : null,
+            attempts: recipient.status === "pending" ? 0 : 1,
+            skipped: recipient.status === "failed",
+            undelivered: false,
+            suppressed_but_sent: false,
+            queued_at: send.created_at,
+            sent_at: recipient.status === "sent" ? send.created_at : null,
+            subject: send.template.subject,
+            content: send.cleared ? "deleted" : "available",
+            tracking: {
+              tracked: send.tracking !== undefined,
+              skip_reason: send.tracking ? null : "not_requested",
+              first_open_at: opened?.first_open_at ?? null,
+              first_likely_human_open_at: opened?.first_likely_human_open_at ?? null,
+              opens: opened?.open_count ?? 0,
+              clicks: Array.isArray(opened?.clicked_links) ? (opened.clicked_links as { clicks: number }[]).reduce((sum, link) => sum + link.clicks, 0) : 0,
+              last_clicked_at: opened?.last_clicked_at ?? null,
+            },
+            send: {
+              created_at: send.created_at,
+              sent_by: send.sent_by,
+              kind: sendKind(send),
+              purpose: send.list ? "duyuru" : "islem",
+              category: null,
+              template_id: send.template.id,
+              template_name: send.template.name,
+              template_key: send.template.key,
+              mail_list_id: send.list?.id ?? null,
+              mail_list_name: send.list?.name ?? null,
+            },
+          };
+        }),
+    );
+    return this.page(rows, query);
   }
 
   /** A send as the list, the detail and the summary give it (`Send`), or its recipients' queue. */

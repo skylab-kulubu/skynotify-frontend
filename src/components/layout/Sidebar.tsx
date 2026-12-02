@@ -13,7 +13,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { SidebarBrand, SidebarContent, SidebarFooter, SidebarItem, SidebarSection, useSidebar } from '@skylab-kulubu/skylcn-ui';
-import { Ban, ChevronRight, ClipboardCheck, FileText, Home, List, Send, SquarePen } from 'lucide-react';
+import { Ban, ChevronRight, ClipboardCheck, FileText, Home, List, Send, SquarePen, UserSearch } from 'lucide-react';
 import { DeveloperCredit } from '@/components/auth/DeveloperCredit';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { activeNavHref, isApprover, navigationSections, visibleNavigation, type NavItem } from '@/lib/access';
@@ -30,6 +30,7 @@ const NAV_ICON = {
   '/mailing-lists': List,
   '/mail-tasks': Send,
   '/mail-approvals': ClipboardCheck,
+  '/people': UserSearch,
   '/suppressions': Ban,
 } as const;
 
