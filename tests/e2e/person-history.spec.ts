@@ -1,0 +1,131 @@
+/**
+ * Kişi geçmişi (skymail-yeni-tasarim 13): every mail to one address, from
+ * `GET /recipients/history` (skynotify-backend #151, skynotify:mails:read).
+ * The API records each read, so the screen asks only when the operator
+ * searches. A row opens to every fact of its mail, its send a press away and
+ * its content in the window the send's page uses. The mock API answers as
+ * skynotify-backend does.
+ */
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { E2E_API_URL } from "./fixtures/env";
+import type { MockSkyNotify } from "./fixtures/mock-api";
+
+const menu = (page: Page) => page.getByRole("complementary", { name: "Gezinme" });
+const box = (page: Page) => page.getByRole("searchbox", { name: "E-posta adresi" });
+const list = (page: Page) => page.getByRole("table", { name: "Bu adrese giden postalar" });
+const historyReads = (skynotify: MockSkyNotify) => skynotify.requests.filter((request) => request.path === "/recipients/history");
+
+async function search(page: Page, address: string) {
+  await box(page).fill(address);
+  await page.getByRole("button", { name: "Ara", exact: true }).click();
+}
+
+function seed(skynotify: MockSkyNotify) {
+  const bulletin = skynotify.addTemplate({ name: "Kasım bülteni", subject: "SKY LAB Kasım bülteni", mainMode: "html", htmlContent: "<p>Bülten</p>", plainText: "Bülten" });
+  const code = skynotify.addTemplate({ name: "Giriş kodu", key: "keycloak.login-code", system: true, subject: "Giriş kodun", mainMode: "html", htmlContent: "<p>Kod 123456</p>", plainText: "Kod 123456" });
+  const list = skynotify.addList({
+    name: "GECEKODU üyeleri",
+    recipients: [
+      { full_name: "Ayşe Yılmaz", email: "ayse@ornek.com" },
+      { full_name: "Ece Ak", email: "ece@ornek.com" },
+    ],
+  });
+  const listSend = skynotify.addSend({ templateId: bulletin.id, listId: list });
+  const codeSend = skynotify.addSend({ templateId: code.id, recipients: [{ full_name: "Ayşe Yılmaz", email: "ayse@ornek.com" }] });
+  skynotify.addSend({ templateId: code.id, recipients: [{ full_name: "Ali Veli", email: "ali@ornek.com" }] });
+  return { listSend, codeSend };
+}
+
+test("a reader of the sends finds every mail to an address, newest first, each a press from its send", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  const { listSend } = seed(skynotify);
+
+  await page.goto("/mail-tasks");
+  await menu(page).getByRole("link", { name: "Kişi geçmişi" }).click();
+  await expect(page).toHaveURL("/people");
+  await expect(page.getByRole("heading", { name: "Kişi geçmişi", exact: true })).toBeVisible();
+  // Nothing is asked before a search: every read is recorded.
+  expect(historyReads(skynotify)).toHaveLength(0);
+
+  // Not an address: said under the box, never asked about.
+  await search(page, "ayse");
+  await expect(page.getByText("Geçerli bir e-posta adresi yaz.")).toBeVisible();
+  expect(historyReads(skynotify)).toHaveLength(0);
+
+  // Any case: the address is compared whole and case-insensitively.
+  await search(page, " AYSE@ornek.com ");
+  await expect(list(page).getByRole("columnheader")).toHaveText(["Ayrıntılar", "Posta", "Durum", "Tarih", "Açılma", "Tıklama"]);
+  // A header row and her two mails, newest first: the code, then the bulletin.
+  await expect(list(page).getByRole("row")).toHaveCount(3);
+  await expect(list(page).getByRole("row").nth(1)).toContainText("Giriş kodun");
+  await expect(list(page).getByRole("row").nth(1)).toContainText("Sistem · işlem");
+  await expect(list(page).getByRole("row").nth(2)).toContainText("SKY LAB Kasım bülteni");
+  await expect(list(page).getByRole("row").nth(2)).toContainText("Toplu · duyuru");
+  await expect(page.getByText("Ayşe Yılmaz", { exact: true })).toBeVisible();
+  await expect(page.getByText("ece@ornek.com")).toHaveCount(0);
+  expect(historyReads(skynotify)).toHaveLength(1);
+
+  // The bulletin's row opens to its facts and its send.
+  await list(page).getByRole("row", { name: /SKY LAB Kasım bülteni/ }).click();
+  await expect(page.getByText("GECEKODU üyeleri")).toBeVisible();
+  await page.getByRole("button", { name: "SKY LAB Kasım bülteni: gönderimi aç" }).click();
+  await expect(page).toHaveURL(`/mail-tasks/show/${listSend}`);
+
+  // Back: the same address, asked about again.
+  await page.goBack();
+  await expect(box(page)).toHaveValue("AYSE@ornek.com");
+  await expect(list(page).getByRole("row")).toHaveCount(3);
+});
+
+test("a mail's content opens in the send page's window", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  seed(skynotify);
+
+  await page.goto("/people");
+  await search(page, "ayse@ornek.com");
+  await list(page).getByRole("row", { name: /Giriş kodun/ }).click();
+  await page.getByRole("button", { name: "Giriş kodun: postayı gör" }).click();
+  const dialog = page.getByRole("dialog", { name: "Gönderilen posta · Ayşe Yılmaz" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Düz metin" }).click();
+  await expect(dialog.getByText("Kod 123456")).toBeVisible();
+});
+
+test("an address no mail went to says so", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  seed(skynotify);
+
+  await page.goto("/people");
+  await search(page, "kimse@ornek.com");
+  await expect(page.getByText("Bu adrese giden posta yok.")).toBeVisible();
+});
+
+test("the API's refusals: an address it does not take under the box, a missing role on a card", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  seed(skynotify);
+  let answer = { status: 400, code: "validation.error" };
+  await page.route(`${E2E_API_URL}/recipients/history**`, (route) =>
+    route.fulfill({ status: answer.status, contentType: "application/json", body: JSON.stringify({ code: answer.code, message: answer.code }) }),
+  );
+
+  await page.goto("/people");
+  await search(page, "ayse@ornek.com");
+  await expect(page.getByText("Geçerli bir e-posta adresi yaz.")).toBeVisible();
+
+  answer = { status: 403, code: "server.forbidden" };
+  await search(page, "ece@ornek.com");
+  await expect(page.getByText("Kişi geçmişini görme yetkin yok.")).toBeVisible();
+});
+
+test("one who does not read the sends has no Kişi geçmişi", async ({ page, skynotify, signIn }) => {
+  await signIn("writer");
+  seed(skynotify);
+
+  await page.goto("/templates");
+  await expect(menu(page).getByRole("link", { name: "Şablonlar" })).toBeVisible();
+  await expect(menu(page).getByRole("link", { name: "Kişi geçmişi" })).toHaveCount(0);
+  await page.goto("/people");
+  await expect(page.getByText("Bu sayfayı görme yetkin yok")).toBeVisible();
+  expect(historyReads(skynotify)).toHaveLength(0);
+});
