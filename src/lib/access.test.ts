@@ -36,7 +36,7 @@ describe("the menu", () => {
   it("adds each section for its read role", () => {
     assert.deepEqual(hrefs(["skynotify:access", "skynotify:templates:read"]), ["/mail-tasks/create", "/mail-approvals"]);
     assert.deepEqual(hrefs(["skynotify:access", "skynotify:lists:read"]), ["/mail-approvals", "/mailing-lists"]);
-    assert.deepEqual(hrefs(["skynotify:access", "skynotify:mails:read"]), ["/", "/mail-tasks", "/mail-approvals"]);
+    assert.deepEqual(hrefs(["skynotify:access", "skynotify:mails:read"]), ["/", "/mail-tasks", "/mail-approvals", "/people"]);
   });
 
   // Fatih, Yusuf 2026-12-01: the day's work on top, then Yönetim.
@@ -44,10 +44,10 @@ describe("the menu", () => {
     const items = visibleNavigation(EVERY_ROLE);
     assert.deepEqual(
       items.map((item) => item.href),
-      ["/", "/mail-tasks/create", "/mail-tasks", "/mail-approvals", "/templates", "/mailing-lists", "/suppressions"],
+      ["/", "/mail-tasks/create", "/mail-tasks", "/mail-approvals", "/people", "/templates", "/mailing-lists", "/suppressions"],
     );
     const { main, admin } = navigationSections(items);
-    assert.deepEqual(main.map((item) => item.label), ["Özet", "Yeni gönderim", "Gönderimler", "Onaylar"]);
+    assert.deepEqual(main.map((item) => item.label), ["Özet", "Yeni gönderim", "Gönderimler", "Onaylar", "Kişi geçmişi"]);
     assert.deepEqual(admin.map((item) => item.label), ["Şablonlar", "Listeler", "Engellenen adresler"]);
   });
 
@@ -109,13 +109,23 @@ describe("the menu", () => {
         "skynotify:lists:read",
         "skynotify:mails:read",
       ]).map((item) => item.label),
-      ["Özet", "Yeni gönderim", "Gönderimler", "Onaylar", "Listeler"],
+      ["Özet", "Yeni gönderim", "Gönderimler", "Onaylar", "Kişi geçmişi", "Listeler"],
     );
     assert.equal(sectionLabel("/"), "Özet");
     assert.equal(sectionLabel("/templates"), "Şablonlar");
     assert.equal(sectionLabel("/mailing-lists"), "Listeler");
     assert.equal(sectionLabel("/mail-approvals"), "Onaylar");
     assert.equal(sectionLabel("/suppressions"), "Engellenen adresler");
+    assert.equal(sectionLabel("/people"), "Kişi geçmişi");
+  });
+
+  // Kişi geçmişi reads every mail to an address: whoever reads the sends, nobody else.
+  it("shows Kişi geçmişi only to one who reads the sends", () => {
+    assert.ok(hrefs([ROLE.access, ROLE.mailsRead]).includes("/people"));
+    assert.ok(!hrefs([ROLE.access, ROLE.templatesRead, ROLE.templatesWrite, ROLE.listsRead, ROLE.mailsSend, ROLE.mailsApprove]).includes("/people"));
+    assert.ok(!hrefs([ROLE.mailsRead]).includes("/people"));
+    assert.ok(!visibleNavigation([], { teamSeat: true }).some((item) => item.href === "/people"));
+    assert.deepEqual(requiredRolesFor("/people"), [ROLE.mailsRead]);
   });
 
   // GET /suppressions takes either role (skynotify-backend main.go).

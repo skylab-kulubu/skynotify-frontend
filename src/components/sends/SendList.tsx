@@ -166,6 +166,9 @@ export function SendList() {
   const canNews = newsAccess(roles).prepare;
   const view = readSendListView(useSearchParams());
   const viewer = user.sub || null;
+  // "Benim gönderdiklerim" needs the viewer's subject; without one there is nothing to pick.
+  const showsSender = viewer !== null;
+  const showsType = view.kind === 'manual';
   const key = `${view.kind}:${view.type}:${view.status}:${view.q}:${view.from}:${view.to}:${view.mine}`;
   const state = useApiLoad((api, signal) => fetchSendPage(api, view, viewer, signal), `${key}:${sortValue(view.sort)}:${view.page}`);
   const other: SendKindTab = view.kind === 'manual' ? 'system' : 'manual';
@@ -270,16 +273,17 @@ export function SendList() {
         </div>
       </div>
 
-      {/* Two to a row on a phone, one line from sm up with the order at its end. */}
+      {/* On a phone: Tür and Gönderen side by side, then the dates and the order full width, Temizle last.
+          From sm up one line in the written order, the order at its end. */}
       <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
-        {view.kind === 'manual' ? (
+        {showsType ? (
           <Select
             size="sm"
             aria-label="Tür"
             value={view.type}
             options={MANUAL_TYPES}
             onValueChange={(type) => show({ type: type as SendManualType })}
-            className="w-full sm:w-32"
+            className={`order-1 w-full sm:order-none sm:w-32 ${showsSender ? '' : 'col-span-2'}`}
           />
         ) : null}
         <DateRangePicker
@@ -289,18 +293,25 @@ export function SendList() {
           value={pickedRange ?? (view.from || view.to ? { from: dateOf(view.from), to: dateOf(view.to) } : undefined)}
           onValueChange={pickRange}
           presets={defaultDatePresets('tr')}
-          className="w-full sm:w-56"
+          className="order-3 col-span-2 w-full sm:order-none sm:w-56"
         />
-        <Select
-          size="sm"
-          aria-label="Gönderen"
-          value={view.mine ? 'mine' : 'all'}
-          options={SENDER_OPTIONS}
-          onValueChange={(sender) => show({ mine: sender === 'mine' })}
-          className="w-full sm:w-48"
-        />
+        {showsSender ? (
+          <Select
+            size="sm"
+            aria-label="Gönderen"
+            value={view.mine ? 'mine' : 'all'}
+            options={SENDER_OPTIONS}
+            onValueChange={(sender) => show({ mine: sender === 'mine' })}
+            className={`order-2 w-full sm:order-none sm:w-48 ${showsType ? '' : 'col-span-2'}`}
+          />
+        ) : null}
         {sendListFiltered(view) ? (
-          <Button variant="ghost" size="sm" onClick={() => show({ type: 'all', from: '', to: '', mine: false })}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => show({ type: 'all', from: '', to: '', mine: false })}
+            className="order-5 col-span-2 justify-self-start sm:order-none"
+          >
             Temizle
           </Button>
         ) : null}
@@ -310,7 +321,7 @@ export function SendList() {
           value={sortValue(view.sort)}
           options={SEND_SORTS.map(({ value, label }) => ({ value, label }))}
           onValueChange={(value) => show({ sort: SEND_SORTS.find((option) => option.value === value)?.sort ?? DEFAULT_SEND_SORT })}
-          className="w-full sm:ml-auto sm:w-48"
+          className="order-4 col-span-2 w-full sm:order-none sm:ml-auto sm:w-48"
         />
       </div>
 
