@@ -7,7 +7,8 @@
 // content is kept, the mail as it went out. As in Forms, the list keeps to the
 // screen: its rows scroll, the paging stays at the foot (from md up).
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Lock } from 'lucide-react';
 import {
   AppShellFill,
@@ -32,22 +33,22 @@ import { useApiLoad } from '@/lib/api/react';
 import { pageCount } from '@/lib/list-view';
 import {
   HISTORY_PAGE_SIZE,
+  HISTORY_PATH,
   addressProblem,
   clickedText,
   failureReason,
   fetchHistoryPage,
-  forgetReturn,
   historyFacts,
   historyFailure,
   historyStatus,
+  isReturn,
   mailTime,
   normalizeAddress,
   openedText,
   personName,
+  RETURN_HREF,
   recalledSearch,
-  expectReturn,
   rememberSearch,
-  returnedFromSend,
   sendKindLabel,
   sendName,
   subjectText,
@@ -97,23 +98,28 @@ export function PersonHistory() {
   const [edited, setEdited] = useState(false);
   const [search, setSearch] = useState<Search | null>(null);
 
-  // Back from a send (the back button only): the address this person last searched in this tab, asked about again.
+  // Back from a send (the back button only, by the flag in the address): the address this
+  // person last searched in this tab, asked about once; then the flag goes.
   const { user } = useConsole();
   const sub = user.sub ?? null;
+  const router = useRouter();
+  const back = isReturn(useSearchParams());
+  // Set when leaving for a send: the flag written then is for the way back, not for now.
+  const leaving = useRef(false);
   useEffect(() => {
-    const restore = () => {
-      if (!returnedFromSend()) return;
-      forgetReturn();
-      const email = recalledSearch(sub);
-      if (!email) return;
-      setTyped(email);
-      setSearch({ email, page: 1 });
-    };
-    restore();
-    // The router renders this page before the back button's popstate is dispatched: ask again just after.
-    const later = [0, 50, 200].map((ms) => window.setTimeout(restore, ms));
-    return () => later.forEach((timer) => window.clearTimeout(timer));
-  }, [sub]);
+    if (!back || leaving.current) return;
+    router.replace(HISTORY_PATH, { scroll: false });
+    const email = recalledSearch(sub);
+    if (!email) return;
+    setTyped(email);
+    setSearch({ email, page: 1 });
+  }, [back, sub, router]);
+
+  /** Before a send opens: the entry left behind becomes the way back. */
+  const leaveForSend = () => {
+    leaving.current = true;
+    window.history.replaceState(null, '', RETURN_HREF);
+  };
 
   const state = useApiLoad(
     (api, signal) => (search ? fetchHistoryPage(api, search.email, search.page, signal) : Promise.resolve(null)),
@@ -189,13 +195,27 @@ export function PersonHistory() {
           page={search.page}
           data={state.status === 'success' ? state.data : null}
           onPage={(page) => setSearch({ email: search.email, page })}
+          onLeave={leaveForSend}
         />
       )}
     </AppShellFill>
   );
 }
 
-function History({ email, page, data, onPage }: { email: string; page: number; data: HistoryPage | null; onPage: (page: number) => void }) {
+function History({
+  email,
+  page,
+  data,
+  onPage,
+  onLeave,
+}: {
+  email: string;
+  page: number;
+  data: HistoryPage | null;
+  onPage: (page: number) => void;
+  /** Before a send opens from a row. */
+  onLeave: () => void;
+}) {
   const [opened, setOpened] = useState<{ sendId: string; rowId: string; recipient: string } | null>(null);
   const items = data?.items ?? [];
   const total = data?.total ?? null;
@@ -234,6 +254,7 @@ function History({ email, page, data, onPage }: { email: string; page: number; d
           <MailPanel
             item={item}
             onOpen={() => setOpened({ sendId: item.task_id, rowId: item.id, recipient: personName([item], email) })}
+            onLeave={onLeave}
           />
         )}
         empty={{ title: 'Bu adrese giden posta yok.' }}
@@ -250,7 +271,7 @@ function History({ email, page, data, onPage }: { email: string; page: number; d
 }
 
 /** What a mail's row opens to: every fact of it, its send, and the mail itself while it is kept. */
-function MailPanel({ item, onOpen }: { item: HistoryItem; onOpen: () => void }) {
+function MailPanel({ item, onOpen, onLeave }: { item: HistoryItem; onOpen: () => void; onLeave: () => void }) {
   const facts = historyFacts(item);
   const subject = subjectText(item);
   return (
@@ -266,7 +287,7 @@ function MailPanel({ item, onOpen }: { item: HistoryItem; onOpen: () => void }) 
       {/* The relay's own reply, as the send's page shows it; a known reason is already a fact above. */}
       {item.error?.trim() && failureReason(item.error) === null ? <p className="text-xs break-words text-destructive">{item.error}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <NavButton variant="outline" size="sm" href={sendHref(item.task_id)} onClick={() => expectReturn()} aria-label={`${subject}: gönderimi aç`}>
+        <NavButton variant="outline" size="sm" href={sendHref(item.task_id)} onClick={onLeave} aria-label={`${subject}: gönderimi aç`}>
           Gönderimi aç
         </NavButton>
         {item.content === 'available' ? (

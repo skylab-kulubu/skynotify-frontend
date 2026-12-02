@@ -77,6 +77,12 @@ test("a reader of the sends finds every mail to an address, newest first, each a
   await expect(box(page)).toHaveValue("AYSE@ornek.com");
   await expect(list(page).getByRole("row")).toHaveCount(3);
   expect(historyReads(skynotify)).toHaveLength(2);
+  // The way-back flag leaves the address once used: a reload asks nothing.
+  await expect(page).toHaveURL("/people");
+  await page.reload();
+  await expect(box(page)).toHaveValue("");
+  await expect(list(page)).toHaveCount(0);
+  expect(historyReads(skynotify)).toHaveLength(2);
 
   // From the menu: an empty box, nothing asked.
   await menu(page).getByRole("link", { name: "Özet" }).click();
@@ -86,6 +92,24 @@ test("a reader of the sends finds every mail to an address, newest first, each a
   await expect(box(page)).toHaveValue("");
   await expect(list(page)).toHaveCount(0);
   expect(historyReads(skynotify)).toHaveLength(2);
+});
+
+test("the way-back flag gives nobody else the last search", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  seed(skynotify);
+
+  await page.goto("/people");
+  await search(page, "ayse@ornek.com");
+  await expect(list(page).getByRole("row")).toHaveCount(3);
+  expect(historyReads(skynotify)).toHaveLength(1);
+
+  // Someone else on the same tab.
+  await signIn("approver");
+  await page.goto("/people?geri=1");
+  await expect(page).toHaveURL("/people");
+  await expect(box(page)).toHaveValue("");
+  await expect(list(page)).toHaveCount(0);
+  expect(historyReads(skynotify)).toHaveLength(1);
 });
 
 test("signing out forgets the tab's last search", async ({ page, skynotify, signIn }) => {

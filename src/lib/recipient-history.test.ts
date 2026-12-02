@@ -7,19 +7,18 @@ import {
   clickedText,
   LAST_SEARCH_KEY,
   failureReason,
-  forgetReturn,
   forgetSearch,
   fetchHistoryPage,
   historyFacts,
   historyFailure,
   historyStatus,
+  isReturn,
   openedText,
   personName,
   recalledSearch,
   rememberSearch,
   sendKindLabel,
   subjectText,
-  returnedFromSend,
   type HistoryItem,
 } from "./recipient-history";
 
@@ -187,10 +186,11 @@ describe("Kişi geçmişi", () => {
       assert.equal(recalledSearch(A, store), null);
     });
 
-    it("does not count a visit as the back button's return unless one was expected", () => {
-      assert.equal(returnedFromSend(), false);
-      forgetReturn();
-      assert.equal(returnedFromSend(), false);
+    it("counts a visit as the back button's return only by its flag", () => {
+      assert.equal(isReturn(new URLSearchParams("geri=1")), true);
+      assert.equal(isReturn(new URLSearchParams("")), false);
+      assert.equal(isReturn(new URLSearchParams("geri=0")), false);
+      assert.equal(isReturn(new URLSearchParams("email=ayse%40ornek.com")), false);
     });
   });
 });

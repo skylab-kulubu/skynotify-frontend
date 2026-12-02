@@ -263,35 +263,17 @@ export function forgetSearch(store: SearchStore | null = tabStore()): void {
   rememberSearch(null, null, store);
 }
 
-// When the back button last brought the operator back to Kişi geçmişi from a send.
-let returnedAt = Number.NEGATIVE_INFINITY;
-let listening = false;
-/** How long that return counts: the page asks just after it renders; a visit from the menu later does not. */
-const RETURN_WINDOW_MS = 3000;
-
 /**
- * Called when the operator leaves for a send: the next back-button step that
- * lands on Kişi geçmişi asks about the remembered address again. Coming in
- * from the menu, or by any other way, opens an empty box and asks nothing.
+ * The back button's way back from a send, without timing anything: before the
+ * operator leaves for a send, the history entry they leave becomes
+ * `/people?geri=1` (a flag, never the address). Going back lands on it and the
+ * page asks about the remembered search once, then drops the flag. The menu,
+ * a link or a reload of `/people` has no flag: an empty box, nothing asked.
  */
-export function expectReturn(): void {
-  if (typeof window === "undefined" || listening) return;
-  listening = true;
-  // In the capture phase, ahead of the router's own listener.
-  const back = () => {
-    window.removeEventListener("popstate", back, { capture: true });
-    listening = false;
-    if (window.location.pathname === HISTORY_PATH) returnedAt = Date.now();
-  };
-  window.addEventListener("popstate", back, { capture: true });
-}
+export const RETURN_PARAM = "geri";
+export const RETURN_HREF = `${HISTORY_PATH}?${RETURN_PARAM}=1`;
 
 /** Whether this visit is the back button's return from a send. */
-export function returnedFromSend(now = Date.now()): boolean {
-  return now - returnedAt < RETURN_WINDOW_MS;
-}
-
-/** The return has been answered: a later visit from the menu starts empty. */
-export function forgetReturn(): void {
-  returnedAt = Number.NEGATIVE_INFINITY;
+export function isReturn(params: Pick<URLSearchParams, "get">): boolean {
+  return params.get(RETURN_PARAM) === "1";
 }
