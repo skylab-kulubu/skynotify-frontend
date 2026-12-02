@@ -7,6 +7,8 @@
 // tıklama holds the chart, the links and the per-person record; İçerik says
 // whether the content can be opened and who opened it masked. The tab, the
 // filter and the page live in the address (`?tab=takip`, `?status=failed&page=2`).
+// On Alıcılar, as in Forms, the page keeps to the screen: the recipients scroll
+// under their header and the paging stays at the foot (from md up).
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -16,9 +18,9 @@ import {
   Badge,
   Button,
   DataList,
+  DataListFooter,
   FilterPills,
   Pagination,
-  StatCard,
   StateCard,
   TabsNav,
   type DataListColumn,
@@ -76,7 +78,9 @@ import {
 import { useLastPage } from '@/lib/ui/use-last-page';
 import { RecipientStatusBadge, SendStatusBadge } from './StatusBadge';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
+import { FigureLine, type Figure } from '@/components/common/FigureLine';
 import { SentContentDialog } from './SentContentDialog';
+import { SCROLL_BOX } from '@/components/tables/scroll-box';
 import { SendControlBadge, SendControlNotice, SendControls } from './SendControls';
 import { TrackingSection } from './TrackingReport';
 import { ContentViewsSection } from './ContentViews';
@@ -134,9 +138,12 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
   // list it (it went out: sent), so the figure links to the filter only where
   // the filter shows every one it counts: a joined list, or no returned mail.
   const notReachedListed = joined || !(send.recipient_counts.undelivered ?? 0);
+  // The recipients' list takes the height left; the other tabs scroll with the page.
+  // One element either way, so a change of tab keeps the page (focus, the controls' state).
+  const fill = tab === 'recipients' && figures.total > 0;
 
   return (
-    <div className="space-y-5">
+    <div data-slot={fill ? 'app-shell-fill' : undefined} className={fill ? 'flex flex-col gap-5 md:h-full md:min-h-0' : 'space-y-5'}>
       <PageHeader
         title={templateLabel(send)}
         badge={
@@ -153,18 +160,27 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
 
       <SendControlNotice send={send} />
 
-      <div className={`grid grid-cols-2 gap-2 ${tracked ? 'lg:grid-cols-4' : ''}`}>
-        <StatCard label="Ulaştı" value={`${formatCount(figures.reached)} / ${formatCount(figures.total)}`} hint={figures.reachedHint} />
-        {tracked ? <TrackingFigure label="Açan" summary={summary} part={(data) => data.unique_likely_human_opens} /> : null}
-        {tracked ? <TrackingFigure label="Tıklayan" summary={summary} part={(data) => data.unique_clickers} /> : null}
-        <StatCard
-          label="Ulaşmayan"
-          value={formatCount(figures.notReached)}
-          hint={figures.notReachedHint}
-          valueTone={figures.notReached > 0 ? 'danger' : 'default'}
-          href={figures.notReached > 0 && notReachedListed && tab === 'recipients' ? sendHref(send.id, { status: 'failed' }) : undefined}
+      <section aria-label="Sayılar">
+        <FigureLine
+          figures={[
+            { key: 'reached', label: 'Ulaştı', value: `${formatCount(figures.reached)} / ${formatCount(figures.total)}`, hint: figures.reachedHint },
+            ...(tracked
+              ? [
+                  trackingFigure('opened', 'Açan', summary, (data) => data.unique_likely_human_opens),
+                  trackingFigure('clicked', 'Tıklayan', summary, (data) => data.unique_clickers),
+                ]
+              : []),
+            {
+              key: 'notReached',
+              label: 'Ulaşmayan',
+              value: formatCount(figures.notReached),
+              hint: figures.notReachedHint,
+              tone: figures.notReached > 0 ? 'bad' : 'idle',
+              href: figures.notReached > 0 && notReachedListed && tab === 'recipients' ? sendHref(send.id, { status: 'failed' }) : undefined,
+            },
+          ]}
         />
-      </div>
+      </section>
 
       <TabsNav
         aria-label="Gönderim bölümleri"
@@ -181,7 +197,7 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
       ) : tab === 'content' ? (
         <ContentTab send={send} />
       ) : (
-        <section aria-labelledby="recipients-title">
+        <section aria-labelledby="recipients-title" className="flex flex-col md:min-h-0 md:flex-1">
           <h2 id="recipients-title" className="sr-only">
             Alıcılar
           </h2>
@@ -227,19 +243,16 @@ function SendLine({ send }: { send: Send }) {
 }
 
 /** Açan or Tıklayan, with its share of the tracked; a dash while the summary loads or when its counts are withheld. */
-function TrackingFigure({
-  label,
-  summary,
-  part,
-}: {
-  label: string;
-  summary: Query<TrackingSummary | null>;
-  part: (report: NonNullable<TrackingSummary['report']>) => number;
-}) {
+function trackingFigure(
+  key: string,
+  label: string,
+  summary: Query<TrackingSummary | null>,
+  part: (report: NonNullable<TrackingSummary['report']>) => number,
+): Figure {
   const report = summary.status === 'success' ? summary.data?.report ?? null : null;
-  if (!report) return <StatCard label={label} value="—" />;
+  if (!report) return { key, label, value: '—' };
   const value = part(report);
-  return <StatCard label={label} value={formatCount(value)} hint={shareOf(value, report.tracked_recipients) ?? undefined} />;
+  return { key, label, value: formatCount(value), hint: shareOf(value, report.tracked_recipients) ?? undefined };
 }
 
 // ---------------------------------------------------------------------------
@@ -256,12 +269,13 @@ const EMPTY_TEXT: Readonly<Record<RecipientFilter, string>> = {
   sent: 'Ulaşan alıcı yok.',
 };
 
+/** The name, and the address beside it on a wide screen (under it on a narrow one). */
 function Person({ row }: { row: RecipientRow }) {
   const { name, address } = mailRecipientLabel(row.recipient_full_name, row.recipient_email);
   return (
-    <span className="flex min-w-0 flex-col">
+    <span className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-2">
       <span className="truncate text-sm font-medium text-foreground">{name}</span>
-      {address ? <span className="truncate text-xs text-muted-foreground">{address}</span> : null}
+      {address ? <span className="text-2xs truncate text-subtle-foreground">{address}</span> : null}
     </span>
   );
 }
@@ -430,8 +444,8 @@ function RecipientsView({
   const first = (page - 1) * RECIPIENT_PAGE_SIZE + 1;
 
   return (
-    <div className="space-y-3">
-      <div className="max-w-full overflow-x-auto">
+    <div className="flex flex-col gap-3 md:min-h-0 md:flex-1">
+      <div className="max-w-full shrink-0 overflow-x-auto">
         <FilterPills
           aria-label="Gösterilen alıcılar"
           value={filter}
@@ -440,6 +454,9 @@ function RecipientsView({
         />
       </div>
       <DataList<RecipientItem>
+        fill
+        tabIndex={0}
+        className={SCROLL_BOX}
         aria-label="Alıcılar"
         rows={items}
         loading={loading}
@@ -458,8 +475,8 @@ function RecipientsView({
         )}
         empty={{ title: EMPTY_TEXT[filter] }}
       />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
+      <DataListFooter>
+        <span className="tabular-nums" aria-live="polite">
           {total !== null && items.length > 0
             ? `${formatCount(total)} kişiden ${formatCount(first)}–${formatCount(first + items.length - 1)}`
             : ''}
@@ -467,7 +484,7 @@ function RecipientsView({
         {lastPage > 1 ? (
           <Pagination aria-label="Alıcı sayfaları" current={page} totalPages={lastPage} onPageChange={(next) => onShow({ status: filter, page: next })} />
         ) : null}
-      </div>
+      </DataListFooter>
       {opened ? (
         <SentContentDialog sendId={send.id} rowId={opened.rowId} recipient={opened.recipient} onClose={() => setOpened(null)} />
       ) : null}

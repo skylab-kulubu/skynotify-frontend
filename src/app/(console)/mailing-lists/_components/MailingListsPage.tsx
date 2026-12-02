@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
-import { Badge, Button, FilterPills, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { AppShellFill, Badge, Button, DataListFooter, FilterPills, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { DataTable } from '@/components/tables/DataTable';
@@ -89,8 +89,9 @@ export function MailingListsPage() {
       : []),
   ];
 
+  // As in Forms, the list keeps to the screen: its rows scroll, the paging stays at the foot.
   return (
-    <div className="space-y-5">
+    <AppShellFill className="gap-5">
       <PageHeader
         title={sectionLabel('/mailing-lists')}
         actions={canWrite ? <NavButton variant="primary" href={listHref.create}><Plus aria-hidden />Yeni liste</NavButton> : null}
@@ -119,15 +120,19 @@ export function MailingListsPage() {
           </Button>
         </StateCard>
       ) : (
-        <div className="space-y-2">
-          <DataTable data={state.data.rows} columns={columns} emptyText={EMPTY_TEXT[view.lifecycle]} />
-          <Pagination
-            aria-label="Liste sayfaları"
-            current={view.page}
-            totalPages={list.lastPage ?? 1}
-            onPageChange={(next) => list.show({ ...view, page: next })}
-          />
-        </div>
+        <>
+          <DataTable fill label="Listeler" data={state.data.rows} columns={columns} emptyText={EMPTY_TEXT[view.lifecycle]} />
+          {(list.lastPage ?? 1) > 1 ? (
+            <DataListFooter className="justify-end">
+              <Pagination
+                aria-label="Liste sayfaları"
+                current={view.page}
+                totalPages={list.lastPage ?? 1}
+                onPageChange={(next) => list.show({ ...view, page: next })}
+              />
+            </DataListFooter>
+          ) : null}
+        </>
       )}
 
       <ArchiveListDialog
@@ -135,7 +140,7 @@ export function MailingListsPage() {
         onClose={list.archiveDialog.onClose}
         onArchived={list.archiveDialog.onArchived}
       />
-    </div>
+    </AppShellFill>
   );
 }
 
