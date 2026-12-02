@@ -605,13 +605,12 @@ describe("a send's content", () => {
     assert.equal(contentNote({ content_access: "expired" })?.text, "Silindi: saklama süresi doldu.");
     // A backend from before content says nothing, and the page says nothing either.
     assert.equal(contentNote({}), null);
-    assert.match(CONTENT_MISSING_TEXT.unavailable, /^Silindi: alıcının hesabı silindi/);
+    assert.match(CONTENT_MISSING_TEXT.unavailable, /^Posta yok: alıcının hesabı silindi/);
   });
 
-  it("opens a send masked by an older release as it was kept, with no word of masking", () => {
+  it("opens a send masked by an older release as it was kept, saying in one line its codes and links do not come back", () => {
     const masked = contentNote({ content_access: "masked", content_expires_at: "2027-01-10T09:00:00Z" })?.text ?? "";
-    assert.match(masked, /^Her alıcının postasını açabilirsin\. İçerik .+2027.+ saklanır\.$/);
-    assert.doesNotMatch(masked, /gizl|mask|kaydedilir/i);
+    assert.equal(masked, "Kodlar ve bağlantılar eski sürümde gizlenmişti; geri gelmez.");
     assert.equal(contentOpens("masked"), true);
     assert.equal(contentOpens("available"), true);
     for (const access of ["sensitive", "restricted", "pending", "expired", "not_kept", "unavailable", undefined] as const) {

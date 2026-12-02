@@ -477,11 +477,7 @@ export function contentNote(send: Pick<Send, "content_access" | "content_expires
           : "Her alıcının postasını gönderildiği hâliyle açabilirsin.",
       };
     case "masked":
-      return {
-        text: send.content_expires_at
-          ? `Her alıcının postasını açabilirsin. İçerik ${formatClubTime(send.content_expires_at)} tarihine kadar saklanır.`
-          : "Her alıcının postasını açabilirsin.",
-      };
+      return { text: MASKED_TEXT };
     case "not_kept":
       return { text: NOT_KEPT_TEXT };
     case "expired":
@@ -495,6 +491,8 @@ export function contentNote(send: Pick<Send, "content_access" | "content_expires
   }
 }
 
+/** Content masked between 13 October and 2 December 2026, by a release before B8. */
+export const MASKED_TEXT = "Kodlar ve bağlantılar eski sürümde gizlenmişti; geri gelmez.";
 const NOT_KEPT_TEXT = "Silindi: kod ya da tek kullanımlık bağlantı taşıyan postaların içeriği o dönemde saklanmıyordu.";
 const EXPIRED_TEXT = "Silindi: saklama süresi doldu.";
 /** An older backend's answer for content it did not show. */
@@ -505,7 +503,7 @@ export const CONTENT_MISSING_TEXT: Readonly<Record<SentContent["access"], string
   masked: "",
   not_kept: NOT_KEPT_TEXT,
   expired: EXPIRED_TEXT,
-  unavailable: "Silindi: alıcının hesabı silindi ya da posta oluşturulamadı.",
+  unavailable: "Posta yok: alıcının hesabı silindi ya da posta oluşturulamadı.",
   pending: CLOSED_TEXT,
   sensitive: CLOSED_TEXT,
   restricted: CLOSED_TEXT,

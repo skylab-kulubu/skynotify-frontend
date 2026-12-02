@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * Whether each opening of the template's sends' content is recorded (the
- * template is sensitive). Nothing is hidden either way (B8, Yusuf 2026-11-24):
- * whoever reads sends reads their content as sent. Changed after a
- * confirmation. A template whose mail carries a credential is locked
+ * Whether who opens the template's sends' content in the panel is recorded
+ * (the template is sensitive: its link clicks are not counted either).
+ * Nothing is hidden either way (B8, Yusuf 2026-11-24): whoever reads sends
+ * reads their content as sent. Changed after a confirmation. A template whose mail carries a credential is locked
  * sensitive; its switch is on and cannot be turned off. The server records
  * who changed it.
  */
@@ -42,7 +42,7 @@ export function ContentVisibilityPanel({ template }: { template: MailTemplate })
     <section aria-label="Gönderilen içerik">
       <Disclosure title="Gönderilen içerik" summary={visibility.summary} attention={error !== null}>
         <ToggleRow
-          title="Açılışları kaydet"
+          title="İçeriği açanları kaydet"
           description={visibility.text}
           checked={visibility.recorded}
           disabled={visibility.locked || busy}
@@ -57,11 +57,11 @@ export function ContentVisibilityPanel({ template }: { template: MailTemplate })
         <PanelDialog
           isOpen
           onClose={() => (busy ? undefined : setAsking(null))}
-          title={asking ? 'Açılışlar kaydedilsin mi?' : 'Açılışlar kaydedilmesin mi?'}
+          title={asking ? 'İçeriği açanlar kaydedilsin mi?' : 'İçeriği açanlar kaydedilmesin mi?'}
         >
           <p>
             {asking
-              ? `“${current.name}” ile bundan sonra gönderilen postaların içeriğini her açan kaydedilir.`
+              ? `“${current.name}” ile gönderilen postaların, eskiler dahil, içeriğini panelde açan herkes kaydedilir. Bundan sonraki gönderimlerde bağlantı tıklamaları sayılmaz.`
               : `“${current.name}” ile bundan sonra gönderilen postaların içeriğini açanlar kaydedilmez. Postada kod ya da tek kullanımlık bağlantı varsa kapatma.`}
           </p>
           {error ? (
@@ -72,7 +72,7 @@ export function ContentVisibilityPanel({ template }: { template: MailTemplate })
           <PrimaryActions
             onCancel={() => setAsking(null)}
             onConfirm={() => void confirm(asking)}
-            confirmLabel={asking ? 'Kaydet' : 'Kaydetme'}
+            confirmLabel={asking ? 'Kaydı aç' : 'Kaydı kapat'}
             pendingLabel="Kaydediliyor…"
             isPending={busy}
           />

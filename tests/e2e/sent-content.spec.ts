@@ -131,7 +131,7 @@ test("someone who only reads sends opens a mail with a one-time link as sent, an
   await expect(dialog.getByText(/gizlendi|maske/i)).toHaveCount(0);
 });
 
-test("a mail an older release masked opens as it was kept, with no word of masking", async ({ page, skynotify, signIn }) => {
+test("a mail an older release masked opens as it was kept, with one line saying its codes and links do not come back", async ({ page, skynotify, signIn }) => {
   await signIn("admin");
   const { id: templateId } = resetMail(skynotify);
   const sendId = skynotify.addSend({
@@ -142,13 +142,14 @@ test("a mail an older release masked opens as it was kept, with no word of maski
   });
 
   await page.goto(`/mail-tasks/show/${sendId}?tab=icerik`);
-  await expect(page.getByText(/^Her alıcının postasını açabilirsin\. İçerik .+ tarihine kadar saklanır\.$/)).toBeVisible();
+  await expect(page.getByRole("note", { name: "İçerik" })).toHaveText("Kodlar ve bağlantılar eski sürümde gizlenmişti; geri gelmez.");
   await page.getByRole("navigation", { name: "Gönderim bölümleri" }).getByRole("link", { name: /Alıcılar/ }).click();
 
   await openMail(page, "Ali Can");
   const dialog = page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" });
   await dialog.getByRole("button", { name: "Düz metin" }).click();
   await expect(dialog.locator("pre")).toHaveText("Merhaba Ali, ••••••");
+  await expect(dialog.getByText("Kodlar ve bağlantılar eski sürümde gizlenmişti; geri gelmez.")).toBeVisible();
   await expect(dialog.getByText(/gizlendi|maske/i)).toHaveCount(0);
   expect(await page.content()).not.toContain("reset?key=deneme");
 });
@@ -243,7 +244,7 @@ test("the template editor's switch records who opens a template's content, after
 
   await page.goto(`/templates/edit/${welcomeId}`);
   const panel = page.getByRole("region", { name: "Gönderilen içerik" });
-  const toggle = panel.getByRole("switch", { name: /Açılışları kaydet/ });
+  const toggle = panel.getByRole("switch", { name: /İçeriği açanları kaydet/ });
   await expect(panel).toContainText("Ayarlanmadı");
   // Closed until asked for.
   await panel.locator("summary").click();
@@ -251,21 +252,22 @@ test("the template editor's switch records who opens a template's content, after
 
   // Asked first; cancelling writes nothing.
   await toggle.click();
-  const record = page.getByRole("dialog", { name: "Açılışlar kaydedilsin mi?" });
-  await expect(record).toContainText("içeriğini her açan kaydedilir");
+  const record = page.getByRole("dialog", { name: "İçeriği açanlar kaydedilsin mi?" });
+  await expect(record).toContainText("eskiler dahil, içeriğini panelde açan herkes kaydedilir");
+  await expect(record).toContainText("bağlantı tıklamaları sayılmaz");
   await record.getByRole("button", { name: "İptal" }).click();
   await expect(toggle).not.toBeChecked();
   expect(toggles()).toHaveLength(0);
 
   await toggle.click();
-  await page.getByRole("dialog", { name: "Açılışlar kaydedilsin mi?" }).getByRole("button", { name: "Kaydet", exact: true }).click();
+  await page.getByRole("dialog", { name: "İçeriği açanlar kaydedilsin mi?" }).getByRole("button", { name: "Kaydı aç", exact: true }).click();
   await expect(toggle).toBeChecked();
   expect(toggles().map((request) => request.body)).toEqual([{ content_sensitive: true }]);
 
   await toggle.click();
-  const stop = page.getByRole("dialog", { name: "Açılışlar kaydedilmesin mi?" });
+  const stop = page.getByRole("dialog", { name: "İçeriği açanlar kaydedilmesin mi?" });
   await expect(stop).toContainText("kod ya da tek kullanımlık bağlantı varsa kapatma");
-  await stop.getByRole("button", { name: "Kaydetme", exact: true }).click();
+  await stop.getByRole("button", { name: "Kaydı kapat", exact: true }).click();
   await expect(toggle).not.toBeChecked();
   expect(toggles().map((request) => request.body)).toEqual([{ content_sensitive: true }, { content_sensitive: false }]);
   await expect(panel.getByText(/mask/i)).toHaveCount(0);
@@ -283,9 +285,9 @@ test("the template editor's switch records who opens a template's content, after
   });
   await page.goto(`/templates/edit/${resetId}`);
   const locked = page.getByRole("region", { name: "Gönderilen içerik" });
-  await expect(locked).toContainText("Açılışlar kaydedilir");
+  await expect(locked).toContainText("Açanlar kaydedilir");
   await locked.locator("summary").click();
-  const lockedToggle = locked.getByRole("switch", { name: /Açılışları kaydet/ });
+  const lockedToggle = locked.getByRole("switch", { name: /İçeriği açanları kaydet/ });
   await expect(lockedToggle).toBeChecked();
   await expect(lockedToggle).toBeDisabled();
 });

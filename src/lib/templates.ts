@@ -319,8 +319,11 @@ export function releaseRequiredVariable(api: ApiClient, templateId: string, name
 
 /**
  * Sets whether the template's sends are sensitive (`PUT …/content-sensitive`):
- * true records each opening of their content, false does not; for sends from
- * then on. Nothing is hidden either way (B8). A template locked sensitive
+ * true records each opening of their content in the panel, sends already made
+ * included (a send is sensitive if it was when queued or its template is now),
+ * and counts no link click on sends from then on (skynotify-backend
+ * planTracking); false records the openings of later sends no more. Nothing
+ * is hidden either way (B8). A template locked sensitive
  * refuses false (409 template.content_sensitive_locked). Each change is
  * recorded with who made it. Writes no version.
  */
@@ -328,7 +331,7 @@ export function setContentSensitive(api: ApiClient, templateId: string, sensitiv
   return api.put<MailTemplate>(`/templates/${templateId}/content-sensitive`, { content_sensitive: sensitive });
 }
 
-/** Whether the openings of the template's sends' content are recorded (the switch on), in the editor's words. */
+/** Whether who opens the template's sends' content in the panel is recorded (the switch on), in the editor's words. */
 export function contentVisibility(template: Pick<MailTemplate, "content_sensitive" | "content_sensitive_locked">): {
   recorded: boolean;
   locked: boolean;
@@ -341,21 +344,26 @@ export function contentVisibility(template: Pick<MailTemplate, "content_sensitiv
     return {
       recorded: true,
       locked: true,
-      summary: "Açılışlar kaydedilir",
-      text: "Bu şablonun postası kod ya da tek kullanımlık bağlantı taşır; içeriğin her açılışı kaydedilir.",
+      summary: "Açanlar kaydedilir",
+      text: "Bu şablonun postası kod ya da tek kullanımlık bağlantı taşır. Panelde içeriği açan herkes kaydedilir; bağlantı tıklamaları sayılmaz.",
     };
   }
   if (template.content_sensitive === true) {
-    return { recorded: true, locked: false, summary: "Açılışlar kaydedilir", text: "İçeriğin her açılışı kaydedilir." };
+    return {
+      recorded: true,
+      locked: false,
+      summary: "Açanlar kaydedilir",
+      text: "Panelde içeriği açan herkes kaydedilir. Bu şablonun bağlantı tıklamaları sayılmaz.",
+    };
   }
   if (template.content_sensitive === false) {
-    return { recorded: false, locked: false, summary: "Kaydedilmez", text: "İçeriğin açılışları kaydedilmez." };
+    return { recorded: false, locked: false, summary: "Kaydedilmez", text: "Panelde içeriği açanlar kaydedilmez." };
   }
   return {
     recorded: false,
     locked: false,
     summary: "Ayarlanmadı",
-    text: "Ayarlanmadı: tekil postada açılışlar kaydedilir, listeye ve gruba gidende kaydedilmez.",
+    text: "Ayarlanmadı: tekil postada içeriği açanlar kaydedilir ve bağlantı tıklamaları sayılmaz; listeye ve gruba gidende açanlar kaydedilmez.",
   };
 }
 

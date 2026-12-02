@@ -542,11 +542,11 @@ describe("whether a template's sends record who opens their content", () => {
     assert.deepEqual(contentVisibility({ content_sensitive: true, content_sensitive_locked: false }), {
       recorded: true,
       locked: false,
-      summary: "Açılışlar kaydedilir",
-      text: "İçeriğin her açılışı kaydedilir.",
+      summary: "Açanlar kaydedilir",
+      text: "Panelde içeriği açan herkes kaydedilir. Bu şablonun bağlantı tıklamaları sayılmaz.",
     });
     assert.equal(contentVisibility({ content_sensitive: false, content_sensitive_locked: false })?.recorded, false);
-    assert.match(contentVisibility({ content_sensitive: null, content_sensitive_locked: false })?.text ?? "", /^Ayarlanmadı: tekil postada açılışlar kaydedilir/);
+    assert.match(contentVisibility({ content_sensitive: null, content_sensitive_locked: false })?.text ?? "", /^Ayarlanmadı: tekil postada içeriği açanlar kaydedilir/);
     const locked = contentVisibility({ content_sensitive: true, content_sensitive_locked: true });
     assert.equal(locked?.locked, true);
     assert.equal(locked?.recorded, true);
@@ -554,7 +554,7 @@ describe("whether a template's sends record who opens their content", () => {
     assert.equal(contentVisibility({ content_sensitive: false, content_sensitive_locked: true })?.recorded, true);
   });
 
-  it("speaks of recording openings only, never of masking or hiding", () => {
+  it("speaks of recording who opens the content, never of masking or hiding", () => {
     for (const template of [
       { content_sensitive: true, content_sensitive_locked: true },
       { content_sensitive: true, content_sensitive_locked: false },

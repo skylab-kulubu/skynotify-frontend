@@ -5,7 +5,7 @@
 // script (an empty sandbox), and no image, font or stylesheet from the
 // network until the operator asks for images — a mail's tracking pixel must
 // not count the operator as its recipient opening it. Nothing is masked; mail an
-// older release masked is shown as it was kept.
+// older release masked is shown as it was kept, with one line saying so.
 
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
@@ -19,6 +19,7 @@ import {
   contentOpens,
   fetchSentContent,
   formatSendTime,
+  MASKED_TEXT,
   type SentContent,
 } from '@/lib/sends';
 
@@ -71,6 +72,8 @@ function SentMail({ content }: { content: SentContent }) {
   const html = content.html ?? '';
   return (
     <div className="space-y-3">
+      {content.access === 'masked' ? <p className="text-xs text-subtle-foreground">{MASKED_TEXT}</p> : null}
+
       <p className="text-sm break-words text-secondary-foreground">
         <span className="text-2xs mr-2 font-medium tracking-[0.14em] text-subtle-foreground uppercase">Konu</span>
         {content.subject?.trim() ? (
