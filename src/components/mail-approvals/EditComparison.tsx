@@ -136,8 +136,15 @@ export function EditComparison({
             ] as const).map(([label, values]) => (
               <section key={label} aria-label={label} className="min-w-0 space-y-2">
                 <h3 className="text-sm font-medium text-foreground">{label}</h3>
-                <SubjectPreview subject={pinned.source.subject} sample={sample(values)} />
-                <MailFrame title={label} html={pinned.source.html_content} sample={sample(values)} scheme={scheme} className="h-[50vh] min-h-[320px]" />
+                <SubjectPreview subject={pinned.source.subject} sample={sample(values)} labels={pinned.source.variable_labels} />
+                <MailFrame
+                  title={label}
+                  html={pinned.source.html_content}
+                  sample={sample(values)}
+                  labels={pinned.source.variable_labels}
+                  scheme={scheme}
+                  className="h-[50vh] min-h-[320px]"
+                />
               </section>
             ))}
           </div>

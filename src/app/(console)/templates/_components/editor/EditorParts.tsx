@@ -77,7 +77,6 @@ export function EditorNote({ tone = 'info', children }: { tone?: 'info' | 'warni
 
 export type Refusal = Readonly<{ title: string; problem?: VersionProblem; blockers?: readonly Blocker[] }>;
 
-/** Required variables a body does not reference, each with why the mail needs it and where that comes from. */
 /** A variable as a person reads it: its label, and the name the body reaches it by, smaller. */
 export function VariableName({ name, labels }: { name: string; labels?: readonly VariableLabel[] | null }) {
   return (
@@ -88,6 +87,7 @@ export function VariableName({ name, labels }: { name: string; labels?: readonly
   );
 }
 
+/** Required variables a body does not reference, each with why the mail needs it and where that comes from. */
 export function MissingVariables({ missing, labels }: { missing: readonly MissingVariable[]; labels?: readonly VariableLabel[] | null }) {
   return (
     <ul className="space-y-1.5">

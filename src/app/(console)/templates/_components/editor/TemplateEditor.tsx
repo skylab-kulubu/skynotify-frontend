@@ -501,6 +501,7 @@ function Editor({
           kept={kept(dialog.mode)}
           subject={stored.subject}
           sample={samples.sample}
+          labels={labels}
           busy={busy === 'main'}
           refusal={dialog.refusal}
           onConfirm={() => void makeMain(dialog.mode)}
@@ -514,6 +515,7 @@ function Editor({
           again={dialog.again}
           viewerSub={viewerSub}
           sample={samples.sample}
+          labels={labels}
           busy={busy === 'publish'}
           onConfirm={() => void publish(dialog.conflict.publishedVersionId ?? undefined)}
           onCancel={() => setDialog(null)}

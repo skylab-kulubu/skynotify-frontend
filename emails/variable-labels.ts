@@ -64,7 +64,7 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   codeExpirationMinutes: { label: "Kodun geçerlilik süresi (dakika)" },
   link: { label: "Bağlantı" },
   linkExpirationMinutes: { label: "Bağlantının geçerlilik süresi (dakika)" },
-  realmDisplayName: { label: "Hesap adı" },
+  realmDisplayName: { label: "Kuruluş adı" },
   subjectKey: { label: "Konu türü" },
   purpose: { label: "Amaç" },
   confirmUrl: { label: "Onay bağlantısı" },
