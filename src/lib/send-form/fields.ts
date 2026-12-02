@@ -33,13 +33,16 @@ import {
 } from "../mail-render/recipient-name";
 import { linkAddressProblem } from "../mail-render/visual-document";
 import type { MailTemplate } from "../templates";
+import { variableNaming, type VariableLabel } from "../variable-labels";
 
 export type FieldKind = "text" | "url" | "rich";
 
 export type VariableField = Readonly<{
   name: string;
-  /** In words where the name is a known one (free.basic's), else the name. */
+  /** In words: the template's label, else the repo's, else made from the name (variable-labels.ts). */
   label: string;
+  /** A sentence on what goes in it, when its label has one. */
+  about: string | null;
   kind: FieldKind;
   /** A Required variable of the template: the send does not go while it is empty. */
   required: boolean;
@@ -49,21 +52,14 @@ export type VariableField = Readonly<{
   inSubject: boolean;
 }>;
 
-/** What a template's fields are built from: the published copy on its row. */
-export type FieldSource = Pick<MailTemplate, "subject" | "html_content" | "contract_required_variables" | "operator_required_variables">;
+/** What a template's fields are built from: the published copy on its row, and its labels when known. */
+export type FieldSource = Pick<
+  MailTemplate,
+  "subject" | "html_content" | "contract_required_variables" | "operator_required_variables" | "variable_labels"
+>;
 
 /** Filled in by the mailer for each recipient (internal/mailer, renderAndQueue). */
 export const MAILER_PROVIDED: readonly string[] = ["Email", "FullName", "UnsubscribeUrl"];
-
-// A Map, not an object literal: a name comes from the template, and
-// "constructor" must not find what every object inherits.
-const LABELS: ReadonlyMap<string, string> = new Map([
-  ["Subject", "Konu"],
-  ["Heading", "Başlık"],
-  ["BodyHtml", "Gövde"],
-  ["CtaLabel", "Buton yazısı"],
-  ["CtaUrl", "Buton bağlantısı"],
-]);
 
 /** The variables a body takes as markup: `{{safeHTML .X}}`. */
 function markupVariables(html: string): Set<string> {
@@ -114,7 +110,8 @@ export function variableFields(template: FieldSource): VariableField[] {
         ? "Zorunlu alan."
         : null;
     const kind: FieldKind = markup.has(name) ? "rich" : kindByName(name);
-    return { name, label: LABELS.get(name) ?? name, kind, required: why !== null, why, inSubject: inSubject.includes(name) };
+    const { label, description } = variableNaming(name, template.variable_labels);
+    return { name, label, about: description, kind, required: why !== null, why, inSubject: inSubject.includes(name) };
   });
 }
 
@@ -126,8 +123,13 @@ const kindByName = (name: string): FieldKind => (/(url|link|href)$/i.test(name) 
  * template version to read it from (ticket 20): labelled as the form labels
  * it, never marked required (the API still checks Required variables).
  */
-export function namedField(name: string, kind: FieldKind = kindByName(name)): VariableField {
-  return { name, label: LABELS.get(name) ?? name, kind, required: false, why: null, inSubject: false };
+export function namedField(
+  name: string,
+  kind: FieldKind = kindByName(name),
+  labels?: readonly VariableLabel[] | null,
+): VariableField {
+  const { label, description } = variableNaming(name, labels);
+  return { name, label, about: description, kind, required: false, why: null, inSubject: false };
 }
 
 /**

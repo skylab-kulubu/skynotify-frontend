@@ -14,6 +14,7 @@
  * refuses to publish it until the operator has seen both versions and names
  * the one they replace.
  */
+import type { VariableLabel } from "./variable-labels";
 import { ROLE, hasRole } from "./access";
 import type { ApiClient } from "./api/client";
 import { asApiError } from "./api/errors";
@@ -113,6 +114,13 @@ export type MailTemplate = {
   contract_required_variables?: ContractRequiredVariable[];
   /** Required variables operators marked (ticket 08). */
   operator_required_variables?: string[];
+  /**
+   * The names a person reads for the template's variables: an operator's over
+   * the repo's (skynotify-backend variable_labels). Absent from a backend
+   * before it; a variable with none is shown by the repo's list or its name
+   * (variable-labels.ts).
+   */
+  variable_labels?: VariableLabel[];
   /** Null when no Template seed is refused. Absent from a backend before ticket 09. */
   seed_refusal?: SeedRefusal | null;
   /**
@@ -310,6 +318,25 @@ export function isSystemArchiveRefusal(error: unknown): boolean {
  */
 export function markRequiredVariable(api: ApiClient, templateId: string, name: string): Promise<MailTemplate> {
   return api.post<MailTemplate>(`/templates/${templateId}/required-variables`, { name });
+}
+
+/**
+ * Writes the operator's label of a variable (`PUT …/variable-labels/{name}`):
+ * the name the panel and the send form show for it, over the repo's. Writes
+ * no version, so no request waiting on approval is republished.
+ */
+export function setVariableLabel(
+  api: ApiClient,
+  templateId: string,
+  name: string,
+  label: { label: string; description: string | null },
+): Promise<MailTemplate> {
+  return api.put<MailTemplate>(`/templates/${templateId}/variable-labels/${encodeURIComponent(name)}`, label);
+}
+
+/** Removes the operator's label of a variable: the repo's shows again, or one made from the name. Writes no version. */
+export function removeVariableLabel(api: ApiClient, templateId: string, name: string): Promise<MailTemplate> {
+  return api.delete<MailTemplate>(`/templates/${templateId}/variable-labels/${encodeURIComponent(name)}`);
 }
 
 /** Releases a variable operators marked; a contract one is refused (409). Writes no version. */

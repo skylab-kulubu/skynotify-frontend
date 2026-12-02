@@ -111,21 +111,21 @@ test("an operator marks what the sent mail references and releases only what ope
 
   // What the published body references and is not required yet; the link is required already.
   const panel = panelOf(page);
-  await expect(panel.getByRole("button", { name: "{{.firstName}} değişkenini zorunlu işaretle" })).toBeVisible();
-  await expect(panel.getByRole("button", { name: "{{.linkExpirationMinutes}} değişkenini zorunlu işaretle" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Ad alanını zorunlu işaretle" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Bağlantının geçerlilik süresi (dakika) alanını zorunlu işaretle" })).toBeVisible();
   await expect(panel.getByRole("button", { name: /işaretle/ })).toHaveCount(2);
 
-  await panel.getByRole("button", { name: "{{.firstName}} değişkenini zorunlu işaretle" }).click();
-  await expect(panel.getByRole("status").filter({ hasText: "{{.firstName}} artık zorunlu" })).toBeVisible();
+  await panel.getByRole("button", { name: "Ad alanını zorunlu işaretle" }).click();
+  await expect(panel.getByRole("status").filter({ hasText: "Ad artık zorunlu" })).toBeVisible();
   await expect(rowOf(page, "firstName")).toContainText("Bir operatör bu değişkeni zorunlu işaretledi.");
-  await expect(panel.getByRole("button", { name: "{{.firstName}} değişkenini zorunlu işaretle" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Ad alanını zorunlu işaretle" })).toHaveCount(0);
   expect(skynotify.row(id).operator_required_variables).toEqual(["firstName"]);
   expect(skynotify.versionsOf(id)).toHaveLength(1);
 
   // A variable only the draft has is named, not offered: the server marks only what the sent mail references.
   const edited = RESET_HTML.replace(GREETING, "<p>{{.username}} hesabının parolasını sıfırlamak için bir istek aldık.</p>");
   await writeSource(page, "html", edited);
-  await expect(panel).toContainText("Yalnız taslağında geçiyor: {{.username}}");
+  await expect(panel).toContainText("Yalnız taslağında geçiyor: Kullanıcı adı");
   await expect(panel).toContainText("Taslağı yayımladıktan sonra zorunlu işaretleyebilirsin.");
   await expect(panel.getByRole("button", { name: /username/ })).toHaveCount(0);
   await expect(rowOf(page, "firstName")).toContainText("Düzenlediğin gövde buna artık başvurmuyor");
@@ -139,8 +139,8 @@ test("an operator marks what the sent mail references and releases only what ope
 
   // Only the operator's has Çıkar; releasing it lets the same save through.
   await expect(rowOf(page, "link").getByRole("button")).toHaveCount(0);
-  await rowOf(page, "firstName").getByRole("button", { name: "Çıkar {{.firstName}}" }).click();
-  await expect(panel.getByRole("status").filter({ hasText: "{{.firstName}} artık zorunlu değil." })).toBeVisible();
+  await rowOf(page, "firstName").getByRole("button", { name: "Çıkar Ad" }).click();
+  await expect(panel.getByRole("status").filter({ hasText: "Ad artık zorunlu değil." })).toBeVisible();
   await expect(rowOf(page, "firstName")).toHaveCount(0);
   expect(skynotify.row(id).operator_required_variables).toEqual([]);
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
@@ -167,7 +167,7 @@ test("a publish is refused when the draft dropped a variable marked since it was
 
   // The sent mail still greets by name, so it can be marked; the saved draft no longer does, and the panel says so first.
   await expect(panelOf(page)).toContainText("Taslağın buna başvurmuyor; işaretlersen taslağın yayımlanamaz.");
-  await panelOf(page).getByRole("button", { name: "{{.firstName}} değişkenini zorunlu işaretle" }).click();
+  await panelOf(page).getByRole("button", { name: "Ad alanını zorunlu işaretle" }).click();
   await expect(rowOf(page, "firstName")).toContainText("Kaydettiğin taslak buna başvurmuyor; bu hâliyle yayımlanamaz.");
   await expect(rowOf(page, "firstName")).not.toContainText("Düzenlediğin");
 
@@ -206,7 +206,7 @@ test("a variable the contract took over since the page opened is not released, a
   await row.getByRole("button", { name: /^Çıkar/ }).click();
   const panel = panelOf(page);
   await expect(panel.getByRole("alert").filter({ hasText: "çıkarılamaz" })).toHaveText(
-    "{{.linkExpirationMinutes}} gönderen servisin sözleşmesinde; panelden çıkarılamaz.",
+    "Bağlantının geçerlilik süresi (dakika) gönderen servisin sözleşmesinde; panelden çıkarılamaz.",
   );
   const stale = panel.getByRole("status").filter({ hasText: "Bu liste güncel olmayabilir" });
   await expect(stale).toContainText("Notify şu anda yanıt vermiyor.");
@@ -226,8 +226,8 @@ test("mark and release wait while a save is in flight, and a mark on its way kee
   await page.goto(`/templates/edit/${id}`);
   await openPanel(page);
   const panel = panelOf(page);
-  const mark = panel.getByRole("button", { name: "{{.firstName}} değişkenini zorunlu işaretle" });
-  const release = rowOf(page, "linkExpirationMinutes").getByRole("button", { name: "Çıkar {{.linkExpirationMinutes}}" });
+  const mark = panel.getByRole("button", { name: "Ad alanını zorunlu işaretle" });
+  const release = rowOf(page, "linkExpirationMinutes").getByRole("button", { name: "Çıkar Bağlantının geçerlilik süresi (dakika)" });
   await expect(mark).toBeEnabled();
 
   const save = skynotify.hold("POST", `/templates/${id}/drafts`, "answer");
@@ -244,7 +244,7 @@ test("mark and release wait while a save is in flight, and a mark on its way kee
   const marking = skynotify.hold("POST", `/templates/${id}/required-variables`, "answer");
   await mark.click();
   await marking.reached;
-  await expect(panel.getByRole("button", { name: "{{.firstName}} işaretleniyor…" })).toBeDisabled();
+  await expect(panel.getByRole("button", { name: "Ad işaretleniyor…" })).toBeDisabled();
   marking.release();
   await expect(rowOf(page, "firstName")).toBeVisible();
 });
@@ -261,12 +261,12 @@ test("a save refused while a release was on its way does not bring the released 
   // The release reaches the server after the save, and is answered first.
   const release = skynotify.hold("DELETE", `/templates/${id}/required-variables/firstName`, "request");
   const save = skynotify.hold("POST", `/templates/${id}/drafts`, "answer");
-  await rowOf(page, "firstName").getByRole("button", { name: "Çıkar {{.firstName}}" }).click();
+  await rowOf(page, "firstName").getByRole("button", { name: "Çıkar Ad" }).click();
   await release.reached;
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
   await save.reached;
   release.release();
-  await expect(panelOf(page).getByRole("status").filter({ hasText: "{{.firstName}} artık zorunlu değil." })).toBeVisible();
+  await expect(panelOf(page).getByRole("status").filter({ hasText: "Ad artık zorunlu değil." })).toBeVisible();
   await expect(rowOf(page, "firstName")).toHaveCount(0);
 
   // The refusal still names it: firstName was required when the server saw the save.
@@ -294,7 +294,7 @@ test("a variable someone marked since the page opened is shown, pointed at, when
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Kaydedilmedi" })).toContainText("{{.firstName}}");
   await expect(rowOf(page, "firstName")).toContainText("Kaydedilmedi: gövde bu değişkene başvurmuyor.");
-  await expect(rowOf(page, "firstName").getByRole("button", { name: "Çıkar {{.firstName}}" })).toBeVisible();
+  await expect(rowOf(page, "firstName").getByRole("button", { name: "Çıkar Ad" })).toBeVisible();
 });
 
 test("a mark the server refuses for another variable names that one, with why", async ({ page, skynotify, signIn }) => {
@@ -319,11 +319,11 @@ test("a mark the server refuses for another variable names that one, with why", 
   await expect(rowOf(page, "code")).toContainText("Gönderilen sürüm buna başvurmuyor");
   await expect(panelOf(page).locator("details")).toHaveAttribute("open", "");
 
-  await panelOf(page).getByRole("button", { name: "{{.firstName}} değişkenini zorunlu işaretle" }).click();
+  await panelOf(page).getByRole("button", { name: "Ad alanını zorunlu işaretle" }).click();
   const refusal = panelOf(page).getByRole("alert").filter({ hasText: "işaretlenemedi" });
-  await expect(refusal).toContainText("{{.firstName}} işaretlenemedi");
+  await expect(refusal).toContainText("Ad işaretlenemedi");
   await expect(refusal).toContainText(`{{.code}} ${codeReason} (gönderen servisin sözleşmesi)`);
-  await expect(refusal).not.toContainText("{{.firstName}} gönderilen postada geçmiyor");
+  await expect(refusal).not.toContainText("Ad gönderilen postada geçmiyor");
   expect(skynotify.row(id).operator_required_variables).toEqual([]);
 });
 
@@ -332,7 +332,7 @@ test("marking on a template archived since the page opened is refused as not fou
   const id = resetPassword(skynotify);
   await page.goto(`/templates/edit/${id}`);
   await openPanel(page);
-  const mark = panelOf(page).getByRole("button", { name: "{{.firstName}} değişkenini zorunlu işaretle" });
+  const mark = panelOf(page).getByRole("button", { name: "Ad alanını zorunlu işaretle" });
   await expect(mark).toBeVisible();
   skynotify.row(id).archived_at = "2026-09-23T07:30:00Z";
 

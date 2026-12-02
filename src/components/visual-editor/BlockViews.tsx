@@ -22,6 +22,7 @@ import { colors, darkColors } from '../../../emails/theme';
 import { RECIPIENT_NAME } from '@/lib/mail-render/recipient-name';
 import { RECIPIENT_NAME_LABEL } from './RecipientNamePanel';
 import { VariableField, useVisualEditor } from './VariableField';
+import { variableLabel } from '@/lib/variable-labels';
 import { Button, FilterPills } from '@skylab-kulubu/skylcn-ui';
 
 /** A block's frame in the editor: what it is, its settings, and a way to take it out. */
@@ -76,7 +77,7 @@ const LINK_KINDS = [
 ] as const;
 
 export function ButtonView({ node, updateAttributes, deleteNode, editor, selected }: ReactNodeViewProps) {
-  const { allow } = useVisualEditor();
+  const { allow, labels } = useVisualEditor();
   const { label, linkKind, url, variable } = node.attrs as { label: string; linkKind: 'url' | 'variable'; url: string; variable: string };
   const editable = editor.isEditable;
   const toVariable = allow.variables && linkKind === 'variable';
@@ -142,7 +143,7 @@ export function ButtonView({ node, updateAttributes, deleteNode, editor, selecte
       </div>
       {toVariable && isVariableName(variable) ? (
         <p className="text-xs text-subtle-foreground">
-          Gönderimde {variable} boş gelirse buton hiç görünmez; boş bir bağlantı gitmez.
+          Gönderimde {variableLabel(variable, labels)} boş gelirse buton hiç görünmez; boş bir bağlantı gitmez.
         </p>
       ) : null}
     </BlockFrame>
@@ -226,7 +227,8 @@ export function ConditionalView({ node, updateAttributes, deleteNode, editor, se
   const { variable, when } = node.attrs as { variable: string; when: string };
   const editable = editor.isEditable;
   const whenId = useId();
-  const named = isVariableName(variable) ? variable : 'değişken';
+  const { labels } = useVisualEditor();
+  const named = isVariableName(variable) ? variableLabel(variable, labels) : 'değişken';
   return (
     <NodeViewWrapper
       role="group"
@@ -271,19 +273,18 @@ export function ConditionalView({ node, updateAttributes, deleteNode, editor, se
 }
 
 export function VariableView({ node }: ReactNodeViewProps) {
-  const { allow } = useVisualEditor();
+  const { allow, labels } = useVisualEditor();
   const name = node.attrs.name as string;
   const fallback = (node.attrs.fallback as string | undefined) ?? '';
   // Where the recipient's name is the one variable (a free announcement), it is said in words.
-  const shown =
-    allow.recipientName && !allow.variables && name === RECIPIENT_NAME
-      ? `${RECIPIENT_NAME_LABEL}${fallback ? ` · yoksa: ${fallback}` : ''}`
-      : name;
+  const recipient = allow.recipientName && !allow.variables && name === RECIPIENT_NAME;
+  const shown = recipient ? `${RECIPIENT_NAME_LABEL}${fallback ? ` · yoksa: ${fallback}` : ''}` : variableLabel(name, labels);
   return (
     <NodeViewWrapper
       as="span"
-      aria-label={shown === name ? `Değişken ${name}` : shown}
-      className="border-skylab-400/40 bg-skylab-500/10 text-skylab-300 mx-px inline-block rounded border px-1 font-mono text-[0.85em] leading-snug"
+      title={recipient ? undefined : name}
+      aria-label={recipient ? shown : `Değişken ${shown}`}
+      className="border-skylab-400/40 bg-skylab-500/10 text-skylab-300 mx-px inline-block rounded border px-1 text-[0.85em] leading-snug"
     >
       {shown}
     </NodeViewWrapper>

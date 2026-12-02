@@ -7,7 +7,9 @@
  * the rest of the module uses, and is not the mailer:
  *
  *  - `.X` and `$.X` become the sample value, HTML-escaped as html/template
- *    would, or «X» when there is none; `safeHTML .X` goes in as markup;
+ *    would, or «its label» when there is none (variable-labels.ts: the
+ *    template's, the repo's, or words made from X); `safeHTML .X` goes in as
+ *    markup;
  *  - `if` with a single field, `not` a single field or an `eq` against
  *    literals, or `and` of those (`and .X (eq .X "a")`, the guarded test the
  *    event theme uses), shows the branch the sample values select, `else if`
@@ -19,6 +21,7 @@
  *    inside them, since their dot is not the sample data;
  *  - comments go, trim markers trim, and any other action stays as written.
  */
+import { variableLabel, type VariableLabel } from "../variable-labels";
 import { actionInside, findActions, splitKeyword } from "./go-template";
 
 /** Sample values by field name, as a template's `meta.sample` holds them. */
@@ -27,6 +30,8 @@ export type SampleValues = Record<string, unknown>;
 export interface FillOptions {
   /** "html" escapes values for a body; "text" is for a subject shown as text. */
   as?: "html" | "text";
+  /** The template's labels, for a field with no value; without them the repo's list or the name says it. */
+  labels?: readonly VariableLabel[] | null;
 }
 
 type Frame =
@@ -100,12 +105,12 @@ function holds(condition: string, sample: SampleValues): boolean {
   return true;
 }
 
-export function fillSampleValues(body: string, sample: SampleValues, { as = "html" }: FillOptions = {}): string {
+export function fillSampleValues(body: string, sample: SampleValues, { as = "html", labels }: FillOptions = {}): string {
   const frames: Frame[] = [];
   const shown = () => frames.at(-1)?.shown ?? true;
   const verbatim = () => frames.some((frame) => frame.kind === "verbatim");
   const value = (name: string) =>
-    sample[name] === undefined || sample[name] === null ? `«${name}»` : String(sample[name]);
+    sample[name] === undefined || sample[name] === null ? `«${variableLabel(name, labels)}»` : String(sample[name]);
 
   /** What an action leaves in the preview, and whether its trim markers apply. */
   function evaluate(action: string): { emit: string; trims: boolean } {

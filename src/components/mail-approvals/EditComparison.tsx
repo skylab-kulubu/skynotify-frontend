@@ -5,6 +5,7 @@ import { MailFrame, SchemeToggle, SubjectPreview } from '@/components/mail-previ
 import type { MailScheme } from '@/components/mail-preview/preview-document';
 import { pinnedSourceNote, valueText, variableChanges, type PinnedSource } from '@/lib/mail-approvals/edit';
 import type { VariableField } from '@/lib/send-form/fields';
+import { variableLabel } from '@/lib/variable-labels';
 
 type Variables = Readonly<Record<string, unknown>>;
 
@@ -57,7 +58,7 @@ export function EditComparison({
             const kind = field?.kind ?? 'text';
             return (
               <li key={change.name} className="space-y-1.5 px-3 py-2.5">
-                <p className="font-medium text-secondary-foreground">{field?.label ?? change.name}</p>
+                <p className="font-medium text-secondary-foreground">{field?.label ?? variableLabel(change.name)}</p>
                 <dl className="space-y-1.5">
                   <div>
                     <dt className="text-2xs text-subtle-foreground">{labels[0]}</dt>
@@ -107,7 +108,7 @@ export function EditComparison({
                 return (
                   <tr key={change.name} className="align-top">
                     <th scope="row" className="px-3 py-2 font-medium text-secondary-foreground">
-                      {field?.label ?? change.name}
+                      {field?.label ?? variableLabel(change.name)}
                     </th>
                     <td className="px-3 py-2">
                       <Value value={change.before} kind={kind} />

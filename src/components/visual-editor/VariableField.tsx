@@ -4,6 +4,7 @@ import { createContext, useContext, useState } from 'react';
 import { Braces } from 'lucide-react';
 import { FormField } from '@/components/common/FormField';
 import { TEMPLATE_BODY_ALLOWANCE, isVariableName, type VisualAllowance } from '@/lib/mail-render/visual-document';
+import { variableLabel, type VariableLabel } from '@/lib/variable-labels';
 import { Button } from '@skylab-kulubu/skylcn-ui';
 
 /** What the editor says in the words of where it is mounted; a template's editor names the template. */
@@ -25,12 +26,15 @@ export const GENERIC_WORDING: VisualEditorWording = {
 /** What the editor's blocks share: the variables to offer, what the document may use, and the wording. */
 export type VisualEditorShared = Readonly<{
   variables: readonly string[];
+  /** The template's variable labels; null where there are none (the repo's list or the name says it). */
+  labels: readonly VariableLabel[] | null;
   allow: VisualAllowance;
   wording: VisualEditorWording;
 }>;
 
 export const VisualEditorContext = createContext<VisualEditorShared>({
   variables: [],
+  labels: null,
   allow: TEMPLATE_BODY_ALLOWANCE,
   wording: GENERIC_WORDING,
 });
@@ -45,7 +49,7 @@ export function variableNameProblem(name: string): string | null {
   return isVariableName(name) ? null : `Bu bir değişken adı değil. ${VARIABLE_NAME_RULE}`;
 }
 
-/** One variable to pick; `keepFocus` leaves the focus where it is, in the text it goes into. */
+/** One variable to pick, by its label (its name on hover); `keepFocus` leaves the focus where it is, in the text it goes into. */
 function VariableChip({
   name,
   onClick,
@@ -57,20 +61,22 @@ function VariableChip({
   pressed?: boolean;
   keepFocus?: boolean;
 }) {
+  const { labels } = useVisualEditor();
   return (
     <button
       type="button"
+      title={name}
       onMouseDown={keepFocus ? (event) => event.preventDefault() : undefined}
       onClick={onClick}
       aria-pressed={pressed}
-      className={`focus-visible:ring-ring inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-xs break-all focus-visible:ring-2 outline-hidden ${
+      className={`focus-visible:ring-ring inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs break-all focus-visible:ring-2 outline-hidden ${
         pressed
           ? 'border-skylab-400/60 bg-skylab-500/20 text-skylab-300'
           : 'hover:border-skylab-400/40 border-border bg-card text-secondary-foreground'
       }`}
     >
       <Braces className="h-3 w-3 shrink-0" aria-hidden />
-      {name}
+      {variableLabel(name, labels)}
     </button>
   );
 }

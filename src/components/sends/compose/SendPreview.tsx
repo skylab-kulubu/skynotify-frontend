@@ -33,8 +33,15 @@ export function SendPreview({ template, sample, sampleName = null }: { template:
               </Badge>
             </p>
           ) : null}
-          <SubjectPreview subject={template.subject} sample={sample} />
-          <MailFrame title="Gönderim önizlemesi" html={template.html_content} sample={sample} scheme={scheme} className="h-[70vh] min-h-[420px]" />
+          <SubjectPreview subject={template.subject} sample={sample} labels={template.variable_labels} />
+          <MailFrame
+            title="Gönderim önizlemesi"
+            html={template.html_content}
+            sample={sample}
+            labels={template.variable_labels}
+            scheme={scheme}
+            className="h-[70vh] min-h-[420px]"
+          />
         </>
       ) : (
         <MailFrame

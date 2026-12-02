@@ -22,7 +22,8 @@
  *    publish named is pointed at.
  */
 import { asApiError } from "../api/errors";
-import { isVariableName, referencedVariables, variableAction } from "../mail-render/go-template";
+import { isVariableName, referencedVariables } from "../mail-render/go-template";
+import { variableLabel, type VariableLabel } from "../variable-labels";
 import type { ContractRequiredVariable, MailTemplate } from "../templates";
 import { currentRender, isEditableMode, mainBody, type EditorState } from "./editor-state";
 import { versionProblem, whyRequired, type MissingVariable, type VersionProblem } from "./refusals";
@@ -162,9 +163,9 @@ const PUBLISH_FIRST =
  * server names: it checks every Required variable against the published body,
  * the new one included, so another variable may be what blocks it.
  */
-export function requiredVariableProblem(error: unknown, name: string): PanelProblem {
+export function requiredVariableProblem(error: unknown, name: string, labels?: readonly VariableLabel[] | null): PanelProblem {
   const refusal = asApiError(error);
-  const variable = variableAction(name);
+  const variable = variableLabel(name, labels);
   const said = (text: string, blockers: readonly MissingVariable[] = []): PanelProblem => ({ text, blockers });
   switch (refusal.code) {
     case "template.required_variables_missing": {
