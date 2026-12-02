@@ -76,6 +76,10 @@ function blockTo(block: VisualBlock): JSONContent {
 
 /** A document as the editor's content. */
 export function toEditorContent(document: VisualDocument): JSONContent {
+  // An empty document opens as one empty paragraph. With no block at all the editor starts with
+  // everything selected (there is no place for a cursor), a click below the empty line leaves it
+  // so, and a heading set first was lost to the next keystroke.
+  if (document.blocks.length === 0) return { type: "doc", content: [{ type: "paragraph" }] };
   return { type: "doc", content: document.blocks.map(blockTo) };
 }
 

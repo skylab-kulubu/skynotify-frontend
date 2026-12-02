@@ -188,9 +188,10 @@ jobs:
         id: pw
         run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
 
-      - name: Cache the Playwright browser
+      # Restored and saved apart, so a red run keeps the browser it downloaded.
+      - name: Restore the Playwright browser
         id: pw-cache
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-shell
@@ -198,6 +199,13 @@ jobs:
       - name: Install Chromium
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: yarn playwright install --with-deps --only-shell chromium
+
+      - name: Save the Playwright browser
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.pw-cache.outputs.cache-primary-key }}
 
       - name: Install Chromium's system packages
         if: steps.pw-cache.outputs.cache-hit == 'true'

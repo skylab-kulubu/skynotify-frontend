@@ -77,28 +77,7 @@ test("a Visual source is written from blocks and made the Main source, the JSX s
 
   // A heading with a variable the template already references.
   await textbox(page).click();
-  const diag = async () =>
-    page.evaluate(() => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const el = window.document.querySelector('[aria-label="Görsel kaynağı"]') as any;
-      const ed = el?.editor;
-      if (!ed) return { noEditor: true, keys: el ? Object.keys(el) : null };
-      return {
-        json: ed.getJSON(),
-        sel: ed.state.selection.toJSON(),
-        focused: ed.isFocused,
-        can: ed.can().setNode("heading", { level: 2 }),
-        canPlain: ed.can().setNode("heading"),
-        active: window.document.activeElement?.getAttribute("aria-label") ?? window.document.activeElement?.tagName,
-        schemaHeading: ed.schema.nodes.heading?.spec?.content,
-        attrs: Object.keys(ed.schema.nodes.heading?.spec?.attrs ?? {}),
-      };
-    });
-  const before = await diag();
   await toolbar(page).getByRole("radio", { name: "Başlık" }).click();
-  await page.waitForTimeout(500);
-  const after = await diag();
-  expect(JSON.stringify({ before, after })).toBe("DIAG");
   await expect(toolbar(page).getByRole("radio", { name: "Başlık" })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.type("Merhaba ");
   await insertVariable(page, "FirstName", "known");

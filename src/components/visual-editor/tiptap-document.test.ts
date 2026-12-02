@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { getSchema } from "@tiptap/core";
+import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { FREE_BODY_ALLOWANCE } from "@/lib/mail-render/free-body";
 import {
   TEMPLATE_BODY_ALLOWANCE,
@@ -56,6 +57,9 @@ describe("a Visual document in the editor", () => {
       blocks: [{ type: "paragraph", content: [] }],
     });
     assert.equal(node.type.name, "doc");
+    // A cursor in that paragraph, not everything selected: a heading set first stays.
+    assert.deepEqual(toEditorContent(empty), { type: "doc", content: [{ type: "paragraph" }] });
+    assert.ok(EditorState.create({ doc: node }).selection instanceof TextSelection);
   });
 
   it("keeps a heading free of marks, as the model does", () => {
