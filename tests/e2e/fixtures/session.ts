@@ -41,13 +41,13 @@ export const ROLES = {
   personSender: ["skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:mails:send"],
   /** Reads sends, sends nothing. */
   watcher: ["skynotify:access", "skynotify:templates:read", "skynotify:mails:read"],
-  /** Reads sends and every tracked send's recipients one by one (YK, DK, ADMIN; hub ticket 15b). */
+  /** Reads sends, with the tracking role that opens nothing more since B8 (YK, DK, ADMIN; hub ticket 15b). */
   trackingReader: ["skynotify:access", "skynotify:templates:read", "skynotify:mails:read", "skynotify:mails:tracking:read"],
   /** Reads templates and lists and sends nothing: submits for approval (ticket 20). */
   member: ["skynotify:access", "skynotify:templates:read", "skynotify:lists:read"],
-  /** SkyNotify's administrator: reads every send's content but a sensitive one's, single mail included (skynotify:system-mails:read). */
+  /** SkyNotify's administrator: reads every send and its content (skynotify:system-mails:read opens nothing more since B8). */
   admin: ["skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:mails:read", "skynotify:system-mails:read"],
-  /** DK (Yusuf, 2026-11-22): reads every send, its content and who opened masked content (skynotify:audit:read); writes nothing. */
+  /** DK (Yusuf, 2026-11-22): reads every send, its content and who opened a sensitive send's content (skynotify:audit:read); writes nothing. */
   dk: ["skynotify:access", "skynotify:mails:read", "skynotify:system-mails:read", "skynotify:mails:tracking:read", "skynotify:audit:read"],
   /** Decides sends submitted for approval; reads templates and sends, sends nothing itself. */
   approver: ["skynotify:access", "skynotify:templates:read", "skynotify:mails:read", "skynotify:mails:approve"],

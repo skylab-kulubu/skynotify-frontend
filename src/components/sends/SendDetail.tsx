@@ -5,7 +5,7 @@
 // reached them, and for a tracked send whether they opened and clicked it; a
 // row opens to its details (attempts, error, the mail as sent). Açılma ve
 // tıklama holds the chart, the links and the per-person record; İçerik says
-// whether the content can be opened and who opened it masked. The tab, the
+// whether the content can be opened and who opened it. The tab, the
 // filter and the page live in the address (`?tab=takip`, `?status=failed&page=2`).
 // On Alıcılar, as in Forms, the page keeps to the screen: the recipients scroll
 // under their header and the paging stays at the foot (from md up).
@@ -242,7 +242,7 @@ function SendLine({ send }: { send: Send }) {
   );
 }
 
-/** Açan or Tıklayan, with its share of the tracked; a dash while the summary loads or when its counts are withheld. */
+/** Açan or Tıklayan, with its share of the tracked; a dash while the summary loads or when it has no counts. */
 function trackingFigure(
   key: string,
   label: string,
@@ -551,7 +551,7 @@ function RecipientPanel({
 // ---------------------------------------------------------------------------
 // İçerik
 
-/** Whether the content can be opened, the first recipient's mail a press away, and to the holder of audit:read who opened it masked. */
+/** Whether the content can be opened, the first recipient's mail a press away, and to the holder of audit:read who opened it. */
 function ContentTab({ send }: { send: Send }) {
   const note = contentNote(send);
   return (

@@ -116,12 +116,13 @@ export type MailTemplate = {
   /** Null when no Template seed is refused. Absent from a backend before ticket 09. */
   seed_refusal?: SeedRefusal | null;
   /**
-   * Whether SkyNotify never shows what a send of it said: true hidden, false
-   * shown, null left to the kind of send (a single mail hidden, a send to many
-   * shown). Absent from a backend before sent mail content.
+   * Whether the template's sends are sensitive: each opening of their content
+   * is recorded (nothing is hidden since B8). True yes, false no, null left to
+   * the kind of send (a single mail yes, a send to many no). Absent from a
+   * backend before sent mail content.
    */
   content_sensitive?: boolean | null;
-  /** The mail carries a credential (a code, a one-time link): it stays hidden and cannot be shown. */
+  /** The mail carries a credential (a code, a one-time link): it stays sensitive. */
   content_sensitive_locked?: boolean;
 };
 
@@ -317,19 +318,22 @@ export function releaseRequiredVariable(api: ApiClient, templateId: string, name
 }
 
 /**
- * Sets whether the template's sends show their content
- * (`PUT …/content-sensitive`): true shows it masked — every code and one-time
- * link hidden by the server, the rest as sent; false as sent. A template locked
- * sensitive refuses false (409 template.content_sensitive_locked). Each change
- * is recorded with who made it. Writes no version.
+ * Sets whether the template's sends are sensitive (`PUT …/content-sensitive`):
+ * true records each opening of their content in the panel, sends already made
+ * included (a send is sensitive if it was when queued or its template is now),
+ * and counts no link click on sends from then on (skynotify-backend
+ * planTracking); false records the openings of later sends no more. Nothing
+ * is hidden either way (B8). A template locked sensitive
+ * refuses false (409 template.content_sensitive_locked). Each change is
+ * recorded with who made it. Writes no version.
  */
 export function setContentSensitive(api: ApiClient, templateId: string, sensitive: boolean): Promise<MailTemplate> {
   return api.put<MailTemplate>(`/templates/${templateId}/content-sensitive`, { content_sensitive: sensitive });
 }
 
-/** Whether the panel shows the content of the template's sends as sent (the switch on) or masked, in the editor's words. */
+/** Whether who opens the template's sends' content in the panel is recorded (the switch on), in the editor's words. */
 export function contentVisibility(template: Pick<MailTemplate, "content_sensitive" | "content_sensitive_locked">): {
-  shown: boolean;
+  recorded: boolean;
   locked: boolean;
   /** A few words for the closed panel's line. */
   summary: string;
@@ -338,33 +342,28 @@ export function contentVisibility(template: Pick<MailTemplate, "content_sensitiv
   if (template.content_sensitive_locked === undefined) return null;
   if (template.content_sensitive_locked) {
     return {
-      shown: false,
+      recorded: true,
       locked: true,
-      summary: "Her zaman maskeli",
-      text: "Bu şablonun postası giriş/doğrulama kodu ya da tek kullanımlık bağlantı taşır: içeriği her zaman maskeli açılır, kodlar ve bağlantılar gizlenir.",
-    };
-  }
-  if (template.content_sensitive === false) {
-    return {
-      shown: true,
-      locked: false,
-      summary: "Maskesiz",
-      text: "Gönderimlerin içeriği gönderildiği hâliyle açılır: gönderen, toplu gönderimlerde gönderme yetkisi olanlar ve yöneticiler açabilir.",
+      summary: "Açanlar kaydedilir",
+      text: "Bu şablonun postası kod ya da tek kullanımlık bağlantı taşır. Panelde içeriği açan herkes kaydedilir; bağlantı tıklamaları sayılmaz.",
     };
   }
   if (template.content_sensitive === true) {
     return {
-      shown: false,
+      recorded: true,
       locked: false,
-      summary: "Maskeli",
-      text: "Gönderimlerin içeriği maskeli saklanır ve açılır: kodlar ve tek kullanımlık bağlantılar gönderim bitince gizlenir, gerisi görünür. Her açılış kaydedilir.",
+      summary: "Açanlar kaydedilir",
+      text: "Panelde içeriği açan herkes kaydedilir. Bu şablonun bağlantı tıklamaları sayılmaz.",
     };
   }
+  if (template.content_sensitive === false) {
+    return { recorded: false, locked: false, summary: "Kaydedilmez", text: "Panelde içeriği açanlar kaydedilmez." };
+  }
   return {
-    shown: false,
+    recorded: false,
     locked: false,
     summary: "Ayarlanmadı",
-    text: "Ayarlanmadı: tekil postalarda içerik maskeli (kodlar ve bağlantılar gizli), liste ve gruba giden gönderimlerde gönderildiği hâliyle açılır.",
+    text: "Ayarlanmadı: tekil postada içeriği açanlar kaydedilir ve bağlantı tıklamaları sayılmaz; listeye ve gruba gidende açanlar kaydedilmez.",
   };
 }
 

@@ -37,7 +37,6 @@ import {
   approvalAudience,
   approvalHref,
   approvalResultFacts,
-  approvalResultNote,
   approvalSubject,
   copyApprovalHref,
   deadlineHint,
@@ -393,7 +392,6 @@ function headerLine(approval: MailApproval, audience: ReturnType<typeof approval
 function Result({ approval }: { approval: MailApproval }) {
   const facts = approvalResultFacts(approval.result);
   if (!facts) return null;
-  const note = approvalResultNote(approval.result);
   return (
     <section aria-labelledby="result-title">
       <SectionTitle id="result-title">Sonuç</SectionTitle>
@@ -405,7 +403,6 @@ function Result({ approval }: { approval: MailApproval }) {
           </div>
         ))}
       </dl>
-      {note ? <p className="mt-2 text-xs text-subtle-foreground">{note}</p> : null}
     </section>
   );
 }
