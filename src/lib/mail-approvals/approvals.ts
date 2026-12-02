@@ -152,9 +152,8 @@ export type ApprovalPreview = Readonly<{
  * `handlers.MailApprovalResult`, hub ticket ekip-postasi 09): its submitter
  * reads it without the send screens' role. No person is in it; a request to
  * people has one total. `tracking` sums the opens and clicks of its tracked
- * sends, null when none was tracked, when the counts are withheld
- * (`tracking_withheld`: fewer than 10 tracked, by the send report's rule), or
- * when the backend could not read them in time (`tracking_withheld` false).
+ * sends, null when none was tracked or when the backend could not read them in
+ * time.
  */
 export type ApprovalResult = Readonly<{
   sent: number;
@@ -164,7 +163,8 @@ export type ApprovalResult = Readonly<{
   /** Still queued or being sent. */
   pending: number;
   tracking: Readonly<{ tracked_recipients: number; opened: number; clicked: number }> | null;
-  tracking_withheld: boolean;
+  /** Always false since B8 (nothing is withheld); an older backend's true reads as no tracking. */
+  tracking_withheld?: boolean;
 }>;
 
 /** A request whole (`handlers.MailApproval`). */
@@ -520,17 +520,10 @@ export function notificationNote(notification: ApprovalNotification | undefined 
 }
 
 /**
- * What the result says in place of opens and clicks withheld from the reader.
- * Only they are withheld: the delivery numbers above it stand.
- */
-export const RESULT_TRACKING_WITHHELD_TEXT =
-  "Açılma ve tıklama sayılarını yalnız takip yetkisi olanlar görür.";
-
-/**
  * The result's numbers as the request's page lists them, with the words of a
  * send's recipient statuses: sent, skipped and failed always, pending while
  * there are any, and the summed opens and clicks when they are given (not
- * when withheld, nor when the backend could not read them: tracking null). Null without a result (any request not
+ * when the backend could not read them: tracking null). Null without a result (any request not
  * approved, or an older backend): the page shows no block.
  */
 export function approvalResultFacts(result: ApprovalResult | undefined | null): ReadonlyArray<Readonly<{ term: string; value: string }>> | null {
@@ -549,9 +542,4 @@ export function approvalResultFacts(result: ApprovalResult | undefined | null): 
     );
   }
   return facts;
-}
-
-/** What the result says in place of opens and clicks withheld from the reader; null otherwise. */
-export function approvalResultNote(result: ApprovalResult | undefined | null): string | null {
-  return result?.tracking_withheld ? RESULT_TRACKING_WITHHELD_TEXT : null;
 }

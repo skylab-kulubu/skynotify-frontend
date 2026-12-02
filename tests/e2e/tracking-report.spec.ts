@@ -1,10 +1,10 @@
 /**
  * A tracked send's "Açılma ve tıklama" section (hub ticket iletisim-servisi
  * 15b) against the mock of skynotify-backend's read routes (14b): the counts,
- * the series and its table, the links; the recipients one by one only for
- * skynotify:mails:tracking:read or the send's own sender (anyone else's page
- * never asks for them); a year-old send's kept totals; and no section at all
- * for a send that was not tracked. Every person here is made up.
+ * the series and its table, the links; the recipients one by one to whoever
+ * reads sends, without another role (B8, Yusuf 2026-11-24); a year-old send's
+ * kept totals; and no section at all for a send that was not tracked. Every
+ * person here is made up.
  */
 import { expect, test } from "./fixtures";
 import type { MockSkyNotify, TrackingFixture } from "./fixtures/mock-api";
@@ -142,30 +142,17 @@ test("a tracking reader sees the counts, the series as a table, the links and ev
   await expect(page.locator("body")).not.toContainText(/\b(okudu|okumadı|okundu|okunmadı)/i);
 });
 
-test("someone who reads sends but neither holds the role nor sent this one gets the counts, and the page never asks for the people", async ({ page, skynotify, signIn }) => {
+test("someone who only reads sends, without the tracking role, sees every recipient with their opens and clicks", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
   const id = trackedSend(skynotify);
   await page.goto(`/mail-tasks/show/${id}`);
-  await expect(page.locator("[data-slot=figure]").filter({ hasText: "Tıklayan" })).toContainText("1");
-  // Their recipients list has no opens or clicks.
-  await expect(page.getByRole("table", { name: "Alıcılar" }).getByRole("columnheader")).toHaveText(["Ayrıntılar", "Kişi", "Durum"]);
+  await expect(page.getByRole("table", { name: "Alıcılar" }).getByRole("columnheader")).toHaveText(["Ayrıntılar", "Kişi", "Durum", "Açtı", "Tıkladı"]);
 
   await page.goto(`/mail-tasks/show/${id}?tab=takip`);
-  const section = page.getByRole("region", { name: "Açılma ve tıklama" });
-  await expect(section.getByText(/^Açılma kesin değildir/)).toBeVisible();
-  await expect(section.getByRole("heading", { name: "Kişiler", exact: true })).toHaveCount(0);
-  await expect(section.getByText("Deneme Bir")).toHaveCount(0);
-  expect(skynotify.trackingRecipientRequests()).toHaveLength(0);
-});
-
-test("the send's own sender sees its recipients without the role", async ({ page, skynotify, signIn }) => {
-  await signIn("watcher");
-  const id = trackedSend(skynotify, { sentBy: "8d0f5c2e-6b1a-4c3e-9f27-5a1d3b7e9c41" });
-  await page.goto(`/mail-tasks/show/${id}?tab=takip`);
-
   const section = page.getByRole("region", { name: "Açılma ve tıklama" });
   await expect(section.getByRole("heading", { name: "Kişiler", exact: true })).toBeVisible();
   await expect(section.getByRole("row", { name: /Deneme Bir/ })).toBeVisible();
+  await expect(section.getByText(/yetki/)).toHaveCount(0);
 });
 
 test("a year after the last mail only the kept totals remain, and nobody is asked for", async ({ page, skynotify, signIn }) => {

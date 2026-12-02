@@ -1,11 +1,8 @@
 'use client';
 
 // A tracked send's opens and clicks (hub ticket iletisim-servisi 15b): one
-// caveat, the counts, the hours and days after the send, the links, and to
-// those who may see them (skynotify:mails:tracking:read; the send's own sender
-// only while SkyNotify's switch reopens it, ADR-0074 addendum 2026-11-08) the
-// recipients one by one. Everyone else gets the counts only, and the page
-// never asks for the people; the sender reads a line saying so. 90 days
+// caveat, the counts, the hours and days after the send, the links, and the
+// recipients one by one to whoever reads sends (B8, Yusuf 2026-11-24). 90 days
 // after the last mail went out only the kept totals remain.
 
 import { useState } from 'react';
@@ -30,9 +27,7 @@ import {
   shareOf,
   skipReasonLabel,
   TRACKING_CAVEAT,
-  TRACKING_COUNTS_ONLY_TEXT,
   TRACKING_EXPIRED_TEXT,
-  TRACKING_WITHHELD_TEXT,
   TRACKING_FILTERS,
   TRACKING_PAGE_SIZE,
   trackingPeopleView,
@@ -80,7 +75,7 @@ export function TrackingSection({ send, summary }: { send: Send; summary: Query<
   );
 }
 
-/** The counts, then the recipients one by one, or to the sender of their own send the line that they see the counts only. */
+/** The counts, then the recipients one by one. */
 export function TrackingBody({
   summary,
   people,
@@ -93,30 +88,14 @@ export function TrackingBody({
   return (
     <>
       <TrackingOverview summary={summary} />
-      {people === 'people' ? (
-        <TrackingRecipients sendId={sendId} links={summary.report?.clicks_by_link ?? []} />
-      ) : people === 'counts_only' ? (
-        <TrackingCountsOnly />
-      ) : null}
+      {people === 'people' ? <TrackingRecipients sendId={sendId} links={summary.report?.clicks_by_link ?? []} /> : null}
     </>
   );
-}
-
-/** In place of the recipients for the sender of their own send. */
-export function TrackingCountsOnly() {
-  return <p className="text-sm text-subtle-foreground">{TRACKING_COUNTS_ONLY_TEXT}</p>;
 }
 
 /** The caveat, the counts, the series and the links; after a year the kept totals only. */
 export function TrackingOverview({ summary }: { summary: TrackingSummary }) {
   const report = summary.report;
-  if (summary.withheld === true) {
-    return (
-      <Notice tone="info" aria-label="Açılma ve tıklama">
-        {TRACKING_WITHHELD_TEXT}
-      </Notice>
-    );
-  }
   if (summary.retained) {
     return (
       <div className="space-y-4">
@@ -248,9 +227,9 @@ function TrackingRecipients({ sendId, links }: { sendId: string; links: readonly
       </Notice>
     );
   }
-  // The API decides who sees people; a refusal (the switch turned off since
-  // the summary was read) leaves the counts and says so.
-  if (state.status === 'error' && state.error.status === 403) return <TrackingCountsOnly />;
+  // The API decides who sees people; a refusal (an older backend, or a role
+  // taken away since the summary was read) leaves the counts alone.
+  if (state.status === 'error' && state.error.status === 403) return null;
 
   return (
     <div className="space-y-3">

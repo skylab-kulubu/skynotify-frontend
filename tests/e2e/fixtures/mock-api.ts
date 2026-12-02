@@ -99,8 +99,7 @@
  * internal/handlers/tracking_read.go), for a send a test gave a report with
  * `trackSend`: the send reads `tracking: true`; `GET …/tracking` needs
  * mails:read and answers the report; `GET …/tracking/recipients` needs
- * skynotify:mails:tracking:read or being the send's sender (403 otherwise),
- * answers 410 mail.tracking_expired once the report is retained, and filters
+ * mails:read or being the send's sender (403 otherwise; B8), answers 410 mail.tracking_expired once the report is retained, and filters
  * and pages the rows as the server does.
  *
  * Account erasure (skynotify-backend #34, ticket 27): `erase` does to the
@@ -234,18 +233,20 @@ type SendRecord = {
   approved: boolean;
   /** The content sweep emptied it (past retention). */
   cleared: boolean;
+  /** An older release masked its content (before B8): it stays masked. */
+  masked: boolean;
   /** Its opens and clicks, when a test tracked it (`trackSend`). */
   tracking?: TrackingFixture;
   /** Who opened its masked content, newest first (`recordContentViews`). */
   contentViews?: ContentViewFixture[];
 };
 
-/** One opening of a recipient's masked mail, as `GET /mail_tasks/:id/content-views` gives it. */
+/** One opening of a sensitive send's mail, as `GET /mail_tasks/:id/content-views` gives it. */
 export type ContentViewFixture = {
   id: string;
   queue_item_id: string;
   actor: { sub: string | null; name: string | null };
-  masked_by: "variables" | "patterns";
+  masked_by: "none" | "variables" | "patterns";
   masked_variables: string[];
   created_at: string;
 };
@@ -256,7 +257,7 @@ export type TrackingFixture = {
   recipients: Array<Record<string, unknown> & { first_open_at: string | null; first_likely_human_open_at: string | null; last_clicked_at: string | null; automated_only: boolean; open_count: number; recipient_full_name: string }>;
 };
 
-/** Who asks a send route: what decides whether they see its content. */
+/** Who asks a send route: what decides whether they read its tracked people. */
 type Viewer = { sub: string; can: (...roles: string[]) => boolean };
 
 /** How many days a send's content is kept. */
@@ -500,7 +501,7 @@ export class MockSkyNotify {
   /**
    * A send already made: to a list, or to the people given (one each, as
    * `/mail_tasks/single` does), by `sentBy`, its rows in `status`. `cleared`
-   * is one the content sweep emptied.
+   * is one the content sweep emptied; `masked` one an older release masked.
    */
   addSend(input: {
     templateId: string;
@@ -510,6 +511,7 @@ export class MockSkyNotify {
     sentBy?: string;
     status?: QueueStatus;
     cleared?: boolean;
+    masked?: boolean;
   }): string {
     const list = input.listId ? this.lists.get(input.listId) ?? null : null;
     const recipients = list ? list.recipients : input.recipients ?? [];
@@ -519,6 +521,7 @@ export class MockSkyNotify {
     });
     const id = (answer.body as { id: string }).id;
     this.sends.get(id)!.cleared = input.cleared ?? false;
+    this.sends.get(id)!.masked = input.masked ?? false;
     return id;
   }
 
@@ -542,12 +545,12 @@ export class MockSkyNotify {
     this.sends.get(id)!.tracking = fixture;
   }
 
-  /** Who opened the send's masked content, newest first; its row ids are `${sendId}-${index}`. */
+  /** Who opened the send's content, newest first; its row ids are `${sendId}-${index}`. */
   recordContentViews(id: string, views: ContentViewFixture[]) {
     this.sends.get(id)!.contentViews = views;
   }
 
-  /** The requests for who opened a send's masked content. */
+  /** The requests for who opened a send's content. */
   contentViewRequests(): Recorded[] {
     return this.requests.filter((request) => /^\/mail_tasks\/[^/]+\/content-views$/.test(request.path));
   }
@@ -875,17 +878,17 @@ export class MockSkyNotify {
               text.toLocaleLowerCase("tr-TR").includes(search),
             ),
         )
-        .map((send) => this.readSend(send.id, false, viewer).body);
+        .map((send) => this.readSend(send.id, false).body);
       return this.page(sends, query);
     }
     if (method === "GET" && path === "/mail_tasks/summary") {
-      return can("skynotify:mails:read") ? this.sendSummary(query, viewer) : refuse(403, "server.forbidden");
+      return can("skynotify:mails:read") ? this.sendSummary(query) : refuse(403, "server.forbidden");
     }
     const contentMatch = /^\/mail_tasks\/([^/]+)\/queue\/([^/]+)\/content$/.exec(path);
     if (method === "GET" && contentMatch) {
-      return can("skynotify:mails:read") ? this.sentContent(contentMatch[1], contentMatch[2], viewer) : refuse(403, "server.forbidden");
+      return can("skynotify:mails:read") ? this.sentContent(contentMatch[1], contentMatch[2]) : refuse(403, "server.forbidden");
     }
-    // Who opened masked content (skynotify-backend #135): skynotify:audit:read alone, newest first, paged.
+    // Who opened a sensitive send's content (skynotify-backend #135): skynotify:audit:read alone, newest first, paged.
     const viewsMatch = /^\/mail_tasks\/([^/]+)\/content-views$/.exec(path);
     if (method === "GET" && viewsMatch) {
       if (!can("skynotify:audit:read")) return refuse(403, "server.forbidden");
@@ -899,7 +902,7 @@ export class MockSkyNotify {
     const trackingMatch = /^\/mail_tasks\/([^/]+)\/tracking(\/recipients)?$/.exec(path);
     if (method === "GET" && trackingMatch) return this.trackingRead(trackingMatch[1], Boolean(trackingMatch[2]), query, viewer);
     const sendMatch = /^\/mail_tasks\/([^/]+)(\/queue)?$/.exec(path);
-    if (method === "GET" && sendMatch) return this.readSend(sendMatch[1], Boolean(sendMatch[2]), viewer);
+    if (method === "GET" && sendMatch) return this.readSend(sendMatch[1], Boolean(sendMatch[2]));
 
     if (method === "GET" && templateMatch) {
       // Every read of an archived template answers 404.
@@ -1010,6 +1013,7 @@ export class MockSkyNotify {
       body_variables: variables,
       approved,
       cleared: false,
+      masked: false,
     });
     return { status: 201, body: { id } };
   }
@@ -1044,7 +1048,7 @@ export class MockSkyNotify {
   }
 
   /** `GET /mail_tasks/summary`, as internal/handlers/send_summary.go answers it. */
-  private sendSummary(query: URLSearchParams, viewer: Viewer): Answer {
+  private sendSummary(query: URLSearchParams): Answer {
     const bounded = (name: string, fallback: number, upper: number) => {
       const raw = query.get(name)?.trim() ?? "";
       if (raw === "") return fallback;
@@ -1059,7 +1063,7 @@ export class MockSkyNotify {
     const sends = [...this.sends.values()];
     const rows = sends.flatMap((send) => send.recipients);
     const rowsIn = (status: QueueStatus) => rows.filter((row) => row.status === status).length;
-    const views = sends.map((send) => this.readSend(send.id, false, viewer).body as { status: "failed" | "sending" | "sent" });
+    const views = sends.map((send) => this.readSend(send.id, false).body as { status: "failed" | "sending" | "sent" });
     const sendsIn = (status: "failed" | "sending" | "sent") => views.filter((view) => view.status === status).length;
     const dayOf = (at: number) => new Date(at).toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
     const today = Date.parse(`${dayOf(this.clock)}T00:00:00Z`);
@@ -1078,41 +1082,41 @@ export class MockSkyNotify {
         sender_paused: this.senderPaused,
         send_counts: { failed: sendsIn("failed"), sending: sendsIn("sending"), sent: sendsIn("sent") },
         daily_sent: daily,
-        recent_sends: [...this.sends.keys()].reverse().slice(0, recent).map((id) => this.readSend(id, false, viewer).body),
+        recent_sends: [...this.sends.keys()].reverse().slice(0, recent).map((id) => this.readSend(id, false).body),
       },
     };
   }
 
-  /**
-   * Whether `viewer` may open the send's content, as skynotify-backend decides
-   * it (internal/handlers/sent_content.go): the send's sender, whoever reads
-   * system mail, and for a send to many whoever sends to lists; then whether
-   * it is still kept; a sensitive one is shown masked, and one emptied before
-   * sensitive content was kept is not_kept.
-   */
-  private contentAccess(send: SendRecord, viewer: Viewer): { access: string; expires_at: string | null } {
+  /** Whether the send is sensitive, as skynotify-backend decides it: its template says, or else a single mail is. */
+  private sensitive(send: SendRecord): boolean {
     const bulk = send.list !== null || send.approved;
-    const sensitive = send.template.content_sensitive ?? !bulk;
-    const mayRead =
-      viewer.sub === send.sent_by || viewer.can("skynotify:system-mails:read") || (bulk && viewer.can("skynotify:mails:write"));
-    if (!mayRead) return { access: "restricted", expires_at: null };
-    if (send.cleared) return { access: sensitive ? "not_kept" : "expired", expires_at: null };
+    return send.template.content_sensitive ?? !bulk;
+  }
+
+  /**
+   * Whether the send's content is kept, as skynotify-backend answers it since
+   * B8 (internal/handlers/sent_content.go): whoever reads sends reads it as
+   * sent, nothing masked; one an older release masked stays so; one emptied
+   * is expired, or not_kept for a sensitive one.
+   */
+  private contentAccess(send: SendRecord): { access: string; expires_at: string | null } {
+    if (send.cleared) return { access: this.sensitive(send) ? "not_kept" : "expired", expires_at: null };
     const expires_at = new Date(Date.parse(send.created_at) + CONTENT_RETENTION_DAYS * 86_400_000).toISOString();
-    return { access: sensitive ? "masked" : "available", expires_at };
+    return { access: send.masked ? "masked" : "available", expires_at };
   }
 
   /** `GET /mail_tasks/:id/queue/:rowId/content`: the template filled in for the recipient, as the mailer renders it. */
-  private sentContent(sendId: string, rowId: string, viewer: Viewer): Answer {
+  private sentContent(sendId: string, rowId: string): Answer {
     const send = this.sends.get(sendId);
     const index = rowId.startsWith(`${sendId}-`) ? Number(rowId.slice(sendId.length + 1)) : Number.NaN;
     const recipient = send?.recipients[index];
     if (!send || !recipient) return refuse(404, "server.not_found");
-    const { access, expires_at } = this.contentAccess(send, viewer);
+    const { access, expires_at } = this.contentAccess(send);
     const answer = { id: rowId, task_id: sendId, access, subject: null, plain_text: null, html: null, expires_at: null };
     if (access !== "available" && access !== "masked") return { status: 200, body: answer };
     const values: Record<string, unknown> = { ...send.body_variables, Email: recipient.email, FullName: recipient.full_name };
-    // Masked as skynotify-backend's mailer masks by variables: a code or a link
-    // variable (by the last word of its name) is never sent; the HTML marks it.
+    // Masked by an older release as its mailer masked by variables: a code or a
+    // link variable (by the last word of its name); the HTML marks it.
     const masked = access === "masked" ? Object.keys(send.body_variables).filter((name) => MASKED_VARIABLE.test(name)).sort() : [];
     const fillWith = (mask: string) => (text: string) =>
       text.replace(/\{\{\s*\.(\w+)\s*\}\}/g, (_, name: string) => (masked.includes(name) ? mask : String(values[name] ?? "")));
@@ -1132,7 +1136,7 @@ export class MockSkyNotify {
   }
 
   /** A send as the list, the detail and the summary give it (`Send`), or its recipients' queue. */
-  private readSend(id: string, queue: boolean, viewer: Viewer): Answer {
+  private readSend(id: string, queue: boolean): Answer {
     const send = this.sends.get(id);
     if (!send) return refuse(404, "server.not_found");
     if (queue) {
@@ -1148,7 +1152,7 @@ export class MockSkyNotify {
       }));
       return { status: 200, body: rows, headers: { "X-Total-Count": String(rows.length) } };
     }
-    const content = this.contentAccess(send, viewer);
+    const content = this.contentAccess(send);
     const single = send.list === null ? send.recipients[0] : null;
     const count = (status: QueueStatus) => send.recipients.filter((recipient) => recipient.status === status).length;
     const counts = { pending: count("pending"), processing: 0, sent: count("sent"), failed: count("failed") };
@@ -1176,6 +1180,7 @@ export class MockSkyNotify {
         kind: sendKind(send),
         body_variables: null,
         content_access: content.access,
+        content_sensitive: this.sensitive(send),
         content_expires_at: content.expires_at,
         tracking: send.tracking !== undefined,
       },
@@ -1191,10 +1196,17 @@ export class MockSkyNotify {
       if (!viewer.can("skynotify:mails:read")) return refuse(403, "server.forbidden");
       return {
         status: 200,
-        body: { tracking_available: true, tracking_requested: tracking !== undefined, retained: tracking?.summary.retained ?? false, report: tracking?.summary.report ?? null },
+        body: {
+          tracking_available: true,
+          tracking_requested: tracking !== undefined,
+          retained: tracking?.summary.retained ?? false,
+          withheld: false,
+          recipients_readable: true,
+          report: tracking?.summary.report ?? null,
+        },
       };
     }
-    if (!viewer.can("skynotify:mails:tracking:read") && viewer.sub !== send.sent_by) return refuse(403, "server.forbidden");
+    if (!viewer.can("skynotify:mails:read") && viewer.sub !== send.sent_by) return refuse(403, "server.forbidden");
     if (!tracking || tracking.summary.retained) {
       return { status: 410, body: { code: "mail.tracking_expired", message: "Kişi bazında takip kaydı 1 yıl sonra silindi." } };
     }

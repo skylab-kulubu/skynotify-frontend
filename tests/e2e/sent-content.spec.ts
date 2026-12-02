@@ -1,11 +1,12 @@
 /**
  * A send's content (Yusuf, 2026-10-12): each recipient's mail as it went out —
- * subject, HTML and plain text — opens from the send's page. Mail that may
- * carry a code or a one-time link opens masked (2026-10-13): the server sends
- * every code and link as •••••• and the panel marks each. The HTML is shown in a
- * sandboxed frame that reaches nothing on the network until the operator asks
- * for images: a tracking pixel must not count the operator as the recipient.
- * The mock API decides who sees what as skynotify-backend does.
+ * subject, HTML and plain text — opens from the send's page. Whoever reads
+ * sends (skynotify:mails:read) opens every send's content as sent, a mail
+ * with a code or a one-time link included; nothing is masked (B8, Yusuf
+ * 2026-11-24). Mail an older release masked opens as it was kept. The HTML is
+ * shown in a sandboxed frame that reaches nothing on the network until the
+ * operator asks for images: a tracking pixel must not count the operator as
+ * the recipient. The mock API answers as skynotify-backend does.
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
@@ -106,53 +107,64 @@ function resetMail(skynotify: MockSkyNotify) {
   });
 }
 
-test("a mail with a code or a one-time link opens whole, its link masked and marked, never sent unmasked", async ({ page, skynotify, signIn }) => {
+test("someone who only reads sends opens a mail with a one-time link as sent, and sees its recipients", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  const { id: templateId } = resetMail(skynotify);
+  const sendId = skynotify.addSend({
+    templateId,
+    recipients: [{ full_name: "Ali Can", email: "ali@ornek.com" }],
+    variables: { link: "https://sso.example.test/reset?key=deneme", firstName: "Ali" },
+    sentBy: SOMEONE_ELSE,
+  });
+
+  await page.goto(`/mail-tasks/show/${sendId}?tab=icerik`);
+  await expect(page.getByText(/Her alıcının postasını gönderildiği hâliyle açabilirsin\./)).toBeVisible();
+  await page.getByRole("navigation", { name: "Gönderim bölümleri" }).getByRole("link", { name: /Alıcılar/ }).click();
+  await expect(page.getByRole("table", { name: "Alıcılar" }).getByRole("row", { name: /Ali Can/ })).toBeVisible();
+
+  await openMail(page, "Ali Can");
+  const dialog = page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" });
+  await expect(dialog.getByText("SKY LAB parola sıfırlama isteği", { exact: true })).toBeVisible();
+  await expect(dialog.locator("iframe").contentFrame().getByText(/reset\?key=deneme/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Düz metin" }).click();
+  await expect(dialog.locator("pre")).toHaveText("Merhaba Ali, https://sso.example.test/reset?key=deneme");
+  await expect(dialog.getByText(/gizlendi|maske/i)).toHaveCount(0);
+});
+
+test("a mail an older release masked opens as it was kept, with one line saying its codes and links do not come back", async ({ page, skynotify, signIn }) => {
   await signIn("admin");
   const { id: templateId } = resetMail(skynotify);
   const sendId = skynotify.addSend({
     templateId,
     recipients: [{ full_name: "Ali Can", email: "ali@ornek.com" }],
-    variables: { link: "https://sso.example.test/reset?key=secret", firstName: "Ali" },
-  });
-  const answers: string[] = [];
-  page.on("response", async (response) => {
-    if (response.url().includes("/content")) answers.push(await response.text());
+    variables: { link: "https://sso.example.test/reset?key=deneme", firstName: "Ali" },
+    masked: true,
   });
 
   await page.goto(`/mail-tasks/show/${sendId}?tab=icerik`);
-  await expect(page.getByText(/kodlar ve tek kullanımlık bağlantılar güvenlik için gizlendi/)).toBeVisible();
-  await expect(page.getByText(/içeriği gizli/)).toHaveCount(0);
+  await expect(page.getByRole("note", { name: "İçerik" })).toHaveText("Kodlar ve bağlantılar eski sürümde gizlenmişti; geri gelmez.");
   await page.getByRole("navigation", { name: "Gönderim bölümleri" }).getByRole("link", { name: /Alıcılar/ }).click();
 
   await openMail(page, "Ali Can");
   const dialog = page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" });
-  await expect(dialog.getByText(/Kodlar ve tek kullanımlık bağlantılar güvenlik için gizlendi/)).toBeVisible();
-  await expect(dialog.getByText(/Gizlenen alanlar: link/)).toBeVisible();
-  const frame = dialog.locator("iframe").contentFrame();
-  await expect(frame.getByText(/Merhaba Ali/)).toBeVisible();
-  await expect(frame.locator("mark[data-skynotify-masked]").first()).toHaveText("••••••");
-
   await dialog.getByRole("button", { name: "Düz metin" }).click();
   await expect(dialog.locator("pre")).toHaveText("Merhaba Ali, ••••••");
-  await expect(dialog.locator("pre mark[data-skynotify-masked]")).toHaveText("••••••");
-
-  expect(answers.length).toBeGreaterThan(0);
-  for (const answer of answers) expect(answer).not.toContain("reset?key=secret");
-  expect(await page.content()).not.toContain("reset?key=secret");
+  await expect(dialog.getByText("Kodlar ve bağlantılar eski sürümde gizlenmişti; geri gelmez.")).toBeVisible();
+  await expect(dialog.getByText(/gizlendi|maske/i)).toHaveCount(0);
+  expect(await page.content()).not.toContain("reset?key=deneme");
 });
 
-test("a mail with a code or a link emptied before such content was kept says it was not kept", async ({ page, skynotify, signIn }) => {
+test("a mail with a code or a link emptied before such content was kept says in one line it is gone", async ({ page, skynotify, signIn }) => {
   await signIn("admin");
   const { id: templateId } = resetMail(skynotify);
   const sendId = skynotify.addSend({
     templateId,
     recipients: [{ full_name: "Ali Can", email: "ali@ornek.com" }],
-    variables: { link: "https://sso.example.test/reset?key=secret", firstName: "Ali" },
+    variables: { link: "https://sso.example.test/reset?key=deneme", firstName: "Ali" },
     cleared: true,
   });
   await page.goto(`/mail-tasks/show/${sendId}?tab=icerik`);
-  await expect(page.getByText(/Bu postanın içeriği saklanmadı/)).toBeVisible();
-  await expect(page.getByText(/içeriği gizli/)).toHaveCount(0);
+  await expect(page.getByText(/^Silindi: kod ya da tek kullanımlık bağlantı/)).toBeVisible();
   await expect(page.getByRole("button", { name: /içeriği gör/ })).toHaveCount(0);
 });
 
@@ -176,33 +188,21 @@ function sends(skynotify: MockSkyNotify) {
   return { welcome, listSend, old };
 }
 
-test("someone who sends to lists cannot open another's single mail, and an emptied send says why", async ({ page, skynotify, signIn }) => {
-  await signIn("sender");
-  const { welcome, old } = sends(skynotify);
-  await page.goto(`/mail-tasks/show/${welcome}?tab=icerik`);
-  await expect(page.getByText(/Bu gönderimin içeriğini göremezsin/)).toBeVisible();
-  await expect(page.getByRole("button", { name: /içeriği gör/ })).toHaveCount(0);
-  await page.goto(`/mail-tasks/show/${old}?tab=icerik`);
-  await expect(page.getByText(/İçerik saklama süresi dolduğu için silindi/)).toBeVisible();
-  await expect(page.getByRole("button", { name: /içeriği gör/ })).toHaveCount(0);
-});
-
-test("someone who only reads sends cannot open a list send's content", async ({ page, skynotify, signIn }) => {
+test("someone who only reads sends opens another's single mail and a list send, and an emptied send says why", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
-  const { listSend } = sends(skynotify);
-  await page.goto(`/mail-tasks/show/${listSend}?tab=icerik`);
-  await expect(page.getByText(/Bu gönderimin içeriğini göremezsin/)).toBeVisible();
-  await expect(page.getByRole("button", { name: /içeriği gör/ })).toHaveCount(0);
-});
-
-test("the administrator opens a single mail whose template may be shown", async ({ page, skynotify, signIn }) => {
-  await signIn("admin");
-  const { welcome } = sends(skynotify);
+  const { welcome, listSend, old } = sends(skynotify);
   await page.goto(`/mail-tasks/show/${welcome}`);
   await openMail(page, "Ali Can");
-  const dialog = page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" });
-  await expect(dialog.getByText("SKY LAB ekosistemine hoş geldin", { exact: true })).toBeVisible();
-  await expect(dialog.locator("iframe").contentFrame().getByText("Hoş geldin Ali Can")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" }).locator("iframe").contentFrame().getByText("Hoş geldin Ali Can")).toBeVisible();
+
+  await page.goto(`/mail-tasks/show/${listSend}`);
+  await openMail(page, "Ece Ak");
+  await expect(page.getByRole("dialog", { name: "Gönderilen posta · Ece Ak" }).getByText("Duyuru", { exact: true })).toBeVisible();
+
+  await page.goto(`/mail-tasks/show/${old}?tab=icerik`);
+  await expect(page.getByText("Silindi: saklama süresi doldu.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /içeriği gör/ })).toHaveCount(0);
+  await expect(page.getByText(/göremezsin/)).toHaveCount(0);
 });
 
 test("a mail that starts with a byte-order mark is held back all the same", async ({ page, skynotify, signIn }) => {
@@ -227,7 +227,7 @@ test("a mail that starts with a byte-order mark is held back all the same", asyn
   expect(pixel.sent).toBe(0);
 });
 
-test("the template editor's switch shows or hides a template's content, after asking; a credential template's stays off", async ({ page, skynotify, signIn }) => {
+test("the template editor's switch records who opens a template's content, after asking; a credential template's stays on", async ({ page, skynotify, signIn }) => {
   await signIn("writer");
   const { id: welcomeId } = skynotify.addTemplate({
     name: "Hoş Geldin",
@@ -244,7 +244,7 @@ test("the template editor's switch shows or hides a template's content, after as
 
   await page.goto(`/templates/edit/${welcomeId}`);
   const panel = page.getByRole("region", { name: "Gönderilen içerik" });
-  const toggle = panel.getByRole("switch", { name: /İçerik panelde maskesiz görünsün/ });
+  const toggle = panel.getByRole("switch", { name: /İçeriği açanları kaydet/ });
   await expect(panel).toContainText("Ayarlanmadı");
   // Closed until asked for.
   await panel.locator("summary").click();
@@ -252,24 +252,25 @@ test("the template editor's switch shows or hides a template's content, after as
 
   // Asked first; cancelling writes nothing.
   await toggle.click();
-  const ask = page.getByRole("dialog", { name: "İçerik panelde maskesiz görünsün mü?" });
-  await expect(ask).toContainText("kod ya da tek kullanımlık bağlantı varsa açma");
-  await ask.getByRole("button", { name: "İptal" }).click();
+  const record = page.getByRole("dialog", { name: "İçeriği açanlar kaydedilsin mi?" });
+  await expect(record).toContainText("eskiler dahil, içeriğini panelde açan herkes kaydedilir");
+  await expect(record).toContainText("bağlantı tıklamaları sayılmaz");
+  await record.getByRole("button", { name: "İptal" }).click();
   await expect(toggle).not.toBeChecked();
   expect(toggles()).toHaveLength(0);
 
   await toggle.click();
-  await page.getByRole("dialog", { name: "İçerik panelde maskesiz görünsün mü?" }).getByRole("button", { name: "Maskesiz göster" }).click();
+  await page.getByRole("dialog", { name: "İçeriği açanlar kaydedilsin mi?" }).getByRole("button", { name: "Kaydı aç", exact: true }).click();
   await expect(toggle).toBeChecked();
-  expect(toggles().map((request) => request.body)).toEqual([{ content_sensitive: false }]);
+  expect(toggles().map((request) => request.body)).toEqual([{ content_sensitive: true }]);
 
   await toggle.click();
-  const hide = page.getByRole("dialog", { name: "İçerik maskelensin mi?" });
-  await expect(hide).toContainText("kodlar ve tek kullanımlık bağlantılar gizlenir");
-  await expect(hide).toContainText("gizlenen değerler geri gelmez");
-  await hide.getByRole("button", { name: "Maskele" }).click();
+  const stop = page.getByRole("dialog", { name: "İçeriği açanlar kaydedilmesin mi?" });
+  await expect(stop).toContainText("kod ya da tek kullanımlık bağlantı varsa kapatma");
+  await stop.getByRole("button", { name: "Kaydı kapat", exact: true }).click();
   await expect(toggle).not.toBeChecked();
-  expect(toggles().map((request) => request.body)).toEqual([{ content_sensitive: false }, { content_sensitive: true }]);
+  expect(toggles().map((request) => request.body)).toEqual([{ content_sensitive: true }, { content_sensitive: false }]);
+  await expect(panel.getByText(/mask/i)).toHaveCount(0);
 
   const { id: resetId } = skynotify.addTemplate({
     name: "Keycloak · Parola Sıfırlama",
@@ -284,7 +285,9 @@ test("the template editor's switch shows or hides a template's content, after as
   });
   await page.goto(`/templates/edit/${resetId}`);
   const locked = page.getByRole("region", { name: "Gönderilen içerik" });
-  await expect(locked).toContainText("her zaman maskeli açılır");
+  await expect(locked).toContainText("Açanlar kaydedilir");
   await locked.locator("summary").click();
-  await expect(locked.getByRole("switch", { name: /İçerik panelde maskesiz görünsün/ })).toBeDisabled();
+  const lockedToggle = locked.getByRole("switch", { name: /İçeriği açanları kaydet/ });
+  await expect(lockedToggle).toBeChecked();
+  await expect(lockedToggle).toBeDisabled();
 });

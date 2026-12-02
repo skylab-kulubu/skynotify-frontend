@@ -20,7 +20,6 @@ import {
   approvalListHref,
   approvalPreviewHref,
   approvalResultFacts,
-  approvalResultNote,
   approvalSubject,
   approvalTabOf,
   approvalTabs,
@@ -482,7 +481,6 @@ describe("an approved request's result", () => {
       "Başarısız 0",
       "Bekliyor 4",
     ]);
-    assert.equal(approvalResultNote(base), null);
   });
   it("adds the summed opens and clicks when they are given", () => {
     const facts = approvalResultFacts({ ...base, tracking: { tracked_recipients: 1200, opened: 640, clicked: 85 } });
@@ -492,20 +490,13 @@ describe("an approved request's result", () => {
       { term: "Tıklayan", value: "85" },
     ]);
   });
-  it("says why withheld opens and clicks are missing, naming no role", () => {
-    const withheld = { ...base, tracking_withheld: true };
-    assert.equal(approvalResultFacts(withheld)?.length, 3);
-    const note = approvalResultNote(withheld);
-    assert.ok(note && note.startsWith("Açılma ve tıklama sayıları") && !/skynotify:|tracking:read|YK|DK|ADMIN/.test(note), note ?? "");
-  });
-  it("shows no tracking line and no note when the backend could not read them", () => {
-    const unread = { ...base, tracking: null, tracking_withheld: false };
-    assert.deepEqual(approvalResultFacts(unread)?.map((f) => f.term), ["Gönderildi", "Atlandı", "Başarısız"]);
-    assert.equal(approvalResultNote(unread), null);
+  it("shows no tracking line when the backend could not read them, nor when an older one withheld them", () => {
+    for (const result of [{ ...base, tracking: null, tracking_withheld: false }, { ...base, tracking: null, tracking_withheld: true }]) {
+      assert.deepEqual(approvalResultFacts(result)?.map((f) => f.term), ["Gönderildi", "Atlandı", "Başarısız"]);
+    }
   });
   it("shows no block without a result: a request not approved, or an older backend", () => {
     assert.equal(approvalResultFacts(undefined), null);
     assert.equal(approvalResultFacts(null), null);
-    assert.equal(approvalResultNote(undefined), null);
   });
 });
