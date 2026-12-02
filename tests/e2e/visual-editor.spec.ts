@@ -198,8 +198,9 @@ test("a Visual source is written from blocks and made the Main source, the JSX s
   ]) {
     expect(html).toContain(action);
   }
-  expect(html).toContain('class="cta"');
-  expect(html).toContain('class="divider"');
+  // The button and the divider are the shared mail layout's (emails/theme.tsx Cta, Divider).
+  expect(html).toMatch(/<a [^>]*href="\{\{\.TicketUrl\}\}"[^>]*class="t-primary"/);
+  expect(html).toContain('class="hair"');
   expect(html).toContain('href="https://skyl.app/gecekodu"');
   expect(body.plain_text_content).toContain("{{if .TicketUrl}}");
 
