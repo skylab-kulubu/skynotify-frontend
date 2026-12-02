@@ -67,7 +67,7 @@ zaman verdiği değişkenler kullanılır.
 | Forms · Bekleyen Cevaplar 🔒 | `forms.pending-reminder` | İncelemeni bekleyen {{.totalPending}} cevap var | `totalPending`, `forms`, `firstName`, `recipientName` |
 
 🔒 = sistem şablonu: arşivlenemez, anahtarı değiştirilemez.
-🙈 = içeriği maskeli: SkyNotify gönderimin içeriğini gösterir ama kodları ve tek kullanımlık bağlantıları sunucuda gizler (kod, tek kullanımlık ya da hesap bağlantısı, bilet kodu taşır).
+🙈 = hassas: içerik gönderildiği gibi görünür; panelde içeriği açan herkes kaydedilir, bağlantı tıklamaları sayılmaz (kod, tek kullanımlık ya da hesap bağlantısı, bilet kodu taşır).
 
 ## Ne zaman gider
 

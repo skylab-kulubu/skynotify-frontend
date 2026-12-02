@@ -39,49 +39,38 @@ describe("the section", () => {
 });
 
 describe("who sees the recipients one by one", () => {
-  it("the tracking reader (YK, DK, ADMIN) sees every send's", () => {
-    assert.equal(mayReadTrackingRecipients([...READER, ROLE.mailsTrackingRead], SOMEONE, { sent_by: SENDER }), true);
-  });
-
-  it("an older backend that does not say: the send's own sender sees their own without the role", () => {
-    assert.equal(mayReadTrackingRecipients(READER, SENDER, { sent_by: SENDER }), true);
-    assert.equal(mayReadTrackingRecipients(READER, SENDER, { sent_by: SENDER }, {}), true);
-    assert.equal(mayReadTrackingRecipients(READER, SENDER, { sent_by: SENDER }, null), true);
-  });
-
-  it("the backend decides when it says (recipients_readable): the sender sees counts only by default", () => {
+  it("the backend decides when it says (recipients_readable)", () => {
+    assert.equal(mayReadTrackingRecipients(READER, SOMEONE, { sent_by: SENDER }, { recipients_readable: true }), true);
     assert.equal(mayReadTrackingRecipients(READER, SENDER, { sent_by: SENDER }, { recipients_readable: false }), false);
-    assert.equal(mayReadTrackingRecipients(READER, SENDER, { sent_by: SENDER }, { recipients_readable: true }), true);
-    assert.equal(mayReadTrackingRecipients([...READER, ROLE.mailsTrackingRead], SOMEONE, { sent_by: SENDER }, { recipients_readable: true }), true);
   });
 
-  it("anyone else gets the counts only", () => {
-    assert.equal(mayReadTrackingRecipients(READER, SOMEONE, { sent_by: SENDER }), false);
-    assert.equal(mayReadTrackingRecipients(READER, null, { sent_by: SENDER }), false);
-    assert.equal(mayReadTrackingRecipients(READER, "", { sent_by: "" }), false);
+  it("an older backend that does not say: whoever reads sends sees every send's, without another role", () => {
+    assert.equal(mayReadTrackingRecipients(READER, SOMEONE, { sent_by: SENDER }), true);
+    assert.equal(mayReadTrackingRecipients(READER, null, { sent_by: SENDER }, {}), true);
+    assert.equal(mayReadTrackingRecipients(READER, SOMEONE, { sent_by: SENDER }, null), true);
+  });
+
+  it("an older backend that does not say: the send's own sender sees their own", () => {
+    assert.equal(mayReadTrackingRecipients(["skynotify:access"], SENDER, { sent_by: SENDER }), true);
+    assert.equal(mayReadTrackingRecipients(["skynotify:access"], SOMEONE, { sent_by: SENDER }), false);
+    assert.equal(mayReadTrackingRecipients(["skynotify:access"], "", { sent_by: "" }), false);
   });
 
   it("the role counts only with skynotify:access", () => {
-    assert.equal(mayReadTrackingRecipients([ROLE.mailsTrackingRead], SOMEONE, { sent_by: SENDER }), false);
+    assert.equal(mayReadTrackingRecipients([ROLE.mailsRead], SOMEONE, { sent_by: SENDER }), false);
   });
 });
 
 describe("what the section shows under the counts", () => {
-  const live = { retained: false, withheld: false };
+  const live = { retained: false };
   it("the recipients to whom the backend gives them", () => {
+    assert.equal(trackingPeopleView(READER, SOMEONE, { sent_by: SENDER }, { ...live, recipients_readable: true }), "people");
     assert.equal(trackingPeopleView(READER, SENDER, { sent_by: SENDER }, { ...live, recipients_readable: true }), "people");
-    assert.equal(trackingPeopleView([...READER, ROLE.mailsTrackingRead], SOMEONE, { sent_by: SENDER }, { ...live, recipients_readable: true }), "people");
   });
 
-  it("to the sender of their own send without them, the counts-only line", () => {
-    assert.equal(trackingPeopleView(READER, SENDER, { sent_by: SENDER }, { ...live, recipients_readable: false }), "counts_only");
-  });
-
-  it("nothing more to anyone else, after 90 days, or when the counts are withheld", () => {
-    assert.equal(trackingPeopleView(READER, SOMEONE, { sent_by: SENDER }, { ...live, recipients_readable: false }), "none");
-    assert.equal(trackingPeopleView(READER, null, { sent_by: SENDER }, { ...live, recipients_readable: false }), "none");
+  it("nothing more after 90 days, or when an older backend says they cannot be read", () => {
     assert.equal(trackingPeopleView(READER, SENDER, { sent_by: SENDER }, { retained: true, recipients_readable: true }), "none");
-    assert.equal(trackingPeopleView(READER, SENDER, { sent_by: SENDER }, { retained: false, withheld: true, recipients_readable: false }), "none");
+    assert.equal(trackingPeopleView(READER, SENDER, { sent_by: SENDER }, { ...live, recipients_readable: false }), "none");
   });
 });
 
