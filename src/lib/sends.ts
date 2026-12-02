@@ -340,18 +340,19 @@ export function composeHref(listId?: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// One send: /mail-tasks/show/<id>?tab=takip, ?status=failed&page=2
+// One send: /mail-tasks/show/<id>?tab=takip, ?tab=gecmis, ?status=failed&page=2
 
-/** The parts of a send's page: its recipients (the default), its opens and clicks, its content. */
-export type SendTab = "recipients" | "tracking" | "content";
+/** The parts of a send's page: its recipients (the default), its opens and clicks, its content, its history. */
+export type SendTab = "recipients" | "tracking" | "content" | "history";
 
-const TAB_PARAM: Readonly<Record<Exclude<SendTab, "recipients">, string>> = { tracking: "takip", content: "icerik" };
+const TAB_PARAM: Readonly<Record<Exclude<SendTab, "recipients">, string>> = { tracking: "takip", content: "icerik", history: "gecmis" };
 
 /** The part an address asks for; anything else is the recipients. */
 export function readSendTab(params: URLSearchParams): SendTab {
   const raw = params.get("tab")?.trim().toLowerCase();
   if (raw === TAB_PARAM.tracking) return "tracking";
   if (raw === TAB_PARAM.content) return "content";
+  if (raw === TAB_PARAM.history) return "history";
   return "recipients";
 }
 

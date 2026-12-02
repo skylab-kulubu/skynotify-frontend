@@ -315,10 +315,11 @@ describe("a send's address", () => {
     assert.equal(sendHref(SEND_ID, { tab: "recipients" }), `/mail-tasks/show/${SEND_ID}`);
     assert.equal(sendHref(SEND_ID, { tab: "tracking" }), `/mail-tasks/show/${SEND_ID}?tab=takip`);
     assert.equal(sendHref(SEND_ID, { tab: "content" }), `/mail-tasks/show/${SEND_ID}?tab=icerik`);
-    for (const tab of ["recipients", "tracking", "content"] as const) {
+    assert.equal(sendHref(SEND_ID, { tab: "history" }), `/mail-tasks/show/${SEND_ID}?tab=gecmis`);
+    for (const tab of ["recipients", "tracking", "content", "history"] as const) {
       assert.equal(readSendTab(new URL(sendHref(SEND_ID, { tab }), "http://x").searchParams), tab);
     }
-    assert.equal(readSendTab(params("tab=gecmis")), "recipients");
+    assert.equal(readSendTab(params("tab=olaylar")), "recipients");
     assert.equal(readSendTab(params("tab=TAKIP")), "tracking");
   });
 
