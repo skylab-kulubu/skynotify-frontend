@@ -73,14 +73,17 @@ test("Haber on Kime opens the News send form on the record typed in; the send li
   await expect(page.getByRole("link", { name: "Haberden gönder" })).toHaveCount(0);
 });
 
-test("Haber is not offered while News sends are off, nor to who cannot prepare one", async ({ page, skynotify, signIn }) => {
+test("Haber is not offered while News sends are off", async ({ page, skynotify, signIn }) => {
   seed(skynotify);
   await signIn("sender");
   await page.route(`${E2E_API_URL}/news_sends/availability`, (route) => route.fulfill({ json: { available: false, read_more: "home" } }));
   await page.goto("/mail-tasks/create");
   await expect(kime(page).getByRole("button", { name: "Kişiler", exact: true })).toBeVisible();
   await expect(kime(page).getByRole("button", { name: "Haber", exact: true })).toHaveCount(0);
+});
 
+test("Haber is not offered to who cannot prepare a News send", async ({ page, skynotify, signIn }) => {
+  seed(skynotify);
   await signIn("personSender");
   await newsOn(page);
   await page.goto("/mail-tasks/create");
