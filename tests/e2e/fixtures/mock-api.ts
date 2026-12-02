@@ -682,9 +682,9 @@ export class MockSkyNotify {
     return this.requests.filter((request) => request.method === "POST" && request.path.startsWith("/mail_approvals"));
   }
 
-  /** The sends the page asked to open, in order. */
+  /** The sends the page asked to open, in order (counting who a send would not reach opens none). */
   sendRequests(): Recorded[] {
-    return this.requests.filter((request) => request.method === "POST" && request.path.startsWith("/mail_tasks"));
+    return this.requests.filter((request) => request.method === "POST" && request.path.startsWith("/mail_tasks") && request.path !== "/mail_tasks/skip-count");
   }
 
   row(id: string): Row {

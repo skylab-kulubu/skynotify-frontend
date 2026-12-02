@@ -10,6 +10,7 @@
 import type { ReactNode } from 'react';
 import { Notice } from '@skylab-kulubu/skylcn-ui';
 import { OWN_EVENT_SUMMARY } from '@/lib/send-form/purpose';
+import type { SkipLine } from '@/lib/send-form/skips';
 import type { AudienceLine } from '@/lib/send-form/steps';
 
 function Fact({ term, children }: { term: string; children: ReactNode }) {
@@ -23,6 +24,7 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
 
 export function ReviewPart({
   line,
+  skips = null,
   what,
   subject,
   purpose,
@@ -34,6 +36,8 @@ export function ReviewPart({
   guestsNote,
 }: {
   line: AudienceLine | null;
+  /** Who it would not reach (skips.ts): while counted, or not counted at all (null), the line is left out or says so. */
+  skips?: SkipLine | 'counting' | null;
   /** What goes: a free announcement, or a template by name. */
   what: string;
   /** The subject as the sample recipient gets it. */
@@ -64,6 +68,18 @@ export function ReviewPart({
             '—'
           )}
         </Fact>
+        {skips ? (
+          <Fact term="Gitmeyecek">
+            {skips === 'counting' ? (
+              <span className="text-muted-foreground">sayılıyor…</span>
+            ) : (
+              <>
+                {skips.count}
+                {skips.reasons ? <span className="text-muted-foreground"> ({skips.reasons})</span> : null}
+              </>
+            )}
+          </Fact>
+        ) : null}
         <Fact term="İçerik">{what}</Fact>
         <Fact term="Konu">{subject.trim() === '' ? '—' : subject}</Fact>
         {purpose ? <Fact term="Amaç">{purpose}</Fact> : null}
