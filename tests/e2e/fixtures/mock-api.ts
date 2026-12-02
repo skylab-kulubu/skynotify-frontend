@@ -52,6 +52,8 @@
  *    send (`refuseListSend`). Both answer 201
  *    `{id}`, and the send can be read back — alone, with its recipients'
  *    queue, or in `GET /mail_tasks`, newest first;
+ *  - `GET /mail_tasks/:id/events` (mails:read) answers what a test set with
+ *    `setEvents` (skynotify-backend B3), none otherwise;
  *  - `GET /mail_tasks/summary` (mails:read; `days` 1..90, `recent` 1..20)
  *    counts the queue and the sends, zero-fills the days up to the mock's
  *    today and gives the latest sends; `sender_paused` is what a test set
@@ -239,6 +241,8 @@ type SendRecord = {
   tracking?: TrackingFixture;
   /** Who opened its masked content, newest first (`recordContentViews`). */
   contentViews?: ContentViewFixture[];
+  /** Its history (`setEvents`): the events, or the answer the route gives instead. */
+  events?: unknown[] | Answer;
 };
 
 /** One opening of a sensitive send's mail, as `GET /mail_tasks/:id/content-views` gives it. */
@@ -548,6 +552,11 @@ export class MockSkyNotify {
   /** Who opened the send's content, newest first; its row ids are `${sendId}-${index}`. */
   recordContentViews(id: string, views: ContentViewFixture[]) {
     this.sends.get(id)!.contentViews = views;
+  }
+
+  /** The send's history, as `GET /mail_tasks/:id/events` gives it, or the answer the route gives instead (a 403). */
+  setEvents(id: string, events: unknown[] | Answer) {
+    this.sends.get(id)!.events = events;
   }
 
   /** The requests for who opened a send's content. */
@@ -898,6 +907,15 @@ export class MockSkyNotify {
       const start = Number(query.get("_start") ?? 0);
       const end = Number(query.get("_end") ?? 10);
       return { status: 200, body: views.slice(start, end), headers: { "X-Total-Count": String(views.length) } };
+    }
+    // A send's history (skynotify-backend B3): mails:read, oldest first.
+    const eventsMatch = /^\/mail_tasks\/([^/]+)\/events$/.exec(path);
+    if (method === "GET" && eventsMatch) {
+      if (!can("skynotify:mails:read")) return refuse(403, "server.forbidden");
+      const send = this.sends.get(eventsMatch[1]);
+      if (!send) return refuse(404, "server.not_found");
+      const events = send.events ?? [];
+      return Array.isArray(events) ? { status: 200, body: events } : events;
     }
     const trackingMatch = /^\/mail_tasks\/([^/]+)\/tracking(\/recipients)?$/.exec(path);
     if (method === "GET" && trackingMatch) return this.trackingRead(trackingMatch[1], Boolean(trackingMatch[2]), query, viewer);
