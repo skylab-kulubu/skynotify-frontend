@@ -80,7 +80,7 @@ test("a Visual source is written from blocks and made the Main source, the JSX s
   const diag = async () =>
     page.evaluate(() => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const el = document.querySelector('[aria-label="Görsel kaynağı"]') as any;
+      const el = window.document.querySelector('[aria-label="Görsel kaynağı"]') as any;
       const ed = el?.editor;
       if (!ed) return { noEditor: true, keys: el ? Object.keys(el) : null };
       return {
@@ -89,7 +89,7 @@ test("a Visual source is written from blocks and made the Main source, the JSX s
         focused: ed.isFocused,
         can: ed.can().setNode("heading", { level: 2 }),
         canPlain: ed.can().setNode("heading"),
-        active: document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName,
+        active: window.document.activeElement?.getAttribute("aria-label") ?? window.document.activeElement?.tagName,
         schemaHeading: ed.schema.nodes.heading?.spec?.content,
         attrs: Object.keys(ed.schema.nodes.heading?.spec?.attrs ?? {}),
       };
