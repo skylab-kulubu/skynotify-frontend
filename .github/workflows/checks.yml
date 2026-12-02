@@ -5,7 +5,7 @@ name: Checks
 # - full: pushes to main, a manual run (gh workflow run checks.yml --ref <branch>), pull requests
 #   into production or rewrite whose tree main has not tested, and pull requests into main
 #   labelled full-ci.
-# - fast: pull requests into main. verify runs unless only documentation changed.
+# - fast: pull requests into main. verify and e2e run unless only documentation changed.
 # - tested: pull requests into production (the release squash) whose tree a push to main has
 #   already tested green. Nothing runs again; release.yml promotes that tree's main image.
 # The required check is the job named checks (the gate), as the branch protection rules ask.
@@ -157,12 +157,89 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: yarn templates:check
 
+  # Browser tests (tests/e2e) against a production build with the API mocked at the network layer
+  # (playwright.config.ts). Chromium only; the headless shell is cached per Playwright version.
+  e2e:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 22
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('yarn.lock') }}-${{ hashFiles('src/**', 'emails/**', 'public/**', 'next.config.ts', 'tsconfig.json', 'postcss.config.mjs') }}
+          restore-keys: nextjs-${{ runner.os }}-${{ hashFiles('yarn.lock') }}-
+
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+
+      # Restored and saved apart, so a red run keeps the browser it downloaded.
+      - name: Restore the Playwright browser
+        id: pw-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-shell
+
+      - name: Install Chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: yarn playwright install --with-deps --only-shell chromium
+
+      - name: Save the Playwright browser
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.pw-cache.outputs.cache-primary-key }}
+
+      - name: Install Chromium's system packages
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: yarn playwright install-deps chromium
+
+      # The config's webServer builds the panel and starts it on its own port.
+      - name: yarn test:e2e
+        run: yarn test:e2e --project=chromium
+
+      # The page as the failed step saw it (accessibility snapshot), readable in the log.
+      - name: Show the page of each failed test
+        if: failure()
+        run: |
+          shopt -s nullglob
+          for f in test-results/*/error-context.md; do
+            echo "::group::$f"
+            cat "$f"
+            echo "::endgroup::"
+          done
+
+      - name: Keep the traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-test-results
+          path: test-results/
+          retention-days: 7
+
   # The gate, under the name the branch protection rules require. Fails when a job failed or was
-  # cancelled; in full mode verify must have passed.
+  # cancelled; in full mode verify and e2e must have passed.
   checks:
     name: checks
     if: always()
-    needs: [scope, verify]
+    needs: [scope, verify, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -180,7 +257,11 @@ jobs:
             exit 1
           fi
           case $MODE in
-            full) test "$(jq -r '.verify.result' <<<"$NEEDS")" = success || { echo 'full mode: verify did not pass' >&2; exit 1; } ;;
+            full)
+              for job in verify e2e; do
+                test "$(jq -r --arg job "$job" '.[$job].result' <<<"$NEEDS")" = success || { echo "full mode: $job did not pass" >&2; exit 1; }
+              done
+              ;;
             fast | tested) ;;
             *) echo "unknown mode: $MODE" >&2; exit 1 ;;
           esac
