@@ -201,7 +201,7 @@ describe("a send's requests", () => {
       warnings: { fields: {}, people: [], lines: [] },
     });
     const required = sendPlan(draft({ template: template({ contract_required_variables: [{ name: "DetailsUrl", reason: "Etkinliğin sayfası." }] }), fields: { values: { EventName: "x" }, rich: {} } }));
-    assert.deepEqual(required.ok ? null : required.problems.fields, { DetailsUrl: "DetailsUrl boş bırakılamaz." });
+    assert.deepEqual(required.ok ? null : required.problems.fields, { DetailsUrl: "Details url boş bırakılamaz." });
     const nobody = sendPlan(draft({ audience: "people", people: [{ name: "Ayşe", email: "ayse@" }] }));
     assert.deepEqual(nobody.ok ? null : nobody.problems.people?.rows, [{ email: "Geçerli bir e-posta adresi gir." }]);
     const freeWithoutTemplate = sendPlan(draft({ what: "free", template: null }));

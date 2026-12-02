@@ -178,7 +178,12 @@ export function VersionComparison({
               ))}
             </tbody>
           </table>
-          <VersionSideBySide sides={[side(older), side(newer)]} viewerSub={viewerSub} sample={samples.sample} />
+          <VersionSideBySide
+            sides={[side(older), side(newer)]}
+            viewerSub={viewerSub}
+            sample={samples.sample}
+            labels={template.variable_labels}
+          />
           <div className="flex justify-end">
             <Button variant="outline" onClick={onClose}>
               Kapat

@@ -27,7 +27,8 @@ import {
   type RequiredRow,
 } from '@/lib/template-editor/required-variables';
 import { fetchTemplate, markRequiredVariable, releaseRequiredVariable, type MailTemplate } from '@/lib/templates';
-import { Disclosure, MissingVariables, type Refusal } from './EditorParts';
+import { variableLabel, type VariableLabel } from '@/lib/variable-labels';
+import { Disclosure, MissingVariables, VariableName, type Refusal } from './EditorParts';
 import { noticeTone } from '@/components/common/OutcomeNotice';
 
 /** What a Required variable's row says when the body in the editor does not reference it. */
@@ -53,8 +54,11 @@ type Working = Readonly<{ name: string; action: 'mark' | 'release' }>;
 export function RequiredVariablesPanel({
   template,
   editing,
+  labels = template.variable_labels,
 }: {
   template: MailTemplate;
+  /** The variables' labels as the page has them now; the template's when left out. */
+  labels?: readonly VariableLabel[];
   /**
    * The editor's state, its last refusal, and whether it is writing (a save
    * or publish on its way); left out, the panel is read-only.
@@ -117,11 +121,11 @@ export function RequiredVariablesPanel({
           tone: 'success',
           text:
             action === 'mark'
-              ? `${variableAction(name)} artık zorunlu: bundan sonraki her kaydetme ve yayım ona başvurmak zorunda.`
-              : `${variableAction(name)} artık zorunlu değil.`,
+              ? `${variableLabel(name, labels)} artık zorunlu: bundan sonraki her kaydetme ve yayım ona başvurmak zorunda.`
+              : `${variableLabel(name, labels)} artık zorunlu değil.`,
         });
       } catch (error) {
-        setOutcome({ tone: 'error', ...requiredVariableProblem(error, name) });
+        setOutcome({ tone: 'error', ...requiredVariableProblem(error, name, labels) });
         // The template changed under the panel (a publish, the contract): show it as it is now.
         const { status } = asApiError(error);
         if (status === 409 || status === 422) await reread();
@@ -139,15 +143,16 @@ export function RequiredVariablesPanel({
       onClick={() => change(name, 'mark')}
       disabled={!idle}
       aria-describedby={describedBy}
-      className="border-skylab-400/40 text-skylab-300 hover:bg-skylab-500/10 focus-visible:ring-ring inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md border px-2 py-1 font-mono text-xs transition-colors focus-visible:ring-2 outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
+      title={variableAction(name)}
+      className="border-skylab-400/40 text-skylab-300 hover:bg-skylab-500/10 focus-visible:ring-ring inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors focus-visible:ring-2 outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
     >
       {workingOn(name, 'mark') ? (
         <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden />
       ) : (
         <Plus className="h-3 w-3 shrink-0" aria-hidden />
       )}
-      <span className="truncate">{variableAction(name)}</span>
-      <span className="sr-only">{workingOn(name, 'mark') ? ' işaretleniyor…' : ' değişkenini zorunlu işaretle'}</span>
+      <span className="truncate">{variableLabel(name, labels)}</span>
+      <span className="sr-only">{workingOn(name, 'mark') ? ' işaretleniyor…' : ' alanını zorunlu işaretle'}</span>
     </button>
   );
   const referenced = panel.candidates.filter((candidate) => !candidate.dropped);
@@ -186,6 +191,7 @@ export function RequiredVariablesPanel({
               <Row
                 key={row.name}
                 row={row}
+                labels={labels}
                 bodyKind={body?.kind ?? 'edited'}
                 refusedBy={editing?.refusal?.title ?? null}
                 releasing={workingOn(row.name, 'release')}
@@ -201,7 +207,7 @@ export function RequiredVariablesPanel({
             <p>{outcome.text}</p>
             {outcome.tone === 'error' && outcome.blockers.length > 0 ? (
               <div className="mt-1.5">
-                <MissingVariables missing={outcome.blockers} />
+                <MissingVariables missing={outcome.blockers} labels={labels} />
               </div>
             ) : null}
           </Notice>
@@ -235,7 +241,7 @@ export function RequiredVariablesPanel({
                 {panel.draftOnly.map((name, index) => (
                   <span key={name}>
                     {index > 0 ? ', ' : null}
-                    <code className="font-mono break-all text-secondary-foreground">{variableAction(name)}</code>
+                    <span className="text-secondary-foreground">{variableLabel(name, labels)}</span>
                   </span>
                 ))}
                 . Taslağı yayımladıktan sonra zorunlu işaretleyebilirsin.
@@ -250,6 +256,7 @@ export function RequiredVariablesPanel({
 
 function Row({
   row,
+  labels,
   bodyKind,
   refusedBy,
   releasing,
@@ -257,6 +264,7 @@ function Row({
   onRelease,
 }: {
   row: RequiredRow;
+  labels?: readonly VariableLabel[];
   /** Whose body a `dropped` row is about. */
   bodyKind: BodyKind;
   /** The refusal's title ("Kaydedilmedi", "Yayımlanmadı"), for a variable it named. */
@@ -276,7 +284,9 @@ function Row({
       <div className="min-w-0 flex-1 space-y-1">
         <p className="flex flex-wrap items-center gap-2">
           {row.locked ? <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden /> : null}
-          <code className="font-mono text-xs break-all text-foreground">{variableAction(row.name)}</code>
+          <span className="text-xs text-foreground">
+            <VariableName name={row.name} labels={labels} />
+          </span>
           {row.locked ? (
             <>
               <Badge tone="brand" size="xs">Sözleşme</Badge>
@@ -301,7 +311,7 @@ function Row({
       {row.removable ? (
         <Button variant="outline" onClick={onRelease} disabled={disabled}>
           {releasing ? 'Çıkarılıyor…' : 'Çıkar'}
-          <span className="sr-only"> {variableAction(row.name)}</span>
+          <span className="sr-only"> {variableLabel(row.name, labels)}</span>
         </Button>
       ) : null}
     </li>

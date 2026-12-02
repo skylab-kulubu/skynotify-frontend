@@ -123,6 +123,7 @@ import type { Page, Route } from "@playwright/test";
 import { referencedVariables } from "../../../src/lib/mail-render/go-template";
 import { fillSampleValues } from "../../../src/lib/mail-render/preview";
 import { isVariableName } from "../../../src/lib/template-editor/required-variables";
+import type { VariableLabel } from "../../../src/lib/variable-labels";
 import { E2E_API_URL } from "./env";
 import { ROLES, VIEWER, accessToken, personOf, type Person, type Profile } from "./session";
 
@@ -173,6 +174,8 @@ type Row = {
   seed_refusal: SeedRefusal | null;
   /** Whether its sends' content is never shown; null leaves it to the kind of send. */
   content_sensitive: boolean | null;
+  /** The variables' labels (`PUT …/variable-labels/{name}`); none when left out. */
+  variable_labels?: VariableLabel[];
 };
 
 /**
@@ -419,6 +422,8 @@ export class MockSkyNotify {
     operatorRequired?: string[];
     /** Whether its sends' content is never shown; left to the kind of send when not given. */
     contentSensitive?: boolean | null;
+    /** The variables' labels, the repo's or an operator's. */
+    labels?: VariableLabel[];
   }): { id: string; versionId: string } {
     const id = this.nextId("7e3a1c00");
     const at = this.now();
@@ -440,6 +445,7 @@ export class MockSkyNotify {
       operator_required_variables: input.operatorRequired ?? [],
       seed_refusal: null,
       content_sensitive: input.contentSensitive ?? null,
+      variable_labels: input.labels ?? [],
     });
     const version = this.write(id, input.author ?? TEMPLATE_SEED, null, {
       name: input.name,
@@ -786,6 +792,7 @@ export class MockSkyNotify {
     return {
       ...row,
       content_sensitive_locked: contentSensitiveLocked(row.key),
+      variable_labels: row.variable_labels ?? [],
       main_mode: published?.main_mode ?? null,
       drafts: this.drafts(row.id).map((draft) => this.summary(draft)),
     };
@@ -854,6 +861,7 @@ export class MockSkyNotify {
 
     const templateMatch = /^\/templates\/([^/]+)$/.exec(path);
     const requiredMatch = /^\/templates\/([^/]+)\/required-variables(?:\/([^/]+))?$/.exec(path);
+    const labelMatch = /^\/templates\/([^/]+)\/variable-labels\/([^/]+)$/.exec(path);
     const versionMatch = /^\/templates\/([^/]+)\/versions\/([^/]+)(?:\/(publish|discard|restore))?$/.exec(path);
     const historyMatch = /^\/templates\/([^/]+)\/versions$/.exec(path);
     const draftsMatch = /^\/templates\/([^/]+)\/drafts$/.exec(path);
@@ -989,6 +997,22 @@ export class MockSkyNotify {
       if (typeof value !== "boolean") return refuse(400, "validation.error");
       if (!value && contentSensitiveLocked(row.key)) return refuse(409, "template.content_sensitive_locked", { key: row.key });
       row.content_sensitive = value;
+      return { status: 200, body: this.served(row) };
+    }
+    // An operator's label over the repo's; removing it leaves none here (the mock keeps no repo set beside it).
+    if (labelMatch && (method === "PUT" || method === "DELETE")) {
+      if (request.authorization !== `Bearer ${accessToken("writer")}`) return refuse(403, "server.forbidden");
+      const row = this.inUse(labelMatch[1]);
+      if (!row) return refuse(404, "server.not_found");
+      const name = decodeURIComponent(labelMatch[2]);
+      const { label, description } = asFields(body);
+      const others = (row.variable_labels ?? []).filter((entry) => entry.name !== name);
+      row.variable_labels =
+        method === "PUT"
+          ? [...others, { name, label: String(label).trim(), description: description ? String(description) : null, source: "operator" as const }].sort(
+              (a, b) => (a.name < b.name ? -1 : 1),
+            )
+          : others;
       return { status: 200, body: this.served(row) };
     }
     if (requiredMatch && ((method === "POST" && !requiredMatch[2]) || (method === "DELETE" && requiredMatch[2]))) {

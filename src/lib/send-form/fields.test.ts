@@ -56,17 +56,33 @@ describe("a template's variable fields", () => {
 
   it("mark only Required variables required, and say why; leave out what the mailer fills", () => {
     assert.deepEqual(variableFields(CERTIFICATE), [
-      { name: "EventName", label: "EventName", kind: "text", required: false, why: null, inSubject: true },
+      { name: "EventName", label: "Etkinlik adı", about: null, kind: "text", required: false, why: null, inSubject: true },
       {
         name: "VerifyURL",
-        label: "VerifyURL",
+        label: "Doğrulama bağlantısı",
+        about: null,
         kind: "url",
         required: true,
         why: "Zorunlu: Sertifika sayfasının adresi; kaldırılırsa katılımcı sertifikasına ulaşamaz.",
         inSubject: false,
       },
-      { name: "Note", label: "Note", kind: "text", required: true, why: "Zorunlu alan.", inSubject: false },
+      { name: "Note", label: "Note", about: null, kind: "text", required: true, why: "Zorunlu alan.", inSubject: false },
     ]);
+  });
+
+  it("are labelled by the template's labels, then the repo's list, then their names", () => {
+    const fields = variableFields({
+      ...CERTIFICATE,
+      variable_labels: [{ name: "EventName", label: "Atölyenin adı", description: "Sertifikada yazan ad.", source: "operator" }],
+    });
+    assert.deepEqual(
+      fields.map(({ name, label, about }) => ({ name, label, about })),
+      [
+        { name: "EventName", label: "Atölyenin adı", about: "Sertifikada yazan ad." },
+        { name: "VerifyURL", label: "Doğrulama bağlantısı", about: null },
+        { name: "Note", label: "Note", about: null },
+      ],
+    );
   });
 
   it("are none for a template that uses no variables", () => {
@@ -145,7 +161,7 @@ describe("the values a send carries", () => {
     });
     assert.deepEqual(fieldProblems(fields, { values: {}, rich: {} }), {});
     const certificate = variableFields(CERTIFICATE);
-    assert.deepEqual(fieldProblems(certificate, { values: { Note: "x" }, rich: {} }), { VerifyURL: "VerifyURL boş bırakılamaz." });
+    assert.deepEqual(fieldProblems(certificate, { values: { Note: "x" }, rich: {} }), { VerifyURL: "Doğrulama bağlantısı boş bırakılamaz." });
     assert.equal(bodyVariables(certificate, { values: { Note: "x" }, rich: {} }).ok, false);
     assert.equal(bodyVariables(certificate, { values: { Note: "x", VerifyURL: "https://skyl.app/v" }, rich: {} }).ok, true);
   });

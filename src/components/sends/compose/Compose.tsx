@@ -502,7 +502,7 @@ export function Compose({
         : trackingMode.available && trackingMode.always);
   const untrackedNote = check.ok && tracked ? untrackedRecipientsNote(untrackedCount(check.plan, list, sizeKnown ?? null)) : null;
   const guestsNote = purpose && audience !== 'team' ? guestsSkippedNote(purpose, audience, list, trackingMode.listConsent) : null;
-  const subject = template ? fillSampleValues(template.subject, sample, { as: 'text' }) : '';
+  const subject = template ? fillSampleValues(template.subject, sample, { as: 'text', labels: template.variable_labels }) : '';
   // What is rarely changed waits under "Diğer seçenekler": the category and the own event statement, and tracking.
   const categoryOffered = purposeShown && purposeOf(purposeChoice, audience) === 'duyuru';
   const moreOffered = categoryOffered || trackingShown;

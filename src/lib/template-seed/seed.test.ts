@@ -141,6 +141,31 @@ describe("the Template seed", () => {
     assert.match(output, /1 şablon https:\/\/skynotify\.example\.test üzerine yazıldı\./);
   });
 
+  it("sends the repo's labels of the variables a template declares, requires, samples or references, sorted", async () => {
+    const templates = [
+      template("core.certificate", '{"{{.EventName}}"} sertifikan', {
+        subject: "{{.FullName}} için sertifika",
+        variables: ["VerifyURL"],
+        requiredVariables: [{ name: "VerifyURL", reason: "Doğrulama." }],
+        sample: { Preheader: "Kısa", Unlabelled: "x" },
+      }),
+      template("core.welcome", "Hoş geldin"),
+    ];
+    const { fetch, calls } = scriptedFetch(seeded("core.certificate"), seeded("core.welcome"));
+
+    const { exitCode, output } = await run({ templates, fetch });
+
+    assert.equal(exitCode, 0, output);
+    assert.deepEqual(bodyOf(calls[0]).variable_labels, [
+      { name: "EventName", label: "Etkinlik adı" },
+      { name: "FullName", label: "Alıcının adı" },
+      { name: "Preheader", label: "Önizleme metni", description: "Posta kutusunda konunun yanında görünen kısa metin." },
+      { name: "VerifyURL", label: "Doğrulama bağlantısı" },
+    ]);
+    // None is a decision too: SkyNotify then holds no repo labels for it.
+    assert.deepEqual(bodyOf(calls[1]).variable_labels, []);
+  });
+
   it("sends the sensitive variables a template lists, an empty list too, and leaves the field out when it lists none", async () => {
     const templates = [
       template("keycloak.verify-email", "Doğrula", { sensitiveVariables: ["link"] }),

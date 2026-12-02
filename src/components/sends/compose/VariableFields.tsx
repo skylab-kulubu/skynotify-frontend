@@ -46,11 +46,12 @@ const TUCKED: ReadonlyArray<{ id: string; label: string; names: readonly string[
   { id: 'button', label: 'Buton ekle', names: ['CtaUrl', 'CtaLabel'] },
 ];
 
-/** Why a field is asked for and what may be a slip in it, under the field. */
-function Hint({ why, warning }: { why: string | null; warning: string | null }) {
-  if (!why && !warning) return null;
+/** What goes in a field, why it is asked for and what may be a slip in it, under the field. */
+function Hint({ about, why, warning }: { about: string | null; why: string | null; warning: string | null }) {
+  if (!about && !why && !warning) return null;
   return (
     <span className="flex flex-col gap-0.5">
+      {about ? <span>{about}</span> : null}
       {why ? <span>{why}</span> : null}
       {warning ? <span className="text-warning">{warning}</span> : null}
     </span>
@@ -87,7 +88,7 @@ function RichField({
         invalid={error !== null}
       />
       <div id={hintId} className="space-y-0.5 text-xs text-subtle-foreground">
-        <Hint why={field.why} warning={warning} />
+        <Hint about={field.about} why={field.why} warning={warning} />
       </div>
       {error ? (
         <p id={errorId} className="text-xs text-destructive">
@@ -127,9 +128,9 @@ function TextField({
   // Where the cursor last was: the name goes there, or at the end.
   const caret = useRef<number | null>(null);
   const hint =
-    field.why || warning || recipientName ? (
+    field.about || field.why || warning || recipientName ? (
       <span className="flex flex-col items-start gap-1">
-        <Hint why={field.why} warning={warning} />
+        <Hint about={field.about} why={field.why} warning={warning} />
         {recipientName && !naming ? (
           <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setNaming(true)}>
             Alıcının adını ekle
