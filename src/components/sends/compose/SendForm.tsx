@@ -41,7 +41,7 @@ import { audienceFormSource, fetchFormSource, type PreparedFormSource } from '@/
 import { FormSourceCard } from '../FormSourceCard';
 import { Compose } from './Compose';
 import { NewsSendForm } from '../news/NewsSendForm';
-import { readNewsSendQuery } from '@/lib/news-send';
+import { fetchNewsAvailability, newsAccess, readNewsSendQuery } from '@/lib/news-send';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 /** A Leader without skynotify:access (ekip-postasi 06): their Teams and a free announcement only. */
@@ -62,22 +62,31 @@ export function SendForm() {
   if (seat) return <ComposeCatalog from={from ? { kind: 'copy', id: from } : null} />;
   const handoff = params.has('forms_handoff') || params.get('source') === 'forms';
   // "Haberden gönder" (duyuru-haber 08): ?source=news&slug=<slug>. Without a record, Kime opens on Haber for
-  // who may write a new send (Notify yeni gönderim); anyone else types it on the News form, as before.
+  // who may write a new send and prepare a News send while News sends are on (Notify yeni gönderim); anyone
+  // else gets the News form, which types the record in or says why it cannot be sent.
   const news = readNewsSendQuery(params);
   if (news) {
     if ('problem' in news) return <NewsSendForm slug="" problem={news.problem} />;
-    if (news.slug || !hasRole(roles, ROLE.templatesRead)) return <NewsSendForm slug={news.slug} />;
-    return (
-      <RoleGate role={ROLE.templatesRead}>
-        <ComposeCatalog from={null} startOnNews />
-      </RoleGate>
-    );
+    if (news.slug || !hasRole(roles, ROLE.templatesRead) || !newsAccess(roles).prepare) return <NewsSendForm slug={news.slug} />;
+    return <NewsStart />;
   }
   return (
     <RoleGate role={ROLE.templatesRead}>
       {handoff
         ? <FormsCompose key={`${params.toString()}:${user.sub}`} query={params.toString()} />
         : <ComposeCatalog from={from ? { kind: 'copy', id: from } : null} />}
+    </RoleGate>
+  );
+}
+
+/** No record in the address: Kime on Haber while News sends are on; else the News form says they are off (or failed to say). */
+function NewsStart() {
+  const availability = useApiLoad((api, signal) => fetchNewsAvailability(api, signal), 'news-availability');
+  if (availability.status === 'loading') return <StateCard loading title="Haberden gönderim hazırlanıyor" />;
+  if (availability.status === 'error' || !availability.data.available) return <NewsSendForm slug="" />;
+  return (
+    <RoleGate role={ROLE.templatesRead}>
+      <ComposeCatalog from={null} startOnNews />
     </RoleGate>
   );
 }

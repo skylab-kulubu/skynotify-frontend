@@ -80,6 +80,10 @@ test("Haber is not offered while News sends are off", async ({ page, skynotify, 
   await page.goto("/mail-tasks/create");
   await expect(kime(page).getByRole("button", { name: "Kişiler", exact: true })).toBeVisible();
   await expect(kime(page).getByRole("button", { name: "Haber", exact: true })).toHaveCount(0);
+
+  // The News send's own address says they are off.
+  await page.goto("/mail-tasks/create?source=news");
+  await expect(page.getByText("Haberden gönderim kapalı")).toBeVisible();
 });
 
 test("Haber is not offered to who cannot prepare a News send", async ({ page, skynotify, signIn }) => {
@@ -89,6 +93,10 @@ test("Haber is not offered to who cannot prepare a News send", async ({ page, sk
   await page.goto("/mail-tasks/create");
   await expect(kime(page).getByRole("button", { name: "Kişiler", exact: true })).toBeVisible();
   await expect(kime(page).getByRole("button", { name: "Haber", exact: true })).toHaveCount(0);
+
+  // The News send's own address says why not.
+  await page.goto("/mail-tasks/create?source=news");
+  await expect(page.getByText("Haberden gönderim için yetkin yok")).toBeVisible();
 });
 
 test("Gözden geçir says how many the send would not reach and why; a count that fails says nothing", async ({ page, skynotify, signIn }) => {
