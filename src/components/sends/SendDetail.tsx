@@ -13,7 +13,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { AlertTriangle, Eye, Inbox, SearchX } from 'lucide-react';
 import {
   Badge,
@@ -134,6 +134,7 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
   // Geçmiş for everyone here: the page itself is for whoever reads sends, as the history is.
   const tabs: SendTab[] = ['recipients', ...(tracked ? (['tracking'] as const) : []), ...(hasContent ? (['content'] as const) : []), 'history'];
   const asked = readSendTab(useSearchParams());
+  const wide = useWide();
   const tab = tabs.includes(asked) ? asked : 'recipients';
   const figures = sendFigures(send.recipient_counts);
   const joined = people === 'people' && figures.total <= JOINED_LIMIT;
@@ -190,7 +191,7 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
         activeHref={sendHref(send.id, { tab })}
         items={tabs.map((item) => ({
           href: sendHref(send.id, { tab: item }),
-          label: TAB_LABEL[item],
+          label: item === 'tracking' && !wide ? 'Takip' : TAB_LABEL[item],
           badge: item === 'recipients' ? <span className="tabular-nums">{formatCount(figures.total)}</span> : undefined,
         }))}
       />
@@ -216,6 +217,21 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
         </section>
       )}
     </div>
+  );
+}
+
+// Tailwind's sm: on a phone "Açılma ve tıklama" reads "Takip", so all four tabs fit the row.
+const WIDE = '(min-width: 40rem)';
+
+function useWide(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const query = window.matchMedia(WIDE);
+      query.addEventListener('change', changed);
+      return () => query.removeEventListener('change', changed);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => true,
   );
 }
 

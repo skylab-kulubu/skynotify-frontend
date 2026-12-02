@@ -2,8 +2,8 @@
  * A send's Geçmiş tab against the mock of skynotify-backend's
  * GET /mail_tasks/{id}/events (B3): what happened, oldest first, who did it
  * and the numbers; an erased account as Silinmiş kullanıcı; no history, and a
- * refusal. The tab lives in the address (`?tab=gecmis`). Every person here is
- * made up.
+ * refusal; the tab fits a phone's row. The tab lives in the address
+ * (`?tab=gecmis`). Every person here is made up.
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
@@ -60,7 +60,7 @@ test("Geçmiş tells what happened, oldest first: who, when, why and the numbers
   await expect(items.nth(5)).toContainText("Ayşe Yılmaz sürdürdü");
   await expect(items.nth(6)).toContainText("25 Kas 2026 13:05 – 13:50");
   await expect(items.nth(6)).toContainText("3 deneme");
-  await expect(items.nth(7)).toContainText("1.500 gönderildi · 12 başarısız · 20 atlandı · 3 birden çok denendi");
+  await expect(items.nth(7)).toContainText("1.500 gönderildi · 12 başarısız · 20 atlandı · 3 alıcı yeniden denendi");
   await expect(items.nth(8)).toContainText("2 alıcı: adres yok");
 
   // The address opens the tab directly, and the back button returns to the recipients.
@@ -83,4 +83,15 @@ test("a refusal says the history is not theirs to see, and offers no retry", asy
   await page.goto(`/mail-tasks/show/${id}?tab=gecmis`);
   await expect(history(page).getByText("Geçmişi görme yetkin yok")).toBeVisible();
   await expect(history(page).getByRole("button", { name: "Tekrar dene" })).toHaveCount(0);
+});
+
+test("on a phone a tracked send's four tabs fit the row, Geçmiş included", async ({ page, skynotify, signIn }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await signIn("watcher");
+  const id = listSend(skynotify);
+  skynotify.trackSend(id, { summary: { retained: false, report: null }, recipients: [] });
+  await page.goto(`/mail-tasks/show/${id}`);
+  const tabs = page.getByRole("navigation", { name: "Gönderim bölümleri" });
+  await expect(tabs.getByRole("link")).toHaveText([/Alıcılar/, "Takip", "İçerik", "Geçmiş"]);
+  await expect(tab(page)).toBeInViewport({ ratio: 1 });
 });

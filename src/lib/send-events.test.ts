@@ -80,7 +80,7 @@ describe("the numbers", () => {
     assert.deepEqual(eventCounts(event("finished", { counts: { sent: 10, failed: 0, skipped: 2, cancelled: 0, retries: 1 } })), [
       "10 gönderildi",
       "2 atlandı",
-      "1 birden çok denendi",
+      "1 alıcı yeniden denendi",
     ]);
     assert.deepEqual(eventCounts(event("cancelled", { counts: { cancelled: 5 } })), ["5 alıcıya gitmedi"]);
     assert.deepEqual(eventCounts(event("bounced", { counts: { bounced: 2 } })), ["2 alıcı: adres yok"]);

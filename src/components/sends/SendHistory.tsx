@@ -83,7 +83,11 @@ function timelineItem(event: SendEvent, index: number, approval: string | null):
 }
 
 export function SendHistory({ send }: { send: Send }) {
-  const state = useApiLoad((api, signal) => fetchSendEvents(api, send.id, signal), `${send.id}:events`);
+  // A pause, a resume or a cancel on this page changes the send: the history is read again.
+  const state = useApiLoad(
+    (api, signal) => fetchSendEvents(api, send.id, signal),
+    `${send.id}:events:${send.paused_at ?? ''}:${send.cancelled_at ?? ''}`,
+  );
 
   return (
     <section aria-labelledby="history-title" className="space-y-3">
