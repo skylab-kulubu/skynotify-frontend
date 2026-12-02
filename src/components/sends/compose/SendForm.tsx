@@ -24,7 +24,7 @@ import { PrefillIntro } from '@/components/mail-approvals/PrefillIntro';
 import { Button, Notice, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { RoleGate } from '@/components/layout/RoleGate';
-import { ROLE, hasAccess } from '@/lib/access';
+import { ROLE, hasAccess, hasRole } from '@/lib/access';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { apiErrorMessage } from '@/lib/api/errors';
 import { approvalViewer, viewerActions } from '@/lib/mail-approvals/actions';
@@ -41,7 +41,7 @@ import { audienceFormSource, fetchFormSource, type PreparedFormSource } from '@/
 import { FormSourceCard } from '../FormSourceCard';
 import { Compose } from './Compose';
 import { NewsSendForm } from '../news/NewsSendForm';
-import { readNewsSendQuery } from '@/lib/news-send';
+import { fetchNewsAvailability, newsAccess, readNewsSendQuery } from '@/lib/news-send';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 /** A Leader without skynotify:access (ekip-postasi 06): their Teams and a free announcement only. */
@@ -53,7 +53,7 @@ function useTeamSeat(): boolean {
 export function SendForm() {
   const params = useSearchParams();
   const from = params.get('from_approval');
-  const { user } = useConsole();
+  const { user, roles } = useConsole();
   const seat = useTeamSeat();
   // The tab says what the team seat's form is; the page's metadata names the send form for everyone.
   useEffect(() => {
@@ -61,14 +61,32 @@ export function SendForm() {
   }, [seat]);
   if (seat) return <ComposeCatalog from={from ? { kind: 'copy', id: from } : null} />;
   const handoff = params.has('forms_handoff') || params.get('source') === 'forms';
-  // "Haberden gönder" (duyuru-haber 08): ?source=news&slug=<slug>.
+  // "Haberden gönder" (duyuru-haber 08): ?source=news&slug=<slug>. Without a record, Kime opens on Haber for
+  // who may write a new send and prepare a News send while News sends are on (Notify yeni gönderim); anyone
+  // else gets the News form, which types the record in or says why it cannot be sent.
   const news = readNewsSendQuery(params);
-  if (news) return 'problem' in news ? <NewsSendForm slug="" problem={news.problem} /> : <NewsSendForm slug={news.slug} />;
+  if (news) {
+    if ('problem' in news) return <NewsSendForm slug="" problem={news.problem} />;
+    if (news.slug || !hasRole(roles, ROLE.templatesRead) || !newsAccess(roles).prepare) return <NewsSendForm slug={news.slug} />;
+    return <NewsStart />;
+  }
   return (
     <RoleGate role={ROLE.templatesRead}>
       {handoff
         ? <FormsCompose key={`${params.toString()}:${user.sub}`} query={params.toString()} />
         : <ComposeCatalog from={from ? { kind: 'copy', id: from } : null} />}
+    </RoleGate>
+  );
+}
+
+/** No record in the address: Kime on Haber while News sends are on; else the News form says they are off (or failed to say). */
+function NewsStart() {
+  const availability = useApiLoad((api, signal) => fetchNewsAvailability(api, signal), 'news-availability');
+  if (availability.status === 'loading') return <StateCard loading title="Haberden gönderim hazırlanıyor" />;
+  if (availability.status === 'error' || !availability.data.available) return <NewsSendForm slug="" />;
+  return (
+    <RoleGate role={ROLE.templatesRead}>
+      <ComposeCatalog from={null} startOnNews />
     </RoleGate>
   );
 }
@@ -177,7 +195,7 @@ export function ResubmitForm({ id }: { id: string }) {
 type From = Readonly<{ kind: 'copy' | 'resubmit'; id: string }>;
 
 /** The templates and lists to pick from, and the request the form is filled from, loaded once. */
-function ComposeCatalog({ from, forms, formSource }: { from: From | null; forms?: FormsRecipients; formSource?: PreparedFormSource }) {
+function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from: From | null; forms?: FormsRecipients; formSource?: PreparedFormSource; startOnNews?: boolean }) {
   const { roles, user } = useConsole();
   const seat = useTeamSeat();
   const access = sendAccess(roles);
@@ -265,7 +283,7 @@ function ComposeCatalog({ from, forms, formSource }: { from: From | null; forms?
       />
     );
   }
-  if (!from || !approval) return <Compose access={access} templates={templates} lists={lists} {...team} />;
+  if (!from || !approval) return <Compose access={access} templates={templates} lists={lists} {...team} startOnNews={startOnNews} />;
   if (from.kind === 'copy' && approval.audience.kind === 'form') {
     return <StateCard icon={AlertTriangle} tone="warning" title="Forms alıcılarını yeniden hazırla" description="Önceki isteğin kaynağı yeniden kullanılamaz. Formun yanıtlarından yeni bir gönderim hazırla.">
       <FormSourceCopy audience={approval.audience} />

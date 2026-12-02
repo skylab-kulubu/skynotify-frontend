@@ -229,8 +229,8 @@ export function SendList() {
         actions={
           canCompose || canNews ? (
             <>
-              {/* Until the new send's first step offers News (Yeni gönderim), the list keeps its way in. */}
-              {canNews ? (
+              {/* Yeni gönderim offers News on Kime; who cannot open it keeps this way in. */}
+              {canNews && !canCompose ? (
                 <NavButton variant="outline" href={newsSendHref('')} className="max-sm:hidden">
                   Haberden gönder
                 </NavButton>
