@@ -3,15 +3,18 @@
 // The send list: the sends people make on one tab, the mail services and
 // Notify send by themselves on the other, newest first, narrowed by status and
 // a search. The view lives in the address (`?kind=system&status=failed&q=…&page=2`),
-// so the home screen's failed tile, a bookmark and the back button all land on
-// the same list.
+// so the home screen's failed figure, a bookmark and the back button all land on
+// the same list. As in Forms, the list keeps to the screen: its rows scroll
+// under the header and the paging stays at the foot (from md up).
 
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import {
+  AppShellFill,
   Button,
   DataList,
+  DataListFooter,
   FilterPills,
   Pagination,
   SearchInput,
@@ -50,6 +53,7 @@ import {
 import { useLastPage } from '@/lib/ui/use-last-page';
 import { SenderPausedCheck } from './SenderPaused';
 import { SendStatusBadge } from './StatusBadge';
+import { SCROLL_BOX } from '@/components/tables/scroll-box';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 const EMPTY_TEXT: Readonly<Record<SendKindTab, string>> = {
@@ -57,11 +61,12 @@ const EMPTY_TEXT: Readonly<Record<SendKindTab, string>> = {
   system: 'Otomatik posta yok.',
 };
 
+/** The name, and how many or which address beside it on a wide screen (under it on a narrow one). */
 function Line({ title, sub }: { title: string; sub?: string }) {
   return (
-    <span className="flex min-w-0 flex-col">
-      <span className="truncate text-sm font-medium text-foreground">{title}</span>
-      {sub ? <span className="truncate text-xs text-muted-foreground">{sub}</span> : null}
+    <span className="flex min-w-0 flex-col lg:flex-row lg:items-baseline lg:gap-2">
+      <span className="truncate text-sm text-secondary-foreground">{title}</span>
+      {sub ? <span className="text-2xs shrink-0 truncate text-subtle-foreground lg:max-w-[50%]">{sub}</span> : null}
     </span>
   );
 }
@@ -86,7 +91,7 @@ const COLUMNS: DataListColumn<Send>[] = [
     cell: (send) => (
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-sm font-medium text-foreground">{templateLabel(send)}</span>
-        <span className="truncate text-xs text-muted-foreground md:hidden">
+        <span className="text-2xs truncate text-subtle-foreground md:hidden">
           {audienceLabel(send.audience).name} · {formatSendTime(send.created_at)}
         </span>
       </span>
@@ -168,7 +173,7 @@ export function SendList() {
   const rows = state.status === 'success' ? state.data.items.length : 0;
 
   return (
-    <div className="space-y-4">
+    <AppShellFill>
       <PageHeader
         title={sectionLabel('/mail-tasks')}
         actions={
@@ -225,8 +230,11 @@ export function SendList() {
           </Button>
         </StateCard>
       ) : (
-        <div className="space-y-3">
+        <>
           <DataList<Send>
+            fill
+            tabIndex={0}
+            className={SCROLL_BOX}
             aria-label="Gönderimler"
             rows={state.status === 'success' ? state.data.items : []}
             loading={state.status === 'loading'}
@@ -236,9 +244,9 @@ export function SendList() {
             rowLabel={(send) => templateLabel(send)}
             empty={{ title: view.q ? 'Aramaya uyan gönderim yok.' : EMPTY_TEXT[view.kind] }}
           />
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <DataListFooter>
             {/* Present from the start, so a screen reader hears the count change with the filter. */}
-            <span className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
+            <span className="tabular-nums" aria-live="polite">
               {total !== null && rows > 0 ? `${formatCount(total)} gönderimden ${formatCount(first)}–${formatCount(first + rows - 1)}` : ''}
             </span>
             {(lastPage ?? 1) > 1 ? (
@@ -249,9 +257,9 @@ export function SendList() {
                 onPageChange={(page) => router.push(sendListHref({ ...view, page }), { scroll: false })}
               />
             ) : null}
-          </div>
-        </div>
+          </DataListFooter>
+        </>
       )}
-    </div>
+    </AppShellFill>
   );
 }

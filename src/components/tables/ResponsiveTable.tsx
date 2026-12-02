@@ -6,18 +6,24 @@ import { DataTable } from './DataTable';
 /**
  * A list a phone can read without scrolling sideways: stacked rows below the
  * `md` breakpoint (`renderItem` returns each one's `<li>`), the table from it
- * up. Both say `emptyText` when there are no rows.
+ * up. Both say `emptyText` when there are no rows. With `fill` the table takes
+ * the height left in a flex column and scrolls inside it (DataTable).
  */
 export function ResponsiveTable<T extends { id: string }>({
   rows,
   columns,
   emptyText,
   renderItem,
+  fill = false,
+  label,
 }: {
   rows: T[];
   columns: ComponentProps<typeof DataTable<T>>['columns'];
   emptyText: string;
   renderItem: (row: T) => ReactNode;
+  fill?: boolean;
+  /** The filled table's name (DataTable `label`). */
+  label?: string;
 }) {
   return (
     <>
@@ -32,8 +38,8 @@ export function ResponsiveTable<T extends { id: string }>({
           {emptyText}
         </p>
       )}
-      <div className="hidden md:block">
-        <DataTable<T> data={rows} columns={columns} emptyText={emptyText} />
+      <div className={fill ? 'hidden md:flex md:min-h-48 md:flex-1 md:flex-col' : 'hidden md:block'}>
+        <DataTable<T> data={rows} columns={columns} emptyText={emptyText} fill={fill} label={label} />
       </div>
     </>
   );

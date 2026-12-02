@@ -8,7 +8,7 @@
 // the reversals.
 
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
-import { Button, FilterPills, Notice, Pagination, SearchInput, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { AppShellFill, Button, DataListFooter, FilterPills, Notice, Pagination, SearchInput, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useCan } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { DataTable } from '@/components/tables/DataTable';
@@ -157,11 +157,11 @@ export function SuppressionsPage() {
             header: '',
             render: (_: unknown, row: Suppression) =>
               rowAction(row, powers) === 'reactivate' ? (
-                <Button variant="ghost" size="sm" onClick={() => setAsked(row)} aria-label={`${row.address} çıkışını geri al`}>
+                <Button variant="ghost" size="xs" onClick={() => setAsked(row)} aria-label={`${row.address} çıkışını geri al`}>
                   Geri al
                 </Button>
               ) : rowAction(row, powers) === 'remove' ? (
-                <Button variant="ghost" size="sm" onClick={() => setRemoving(row)} aria-label={`${row.address} engelini kaldır`}>
+                <Button variant="ghost" size="xs" onClick={() => setRemoving(row)} aria-label={`${row.address} engelini kaldır`}>
                   Kaldır
                 </Button>
               ) : null,
@@ -181,8 +181,9 @@ export function SuppressionsPage() {
   const current = view === 'list' ? suppressions : reactivations;
   const total = current.status === 'success' ? current.data.total : null;
 
+  // As in Forms, the list keeps to the screen: its rows scroll, the paging stays at the foot.
   return (
-    <div className="space-y-5">
+    <AppShellFill className="gap-5">
       {parts.bounceRate ? <HeaderWithRate title={sectionLabel('/suppressions')} /> : <PageHeader title={sectionLabel('/suppressions')} />}
 
       {notice ? <OutcomeNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
@@ -211,16 +212,18 @@ export function SuppressionsPage() {
 
       {view === 'list' ? (
         <Loaded query={suppressions} title="Engellenen adresler">
-          {(data) => <DataTable data={data.rows} columns={listColumns} emptyText={search ? 'Bu aramaya uyan adres yok.' : 'Engellenen adres yok.'} />}
+          {(data) => <DataTable fill label="Engellenen adresler" data={data.rows} columns={listColumns} emptyText={search ? 'Bu aramaya uyan adres yok.' : 'Engellenen adres yok.'} />}
         </Loaded>
       ) : (
         <Loaded query={reactivations} title="Geri alınanlar">
-          {(data) => <DataTable data={data.rows} columns={reactivationColumns} emptyText="Geri alınan çıkış yok." />}
+          {(data) => <DataTable fill label="Geri alınanlar" data={data.rows} columns={reactivationColumns} emptyText="Geri alınan çıkış yok." />}
         </Loaded>
       )}
 
       {total !== null && total > SUPPRESSION_PAGE_SIZE ? (
-        <Pagination aria-label="Sayfalar" current={page} totalPages={pageCount(total, SUPPRESSION_PAGE_SIZE)} onPageChange={setPage} />
+        <DataListFooter className="justify-end">
+          <Pagination aria-label="Sayfalar" current={page} totalPages={pageCount(total, SUPPRESSION_PAGE_SIZE)} onPageChange={setPage} />
+        </DataListFooter>
       ) : null}
 
       <RemoveDialog
@@ -242,7 +245,7 @@ export function SuppressionsPage() {
           setNotice(said);
         }}
       />
-    </div>
+    </AppShellFill>
   );
 }
 
