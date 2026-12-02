@@ -11,9 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SkylcnProvider } from "@skylab-kulubu/skylcn-ui";
 import {
   TRACKING_CAVEAT,
-  TRACKING_COUNTS_ONLY_TEXT,
   TRACKING_EXPIRED_TEXT,
-  TRACKING_WITHHELD_TEXT,
   type TrackingRecipientPage,
   type TrackingSummary,
 } from "@/lib/tracking-report";
@@ -46,51 +44,22 @@ const SUMMARY: TrackingSummary = {
   },
 };
 
-describe("counts withheld from the reader", () => {
-  // skynotify-backend GetTracking: a send to fewer than 10 tracked people, or
-  // mail the system sends, to one who may not read its people.
-  for (const retained of [false, true]) {
-    it(`says why there are no counts, and shows none${retained ? ", a year on too" : ""}`, () => {
-      const words = text(render(createElement(TrackingOverview, { summary: { ...SUMMARY, retained, withheld: true, report: null } })));
-      assert.match(words, new RegExp(TRACKING_WITHHELD_TEXT.replace(/[.;]/g, "\\$&")));
-      assert.doesNotMatch(words, /Takip edilen|takip bilgisi yok/);
-    });
-  }
-
-  it("shows the counts as before when the backend does not say", () => {
-    assert.doesNotMatch(text(render(createElement(TrackingOverview, { summary: SUMMARY }))), new RegExp(TRACKING_WITHHELD_TEXT.slice(0, 20)));
+describe("an older backend that withholds the counts", () => {
+  // Before B8 skynotify-backend withheld a small send's counts (withheld: true,
+  // report: null); the page shows no counts and no role, as for any send
+  // without a report.
+  it("shows no counts and names no role", () => {
+    const words = text(render(createElement(TrackingOverview, { summary: { ...SUMMARY, withheld: true, report: null } })));
+    assert.match(words, /takip bilgisi yok/);
+    assert.doesNotMatch(words, /Takip edilen|yetki|kişiye dair/);
   });
 });
 
-describe("the sender of their own send without the recipients", () => {
-  // skynotify-backend: SKYNOTIFY_SENDER_SEES_RECIPIENTS off (the default), the
-  // sender reads the counts only (ADR-0074 addendum 2026-11-08).
-  const body = (people: "counts_only" | "none") =>
-    text(render(createElement(TrackingBody, { summary: { ...SUMMARY, recipients_readable: false }, people, sendId: "b1c2d3e4-0000-4000-8000-000000000001" })));
-
-  it("sees the counts and a line in place of the recipients", () => {
-    const words = body("counts_only");
+describe("the recipients one by one", () => {
+  it("no line in their place when the viewer may not read them", () => {
+    const words = text(render(createElement(TrackingBody, { summary: { ...SUMMARY, recipients_readable: false }, people: "none", sendId: "b1c2d3e4-0000-4000-8000-000000000001" })));
     assert.match(words, /Takip edilen 40/);
-    assert.match(words, new RegExp(TRACKING_COUNTS_ONLY_TEXT.replace(/[.;]/g, "\\$&")));
-    assert.doesNotMatch(words, /Kişiler|İlk gerçek açılma|deneme/);
-  });
-
-  it("names no role", () => {
-    assert.doesNotMatch(TRACKING_COUNTS_ONLY_TEXT, /skynotify|tracking|:read/i);
-  });
-
-  it("speaks of per-person opens and clicks, not the recipient list", () => {
-    // skynotify:mails:read still sees the recipients and their delivery status
-    // in the queue; only per-person opens and clicks need the tracking role.
-    assert.match(TRACKING_COUNTS_ONLY_TEXT, /Kişi bazında açılma ve tıklama/);
-    assert.doesNotMatch(TRACKING_COUNTS_ONLY_TEXT, /Alıcı listesi/);
-  });
-
-  it("anyone else sees the counts alone", () => {
-    const words = body("none");
-    assert.match(words, /Takip edilen 40/);
-    assert.doesNotMatch(words, new RegExp(TRACKING_COUNTS_ONLY_TEXT.slice(0, 20)));
-    assert.doesNotMatch(words, /Kişiler/);
+    assert.doesNotMatch(words, /Kişiler|yetki/);
   });
 });
 

@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * Whether the content of the template's sends opens on a send's page as sent
- * or masked (skynotify-backend, sent mail content): masked, the server hides
- * every code and one-time link and shows the rest. Either way, with a
- * confirmation. A template whose mail carries a credential is locked masked;
- * its switch is off and cannot be turned on. The server records who changed
- * it.
+ * Whether each opening of the template's sends' content is recorded (the
+ * template is sensitive). Nothing is hidden either way (B8, Yusuf 2026-11-24):
+ * whoever reads sends reads their content as sent. Changed after a
+ * confirmation. A template whose mail carries a credential is locked
+ * sensitive; its switch is on and cannot be turned off. The server records
+ * who changed it.
  */
 import { useState } from 'react';
 import { Notice, ToggleRow } from '@skylab-kulubu/skylcn-ui';
@@ -25,11 +25,11 @@ export function ContentVisibilityPanel({ template }: { template: MailTemplate })
   const visibility = contentVisibility(current);
   if (!visibility) return null;
 
-  async function confirm(show: boolean) {
+  async function confirm(record: boolean) {
     setBusy(true);
     setError(null);
     try {
-      setCurrent(await setContentSensitive(api, current.id, !show));
+      setCurrent(await setContentSensitive(api, current.id, record));
       setAsking(null);
     } catch (reason) {
       setError(apiErrorMessage(reason));
@@ -42,9 +42,9 @@ export function ContentVisibilityPanel({ template }: { template: MailTemplate })
     <section aria-label="Gönderilen içerik">
       <Disclosure title="Gönderilen içerik" summary={visibility.summary} attention={error !== null}>
         <ToggleRow
-          title="İçerik panelde maskesiz görünsün"
+          title="Açılışları kaydet"
           description={visibility.text}
-          checked={visibility.shown}
+          checked={visibility.recorded}
           disabled={visibility.locked || busy}
           onCheckedChange={(checked: boolean) => {
             setError(null);
@@ -57,12 +57,12 @@ export function ContentVisibilityPanel({ template }: { template: MailTemplate })
         <PanelDialog
           isOpen
           onClose={() => (busy ? undefined : setAsking(null))}
-          title={asking ? 'İçerik panelde maskesiz görünsün mü?' : 'İçerik maskelensin mi?'}
+          title={asking ? 'Açılışlar kaydedilsin mi?' : 'Açılışlar kaydedilmesin mi?'}
         >
           <p>
             {asking
-              ? `“${current.name}” ile bundan sonra gönderilen postaların içeriği (konu, gövde) gönderim sayfasında maskesiz, gönderildiği hâliyle açılabilecek: gönderene, toplu gönderimlerde gönderme yetkisi olanlara ve Notify yöneticilerine. Daha önce maskeli gönderilenler maskeli kalır. Postada kod ya da tek kullanımlık bağlantı varsa açma.`
-              : `“${current.name}” ile gönderilen postaların içeriği maskeli saklanacak: kodlar ve tek kullanımlık bağlantılar gizlenir, gerisi görünür; her açılış kaydedilir. Bitmiş gönderimlerin saklanan içeriği de birkaç dakika içinde maskelenir; gizlenen değerler geri gelmez.`}
+              ? `“${current.name}” ile bundan sonra gönderilen postaların içeriğini her açan kaydedilir.`
+              : `“${current.name}” ile bundan sonra gönderilen postaların içeriğini açanlar kaydedilmez. Postada kod ya da tek kullanımlık bağlantı varsa kapatma.`}
           </p>
           {error ? (
             <div className="mt-3">
@@ -72,7 +72,7 @@ export function ContentVisibilityPanel({ template }: { template: MailTemplate })
           <PrimaryActions
             onCancel={() => setAsking(null)}
             onConfirm={() => void confirm(asking)}
-            confirmLabel={asking ? 'Maskesiz göster' : 'Maskele'}
+            confirmLabel={asking ? 'Kaydet' : 'Kaydetme'}
             pendingLabel="Kaydediliyor…"
             isPending={busy}
           />

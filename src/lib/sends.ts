@@ -76,6 +76,12 @@ export type Send = Readonly<{
    * that cannot show content.
    */
   content_access?: ContentAccess;
+  /**
+   * Whether the send is sensitive (its mail may carry a code or a one-time
+   * link): each opening of its content is recorded. Absent from a backend
+   * that does not say.
+   */
+  content_sensitive?: boolean;
   /** When the content is emptied; null unless content_access is available or masked. */
   content_expires_at?: string | null;
   /**
@@ -94,34 +100,21 @@ export type Send = Readonly<{
 
 /**
  * Whether a send's content can be opened, and if not why (skynotify-backend,
- * sent mail content). `masked`: mail that may carry a code or a one-time link,
- * shown whole with every code and one-time link replaced by `••••••` on the
- * server (Yusuf, 2026-10-13); `restricted` is shown to others (its sender,
- * those who send to lists for a send to many, SkyNotify's administrators);
- * `expired` is past the retention period, emptied; `not_kept` is mail of the
- * masked kind whose content was emptied (before such content was kept, or
- * because it could not be masked for certain); `pending` is such mail not
- * masked yet (the server masks it once the send is done), not shown;
- * `sensitive` (a backend from before masking) is shown to no one.
+ * sent mail content). Whoever reads sends (skynotify:mails:read) reads every
+ * send's content as sent, nothing masked (Yusuf, 2026-11-24; B8).
+ * `available`: as sent; `masked`: a sensitive send an older release masked
+ * (every code and one-time link `••••••`), shown as it was kept; `expired`:
+ * past the retention period, emptied; `not_kept`: a sensitive send emptied
+ * before such content was kept, or one that could not be masked for certain.
+ * `pending` and `restricted` (an older backend: masking not done yet, or
+ * someone else's send) and `sensitive` (a backend from before masking) are no
+ * longer answered; the page reads them as content it cannot open.
  */
-export type ContentAccess = "available" | "masked" | "pending" | "sensitive" | "restricted" | "expired" | "not_kept";
+export type ContentAccess = "available" | "masked" | "expired" | "not_kept" | "pending" | "sensitive" | "restricted";
 
-/** Whether a send's recipients' mails open: as sent, or masked. */
+/** Whether a send's recipients' mails open: as sent, or as an older release masked them. */
 export function contentOpens(access: ContentAccess | "unavailable" | undefined): boolean {
   return access === "available" || access === "masked";
-}
-
-/** What a masked value reads as: skynotify-backend's mailer.Mask. */
-export const MASK = "••••••";
-
-/** Text cut where it shows a masked value, so each mask can be marked. */
-export function maskedSegments(text: string): ReadonlyArray<{ text: string; masked: boolean }> {
-  const segments: { text: string; masked: boolean }[] = [];
-  text.split(MASK).forEach((part, index) => {
-    if (index > 0) segments.push({ text: MASK, masked: true });
-    if (part !== "") segments.push({ text: part, masked: false });
-  });
-  return segments;
 }
 
 /** `GET /mail_tasks/:id/queue/:rowId/content`: one recipient's mail as it was sent. */
@@ -132,12 +125,12 @@ export type SentContent = Readonly<{
   access: ContentAccess | "unavailable";
   subject: string | null;
   plain_text: string | null;
-  /** Masked, each masked value in the text is `<mark data-skynotify-masked="">••••••</mark>`. */
+  /** Masked by an older release, each masked value in it is `<mark data-skynotify-masked="">••••••</mark>`. */
   html: string | null;
   expires_at: string | null;
-  /** Masked content: the send's variables masked (`link`, `code`, `answers[0].url`). */
+  /** Content an older release masked: the send's variables masked (`link`, `code`, `answers[0].url`). */
   masked_variables?: readonly string[] | null;
-  /** Masked content: `variables` (rendered again with them masked) or `patterns` (every link, long number and code masked). */
+  /** Content an older release masked: `variables` or `patterns`. */
   masked_by?: "variables" | "patterns" | null;
 }>;
 
@@ -486,46 +479,36 @@ export function contentNote(send: Pick<Send, "content_access" | "content_expires
     case "masked":
       return {
         text: send.content_expires_at
-          ? `Her alıcının postasını açabilirsin; kodlar ve tek kullanımlık bağlantılar güvenlik için gizlendi (${MASK}). Her açılış kaydedilir. İçerik ${formatClubTime(send.content_expires_at)} tarihine kadar saklanır.`
-          : `Her alıcının postasını açabilirsin; kodlar ve tek kullanımlık bağlantılar güvenlik için gizlendi (${MASK}). Her açılış kaydedilir.`,
-      };
-    case "sensitive":
-      return {
-        text: "Bu postanın içeriği gizli: giriş kodu, doğrulama kodu ya da tek kullanımlık bağlantı taşıyabilir. Yalnız kime, ne zaman gittiği ve durumu görünür.",
+          ? `Her alıcının postasını açabilirsin. İçerik ${formatClubTime(send.content_expires_at)} tarihine kadar saklanır.`
+          : "Her alıcının postasını açabilirsin.",
       };
     case "not_kept":
       return { text: NOT_KEPT_TEXT };
-    case "pending":
-      return { text: PENDING_TEXT };
-    case "restricted":
-      return {
-        text: "Bu gönderimin içeriğini göremezsin. İçeriği gönderen, toplu gönderimlerde gönderme yetkisi olanlar ve Notify yöneticileri görür.",
-      };
     case "expired":
-      return {
-        text: "İçerik saklama süresi dolduğu için silindi. Alıcılar ve durumları duruyor.",
-      };
+      return { text: EXPIRED_TEXT };
+    case "pending":
+    case "sensitive":
+    case "restricted":
+      return { text: CLOSED_TEXT };
     default:
       return null;
   }
 }
 
-/** What the content viewer says when a recipient's mail is not there to show. */
-const NOT_KEPT_TEXT =
-  "Bu postanın içeriği saklanmadı: kod ya da tek kullanımlık bağlantı taşıyabilen postaların içeriği o dönemde gönderimden birkaç dakika sonra siliniyordu ya da güvenle maskelenemedi. Silinen içerik geri getirilemez; alıcılar ve durumları duruyor.";
-
-const PENDING_TEXT =
-  "İçerik maskeleniyor: kodlar ve tek kullanımlık bağlantılar gönderim bitince birkaç dakika içinde gizlenir, içerik o zaman açılır.";
+const NOT_KEPT_TEXT = "Silindi: kod ya da tek kullanımlık bağlantı taşıyan postaların içeriği o dönemde saklanmıyordu.";
+const EXPIRED_TEXT = "Silindi: saklama süresi doldu.";
+/** An older backend's answer for content it did not show. */
+const CLOSED_TEXT = "Bu postanın içeriği açılamıyor.";
 
 export const CONTENT_MISSING_TEXT: Readonly<Record<SentContent["access"], string>> = {
   available: "",
   masked: "",
-  pending: PENDING_TEXT,
-  sensitive: "Bu postanın içeriği gizli.",
   not_kept: NOT_KEPT_TEXT,
-  restricted: "Bu postanın içeriğini göremezsin.",
-  expired: "İçerik saklama süresi dolduğu için silindi.",
-  unavailable: "Bu alıcının postası saklanmıyor: hesabı silindiği için temizlendi ya da posta hiç oluşturulamadı.",
+  expired: EXPIRED_TEXT,
+  unavailable: "Silindi: alıcının hesabı silindi ya da posta oluşturulamadı.",
+  pending: CLOSED_TEXT,
+  sensitive: CLOSED_TEXT,
+  restricted: CLOSED_TEXT,
 };
 
 // ---------------------------------------------------------------------------

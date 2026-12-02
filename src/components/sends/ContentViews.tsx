@@ -1,9 +1,9 @@
 'use client';
 
-// Who opened the send's masked content (hub ticket skymail-frontend-rewrite
+// Who opened a sensitive send's content (hub ticket skymail-frontend-rewrite
 // 32): to the holder of skynotify:audit:read alone (DK), newest first, with the
-// recipient whose mail was opened. A send no one opened masked shows nothing,
-// unless the viewer sees it is masked.
+// recipient whose mail was opened. A sensitive send shows it always, empty
+// until someone opens it; any other only once an opening is there.
 
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
@@ -17,6 +17,7 @@ import {
   fetchContentViews,
   fetchViewedRecipients,
   readsContentViews,
+  recordsContentViews,
   showsContentViews,
   viewerName,
   type ContentView,
@@ -40,7 +41,7 @@ function ContentViewsLoader({ send }: { send: Send }) {
       : state.status === 'success'
         ? ({ status: 'success', page, rows: state.data.items.length } as const)
         : ({ status: 'loading' } as const);
-  if (!showsContentViews(send.content_access === 'masked', answer)) return null;
+  if (!showsContentViews(recordsContentViews(send), answer)) return null;
 
   return (
     <section aria-labelledby="content-views-title" className="space-y-3">
@@ -102,7 +103,7 @@ export function ContentViewsTable({
     <div className="space-y-2">
       <DataTable<ContentView>
         data={[...views.items]}
-        emptyText="Maskeli içeriği açan olmadı."
+        emptyText="Henüz kimse açmadı."
         columns={[
           { key: 'actor', header: 'Kim', render: (_, view) => <span className="text-secondary-foreground">{viewerName(view.actor)}</span> },
           {

@@ -1,15 +1,16 @@
 /**
  * "Kim açtı" on a send's page (hub ticket skymail-frontend-rewrite 32) against
  * the mock of skynotify-backend's GET /mail_tasks/{id}/content-views (#135):
- * DK (skynotify:audit:read) sees who opened the masked content, newest first,
- * with the recipient whose mail was opened; SkyNotify's administrator, who may
- * open the content without the audit role, sees no section and the page never
- * asks. Every person here is made up.
+ * DK (skynotify:audit:read) sees who opened a sensitive send's content, newest
+ * first, with the recipient whose mail was opened, and the section stands
+ * before anyone opened it; SkyNotify's administrator, who opens the content
+ * without the audit role, sees no section and the page never asks. Every
+ * person here is made up.
  */
 import { expect, test } from "./fixtures";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 
-function maskedSend(skynotify: MockSkyNotify) {
+function sensitiveSend(skynotify: MockSkyNotify, opened = true) {
   const { id: templateId } = skynotify.addTemplate({
     name: "Etkinlik giriş kodu",
     subject: "Giriş kodun",
@@ -28,17 +29,18 @@ function maskedSend(skynotify: MockSkyNotify) {
     ],
   });
   const id = skynotify.addSend({ templateId, listId });
+  if (!opened) return id;
   skynotify.recordContentViews(id, [
-    { id: "v3", queue_item_id: `${id}-1`, actor: { sub: "s-ayse", name: "Ayşe Denetçi" }, masked_by: "variables", masked_variables: ["Code"], created_at: "2026-11-22T10:42:00Z" },
-    { id: "v2", queue_item_id: `${id}-2`, actor: { sub: "s-mert", name: "Mert Yönetici" }, masked_by: "variables", masked_variables: ["Code"], created_at: "2026-11-22T09:15:00Z" },
+    { id: "v3", queue_item_id: `${id}-1`, actor: { sub: "s-ayse", name: "Ayşe Denetçi" }, masked_by: "none", masked_variables: [], created_at: "2026-11-22T10:42:00Z" },
+    { id: "v2", queue_item_id: `${id}-2`, actor: { sub: "s-mert", name: "Mert Yönetici" }, masked_by: "none", masked_variables: [], created_at: "2026-11-22T09:15:00Z" },
     { id: "v1", queue_item_id: `${id}-0`, actor: { sub: "00000000-0000-4000-8000-000000000000", name: "Silinmiş kullanıcı" }, masked_by: "patterns", masked_variables: [], created_at: "2026-11-21T16:05:00Z" },
   ]);
   return id;
 }
 
-test("DK sees who opened the masked content, newest first, with the recipient of each mail", async ({ page, skynotify, signIn }) => {
+test("DK sees who opened a sensitive send's content, newest first, with the recipient of each mail", async ({ page, skynotify, signIn }) => {
   await signIn("dk");
-  const id = maskedSend(skynotify);
+  const id = sensitiveSend(skynotify);
   await page.goto(`/mail-tasks/show/${id}?tab=icerik`);
 
   const section = page.getByRole("region", { name: "Kim açtı" });
@@ -56,7 +58,7 @@ test("DK sees who opened the masked content, newest first, with the recipient of
 
 test("SkyNotify's administrator, without the audit role, gets no section and the page never asks", async ({ page, skynotify, signIn }) => {
   await signIn("admin");
-  const id = maskedSend(skynotify);
+  const id = sensitiveSend(skynotify);
   await page.goto(`/mail-tasks/show/${id}`);
 
   await expect(page.getByRole("region", { name: "Alıcılar" }).or(page.getByRole("heading", { name: "Alıcılar" })).first()).toBeVisible();
@@ -64,4 +66,13 @@ test("SkyNotify's administrator, without the audit role, gets no section and the
   await expect(page.getByRole("region", { name: "İçerik" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Kim açtı" })).toHaveCount(0);
   expect(skynotify.contentViewRequests()).toHaveLength(0);
+});
+
+test("DK sees the section on a sensitive send before anyone opened it", async ({ page, skynotify, signIn }) => {
+  await signIn("dk");
+  const id = sensitiveSend(skynotify, false);
+  await page.goto(`/mail-tasks/show/${id}?tab=icerik`);
+
+  const section = page.getByRole("region", { name: "Kim açtı" });
+  await expect(section.getByText("Henüz kimse açmadı.")).toBeVisible();
 });

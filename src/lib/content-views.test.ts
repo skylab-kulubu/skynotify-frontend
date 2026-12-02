@@ -7,6 +7,7 @@ import {
   fetchContentViews,
   fetchViewedRecipients,
   readsContentViews,
+  recordsContentViews,
   showsContentViews,
   viewerName,
 } from "./content-views";
@@ -14,7 +15,7 @@ import { ERASED_PERSON, ERASED_SUBJECT } from "./people";
 
 const SEND = "3f1c2b4a-1d2e-4f5a-8b9c-0d1e2f3a4b5c";
 
-describe("who reads who opened masked content", () => {
+describe("who reads who opened a sensitive send's content", () => {
   it("is the audit role, with SkyNotify's access", () => {
     assert.equal(readsContentViews([ROLE.access, ROLE.auditRead]), true);
     assert.equal(readsContentViews([ROLE.auditRead]), false);
@@ -22,18 +23,25 @@ describe("who reads who opened masked content", () => {
 
   it("is not a role that opens the content", () => {
     // Those audited do not read their own record (Yusuf, 2026-11-22).
-    assert.equal(readsContentViews([ROLE.access, ROLE.mailsRead, ROLE.mailsWrite, ROLE.mailsTrackingRead, "skynotify:system-mails:read"]), false);
+    assert.equal(readsContentViews([ROLE.access, ROLE.mailsRead, ROLE.mailsWrite, "skynotify:mails:tracking:read", "skynotify:system-mails:read"]), false);
   });
 });
 
 describe("the section on a send's page", () => {
-  it("shows on a masked send, empty or not, while it loads too", () => {
+  it("knows a send's openings are recorded when it is sensitive, or masked by an older release", () => {
+    assert.equal(recordsContentViews({ content_sensitive: true, content_access: "available" }), true);
+    assert.equal(recordsContentViews({ content_access: "masked" }), true);
+    assert.equal(recordsContentViews({ content_sensitive: false, content_access: "available" }), false);
+    // A backend that does not say whether the send is sensitive.
+    assert.equal(recordsContentViews({ content_access: "available" }), false);
+  });
+
+  it("shows on a sensitive send, empty or not, while it loads too", () => {
     assert.equal(showsContentViews(true, { status: "loading" }), true);
     assert.equal(showsContentViews(true, { status: "success", page: 1, rows: 0 }), true);
   });
 
-  it("shows on any other send only once someone opened it masked", () => {
-    // The audit reader may not open the content: the send reads restricted to them.
+  it("shows on any other send only once someone opened it", () => {
     assert.equal(showsContentViews(false, { status: "loading" }), false);
     assert.equal(showsContentViews(false, { status: "success", page: 1, rows: 0 }), false);
     assert.equal(showsContentViews(false, { status: "success", page: 1, rows: 2 }), true);

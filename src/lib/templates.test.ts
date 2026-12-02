@@ -528,8 +528,8 @@ describe("whose version it is", () => {
   });
 });
 
-describe("whether a template's sends show their content", () => {
-  it("puts the new value, hidden as true", async () => {
+describe("whether a template's sends record who opens their content", () => {
+  it("puts the new value, recorded as true", async () => {
     const { api, calls } = scriptedClient(json(200, { id: "t-1", content_sensitive: false }));
     await setContentSensitive(api, "t-1", false);
     assert.equal(calls[0].method, "PUT");
@@ -537,22 +537,32 @@ describe("whether a template's sends show their content", () => {
     assert.deepEqual(JSON.parse(calls[0].body ?? "null"), { content_sensitive: false });
   });
 
-  it("reads as the switch shows it: on only when shown, off and locked for a credential", () => {
+  it("reads as the switch shows it: on when recorded, on and locked for a credential", () => {
     assert.equal(contentVisibility({}), null);
-    assert.deepEqual(
-      { ...contentVisibility({ content_sensitive: false, content_sensitive_locked: false }), text: "" },
-      { shown: true, locked: false, summary: "Maskesiz", text: "" },
-    );
-    assert.equal(contentVisibility({ content_sensitive: true, content_sensitive_locked: false })?.shown, false);
-    assert.match(contentVisibility({ content_sensitive: null, content_sensitive_locked: false })?.text ?? "", /Ayarlanmadı/);
-    // Off is masked, not hidden: the content opens with its codes and links hidden.
-    assert.match(contentVisibility({ content_sensitive: true, content_sensitive_locked: false })?.text ?? "", /maskeli saklanır ve açılır/);
-    assert.match(contentVisibility({ content_sensitive: true, content_sensitive_locked: true })?.text ?? "", /maskeli açılır/);
-    assert.doesNotMatch(contentVisibility({ content_sensitive: true, content_sensitive_locked: false })?.text ?? "", /gösterilmez/);
+    assert.deepEqual(contentVisibility({ content_sensitive: true, content_sensitive_locked: false }), {
+      recorded: true,
+      locked: false,
+      summary: "Açılışlar kaydedilir",
+      text: "İçeriğin her açılışı kaydedilir.",
+    });
+    assert.equal(contentVisibility({ content_sensitive: false, content_sensitive_locked: false })?.recorded, false);
+    assert.match(contentVisibility({ content_sensitive: null, content_sensitive_locked: false })?.text ?? "", /^Ayarlanmadı: tekil postada açılışlar kaydedilir/);
     const locked = contentVisibility({ content_sensitive: true, content_sensitive_locked: true });
     assert.equal(locked?.locked, true);
-    assert.equal(locked?.shown, false);
-    // Locked wins even over a row that says shown.
-    assert.equal(contentVisibility({ content_sensitive: false, content_sensitive_locked: true })?.shown, false);
+    assert.equal(locked?.recorded, true);
+    // Locked wins even over a row that says not sensitive.
+    assert.equal(contentVisibility({ content_sensitive: false, content_sensitive_locked: true })?.recorded, true);
+  });
+
+  it("speaks of recording openings only, never of masking or hiding", () => {
+    for (const template of [
+      { content_sensitive: true, content_sensitive_locked: true },
+      { content_sensitive: true, content_sensitive_locked: false },
+      { content_sensitive: false, content_sensitive_locked: false },
+      { content_sensitive: null, content_sensitive_locked: false },
+    ]) {
+      const visibility = contentVisibility(template);
+      assert.doesNotMatch(`${visibility?.summary} ${visibility?.text}`, /mask|gizl|göster/i);
+    }
   });
 });

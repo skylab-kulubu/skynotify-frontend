@@ -21,8 +21,8 @@ const view = (id: string, name: string | null, sub: string, row: string, at: str
   id,
   queue_item_id: row,
   actor: { sub, name },
-  masked_by: "variables",
-  masked_variables: ["code"],
+  masked_by: "none",
+  masked_variables: [],
   created_at: at,
 });
 
@@ -57,6 +57,6 @@ describe("Kim açtı", () => {
 
   it("says when no one opened it", () => {
     const words = text(render(createElement(ContentViewsTable, { views: { items: [], total: 0 }, recipients: null, page: 1, onPageChange: () => {} })));
-    assert.match(words, /Maskeli içeriği açan olmadı\./);
+    assert.match(words, /Henüz kimse açmadı\./);
   });
 });
