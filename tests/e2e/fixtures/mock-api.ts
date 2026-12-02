@@ -512,6 +512,8 @@ export class MockSkyNotify {
     status?: QueueStatus;
     cleared?: boolean;
     masked?: boolean;
+    /** When it was made, instead of the mock's next minute. */
+    createdAt?: string;
   }): string {
     const list = input.listId ? this.lists.get(input.listId) ?? null : null;
     const recipients = list ? list.recipients : input.recipients ?? [];
@@ -522,6 +524,7 @@ export class MockSkyNotify {
     const id = (answer.body as { id: string }).id;
     this.sends.get(id)!.cleared = input.cleared ?? false;
     this.sends.get(id)!.masked = input.masked ?? false;
+    if (input.createdAt) this.sends.get(id)!.created_at = input.createdAt;
     return id;
   }
 
@@ -861,25 +864,55 @@ export class MockSkyNotify {
     }
     const viewer: Viewer = { sub: personOf(profile).sub, can };
     if (method === "GET" && path === "/mail_tasks") {
-      // kind takes one value or several, comma separated (skynotify-backend feat/kind-coklu); q matches the template and the list.
+      // kind takes one value or several, comma separated (skynotify-backend feat/kind-coklu); q matches the template and the list;
+      // from/to are calendar days in Europe/Istanbul; sent_by a subject; _sort created_at or open_rate, _order asc or desc (B1).
       const kinds = (query.get("kind") ?? "").split(",").map((kind) => kind.trim()).filter(Boolean);
       if (kinds.some((kind) => !["bulk", "single", "system"].includes(kind))) {
         return refuse(400, "validation.error", { kind: "must be one of bulk, single, system" });
       }
+      const sort = query.get("_sort") ?? "created_at";
+      const order = query.get("_order") ?? "desc";
+      if (!["created_at", "open_rate"].includes(sort) || !["asc", "desc"].includes(order)) return refuse(400, "validation.error");
+      const day = (name: "from" | "to") => {
+        const value = query.get(name);
+        if (value === null) return null;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+        return Date.parse(`${value}T${name === "from" ? "00:00:00.000" : "23:59:59.999"}+03:00`);
+      };
+      const from = day("from");
+      const to = day("to");
+      if (from === undefined || to === undefined) return refuse(400, "validation.error");
+      const sentBy = query.get("sent_by");
       const search = query.get("q")?.trim().toLocaleLowerCase("tr-TR") ?? "";
+      const rate = (send: SendRecord): number | null => {
+        const report = send.tracking?.summary.report as { unique_likely_human_opens?: number; tracked_recipients?: number } | null | undefined;
+        return report?.tracked_recipients ? (report.unique_likely_human_opens ?? 0) / report.tracked_recipients : null;
+      };
       const sends = [...this.sends.keys()]
         .reverse()
         .map((id) => this.sends.get(id)!)
         .filter((send) => kinds.length === 0 || kinds.includes(sendKind(send)))
+        .filter((send) => from === null || Date.parse(send.created_at) >= from)
+        .filter((send) => to === null || Date.parse(send.created_at) <= to)
+        .filter((send) => sentBy === null || send.sent_by === sentBy)
         .filter(
           (send) =>
             !search ||
             [send.template.name, send.template.key ?? "", send.template.subject, send.list?.name ?? ""].some((text) =>
               text.toLocaleLowerCase("tr-TR").includes(search),
             ),
-        )
-        .map((send) => this.readSend(send.id, false).body);
-      return this.page(sends, query);
+        );
+      const direction = order === "asc" ? 1 : -1;
+      sends.sort((a, b) => {
+        if (sort === "open_rate") {
+          const [x, y] = [rate(a), rate(b)];
+          // Sends with no rate last, either way.
+          if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+          if (x !== y) return (x - y) * direction;
+        }
+        return (Date.parse(a.created_at) - Date.parse(b.created_at)) * (sort === "open_rate" ? -1 : direction);
+      });
+      return this.page(sends.map((send) => this.readSend(send.id, false).body), query);
     }
     if (method === "GET" && path === "/mail_tasks/summary") {
       return can("skynotify:mails:read") ? this.sendSummary(query) : refuse(403, "server.forbidden");

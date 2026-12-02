@@ -1,8 +1,10 @@
 'use client';
 
 // The send list: the sends people make on one tab, the mail services and
-// Notify send by themselves on the other, newest first, narrowed by status and
-// a search. The view lives in the address (`?kind=system&status=failed&q=…&page=2`),
+// Notify send by themselves on the other, narrowed by status, a search, the
+// type of a person's send, a date range and whose they are, newest first or
+// in another order. The view lives in the address
+// (`?kind=system&status=failed&q=…&from=…&to=…&mine=1&sort=open_rate&order=asc&page=2`),
 // so the home screen's failed figure, a bookmark and the back button all land on
 // the same list. As in Forms, the list keeps to the screen: its rows scroll
 // under the header and the paging stays at the foot (from md up).
@@ -15,11 +17,16 @@ import {
   Button,
   DataList,
   DataListFooter,
+  DateRangePicker,
+  defaultDatePresets,
   FilterPills,
+  nextDataListSort,
   Pagination,
   SearchInput,
+  Select,
   StateCard,
   type DataListColumn,
+  type DateRange,
 } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useConsole } from '@/components/layout/ConsoleContext';
@@ -32,23 +39,29 @@ import { newsAccess, newsSendHref } from '@/lib/news-send';
 import {
   audienceLabel,
   composeHref,
+  DEFAULT_SEND_SORT,
   fetchSendCount,
   fetchSendPage,
   formatCount,
   formatSendTime,
   KIND_TABS,
+  MANUAL_TYPES,
   MAX_SEND_SEARCH,
   peopleLabel,
   reachedLabel,
   readSendListView,
   SEND_PAGE_SIZE,
+  SEND_SORTS,
   sendHref,
+  sendListFiltered,
   sendListHref,
+  sortValue,
   statusFilters,
   templateLabel,
   type Send,
   type SendKindTab,
   type SendListView,
+  type SendManualType,
 } from '@/lib/sends';
 import { useLastPage } from '@/lib/ui/use-last-page';
 import { SenderPausedCheck } from './SenderPaused';
@@ -112,9 +125,28 @@ const COLUMNS: DataListColumn<Send>[] = [
     from: 'sm',
     header: 'Tarih',
     align: 'end',
+    // The page comes sorted from the server: the header asks for the order, it sorts nothing itself.
+    sortable: true,
     cell: (send) => <Quiet>{formatSendTime(send.created_at)}</Quiet>,
   },
 ];
+
+const SENDER_OPTIONS = [
+  { value: 'all', label: 'Herkes' },
+  { value: 'mine', label: 'Benim gönderdiklerim' },
+];
+
+/** A calendar day as the address keeps it, from a date the picker gives in the browser's zone. */
+function dayOf(date: Date | undefined): string {
+  if (!date) return '';
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function dateOf(day: string): Date | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : undefined;
+}
 
 /** value, once it has stopped changing for a moment: typing asks the server once, not per key. */
 function useSettled<T>(value: T, ms = 400): T {
@@ -129,14 +161,18 @@ function useSettled<T>(value: T, ms = 400): T {
 export function SendList() {
   const router = useRouter();
   // Anyone who can pick a template may compose: what they cannot send goes for approval.
-  const { roles } = useConsole();
+  const { roles, user } = useConsole();
   const canCompose = sendAccess(roles).people;
   const canNews = newsAccess(roles).prepare;
   const view = readSendListView(useSearchParams());
-  const key = `${view.kind}:${view.status}:${view.q}`;
-  const state = useApiLoad((api, signal) => fetchSendPage(api, view, signal), `${key}:${view.page}`);
+  const viewer = user.sub || null;
+  const key = `${view.kind}:${view.type}:${view.status}:${view.q}:${view.from}:${view.to}:${view.mine}`;
+  const state = useApiLoad((api, signal) => fetchSendPage(api, view, viewer, signal), `${key}:${sortValue(view.sort)}:${view.page}`);
   const other: SendKindTab = view.kind === 'manual' ? 'system' : 'manual';
-  const otherCount = useApiLoad((api, signal) => fetchSendCount(api, { ...view, kind: other }, signal), `${key}:count`);
+  const otherCount = useApiLoad(
+    (api, signal) => fetchSendCount(api, { ...view, kind: other, type: 'all' }, viewer, signal),
+    `${key}:count`,
+  );
   const lastPage =
     state.status === 'success'
       ? knownPageCount({ total: state.data.total, rows: state.data.items.length }, view.page, SEND_PAGE_SIZE)
@@ -163,6 +199,17 @@ export function SendList() {
 
   // A stale link past the end moves to the last page there is.
   useLastPage(view.page, lastPage, (page) => router.replace(sendListHref({ ...view, page }), { scroll: false }));
+
+  // The range's first day waits in the picker for its last; a whole range, a preset or none moves the address.
+  const [pickedRange, setPickedRange] = useState<DateRange | undefined>(undefined);
+  function pickRange(range: DateRange | undefined) {
+    if (range?.from && !range.to) {
+      setPickedRange(range);
+      return;
+    }
+    setPickedRange(undefined);
+    show({ from: dayOf(range?.from), to: dayOf(range?.to) });
+  }
 
   const counts: Partial<Record<SendKindTab, number>> = {};
   if (state.status === 'success' && state.data.total !== null) counts[view.kind] = state.data.total;
@@ -203,7 +250,7 @@ export function SendList() {
           aria-label="Gönderim türü"
           value={view.kind}
           options={KIND_TABS.map((tab) => ({ ...tab, count: counts[tab.value] }))}
-          onValueChange={(kind) => show({ kind })}
+          onValueChange={(kind) => show({ kind, type: 'all' })}
         />
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <FilterPills
@@ -221,6 +268,49 @@ export function SendList() {
             className="w-full sm:w-64"
           />
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {view.kind === 'manual' ? (
+          <Select
+            size="sm"
+            aria-label="Tür"
+            value={view.type}
+            options={MANUAL_TYPES}
+            onValueChange={(type) => show({ type: type as SendManualType })}
+            className="w-32"
+          />
+        ) : null}
+        <DateRangePicker
+          size="sm"
+          aria-label="Tarih aralığı"
+          placeholder="Her tarih"
+          value={pickedRange ?? (view.from || view.to ? { from: dateOf(view.from), to: dateOf(view.to) } : undefined)}
+          onValueChange={pickRange}
+          presets={defaultDatePresets('tr')}
+          className="w-56"
+        />
+        <Select
+          size="sm"
+          aria-label="Gönderen"
+          value={view.mine ? 'mine' : 'all'}
+          options={SENDER_OPTIONS}
+          onValueChange={(sender) => show({ mine: sender === 'mine' })}
+          className="w-48"
+        />
+        {sendListFiltered(view) ? (
+          <Button variant="ghost" size="sm" onClick={() => show({ type: 'all', from: '', to: '', mine: false })}>
+            Temizle
+          </Button>
+        ) : null}
+        <Select
+          size="sm"
+          aria-label="Sıralama"
+          value={sortValue(view.sort)}
+          options={SEND_SORTS.map(({ value, label }) => ({ value, label }))}
+          onValueChange={(value) => show({ sort: SEND_SORTS.find((option) => option.value === value)?.sort ?? DEFAULT_SEND_SORT })}
+          className="w-48 sm:ml-auto"
+        />
       </div>
 
       {state.status === 'error' ? (
@@ -242,7 +332,15 @@ export function SendList() {
             getRowId={(send) => send.id}
             rowHref={(send) => sendHref(send.id)}
             rowLabel={(send) => templateLabel(send)}
-            empty={{ title: view.q ? 'Aramaya uyan gönderim yok.' : EMPTY_TEXT[view.kind] }}
+            sort={view.sort.field === 'created_at' ? { field: 'created_at', direction: view.sort.direction } : null}
+            onSortChange={(field) => {
+              const current = view.sort.field === field ? { field, direction: view.sort.direction } : null;
+              const next = nextDataListSort(current, field, 'desc');
+              show({ sort: next ? { field: 'created_at', direction: next.direction } : DEFAULT_SEND_SORT });
+            }}
+            empty={{
+              title: sendListFiltered(view) ? 'Süzgece uyan gönderim yok.' : view.q ? 'Aramaya uyan gönderim yok.' : EMPTY_TEXT[view.kind],
+            }}
           />
           <DataListFooter>
             {/* Present from the start, so a screen reader hears the count change with the filter. */}

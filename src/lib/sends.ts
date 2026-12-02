@@ -217,7 +217,7 @@ function pageFromSearch(raw: string | null): number {
 }
 
 // ---------------------------------------------------------------------------
-// The send list: /mail-tasks?kind=system&status=failed&q=bülten&page=2
+// The send list: /mail-tasks?kind=system&status=failed&q=bülten&from=2026-11-01&to=2026-11-30&mine=1&sort=open_rate&order=asc&page=2
 
 export const SEND_LIST_PATH = "/mail-tasks";
 
@@ -231,21 +231,61 @@ export type SendFilter = SendStatus | "all";
  */
 export type SendKindTab = "manual" | "system";
 
-export type SendListView = Readonly<{ kind: SendKindTab; status: SendFilter; q: string; page: number }>;
+/** Among the sends people make: all, the ones to many (`bulk`), the ones to one person (`single`). */
+export type SendManualType = "all" | "bulk" | "single";
+
+/** The orders skynotify-backend's `_sort` takes: when it was made, and the share of tracked recipients who opened it. */
+export type SendSortField = "created_at" | "open_rate";
+export type SendSort = Readonly<{ field: SendSortField; direction: "asc" | "desc" }>;
+
+/** Newest first, as the list has always opened. */
+export const DEFAULT_SEND_SORT: SendSort = { field: "created_at", direction: "desc" };
+
+export type SendListView = Readonly<{
+  kind: SendKindTab;
+  /** Only on the `manual` tab; `all` on the other. */
+  type: SendManualType;
+  status: SendFilter;
+  q: string;
+  /** A calendar day in the club's zone (`YYYY-MM-DD`), or empty: the API reads it so. */
+  from: string;
+  to: string;
+  /** Only the viewer's own sends (`sent_by` their subject). */
+  mine: boolean;
+  sort: SendSort;
+  page: number;
+}>;
 
 /** The sends people make, as skynotify-backend's `kind` (mail_task_kind()) names them: the list's first tab and the home screen. */
 export const MANUAL_KINDS = "bulk,single";
 
-/** skynotify-backend's `kind` values behind each tab. */
-const KIND_QUERY: Readonly<Record<SendKindTab, string>> = {
-  manual: MANUAL_KINDS,
-  system: "system",
-};
+/** skynotify-backend's `kind` values behind each tab and type. */
+function kindQuery(view: Pick<SendListView, "kind" | "type">): string {
+  if (view.kind === "system") return "system";
+  return view.type === "all" ? MANUAL_KINDS : view.type;
+}
 
 export const KIND_TABS: ReadonlyArray<Readonly<{ value: SendKindTab; label: string }>> = [
   { value: "manual", label: "Elle gönderilenler" },
   { value: "system", label: "Otomatik postalar" },
 ];
+
+export const MANUAL_TYPES: ReadonlyArray<Readonly<{ value: SendManualType; label: string }>> = [
+  { value: "all", label: "Her tür" },
+  { value: "bulk", label: "Toplu" },
+  { value: "single", label: "Tek kişiye" },
+];
+
+export const SEND_SORTS: ReadonlyArray<Readonly<{ value: string; label: string; sort: SendSort }>> = [
+  { value: "created_at:desc", label: "Yeni önce", sort: DEFAULT_SEND_SORT },
+  { value: "created_at:asc", label: "Eski önce", sort: { field: "created_at", direction: "asc" } },
+  { value: "open_rate:desc", label: "Açılma oranı yüksek", sort: { field: "open_rate", direction: "desc" } },
+  { value: "open_rate:asc", label: "Açılma oranı düşük", sort: { field: "open_rate", direction: "asc" } },
+];
+
+export function sortValue(sort: SendSort): string {
+  return `${sort.field}:${sort.direction}`;
+}
 
 /** Tümü · Gönderiliyor · Sorunlu; Gönderildi only for an old link that asks for it. */
 export function statusFilters(current: SendFilter): Array<{ value: SendFilter; label: string }> {
@@ -270,49 +310,100 @@ function searchFromParams(raw: string | null): string {
   return Array.from(raw?.trim() ?? "").slice(0, MAX_SEND_SEARCH).join("");
 }
 
-/** The view an address asks for; a status or kind the API would refuse means the default. */
+/** A calendar day as the address and the API write it; anything else is no day. */
+function dayFromParams(raw: string | null): string {
+  const value = raw?.trim() ?? "";
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return "";
+  const day = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return day.getUTCMonth() === Number(match[2]) - 1 && day.getUTCDate() === Number(match[3]) ? value : "";
+}
+
+function sortFromParams(params: URLSearchParams): SendSort {
+  const field = params.get("sort")?.trim().toLowerCase() === "open_rate" ? "open_rate" : "created_at";
+  const direction = params.get("order")?.trim().toLowerCase() === "asc" ? "asc" : "desc";
+  return { field, direction };
+}
+
+/** The view an address asks for; a status, kind, day or order the API would refuse means the default. */
 export function readSendListView(params: URLSearchParams): SendListView {
+  const kind = params.get("kind")?.trim().toLowerCase();
+  let from = dayFromParams(params.get("from"));
+  let to = dayFromParams(params.get("to"));
+  // A range typed backwards reads the right way round.
+  if (from && to && from > to) [from, to] = [to, from];
   return {
-    kind: params.get("kind")?.trim().toLowerCase() === "system" ? "system" : "manual",
+    kind: kind === "system" ? "system" : "manual",
+    type: kind === "bulk" || kind === "single" ? kind : "all",
     status: asSendStatus(params.get("status")) ?? "all",
     q: searchFromParams(params.get("q")),
+    from,
+    to,
+    mine: params.get("mine")?.trim() === "1",
+    sort: sortFromParams(params),
     page: pageFromSearch(params.get("page")),
   };
 }
 
 export function sendListHref({
   kind = "manual",
+  type = "all",
   status = "all",
   q = "",
+  from = "",
+  to = "",
+  mine = false,
+  sort = DEFAULT_SEND_SORT,
   page = 1,
 }: Partial<SendListView> = {}): string {
   const params = new URLSearchParams();
-  if (kind !== "manual") params.set("kind", kind);
+  if (kind === "system") params.set("kind", "system");
+  else if (type !== "all") params.set("kind", type);
   if (status !== "all") params.set("status", status);
   if (q.trim()) params.set("q", q.trim());
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  if (mine) params.set("mine", "1");
+  if (sort.field !== DEFAULT_SEND_SORT.field) params.set("sort", sort.field);
+  if (sort.direction !== DEFAULT_SEND_SORT.direction) params.set("order", sort.direction);
   if (page > 1) params.set("page", String(page));
   const search = params.toString();
   return search ? `${SEND_LIST_PATH}?${search}` : SEND_LIST_PATH;
 }
 
-function listQuery(view: Pick<SendListView, "kind" | "status" | "q">): Record<string, string> {
-  const query: Record<string, string> = { kind: KIND_QUERY[view.kind] };
+/** Whether any filter beyond the tab, the status and the search is on: what Temizle clears. */
+export function sendListFiltered(view: Pick<SendListView, "type" | "from" | "to" | "mine">): boolean {
+  return view.type !== "all" || Boolean(view.from) || Boolean(view.to) || view.mine;
+}
+
+type ListQueryView = Pick<SendListView, "kind" | "type" | "status" | "q" | "from" | "to" | "mine"> & Partial<Pick<SendListView, "sort">>;
+
+/** The API's query for a view; `viewer` is the subject `mine` keeps the sends of. */
+function listQuery(view: ListQueryView, viewer: string | null): Record<string, string> {
+  const query: Record<string, string> = { kind: kindQuery(view) };
   if (view.status !== "all") query.status = view.status;
   if (view.q.trim()) query.q = view.q.trim();
+  if (view.from) query.from = view.from;
+  if (view.to) query.to = view.to;
+  if (view.mine && viewer) query.sent_by = viewer;
+  const sort = view.sort ?? DEFAULT_SEND_SORT;
+  if (sort.field !== DEFAULT_SEND_SORT.field) query._sort = sort.field;
+  if (sort.direction !== DEFAULT_SEND_SORT.direction) query._order = sort.direction;
   return query;
 }
 
-export function fetchSendPage(api: ApiClient, view: SendListView, signal?: AbortSignal): Promise<ApiPage<Send>> {
-  return api.getPage<Send>("/mail_tasks", { query: { ...listQuery(view), ...pageRange(view.page, SEND_PAGE_SIZE) }, signal });
+export function fetchSendPage(api: ApiClient, view: SendListView, viewer: string | null, signal?: AbortSignal): Promise<ApiPage<Send>> {
+  return api.getPage<Send>("/mail_tasks", { query: { ...listQuery(view, viewer), ...pageRange(view.page, SEND_PAGE_SIZE) }, signal });
 }
 
-/** How many sends the other tab holds under the same status and search: one row asked for, its total read. */
+/** How many sends the other tab holds under the same filters: one row asked for, its total read. */
 export async function fetchSendCount(
   api: ApiClient,
-  view: Pick<SendListView, "kind" | "status" | "q">,
+  view: Omit<ListQueryView, "sort">,
+  viewer: string | null,
   signal?: AbortSignal,
 ): Promise<number | null> {
-  const page = await api.getPage<Send>("/mail_tasks", { query: { ...listQuery(view), ...pageRange(1, 1) }, signal });
+  const page = await api.getPage<Send>("/mail_tasks", { query: { ...listQuery(view, viewer), ...pageRange(1, 1) }, signal });
   return page.total;
 }
 
