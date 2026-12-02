@@ -109,8 +109,15 @@ function seedNovember(skynotify: MockSkyNotify) {
   skynotify.addSend({ templateId: invite.id, listId: list, sentBy: other, createdAt: "2026-11-25T09:00:00Z" });
 }
 
-const listRequests = (skynotify: MockSkyNotify) =>
-  skynotify.requests.filter((request) => request.method === "GET" && request.path === "/mail_tasks");
+/** The next request for a page of the list (not the other tab's count, which asks for one row). */
+async function nextPage(page: Page, act: () => Promise<void>): Promise<URLSearchParams> {
+  const asked = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return url.pathname.endsWith("/mail_tasks") && url.searchParams.get("_end") !== "1";
+  });
+  await act();
+  return new URL((await asked).url()).searchParams;
+}
 
 async function choose(page: Page, select: string, option: string) {
   await page.getByRole("combobox", { name: select }).click();
@@ -120,12 +127,6 @@ async function choose(page: Page, select: string, option: string) {
 test("the type, whose sends and the order narrow the list, live in the address and clear at once", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
   seedNovember(skynotify);
-  const asked: URL[] = [];
-  page.on("request", (request) => {
-    const url = new URL(request.url());
-    if (url.pathname.endsWith("/mail_tasks")) asked.push(url);
-  });
-
   await page.goto("/mail-tasks");
   await expect(rows(page)).toHaveCount(4);
   await expect(rows(page).nth(1)).toContainText("Atölye daveti");
@@ -136,44 +137,42 @@ test("the type, whose sends and the order narrow the list, live in the address a
   await expect(rows(page).nth(1)).toContainText("Ayşe Yılmaz");
 
   // Ayşe's send is someone else's: none of the viewer's own is to one person.
-  await choose(page, "Gönderen", "Benim gönderdiklerim");
+  const mine = await nextPage(page, () => choose(page, "Gönderen", "Benim gönderdiklerim"));
   await expect(page).toHaveURL("/mail-tasks?kind=single&mine=1");
   await expect(page.getByText("Süzgece uyan gönderim yok.")).toBeVisible();
-  expect(asked.at(-1)?.searchParams.get("sent_by")).toBeTruthy();
+  expect(mine.get("kind")).toBe("single");
+  expect(mine.get("sent_by")).toBeTruthy();
 
   await page.getByRole("button", { name: "Temizle" }).click();
   await expect(page).toHaveURL("/mail-tasks");
   await expect(rows(page)).toHaveCount(4);
 
-  await choose(page, "Sıralama", "Eski önce");
+  const oldest = await nextPage(page, () => choose(page, "Sıralama", "Eski önce"));
   await expect(page).toHaveURL("/mail-tasks?order=asc");
   await expect(rows(page).nth(1)).toContainText("Kasım bülteni");
-  expect(asked.at(-1)?.searchParams.get("_order")).toBe("asc");
-  expect(asked.at(-1)?.searchParams.get("_sort")).toBeNull();
+  expect(oldest.get("_order")).toBe("asc");
+  expect(oldest.get("_sort")).toBeNull();
 
   // The date column's header asks for the order too: pressed on oldest first, it goes back to newest first.
   await page.getByRole("table", { name: "Gönderimler" }).getByRole("columnheader", { name: "Tarih" }).getByRole("button").click();
   await expect(page).toHaveURL("/mail-tasks");
   await expect(rows(page).nth(1)).toContainText("Atölye daveti");
 
-  await choose(page, "Sıralama", "Açılma oranı yüksek");
+  const byRate = await nextPage(page, () => choose(page, "Sıralama", "Açılma oranı yüksek"));
   await expect(page).toHaveURL("/mail-tasks?sort=open_rate");
-  expect(asked.at(-1)?.searchParams.get("_sort")).toBe("open_rate");
-  expect(listRequests(skynotify).length).toBeGreaterThan(0);
+  expect(byRate.get("_sort")).toBe("open_rate");
+  expect(byRate.get("_order")).toBeNull();
 });
 
 test("a date range from the address narrows the list and asks for the days", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
   seedNovember(skynotify);
-  const asked = page.waitForRequest((request) => {
-    const url = new URL(request.url());
-    return url.pathname.endsWith("/mail_tasks") && url.searchParams.get("_end") !== "1";
-  });
 
-  await page.goto("/mail-tasks?from=2026-11-15&to=2026-11-22");
-  const url = new URL((await asked).url());
-  expect(url.searchParams.get("from")).toBe("2026-11-15");
-  expect(url.searchParams.get("to")).toBe("2026-11-22");
+  const asked = await nextPage(page, async () => {
+    await page.goto("/mail-tasks?from=2026-11-15&to=2026-11-22");
+  });
+  expect(asked.get("from")).toBe("2026-11-15");
+  expect(asked.get("to")).toBe("2026-11-22");
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).nth(1)).toContainText("Ayşe Yılmaz");
   await expect(page.getByRole("button", { name: /Tarih aralığı/ })).toContainText("15");

@@ -132,7 +132,7 @@ const COLUMNS: DataListColumn<Send>[] = [
 ];
 
 const SENDER_OPTIONS = [
-  { value: 'all', label: 'Herkes' },
+  { value: 'all', label: 'Tüm gönderenler' },
   { value: 'mine', label: 'Benim gönderdiklerim' },
 ];
 
@@ -270,7 +270,8 @@ export function SendList() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Two to a row on a phone, one line from sm up with the order at its end. */}
+      <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
         {view.kind === 'manual' ? (
           <Select
             size="sm"
@@ -278,7 +279,7 @@ export function SendList() {
             value={view.type}
             options={MANUAL_TYPES}
             onValueChange={(type) => show({ type: type as SendManualType })}
-            className="w-32"
+            className="w-full sm:w-32"
           />
         ) : null}
         <DateRangePicker
@@ -288,7 +289,7 @@ export function SendList() {
           value={pickedRange ?? (view.from || view.to ? { from: dateOf(view.from), to: dateOf(view.to) } : undefined)}
           onValueChange={pickRange}
           presets={defaultDatePresets('tr')}
-          className="w-56"
+          className="w-full sm:w-56"
         />
         <Select
           size="sm"
@@ -296,7 +297,7 @@ export function SendList() {
           value={view.mine ? 'mine' : 'all'}
           options={SENDER_OPTIONS}
           onValueChange={(sender) => show({ mine: sender === 'mine' })}
-          className="w-48"
+          className="w-full sm:w-48"
         />
         {sendListFiltered(view) ? (
           <Button variant="ghost" size="sm" onClick={() => show({ type: 'all', from: '', to: '', mine: false })}>
@@ -309,7 +310,7 @@ export function SendList() {
           value={sortValue(view.sort)}
           options={SEND_SORTS.map(({ value, label }) => ({ value, label }))}
           onValueChange={(value) => show({ sort: SEND_SORTS.find((option) => option.value === value)?.sort ?? DEFAULT_SEND_SORT })}
-          className="w-48 sm:ml-auto"
+          className="w-full sm:ml-auto sm:w-48"
         />
       </div>
 
