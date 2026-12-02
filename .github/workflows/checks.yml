@@ -207,6 +207,17 @@ jobs:
       - name: yarn test:e2e
         run: yarn test:e2e --project=chromium
 
+      # The page as the failed step saw it (accessibility snapshot), readable in the log.
+      - name: Show the page of each failed test
+        if: failure()
+        run: |
+          shopt -s nullglob
+          for f in test-results/*/error-context.md; do
+            echo "::group::$f"
+            cat "$f"
+            echo "::endgroup::"
+          done
+
       - name: Keep the traces of failed tests
         if: failure()
         uses: actions/upload-artifact@v7
