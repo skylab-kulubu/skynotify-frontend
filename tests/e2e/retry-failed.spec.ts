@@ -37,17 +37,17 @@ test("who oversees every send retries the failures, the mails that may have gone
   await expect(button(page)).toHaveText("Başarısızları yeniden dene (2)");
   await button(page).click();
   await expect(dialog(page)).toContainText("2 alıcıya yeniden denenecek.");
-  await expect(dialog(page)).toContainText("Denenmeyecek: 1 kalıcı ret · 1 engellenen adres · 1 gitmiş olabilir · 1 artık denenemez");
+  await expect(dialog(page)).toContainText("Denenmeyecek: 1 kalıcı ret · 1 engellenen adres · 1 gitmiş olabilir · 1 deneme hakkı bitti");
   const uncertain = dialog(page).getByRole("checkbox", { name: /Gitmiş olabilecek 1 alıcıyı da dene/ });
   await expect(uncertain).not.toBeChecked();
   await uncertain.click();
   await expect(dialog(page)).toContainText("3 alıcıya yeniden denenecek.");
-  await expect(dialog(page)).toContainText("Denenmeyecek: 1 kalıcı ret · 1 engellenen adres · 1 artık denenemez");
+  await expect(dialog(page)).toContainText("Denenmeyecek: 1 kalıcı ret · 1 engellenen adres · 1 deneme hakkı bitti");
 
   await dialog(page).getByRole("button", { name: "Yeniden dene" }).click();
   await expect(dialog(page)).toHaveCount(0);
   expect(fixture.retries).toEqual([{ include_uncertain: true }]);
-  await expect(page.getByText("3 alıcı yeniden sıraya alındı. Denenmeyen: 1 kalıcı ret · 1 engellenen adres · 1 deneme hakkı bitmiş.")).toBeVisible();
+  await expect(page.getByText("3 alıcı yeniden sıraya alındı. Denenmeyen: 1 kalıcı ret · 1 engellenen adres · 1 deneme hakkı bitti.")).toBeVisible();
 
   // The figures, the rows and the button are read again: nothing is left to retry.
   await expect(figures).toContainText(/Ulaşmayan\s*3/);
@@ -73,7 +73,7 @@ test("the sender retries their own send's temporary failures; the mails that may
   await expect(dialog(page)).toContainText("2 alıcıya yeniden denenecek.");
   await expect(dialog(page).getByRole("checkbox")).toHaveCount(0);
   await dialog(page).getByRole("button", { name: "Yeniden dene" }).click();
-  await expect(page.getByText("2 alıcı yeniden sıraya alındı. Denenmeyen: 1 kalıcı ret · 1 engellenen adres · 1 gitmiş olabilir · 1 deneme hakkı bitmiş.")).toBeVisible();
+  await expect(page.getByText("2 alıcı yeniden sıraya alındı. Denenmeyen: 1 kalıcı ret · 1 engellenen adres · 1 gitmiş olabilir · 1 deneme hakkı bitti.")).toBeVisible();
   expect(fixture.retries).toEqual([{ include_uncertain: false }]);
 });
 
@@ -85,16 +85,61 @@ test("one who only reads the sends sees why each failed, and no button", async (
   await expect(button(page)).toHaveCount(0);
 });
 
-test("a refusal is said in the dialog, which stays open", async ({ page, skynotify, signIn }) => {
+test("a refusal is said in the dialog, which stays open with its question, and the button goes once it is closed", async ({ page, skynotify, signIn }) => {
   void skynotify;
   await signIn("approver");
   const fixture = await open(page);
-  fixture.refusal = { status: 409, body: { code: "mail_task.retry_window_passed", message: "x" } };
 
   await button(page).click();
+  // Past its window while the dialog was open: the send read again has nothing to retry.
+  fixture.windowPassed = true;
   await dialog(page).getByRole("button", { name: "Yeniden dene" }).click();
   await expect(dialog(page).getByRole("alert")).toHaveText("Gönderimin üzerinden 7 günden çok geçti; yeniden denenemez.");
-  await expect(dialog(page)).toBeVisible();
+  await expect(dialog(page)).toContainText("2 alıcıya yeniden denenecek.");
+  await expect(dialog(page).getByRole("button", { name: "Yeniden dene" })).toBeDisabled();
+  expect(fixture.retries).toHaveLength(1);
+
+  await dialog(page).getByRole("button", { name: "Vazgeç" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(button(page)).toHaveCount(0);
+});
+
+test("with only the mails that may have gone out left, who oversees every send retries them, the box their one choice", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("approver");
+  const fixture = new RetrySend();
+  fixture.onlyUncertain();
+  await fixture.attach(page);
+  await page.goto(`/mail-tasks/show/${RETRY_SEND_ID}`);
+
+  const only = page.getByRole("button", { name: "Gitmiş olabilecekleri yeniden dene (1)" });
+  await expect(only).toBeVisible();
+  await only.click();
+  await expect(dialog(page)).toContainText("1 alıcıya yeniden denenecek.");
+  const box = dialog(page).getByRole("checkbox", { name: /Gitmiş olabilecek 1 alıcıyı dene/ });
+  await expect(box).toBeChecked();
+  await expect(box).toBeDisabled();
+  await dialog(page).getByRole("button", { name: "Yeniden dene" }).click();
+  await expect(page.getByText("1 alıcı yeniden sıraya alındı.", { exact: false })).toBeVisible();
+  expect(fixture.retries).toEqual([{ include_uncertain: true }]);
+});
+
+test("with only the mails that may have gone out left, the sender has no button; nor anyone, from a backend that does not say how many would go back", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("sender");
+  const fixture = new RetrySend();
+  fixture.onlyUncertain();
+  await fixture.attach(page);
+  await page.goto(`/mail-tasks/show/${RETRY_SEND_ID}`);
+  await expect(page.getByRole("heading", { name: "Aralık bülteni" })).toBeVisible();
+  await expect(rows(page).filter({ hasText: "Deneme On" })).toContainText("Gitmiş olabilir");
+  await expect(page.getByRole("button", { name: /yeniden dene/ })).toHaveCount(0);
+
+  await signIn("approver");
+  fixture.saysRetryableUncertain = false;
+  await page.reload();
+  await expect(rows(page).filter({ hasText: "Deneme On" })).toContainText("Gitmiş olabilir");
+  await expect(page.getByRole("button", { name: /yeniden dene/ })).toHaveCount(0);
 });
 
 test("on a paused send the rows wait until it is resumed, and the page says so", async ({ page, skynotify, signIn }) => {

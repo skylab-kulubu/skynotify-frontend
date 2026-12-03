@@ -103,6 +103,8 @@ export type Send = Readonly<{
   uncertain?: number;
   /** The recipients "Başarısızları yeniden dene" would put back now, uncertain ones not counted; 0 when a retry would be refused (motor 05). */
   retryable?: number;
+  /** The uncertain recipients a retry with them would put back now; 0 when it would be refused (skynotify-backend #166). Absent from a backend before it. */
+  retryable_uncertain?: number;
   /** How many times its failures were retried by hand. */
   retry_rounds?: number;
 }>;

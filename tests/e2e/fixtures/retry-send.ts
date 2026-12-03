@@ -7,7 +7,9 @@
  * `POST /mail_tasks/{id}/retry-failed`, which puts the transient rows (and
  * with `include_uncertain` the uncertain one) back to pending, as the
  * backend does: one round, `manual_retries + 1`, the error kept in
- * `last_failure`. Every person here is made up.
+ * `last_failure`; past its window (`windowPassed`) nothing goes back and the
+ * retry is refused. `retryable_uncertain` (#166) unless a test turns it off.
+ * Every person here is made up.
  */
 import type { Page, Route } from "@playwright/test";
 import { E2E_API_URL } from "./env";
@@ -43,8 +45,6 @@ function row(index: number, name: string, status: Row["status"], failure: string
   };
 }
 
-export type RetryAnswer = { status: number; body: unknown };
-
 export class RetrySend {
   rows: Row[] = [
     row(0, "Deneme Bir", "sent"),
@@ -65,8 +65,10 @@ export class RetrySend {
     { kind: "queued", at: "2026-12-02T09:00:01Z", actor: null, counts: { recipients: 10 } },
     { kind: "finished", at: "2026-12-02T09:20:00Z", actor: null, counts: { sent: 4, failed: 6 } },
   ];
-  /** What the next retry answers instead (a refusal). */
-  refusal: RetryAnswer | null = null;
+  /** Queued more than 7 days ago: nothing goes back and a retry is refused (`retry_window_passed`). */
+  windowPassed = false;
+  /** Says `retryable_uncertain` (skynotify-backend #166); false is a backend before it. */
+  saysRetryableUncertain = true;
   /** Each retry's body. */
   retries: unknown[] = [];
 
@@ -75,7 +77,16 @@ export class RetrySend {
   }
 
   private retryable(row: Row) {
-    return row.status === "failed" && row.failure_class === "transient" && row.manual_retries < 3;
+    return !this.windowPassed && row.status === "failed" && row.failure_class === "transient" && row.manual_retries < 3;
+  }
+
+  private uncertainBack(row: Row) {
+    return !this.windowPassed && row.status === "failed" && row.failure_class === "uncertain" && row.manual_retries < 3;
+  }
+
+  /** Only the uncertain row is left to retry: the temporary failures have used their retries. */
+  onlyUncertain() {
+    for (const item of this.rows) if (item.failure_class === "transient") item.manual_retries = 3;
   }
 
   private failures() {
@@ -107,6 +118,7 @@ export class RetrySend {
       failures,
       uncertain: failures.uncertain,
       retryable: this.rows.filter((item) => this.retryable(item)).length,
+      ...(this.saysRetryableUncertain ? { retryable_uncertain: this.rows.filter((item) => this.uncertainBack(item)).length } : {}),
       retry_rounds: this.rounds,
     };
   }
@@ -136,7 +148,8 @@ export class RetrySend {
     if (withUncertain && authorization !== `Bearer ${accessToken("approver")}`) {
       return { status: 403, body: { code: "mail_task.retry_uncertain_forbidden", message: "x" } };
     }
-    const back = this.rows.filter((item) => this.retryable(item) || (withUncertain && item.status === "failed" && item.failure_class === "uncertain"));
+    if (this.windowPassed) return { status: 409, body: { code: "mail_task.retry_window_passed", message: "x" } };
+    const back = this.rows.filter((item) => this.retryable(item) || (withUncertain && this.uncertainBack(item)));
     const left: Record<string, number> = { permanent: 0, suppressed: 0, preference: 0, reserved: 0, render: 0, cancelled: 0, uncertain: 0, content_gone: 0, attachment_gone: 0, exhausted: 0 };
     for (const item of this.rows) {
       if (item.status !== "failed" || back.includes(item)) continue;
@@ -184,11 +197,6 @@ export class RetrySend {
         body = null;
       }
       this.retries.push(body);
-      if (this.refusal) {
-        const answer = this.refusal;
-        this.refusal = null;
-        return json(answer.status, answer.body);
-      }
       const answer = this.retry(body, request.headers().authorization);
       return json(answer.status, answer.body);
     }

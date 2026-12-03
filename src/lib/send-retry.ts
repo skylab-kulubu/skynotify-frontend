@@ -60,7 +60,7 @@ const LEFT_TEXT: Readonly<Record<RetryLeftReason, string>> = {
   uncertain: "gitmiş olabilir",
   content_gone: "içeriği silinmiş",
   attachment_gone: "eki silinmiş",
-  exhausted: "deneme hakkı bitmiş",
+  exhausted: "deneme hakkı bitti",
 };
 
 const LEFT_ORDER: readonly RetryLeftReason[] = [
@@ -83,24 +83,45 @@ export function mayRetry(send: Pick<Send, "sent_by">, viewer: RetryViewer): bool
   return hasRole(viewer.roles, ROLE.mailsWrite) && !!viewer.sub && send.sent_by === viewer.sub;
 }
 
-/**
- * The N of "Başarısızları yeniden dene (N)": the rows a retry would put back
- * now, uncertain ones not counted; null when the button is not shown (the
- * viewer may not, nothing would go back, or a backend before motor 05).
- */
-export function retryButtonCount(send: Pick<Send, "sent_by" | "retryable">, viewer: RetryViewer): number | null {
-  const count = send.retryable ?? 0;
-  return count > 0 && mayRetry(send, viewer) ? count : null;
-}
-
 /** The send's uncertain rows (it may have gone out); 0 from a backend before motor 04. */
 export function uncertainCount(send: Pick<Send, "uncertain" | "failures">): number {
   return send.uncertain ?? send.failures?.uncertain ?? 0;
 }
 
-/** Whether the dialog offers the uncertain rows: only to who oversees every send, and only when there are some. */
-export function offersUncertain(send: Pick<Send, "uncertain" | "failures">, roles: readonly string[]): boolean {
-  return hasRole(roles, ROLE.mailsApprove) && uncertainCount(send) > 0;
+/**
+ * The uncertain rows a retry with them would put back now
+ * (`retryable_uncertain`, skynotify-backend #166; 0 when it would be
+ * refused). A backend before it does not say: every uncertain row is offered,
+ * as before.
+ */
+export function retryableUncertain(send: Pick<Send, "uncertain" | "failures" | "retryable_uncertain">): number {
+  return send.retryable_uncertain ?? uncertainCount(send);
+}
+
+/** Whether the dialog offers the uncertain rows: only to who oversees every send, and only when some would go back. */
+export function offersUncertain(send: Pick<Send, "uncertain" | "failures" | "retryable_uncertain">, roles: readonly string[]): boolean {
+  return hasRole(roles, ROLE.mailsApprove) && retryableUncertain(send) > 0;
+}
+
+type ButtonSend = Pick<Send, "sent_by" | "retryable" | "retryable_uncertain" | "uncertain" | "failures">;
+
+/**
+ * The button, or null when it is not shown. "Başarısızları yeniden dene (N)",
+ * N the rows a retry would put back now, uncertain ones not counted, to who
+ * may retry while N > 0. To who oversees every send, a send with only
+ * uncertain rows left to retry shows "Gitmiş olabilecekleri yeniden dene (M)"
+ * — only when the backend says how many would go back (`retryable_uncertain`):
+ * from one before it, the uncertain rows go only with others, as before.
+ */
+export function retryButton(send: ButtonSend, viewer: RetryViewer): { label: string; onlyUncertain: boolean } | null {
+  if (!mayRetry(send, viewer)) return null;
+  const count = send.retryable ?? 0;
+  if (count > 0) return { label: `Başarısızları yeniden dene (${formatCount(count)})`, onlyUncertain: false };
+  const uncertain = send.retryable_uncertain ?? 0;
+  if (uncertain > 0 && hasRole(viewer.roles, ROLE.mailsApprove)) {
+    return { label: `Gitmiş olabilecekleri yeniden dene (${formatCount(uncertain)})`, onlyUncertain: true };
+  }
+  return null;
 }
 
 /** "3 kalıcı ret · 1 engellenen adres"; empty when nothing stays. */
@@ -114,13 +135,14 @@ export function leftText(left: RetryLeft): string {
  * What the dialog says before the retry: how many go back, and what stays,
  * from the send's failures. A temporary failure the retry cannot put back
  * (tried by hand three times, its content or attachment gone) reads as
- * "artık denenemez": which of these it is, only the answer tells.
+ * "deneme hakkı bitti", as the answer's `exhausted` does: which of these it
+ * is, only the answer tells.
  */
-export function retryPlan(send: Pick<Send, "retryable" | "failures" | "uncertain">, withUncertain: boolean): { count: number; stays: string } {
+export function retryPlan(send: Pick<Send, "retryable" | "retryable_uncertain" | "failures" | "uncertain">, withUncertain: boolean): { count: number; stays: string } {
   const failures = send.failures;
   const retryable = send.retryable ?? 0;
-  const uncertain = uncertainCount(send);
-  const count = retryable + (withUncertain ? uncertain : 0);
+  const uncertainBack = withUncertain ? retryableUncertain(send) : 0;
+  const count = retryable + uncertainBack;
   const parts: string[] = [];
   if (failures) {
     for (const reason of LEFT_ORDER) {
@@ -129,9 +151,10 @@ export function retryPlan(send: Pick<Send, "retryable" | "failures" | "uncertain
       if (value > 0) parts.push(`${formatCount(value)} ${LEFT_TEXT[reason]}`);
     }
   }
-  if (!withUncertain && uncertain > 0) parts.push(`${formatCount(uncertain)} ${LEFT_TEXT.uncertain}`);
+  const uncertainStays = Math.max(0, uncertainCount(send) - uncertainBack);
+  if (uncertainStays > 0) parts.push(`${formatCount(uncertainStays)} ${LEFT_TEXT.uncertain}`);
   const spent = Math.max(0, (failures?.transient ?? 0) - retryable);
-  if (spent > 0) parts.push(`${formatCount(spent)} artık denenemez`);
+  if (spent > 0) parts.push(`${formatCount(spent)} ${LEFT_TEXT.exhausted}`);
   return { count, stays: parts.join(" · ") };
 }
 

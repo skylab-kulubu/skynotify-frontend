@@ -15,7 +15,8 @@ import {
   leftText,
   mayRetry,
   offersUncertain,
-  retryButtonCount,
+  retryButton,
+  retryableUncertain,
   retryErrorText,
   retryFailed,
   retryPlan,
@@ -55,26 +56,38 @@ function send(overrides: Partial<Send> = {}): Send {
   };
 }
 
+const label = (value: Send, viewer: { roles: readonly string[]; sub: string | null }) => retryButton(value, viewer)?.label ?? null;
+
 describe("who sees Başarısızları yeniden dene", () => {
   it("the sender with mails:write, on their own send", () => {
-    assert.equal(retryButtonCount(send(), { roles: WRITER, sub: SENDER }), 2);
-    assert.equal(retryButtonCount(send(), { roles: WRITER, sub: "someone-else" }), null);
-    assert.equal(retryButtonCount(send(), { roles: WRITER, sub: null }), null);
+    assert.equal(label(send(), { roles: WRITER, sub: SENDER }), "Başarısızları yeniden dene (2)");
+    assert.equal(label(send(), { roles: WRITER, sub: "someone-else" }), null);
+    assert.equal(label(send(), { roles: WRITER, sub: null }), null);
   });
 
   it("who oversees every send, on any send; announcements:send too, in transition", () => {
-    assert.equal(retryButtonCount(send(), { roles: APPROVER, sub: "someone-else" }), 2);
-    assert.equal(retryButtonCount(send(), { roles: ANNOUNCER, sub: "someone-else" }), 2);
+    assert.equal(label(send(), { roles: APPROVER, sub: "someone-else" }), "Başarısızları yeniden dene (2)");
+    assert.equal(label(send(), { roles: ANNOUNCER, sub: "someone-else" }), "Başarısızları yeniden dene (2)");
   });
 
   it("no one who only reads the sends, nor anyone without access", () => {
-    assert.equal(retryButtonCount(send(), { roles: WATCHER, sub: SENDER }), null);
+    assert.equal(label(send(), { roles: WATCHER, sub: SENDER }), null);
     assert.equal(mayRetry(send(), { roles: ["skynotify:mails:approve"], sub: SENDER }), false);
   });
 
   it("only while something would go back: not at 0, nor from a backend before the retry", () => {
-    assert.equal(retryButtonCount(send({ retryable: 0 }), { roles: APPROVER, sub: SENDER }), null);
-    assert.equal(retryButtonCount(send({ retryable: undefined }), { roles: APPROVER, sub: SENDER }), null);
+    assert.equal(label(send({ retryable: 0 }), { roles: APPROVER, sub: SENDER }), null);
+    assert.equal(label(send({ retryable: undefined }), { roles: APPROVER, sub: SENDER }), null);
+  });
+
+  it("with only uncertain rows left, to who oversees every send alone, when the backend says how many would go back", () => {
+    const onlyUncertain = send({ retryable: 0, retryable_uncertain: 1 });
+    assert.deepEqual(retryButton(onlyUncertain, { roles: APPROVER, sub: "x" }), { label: "Gitmiş olabilecekleri yeniden dene (1)", onlyUncertain: true });
+    assert.equal(label(onlyUncertain, { roles: WRITER, sub: SENDER }), null);
+    assert.equal(label(onlyUncertain, { roles: ANNOUNCER, sub: SENDER }), null);
+    assert.equal(label(send({ retryable: 0, retryable_uncertain: 0 }), { roles: APPROVER, sub: SENDER }), null);
+    // A backend before #166: as before.
+    assert.equal(label(send({ retryable: 0, retryable_uncertain: undefined }), { roles: APPROVER, sub: SENDER }), null);
   });
 });
 
@@ -89,6 +102,12 @@ describe("the uncertain rows", () => {
     assert.equal(offersUncertain(send(), ANNOUNCER), false);
   });
 
+  it("are offered only when some would go back, once the backend says", () => {
+    assert.equal(offersUncertain(send({ retryable_uncertain: 0 }), APPROVER), false);
+    assert.equal(retryableUncertain(send({ retryable_uncertain: 0 })), 0);
+    assert.equal(retryableUncertain(send({ retryable_uncertain: undefined })), 1);
+  });
+
   it("are counted from `uncertain`, else from the failures, else none", () => {
     assert.equal(uncertainCount(send({ uncertain: 4 })), 4);
     assert.equal(uncertainCount(send({ uncertain: undefined, failures: { ...NONE, uncertain: 2 } })), 2);
@@ -98,11 +117,18 @@ describe("the uncertain rows", () => {
 
 describe("what the dialog says", () => {
   it("how many go back, and what stays by class; a temporary failure past its retries as artık denenemez", () => {
-    assert.deepEqual(retryPlan(send(), false), { count: 2, stays: "1 kalıcı ret · 1 engellenen adres · 1 gitmiş olabilir · 1 artık denenemez" });
+    assert.deepEqual(retryPlan(send(), false), { count: 2, stays: "1 kalıcı ret · 1 engellenen adres · 1 gitmiş olabilir · 1 deneme hakkı bitti" });
   });
 
   it("with the uncertain rows, they go back and stay out of the list", () => {
-    assert.deepEqual(retryPlan(send(), true), { count: 3, stays: "1 kalıcı ret · 1 engellenen adres · 1 artık denenemez" });
+    assert.deepEqual(retryPlan(send(), true), { count: 3, stays: "1 kalıcı ret · 1 engellenen adres · 1 deneme hakkı bitti" });
+  });
+
+  it("an uncertain row that cannot go back stays, with the box ticked", () => {
+    assert.deepEqual(retryPlan(send({ uncertain: 2, failures: { ...NONE, transient: 2, uncertain: 2 }, retryable_uncertain: 1 }), true), {
+      count: 3,
+      stays: "1 gitmiş olabilir",
+    });
   });
 
   it("nothing that stays, nothing to say", () => {
@@ -123,7 +149,7 @@ describe("the answer", () => {
   it("says how many went back and what stayed", () => {
     assert.equal(
       retryResultText({ requeued: 2, left: { permanent: 1, suppressed: 1, uncertain: 1, exhausted: 1, preference: 0 }, round: 1, paused: false }),
-      "2 alıcı yeniden sıraya alındı. Denenmeyen: 1 kalıcı ret · 1 engellenen adres · 1 gitmiş olabilir · 1 deneme hakkı bitmiş.",
+      "2 alıcı yeniden sıraya alındı. Denenmeyen: 1 kalıcı ret · 1 engellenen adres · 1 gitmiş olabilir · 1 deneme hakkı bitti.",
     );
     assert.equal(retryResultText({ requeued: 1200, left: {}, round: 2, paused: false }), "1.200 alıcı yeniden sıraya alındı.");
   });
@@ -140,7 +166,7 @@ describe("the answer", () => {
 describe("a refused retry", () => {
   it("nothing to retry says why, from params.left", () => {
     const error = new ApiError(409, "mail_task.nothing_to_retry", "x", { left: { permanent: 2, exhausted: 1 } });
-    assert.equal(retryErrorText(error), "Yeniden denenecek alıcı kalmadı. Denenmeyen: 2 kalıcı ret · 1 deneme hakkı bitmiş.");
+    assert.equal(retryErrorText(error), "Yeniden denenecek alıcı kalmadı. Denenmeyen: 2 kalıcı ret · 1 deneme hakkı bitti.");
     assert.equal(retryErrorText(new ApiError(409, "mail_task.nothing_to_retry")), "Yeniden denenecek alıcı kalmadı.");
   });
 
