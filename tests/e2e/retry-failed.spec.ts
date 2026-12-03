@@ -1,0 +1,127 @@
+/**
+ * "Başarısızları yeniden dene" on a send's page (hub ticket
+ * skymail-motor-ve-kutu 11) against a send answered as skynotify-backend
+ * motor 04/05 answer it (fixtures/retry-send.ts): the button and its N to who
+ * may retry, the dialog's count and what stays, the mails that may have gone
+ * out only to who oversees every send, the outcome in the page's notice with
+ * the figures, the rows and the history read again, a refusal said in the
+ * dialog, and a paused send. Every person here is made up.
+ */
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { RETRY_SEND_ID, RetrySend } from "./fixtures/retry-send";
+
+const button = (page: Page) => page.getByRole("button", { name: /^Başarısızları yeniden dene/ });
+const dialog = (page: Page) => page.getByRole("dialog", { name: "Başarısızlar yeniden denensin mi?" });
+const rows = (page: Page) => page.getByRole("table", { name: "Alıcılar" }).getByRole("row");
+
+async function open(page: Page) {
+  const fixture = new RetrySend();
+  await fixture.attach(page);
+  await page.goto(`/mail-tasks/show/${RETRY_SEND_ID}`);
+  await expect(page.getByRole("heading", { name: "Aralık bülteni" })).toBeVisible();
+  return fixture;
+}
+
+test("who oversees every send retries the failures, the mails that may have gone out too when asked", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("approver");
+  const fixture = await open(page);
+
+  const figures = page.getByRole("region", { name: "Sayılar" });
+  await expect(figures).toContainText("1 engellenen adres · 1 gitmiş olabilir");
+  await expect(rows(page).filter({ hasText: "Deneme Sekiz" })).toContainText("Kalıcı ret");
+  await expect(rows(page).filter({ hasText: "Deneme On" })).toContainText("Gitmiş olabilir");
+  await expect(rows(page).filter({ hasText: "Deneme Altı" })).toContainText("Yeniden denendi (1)");
+
+  await expect(button(page)).toHaveText("Başarısızları yeniden dene (2)");
+  await button(page).click();
+  await expect(dialog(page)).toContainText("2 alıcıya yeniden denenecek.");
+  await expect(dialog(page)).toContainText("Denenmeyecek: 1 kalıcı ret · 1 engellenen adres · 1 gitmiş olabilir · 1 artık denenemez");
+  const uncertain = dialog(page).getByRole("checkbox", { name: /Gitmiş olabilecek 1 alıcıyı da dene/ });
+  await expect(uncertain).not.toBeChecked();
+  await uncertain.click();
+  await expect(dialog(page)).toContainText("3 alıcıya yeniden denenecek.");
+  await expect(dialog(page)).toContainText("Denenmeyecek: 1 kalıcı ret · 1 engellenen adres · 1 artık denenemez");
+
+  await dialog(page).getByRole("button", { name: "Yeniden dene" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect(fixture.retries).toEqual([{ include_uncertain: true }]);
+  await expect(page.getByText("3 alıcı yeniden sıraya alındı. Denenmeyen: 1 kalıcı ret · 1 engellenen adres · 1 deneme hakkı bitmiş.")).toBeVisible();
+
+  // The figures, the rows and the button are read again: nothing is left to retry.
+  await expect(figures).toContainText(/Ulaşmayan\s*3/);
+  await expect(figures).not.toContainText("gitmiş olabilir");
+  await expect(button(page)).toHaveCount(0);
+  await expect(rows(page).filter({ hasText: "Deneme Altı" })).toContainText("Sırada");
+  await expect(rows(page).filter({ hasText: "Deneme Altı" })).toContainText("Yeniden denendi (2)");
+  await rows(page).filter({ hasText: "Deneme Altı" }).click();
+  await expect(page.getByText("Önceki hata")).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Gönderim bölümleri" }).getByRole("link", { name: "Geçmiş" }).click();
+  const last = page.getByRole("region", { name: "Geçmiş" }).getByRole("listitem").last();
+  await expect(last).toContainText("Zeynep Arslan gitmiş olabilecekler dahil başarısızları yeniden denedi");
+  await expect(last).toContainText("3 alıcı yeniden sıraya alındı");
+});
+
+test("the sender retries their own send's temporary failures; the mails that may have gone out are not offered", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("sender");
+  const fixture = await open(page);
+
+  await button(page).click();
+  await expect(dialog(page)).toContainText("2 alıcıya yeniden denenecek.");
+  await expect(dialog(page).getByRole("checkbox")).toHaveCount(0);
+  await dialog(page).getByRole("button", { name: "Yeniden dene" }).click();
+  await expect(page.getByText("2 alıcı yeniden sıraya alındı. Denenmeyen: 1 kalıcı ret · 1 engellenen adres · 1 gitmiş olabilir · 1 deneme hakkı bitmiş.")).toBeVisible();
+  expect(fixture.retries).toEqual([{ include_uncertain: false }]);
+});
+
+test("one who only reads the sends sees why each failed, and no button", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("watcher");
+  await open(page);
+  await expect(rows(page).filter({ hasText: "Deneme Beş" })).toContainText("Geçici hata");
+  await expect(button(page)).toHaveCount(0);
+});
+
+test("a refusal is said in the dialog, which stays open", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("approver");
+  const fixture = await open(page);
+  fixture.refusal = { status: 409, body: { code: "mail_task.retry_window_passed", message: "x" } };
+
+  await button(page).click();
+  await dialog(page).getByRole("button", { name: "Yeniden dene" }).click();
+  await expect(dialog(page).getByRole("alert")).toHaveText("Gönderimin üzerinden 7 günden çok geçti; yeniden denenemez.");
+  await expect(dialog(page)).toBeVisible();
+});
+
+test("on a paused send the rows wait until it is resumed, and the page says so", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("approver");
+  const fixture = new RetrySend();
+  fixture.paused = true;
+  await fixture.attach(page);
+  await page.goto(`/mail-tasks/show/${RETRY_SEND_ID}`);
+
+  await button(page).click();
+  await expect(dialog(page)).toContainText("Gönderim duraklatılmış; sürdürünce gider.");
+  await dialog(page).getByRole("button", { name: "Yeniden dene" }).click();
+  await expect(page.getByText("2 alıcı yeniden sıraya alındı.", { exact: false })).toContainText("Gönderim duraklatılmış; sürdürünce gider.");
+});
+
+test("on a 320 px phone the title keeps its place, the button fits the screen and the reasons are in the row's panel", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await page.setViewportSize({ width: 320, height: 720 });
+  await signIn("approver");
+  await open(page);
+  await expect(button(page)).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await rows(page).filter({ hasText: "Deneme Sekiz" }).click();
+  // The Neden column waits for a wider screen; the row's panel says it.
+  await expect(page.getByRole("definition").filter({ hasText: "Kalıcı ret" })).toBeVisible();
+  await button(page).click();
+  await expect(dialog(page).getByRole("checkbox")).toBeInViewport();
+});

@@ -38,6 +38,7 @@ import { listHref } from '@/lib/mailing-lists';
 import { useFlashNotice, type NoticeData } from '@/lib/notice';
 import { mailRecipientLabel } from '@/lib/people';
 import { parkedAttempt } from '@/lib/send-controls';
+import { failureClassLabel, rowRetryBadges, uncertainCount } from '@/lib/send-retry';
 import {
   audienceLabel,
   contentNote,
@@ -87,6 +88,7 @@ import { SendControlBadge, SendControlNotice, SendControls } from './SendControl
 import { TrackingSection } from './TrackingReport';
 import { ContentViewsSection } from './ContentViews';
 import { SendHistory } from './SendHistory';
+import { RetryFailed } from './RetryFailed';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 /**
@@ -117,10 +119,22 @@ export function SendDetail({ id }: { id: string }) {
       </StateCard>
     );
   }
-  return <SendView send={send.data} notice={notice} onDismiss={() => setNotice(null)} onChanged={send.reload} />;
+  return <SendView send={send.data} notice={notice} onNotice={setNotice} onDismiss={() => setNotice(null)} onChanged={send.reload} />;
 }
 
-function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: NoticeData | null; onDismiss: () => void; onChanged: () => Promise<void> }) {
+function SendView({
+  send,
+  notice,
+  onNotice,
+  onDismiss,
+  onChanged,
+}: {
+  send: Send;
+  notice: NoticeData | null;
+  onNotice: (notice: NoticeData) => void;
+  onDismiss: () => void;
+  onChanged: () => Promise<void>;
+}) {
   const { roles, user } = useConsole();
   const tracked = sendTracked(send);
   // One summary for the figures and the tab; an untracked send asks for none.
@@ -138,6 +152,7 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
   const wide = useWide();
   const tab = tabs.includes(asked) ? asked : 'recipients';
   const figures = sendFigures(send.recipient_counts);
+  const uncertain = uncertainCount(send);
   const joined = people === 'people' && figures.total <= JOINED_LIMIT;
   // Ulaşmayan counts the returned mail too. The queue's status filter cannot
   // list it (it went out: sent), so the figure links to the filter only where
@@ -165,7 +180,8 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
 
       <SendControlNotice send={send} />
 
-      <section aria-label="Sayılar">
+      {/* The failures' retry sits by the figures it changes; on a phone it wraps under them. */}
+      <section aria-label="Sayılar" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <FigureLine
           figures={[
             { key: 'reached', label: 'Ulaştı', value: `${formatCount(figures.reached)} / ${formatCount(figures.total)}`, hint: figures.reachedHint },
@@ -179,12 +195,13 @@ function SendView({ send, notice, onDismiss, onChanged }: { send: Send; notice: 
               key: 'notReached',
               label: 'Ulaşmayan',
               value: formatCount(figures.notReached),
-              hint: figures.notReachedHint,
+              hint: [figures.notReachedHint, uncertain > 0 ? `${formatCount(uncertain)} gitmiş olabilir` : undefined].filter(Boolean).join(' · ') || undefined,
               tone: figures.notReached > 0 ? 'bad' : 'idle',
               href: figures.notReached > 0 && notReachedListed && tab === 'recipients' ? sendHref(send.id, { status: 'failed' }) : undefined,
             },
           ]}
         />
+        <RetryFailed send={send} onChanged={onChanged} onNotice={onNotice} />
       </section>
 
       <TabsNav
@@ -307,11 +324,33 @@ function Quiet({ children }: { children: string }) {
   return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
 }
 
-function columns(joined: boolean, links: readonly TrackingLinkCounts[]): DataListColumn<RecipientItem>[] {
+/** A failed row's reason and its retries by hand, as badges. */
+function RetryBadges({ row }: { row: RecipientRow }) {
+  const badges = rowRetryBadges(row);
+  if (badges.length === 0) return <Quiet>—</Quiet>;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {badges.map((badge) => (
+        <Badge key={badge.key} tone={badge.tone} size="sm">
+          {badge.label}
+        </Badge>
+      ))}
+    </span>
+  );
+}
+
+/** Whether the list has a Neden column: a send with failures, or one retried by hand. */
+function showsReasons(send: Send): boolean {
+  return send.failures !== undefined && (send.recipient_counts.failed > 0 || (send.retry_rounds ?? 0) > 0);
+}
+
+function columns(joined: boolean, links: readonly TrackingLinkCounts[], reasons = false): DataListColumn<RecipientItem>[] {
   const base: DataListColumn<RecipientItem>[] = [
     { id: 'person', width: 'minmax(0,2fr)', header: 'Kişi', cell: (item) => <Person row={item.row} /> },
     { id: 'status', width: '7.5rem', header: 'Durum', cell: (item) => <RecipientStatusBadge status={recipientShownStatus(item.row)} /> },
   ];
+  // Beside the opens and clicks, the reason waits for a wider screen; the row's panel says it on any.
+  if (reasons) base.push({ id: 'reason', width: '13rem', from: joined ? 'lg' : 'sm', header: 'Neden', cell: (item) => <RetryBadges row={item.row} /> });
   if (!joined) return base;
   return [
     ...base,
@@ -355,7 +394,7 @@ function JoinedRecipients({ send, links }: { send: Send; links: readonly Trackin
       const byId = new Map(tracking.items.map((item) => [item.id, item]));
       return queue.items.map((row): RecipientItem => ({ row, tracking: byId.get(row.id) ?? null }));
     },
-    `${send.id}:joined`,
+    `${send.id}:joined:${send.retry_rounds ?? 0}`,
   );
   const router = useRouter();
   const view = readRecipientView(useSearchParams());
@@ -382,7 +421,7 @@ function JoinedRecipients({ send, links }: { send: Send; links: readonly Trackin
     <RecipientsView
       send={send}
       items={shown}
-      columns={columns(true, links)}
+      columns={columns(true, links, showsReasons(send))}
       links={links}
       filter={view.status}
       filters={recipientFilters(send.recipient_counts, view.status, notOpened.length)}
@@ -402,7 +441,7 @@ function PagedRecipients({ send }: { send: Send }) {
   const status = view.status === 'not_opened' ? 'all' : view.status;
   const state = useApiLoad(
     (api, signal) => fetchRecipientPage(api, send.id, { status, page: view.page }, signal),
-    `${send.id}:${status}:${view.page}`,
+    `${send.id}:${status}:${view.page}:${send.retry_rounds ?? 0}`,
   );
   const lastPage =
     state.status === 'success'
@@ -425,7 +464,7 @@ function PagedRecipients({ send }: { send: Send }) {
       send={send}
       items={state.status === 'success' ? state.data.items.map((row) => ({ row, tracking: null })) : []}
       loading={state.status === 'loading'}
-      columns={columns(false, [])}
+      columns={columns(false, [], showsReasons(send))}
       links={[]}
       filter={status}
       filters={recipientFilters(send.recipient_counts, status)}
@@ -534,6 +573,10 @@ function RecipientPanel({
   if (address) facts.push(['Adres', address]);
   if (row.attempts > 1 || retrying) facts.push(['Deneme', `${row.attempts}${retrying ? ` · sonraki: ${formatSendTime(row.next_attempt_at)}` : ''}`]);
   if (row.undelivered) facts.push(['Not', 'Gönderildi, ama adres yok diye geri döndü.']);
+  const reason = recipientStatus(row.status) === 'failed' ? failureClassLabel(row.failure_class) : null;
+  if (reason) facts.push(['Neden', reason]);
+  if ((row.manual_retries ?? 0) > 0) facts.push(['Yeniden denendi', `${formatCount(row.manual_retries ?? 0)} kez`]);
+  if (row.last_failure && !row.error) facts.push(['Önceki hata', row.last_failure]);
   if (tracking) {
     facts.push(['Açılma', tracking.first_likely_human_open_at ? formatSendTime(tracking.first_likely_human_open_at) : noLikelyOpenText(tracking)]);
     if (tracking.clicked_links.length > 0) facts.push(['Tıklanan', clickedLinksText(tracking.clicked_links, links)]);

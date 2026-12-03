@@ -135,6 +135,11 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["mail_task.not_bulk", "Tekil posta hemen gider; duraklatılamaz ya da iptal edilemez."],
   ["mail_task.cancelled", "Gönderim iptal edildi; duraklatılamaz ya da sürdürülemez."],
   ["mail_task.finished", "Gönderimin bütün alıcıları bitti; duraklatacak ya da iptal edecek bir şey kalmadı."],
+  // Retrying a send's failures (motor 05); send-retry.ts says not_bulk and cancelled in its own words.
+  ["mail_task.retry_window_passed", "Gönderimin üzerinden 7 günden çok geçti; yeniden denenemez."],
+  ["mail_task.nothing_to_retry", "Yeniden denenecek alıcı kalmadı."],
+  ["mail_task.content_cleared", "Gönderimin içeriği silindi; yeniden denenemez."],
+  ["mail_task.retry_uncertain_forbidden", "Gitmiş olabilecek postaları yalnız onaycı yeniden dener."],
   [
     "template.invalid_variable_name",
     "Değişken adı geçersiz: harf ya da alt çizgiyle başlamalı; yalnız İngilizce harf, rakam ve alt çizgi içerebilir, en çok 64 karakter.",

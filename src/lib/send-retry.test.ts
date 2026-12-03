@@ -1,0 +1,179 @@
+/**
+ * Retrying a send's failures (hub ticket skymail-motor-ve-kutu 11;
+ * skynotify-backend motor 04/05): who sees the button and its N, what the
+ * dialog says goes back and what stays, the uncertain rows only to who
+ * oversees every send, the answer and the refusals in words, and a row's
+ * reason and retries as badges.
+ */
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { ApiError } from "./api/errors";
+import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
+import {
+  FAILURE_CLASS_LABEL,
+  failureClassLabel,
+  leftText,
+  mayRetry,
+  offersUncertain,
+  retryButtonCount,
+  retryErrorText,
+  retryFailed,
+  retryPlan,
+  retryResultText,
+  rowRetryBadges,
+  uncertainCount,
+  type FailureCounts,
+} from "./send-retry";
+import type { Send } from "./sends";
+
+const SENDER = "31ef736f-72da-4a40-8791-d523199cf9f0";
+const WRITER = ["skynotify:access", "skynotify:mails:read", "skynotify:mails:write"];
+const APPROVER = ["skynotify:access", "skynotify:mails:read", "skynotify:mails:approve"];
+const ANNOUNCER = ["skynotify:access", "skynotify:mails:read", "skynotify:announcements:send"];
+const WATCHER = ["skynotify:access", "skynotify:mails:read"];
+
+const NONE: FailureCounts = { transient: 0, permanent: 0, suppressed: 0, preference: 0, reserved: 0, render: 0, cancelled: 0, uncertain: 0 };
+
+function send(overrides: Partial<Send> = {}): Send {
+  return {
+    id: "40000000-0000-4000-8000-00000000000a",
+    created_at: "2026-12-02T10:00:00Z",
+    sent_by: SENDER,
+    template_id: null,
+    template_name: "Aralık bülteni",
+    template_key: null,
+    mail_list_id: null,
+    mail_list_name: null,
+    audience: { kind: "mailing_list", mail_list_id: "l", name: "GECEKODU üyeleri", source: "internal", recipient_full_name: null, recipient_email: null },
+    status: "failed",
+    recipient_counts: { pending: 0, processing: 0, sent: 4, failed: 6 },
+    failures: { ...NONE, transient: 3, permanent: 1, suppressed: 1, uncertain: 1 },
+    uncertain: 1,
+    retryable: 2,
+    retry_rounds: 0,
+    ...overrides,
+  };
+}
+
+describe("who sees Başarısızları yeniden dene", () => {
+  it("the sender with mails:write, on their own send", () => {
+    assert.equal(retryButtonCount(send(), { roles: WRITER, sub: SENDER }), 2);
+    assert.equal(retryButtonCount(send(), { roles: WRITER, sub: "someone-else" }), null);
+    assert.equal(retryButtonCount(send(), { roles: WRITER, sub: null }), null);
+  });
+
+  it("who oversees every send, on any send; announcements:send too, in transition", () => {
+    assert.equal(retryButtonCount(send(), { roles: APPROVER, sub: "someone-else" }), 2);
+    assert.equal(retryButtonCount(send(), { roles: ANNOUNCER, sub: "someone-else" }), 2);
+  });
+
+  it("no one who only reads the sends, nor anyone without access", () => {
+    assert.equal(retryButtonCount(send(), { roles: WATCHER, sub: SENDER }), null);
+    assert.equal(mayRetry(send(), { roles: ["skynotify:mails:approve"], sub: SENDER }), false);
+  });
+
+  it("only while something would go back: not at 0, nor from a backend before the retry", () => {
+    assert.equal(retryButtonCount(send({ retryable: 0 }), { roles: APPROVER, sub: SENDER }), null);
+    assert.equal(retryButtonCount(send({ retryable: undefined }), { roles: APPROVER, sub: SENDER }), null);
+  });
+});
+
+describe("the uncertain rows", () => {
+  it("are offered to who oversees every send, when there are some", () => {
+    assert.equal(offersUncertain(send(), APPROVER), true);
+    assert.equal(offersUncertain(send({ uncertain: 0, failures: NONE }), APPROVER), false);
+  });
+
+  it("are never offered to the sender or to announcements:send alone", () => {
+    assert.equal(offersUncertain(send(), WRITER), false);
+    assert.equal(offersUncertain(send(), ANNOUNCER), false);
+  });
+
+  it("are counted from `uncertain`, else from the failures, else none", () => {
+    assert.equal(uncertainCount(send({ uncertain: 4 })), 4);
+    assert.equal(uncertainCount(send({ uncertain: undefined, failures: { ...NONE, uncertain: 2 } })), 2);
+    assert.equal(uncertainCount(send({ uncertain: undefined, failures: undefined })), 0);
+  });
+});
+
+describe("what the dialog says", () => {
+  it("how many go back, and what stays by class; a temporary failure past its retries as artık denenemez", () => {
+    assert.deepEqual(retryPlan(send(), false), { count: 2, stays: "1 kalıcı ret · 1 engellenen adres · 1 gitmiş olabilir · 1 artık denenemez" });
+  });
+
+  it("with the uncertain rows, they go back and stay out of the list", () => {
+    assert.deepEqual(retryPlan(send(), true), { count: 3, stays: "1 kalıcı ret · 1 engellenen adres · 1 artık denenemez" });
+  });
+
+  it("nothing that stays, nothing to say", () => {
+    assert.deepEqual(retryPlan(send({ failures: { ...NONE, transient: 2 }, uncertain: 0 }), false), { count: 2, stays: "" });
+  });
+});
+
+describe("the answer", () => {
+  it("asks for the send's retry, the uncertain rows as asked", async () => {
+    const { api, calls } = scriptedClient(json(200, { requeued: 3, left: {}, round: 1, paused: false }));
+    const result = await retryFailed(api, "40000000-0000-4000-8000-00000000000a", true);
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks/40000000-0000-4000-8000-00000000000a/retry-failed`);
+    assert.equal(calls[0].method, "POST");
+    assert.deepEqual(JSON.parse(String(calls[0].body)), { include_uncertain: true });
+    assert.equal(result.requeued, 3);
+  });
+
+  it("says how many went back and what stayed", () => {
+    assert.equal(
+      retryResultText({ requeued: 2, left: { permanent: 1, suppressed: 1, uncertain: 1, exhausted: 1, preference: 0 }, round: 1, paused: false }),
+      "2 alıcı yeniden sıraya alındı. Denenmeyen: 1 kalıcı ret · 1 engellenen adres · 1 gitmiş olabilir · 1 deneme hakkı bitmiş.",
+    );
+    assert.equal(retryResultText({ requeued: 1200, left: {}, round: 2, paused: false }), "1.200 alıcı yeniden sıraya alındı.");
+  });
+
+  it("on a paused send, that they go once it is resumed", () => {
+    assert.equal(retryResultText({ requeued: 2, left: {}, round: 1, paused: true }), "2 alıcı yeniden sıraya alındı. Gönderim duraklatılmış; sürdürünce gider.");
+  });
+
+  it("names every reason a row may stay", () => {
+    assert.equal(leftText({ content_gone: 1, attachment_gone: 2, render: 1, reserved: 1, cancelled: 3 }), "1 örnek adres · 1 oluşturulamadı · 3 iptal · 1 içeriği silinmiş · 2 eki silinmiş");
+  });
+});
+
+describe("a refused retry", () => {
+  it("nothing to retry says why, from params.left", () => {
+    const error = new ApiError(409, "mail_task.nothing_to_retry", "x", { left: { permanent: 2, exhausted: 1 } });
+    assert.equal(retryErrorText(error), "Yeniden denenecek alıcı kalmadı. Denenmeyen: 2 kalıcı ret · 1 deneme hakkı bitmiş.");
+    assert.equal(retryErrorText(new ApiError(409, "mail_task.nothing_to_retry")), "Yeniden denenecek alıcı kalmadı.");
+  });
+
+  it("the retry's own words where the pause and cancel's would mislead", () => {
+    assert.equal(retryErrorText(new ApiError(409, "mail_task.cancelled")), "Gönderim iptal edildi; yeniden denenemez.");
+    assert.equal(retryErrorText(new ApiError(409, "mail_task.not_bulk")), "Tekil posta yeniden denenemez.");
+  });
+
+  it("the window, the content and the role in words", () => {
+    assert.equal(retryErrorText(new ApiError(409, "mail_task.retry_window_passed")), "Gönderimin üzerinden 7 günden çok geçti; yeniden denenemez.");
+    assert.equal(retryErrorText(new ApiError(409, "mail_task.content_cleared")), "Gönderimin içeriği silindi; yeniden denenemez.");
+    assert.equal(retryErrorText(new ApiError(403, "mail_task.retry_uncertain_forbidden")), "Gitmiş olabilecek postaları yalnız onaycı yeniden dener.");
+    assert.equal(retryErrorText(new ApiError(403, "server.forbidden")), "Bu işlem için yetkin yok.");
+  });
+});
+
+describe("a recipient's row", () => {
+  it("shows its reason and its retries by hand", () => {
+    assert.deepEqual(rowRetryBadges({ failure_class: "permanent", manual_retries: 0 }), [{ key: "class", label: "Kalıcı ret", tone: "danger" }]);
+    assert.deepEqual(rowRetryBadges({ failure_class: "uncertain", manual_retries: 2 }), [
+      { key: "class", label: "Gitmiş olabilir", tone: "warning" },
+      { key: "retries", label: "Yeniden denendi (2)", tone: "neutral" },
+    ]);
+  });
+
+  it("shows nothing for a row that did not fail and was not retried, or a class it does not know", () => {
+    assert.deepEqual(rowRetryBadges({ failure_class: null, manual_retries: 0 }), []);
+    assert.deepEqual(rowRetryBadges({ failure_class: "toString" }), []);
+    assert.equal(failureClassLabel("constructor"), null);
+  });
+
+  it("every class has a label", () => {
+    assert.deepEqual(Object.keys(FAILURE_CLASS_LABEL).sort(), ["cancelled", "permanent", "preference", "render", "reserved", "suppressed", "transient", "uncertain"]);
+    assert.equal(failureClassLabel("transient"), "Geçici hata");
+  });
+});
