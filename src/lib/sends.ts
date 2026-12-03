@@ -17,6 +17,7 @@ import { ApiError } from "./api/errors";
 import { formatClubTime } from "./format";
 import { pageRange } from "./list-view";
 import { mailRecipientLabel, recipientLabel } from "./people";
+import type { FailureCounts } from "./send-retry";
 
 export const SEND_PAGE_SIZE = 25;
 export const RECIPIENT_PAGE_SIZE = 25;
@@ -96,6 +97,16 @@ export type Send = Readonly<{
   paused_reason?: "operator" | "failure_rate" | null;
   /** When the send was cancelled: its pending recipients were skipped. */
   cancelled_at?: string | null;
+  /** Its failed recipients by why they failed (skynotify-backend motor 04, send-retry.ts); absent from a backend before it. */
+  failures?: FailureCounts;
+  /** Its failed recipients whose mail may have gone out (`failures.uncertain`). */
+  uncertain?: number;
+  /** The recipients "Başarısızları yeniden dene" would put back now, uncertain ones not counted; 0 when a retry would be refused (motor 05). */
+  retryable?: number;
+  /** The uncertain recipients a retry with them would put back now; 0 when it would be refused (skynotify-backend #166). Absent from a backend before it. */
+  retryable_uncertain?: number;
+  /** How many times its failures were retried by hand. */
+  retry_rounds?: number;
 }>;
 
 /**
@@ -174,6 +185,12 @@ export type RecipientRow = Readonly<{
   created_at: string | null;
   /** Sent, and a report said the address does not exist (skynotify-backend); missing from an older backend. */
   undelivered?: boolean;
+  /** Why a failed row failed (send-retry.ts); null on any other row, absent from a backend before motor 04. */
+  failure_class?: string | null;
+  /** The error a retry by hand cleared (motor 05). */
+  last_failure?: string | null;
+  /** How many times the row was put back by hand, at most 3. */
+  manual_retries?: number;
 }>;
 
 // ---------------------------------------------------------------------------
