@@ -273,7 +273,20 @@ export function forgetSearch(store: SearchStore | null = tabStore()): void {
 export const RETURN_PARAM = "geri";
 export const RETURN_HREF = `${HISTORY_PATH}?${RETURN_PARAM}=1`;
 
-/** Whether this visit is the back button's return from a send. */
+/**
+ * A link from elsewhere (an Engellenen adresler row, a send's recipient) to
+ * the person's history: the address is kept for `sub` as their last search,
+ * and the page opens with the same flag the back button uses, so it is asked
+ * about once and the address never reaches the address bar. Null when there
+ * is no one to keep it for or no address to ask about.
+ */
+export function openHistory(sub: string | null | undefined, email: string | null | undefined, store: SearchStore | null = tabStore()): string | null {
+  if (!sub || !email || addressProblem(email) !== null) return null;
+  rememberSearch(sub, normalizeAddress(email), store);
+  return RETURN_HREF;
+}
+
+/** Whether this visit is the back button's return from a send, or a link's from elsewhere. */
 export function isReturn(params: Pick<URLSearchParams, "get">): boolean {
   return params.get(RETURN_PARAM) === "1";
 }

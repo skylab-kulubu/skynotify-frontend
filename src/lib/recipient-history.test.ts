@@ -13,6 +13,7 @@ import {
   historyFailure,
   historyStatus,
   isReturn,
+  openHistory,
   openedText,
   personName,
   recalledSearch,
@@ -191,6 +192,23 @@ describe("Kişi geçmişi", () => {
       assert.equal(isReturn(new URLSearchParams("")), false);
       assert.equal(isReturn(new URLSearchParams("geri=0")), false);
       assert.equal(isReturn(new URLSearchParams("email=ayse%40ornek.com")), false);
+    });
+
+    it("opens from a link with the address kept for the reader, never in the link", () => {
+      const store = tab();
+      const href = openHistory(A, " ayse@ornek.com ", store);
+      assert.equal(href, "/people?geri=1");
+      assert.equal(href?.includes("ayse"), false);
+      assert.equal(recalledSearch(A, store), "ayse@ornek.com");
+      assert.equal(recalledSearch(B, store), null);
+    });
+
+    it("opens nothing without a reader or an address", () => {
+      const store = tab();
+      assert.equal(openHistory(null, "ayse@ornek.com", store), null);
+      assert.equal(openHistory(A, "", store), null);
+      assert.equal(openHistory(A, "ayse", store), null);
+      assert.equal(store.items.size, 0);
     });
   });
 });

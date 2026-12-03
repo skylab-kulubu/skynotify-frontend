@@ -49,6 +49,10 @@ export const ROLES = {
   admin: ["skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:mails:read", "skynotify:system-mails:read"],
   /** DK (Yusuf, 2026-11-22): reads every send, its content and who opened a sensitive send's content (skynotify:audit:read); writes nothing. */
   dk: ["skynotify:access", "skynotify:mails:read", "skynotify:system-mails:read", "skynotify:mails:tracking:read", "skynotify:audit:read"],
+  /** Keeps Engellenen adresler (removes a bounce) and reads no send. */
+  bounceKeeper: ["skynotify:access", "skynotify:suppressions:manage"],
+  /** Keeps Engellenen adresler and reads the sends: an address a press from Kişi geçmişi. */
+  bounceReader: ["skynotify:access", "skynotify:mails:read", "skynotify:suppressions:manage"],
   /** Decides sends submitted for approval; reads templates and sends, sends nothing itself. */
   approver: ["skynotify:access", "skynotify:templates:read", "skynotify:mails:read", "skynotify:mails:approve"],
 } as const;
