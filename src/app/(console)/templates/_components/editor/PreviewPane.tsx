@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react';
 import { referencedVariables } from '@/lib/mail-render/go-template';
 import type { SampleValues } from '@/lib/mail-render/preview';
 import type { MailScheme } from '@/components/mail-preview/preview-document';
+import type { VariableLabel } from '@/lib/variable-labels';
 import { readTypedSamples, sampleNames, sampleValues, writeTypedSamples } from '@/lib/template-editor/samples';
 import { EditorNote, RenderWarnings, SamplePanel } from './EditorParts';
 import { MailFrame, SchemeToggle, SubjectPreview } from '@/components/mail-preview/MailPreview';
@@ -76,6 +77,7 @@ export function PreviewPane({
   note,
   subject,
   samples,
+  labels,
   warnings = [],
 }: {
   html: string | null;
@@ -89,6 +91,8 @@ export function PreviewPane({
   note?: ReactNode;
   subject: string;
   samples: ReturnType<typeof useSample>;
+  /** The template's variable labels: what a field with no value, and the sample fields, are called. */
+  labels?: readonly VariableLabel[];
   /** The shown render's warnings: said here, and again before a publish. */
   warnings?: readonly string[];
 }) {
@@ -120,15 +124,16 @@ export function PreviewPane({
         </Notice>
       ) : null}
       <RenderWarnings warnings={warnings} when="Bu posta gönderilebilir, ama düzeltmen iyi olur:" />
-      <SubjectPreview subject={subject} sample={samples.sample} />
+      <SubjectPreview subject={subject} sample={samples.sample} labels={labels} />
       <MailFrame
         title="Posta önizlemesi"
         html={html}
         sample={samples.sample}
+        labels={labels}
         scheme={scheme}
         emptyText={failure && html === null ? 'Gösterilecek bir önizleme yok.' : undefined}
       />
-      <SamplePanel names={samples.names} sample={samples.sample} onType={samples.type} />
+      <SamplePanel names={samples.names} sample={samples.sample} onType={samples.type} labels={labels} />
     </section>
   );
 }

@@ -51,12 +51,15 @@ export type NavItem = Readonly<{
  * templates, lists and blocked addresses — for whoever may change them.
  * Özet is in the menu of one who reads the sends; Şablonlar of one who
  * writes templates, though a reader still opens them by their address.
+ * Kişi geçmişi (every mail to one address) is a reading of the sends, so it
+ * sits with them, for whoever reads them.
  */
 export const NAVIGATION: readonly NavItem[] = [
   { href: "/", label: "Özet", menu: ROLE.mailsRead },
   { href: "/mail-tasks/create", label: "Yeni gönderim", requires: ROLE.templatesRead },
   { href: "/mail-tasks", label: "Gönderimler", requires: ROLE.mailsRead },
   { href: "/mail-approvals", label: "Onaylar" },
+  { href: "/people", label: "Kişi geçmişi", requires: ROLE.mailsRead },
   { href: "/templates", label: "Şablonlar", requires: ROLE.templatesRead, menu: ROLE.templatesWrite, admin: true },
   { href: "/mailing-lists", label: "Listeler", requires: ROLE.listsRead, admin: true },
   { href: "/suppressions", label: "Engellenen adresler", requires: [ROLE.suppressionsManage, ROLE.unsubscribesReactivate], admin: true },
@@ -65,7 +68,7 @@ export const NAVIGATION: readonly NavItem[] = [
 /** The mail approvals' name for one who only submits: their own requests are all they see there. */
 export const OWN_REQUESTS_LABEL = "Onaya sunduklarım";
 
-export type SectionHref = "/" | "/mail-tasks/create" | "/templates" | "/mailing-lists" | "/mail-tasks" | "/mail-approvals" | "/suppressions";
+export type SectionHref = "/" | "/mail-tasks/create" | "/templates" | "/mailing-lists" | "/mail-tasks" | "/mail-approvals" | "/people" | "/suppressions";
 
 /** A section's label, for the menu, the breadcrumbs, the tab title and the page header. */
 export function sectionLabel(href: SectionHref): string {

@@ -68,6 +68,7 @@ import {
   type VisualEditorShared,
   type VisualEditorWording,
 } from './VariableField';
+import type { VariableLabel } from '@/lib/variable-labels';
 import { Button, Notice } from '@skylab-kulubu/skylcn-ui';
 
 export type { VisualEditorWording } from './VariableField';
@@ -462,6 +463,7 @@ export function VisualEditor({
   value,
   onChange,
   variables = [],
+  labels,
   label,
   editable = true,
   allow = TEMPLATE_BODY_ALLOWANCE,
@@ -476,6 +478,8 @@ export function VisualEditor({
   onChange: (value: string) => void;
   /** Variables to offer, beside the ones the document already uses. */
   variables?: readonly string[];
+  /** The template's variable labels: a variable shows as its label (variable-labels.ts). */
+  labels?: readonly VariableLabel[] | null;
   /** The editor's accessible name. */
   label: string;
   editable?: boolean;
@@ -570,7 +574,10 @@ export function VisualEditor({
     () => (allow.variables ? [...new Set([...variables, ...used])].sort() : []),
     [allow.variables, variables, used],
   );
-  const shared: VisualEditorShared = useMemo(() => ({ variables: offered, allow, wording: words }), [offered, allow, words]);
+  const shared: VisualEditorShared = useMemo(
+    () => ({ variables: offered, labels: labels ?? null, allow, wording: words }),
+    [offered, labels, allow, words],
+  );
 
   if (problems) {
     return (

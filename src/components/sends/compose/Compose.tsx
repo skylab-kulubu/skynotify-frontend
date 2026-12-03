@@ -14,13 +14,16 @@
 // form resubmits a rejected or declined request, and starts a new one from
 // an expired request, filled from it with every person (mail-approvals/edit.ts).
 
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check, CheckCircle2, ChevronRight, ClipboardCheck, Send as SendIcon } from 'lucide-react';
 import { Button, Notice, StateCard, Stepper } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { FormActions } from '@/components/common/FormActions';
 import { useApiLoad } from '@/lib/api/react';
+import { useConsole } from '@/components/layout/ConsoleContext';
+import { NEWS_SLUG_MAX, fetchNewsAvailability, newsAccess, newsSendHref } from '@/lib/news-send';
+import { fetchSkipCount, skipCountRequest, skipLine } from '@/lib/send-form/skips';
 import { approvalHref, type MailApproval } from '@/lib/mail-approvals/approvals';
 import { approvalCrowd, approvalRequest, type ComposePrefill } from '@/lib/mail-approvals/edit';
 import { fillSampleValues } from '@/lib/mail-render/preview';
@@ -144,6 +147,7 @@ export function Compose({
   teamSeat = false,
   onTeamsRefused,
   teamsUnavailable = null,
+  startOnNews = false,
 }: {
   access: SendAccess;
   templates: MailTemplate[];
@@ -163,7 +167,11 @@ export function Compose({
   onTeamsRefused?: () => void;
   /** Why the Teams could not be read (core did not answer): said under the audience. */
   teamsUnavailable?: string | null;
+  /** Kime opens on Haber: the News send's own address without a record (`?source=news`). */
+  startOnNews?: boolean;
 }) {
+  const router = useRouter();
+  const { roles } = useConsole();
   const presetListId = useSearchParams().get('mail_list_id');
   const preset = presetListId ? (lists.find((list) => list.id === presetListId) ?? null) : null;
   const free = freeTemplate(templates);
@@ -197,6 +205,15 @@ export function Compose({
   const submitting = useSubmitting();
   const rootRef = useRef<HTMLDivElement>(null);
   const resubmit = mode.kind === 'resubmit' ? mode.approval : null;
+  // Haber on Kime: a new send only, to who may prepare a News send; Devam opens its own form.
+  const newsAllowed = newsAccess(roles).prepare && mode.kind === 'new' && !teamSeat && !prefill && !legacyForms;
+  const newsState = useApiLoad((loader, signal) => (newsAllowed ? fetchNewsAvailability(loader, signal) : Promise.resolve(null)), `news-availability:${newsAllowed}`);
+  // Offered only while News sends are on (SKYNOTIFY_NEWS_SEND); not known yet or not answered, it is not offered.
+  const newsOffered = newsAllowed && newsState.status === 'success' && newsState.data?.available === true;
+  const [newsPicked, setNewsPicked] = useState(startOnNews);
+  const [newsSlug, setNewsSlug] = useState('');
+  const [newsProblem, setNewsProblem] = useState<string | null>(null);
+  const toNews = newsOffered && newsPicked;
 
   const template = what === 'free' ? free : (choices.find((choice) => choice.id === templateId) ?? null);
   const fields = useMemo(() => (template ? variableFields(template) : []), [template]);
@@ -254,6 +271,14 @@ export function Compose({
 
   const size = useApiLoad((loader, signal) => (list ? audienceSize(loader, list, signal) : Promise.resolve(null)), list?.id ?? '');
   const sizeKnown = size.status === 'success' ? size.data : size.status === 'error' ? null : undefined;
+  // Who it would not reach, counted on Gözden geçir for the send as it stands (skips.ts); any error leaves the line out.
+  const skipRequest = step === REVIEW_STEP && check.ok ? skipCountRequest(check.plan, { people: access.send.people }) : null;
+  const skipKey = skipRequest ? JSON.stringify(skipRequest) : '';
+  const skipCount = useApiLoad(
+    (loader, signal) => (skipRequest ? fetchSkipCount(loader, skipRequest, signal) : Promise.resolve(null)),
+    skipKey,
+  );
+  const skips = !skipRequest ? null : skipCount.status === 'loading' ? ('counting' as const) : skipCount.status === 'success' && skipCount.data ? skipLine(skipCount.data) : null;
 
   useEffect(() => {
     if (focusing.count === 0) return;
@@ -327,6 +352,14 @@ export function Compose({
   /** Devam: on to the next step, unless this one holds something to fix. */
   function next() {
     if (busy || step === REVIEW_STEP) return;
+    if (step === AUDIENCE_STEP && toNews) {
+      const slug = newsSlug.trim();
+      const problem = slug === '' ? 'Haberin adresini yaz.' : slug.length > NEWS_SLUG_MAX ? `En çok ${NEWS_SLUG_MAX} karakter.` : null;
+      setNewsProblem(problem);
+      if (problem) setFocusing((previous) => ({ count: previous.count + 1, on: 'invalid' }));
+      else router.push(newsSendHref(slug));
+      return;
+    }
     setTried((previous) => Math.max(previous, step));
     const stuck = step === AUDIENCE_STEP ? audienceHeld(failing) || crowd !== null : contentHeld(failing);
     if (stuck) {
@@ -469,7 +502,7 @@ export function Compose({
         : trackingMode.available && trackingMode.always);
   const untrackedNote = check.ok && tracked ? untrackedRecipientsNote(untrackedCount(check.plan, list, sizeKnown ?? null)) : null;
   const guestsNote = purpose && audience !== 'team' ? guestsSkippedNote(purpose, audience, list, trackingMode.listConsent) : null;
-  const subject = template ? fillSampleValues(template.subject, sample, { as: 'text' }) : '';
+  const subject = template ? fillSampleValues(template.subject, sample, { as: 'text', labels: template.variable_labels }) : '';
   // What is rarely changed waits under "Diğer seçenekler": the category and the own event statement, and tracking.
   const categoryOffered = purposeShown && purposeOf(purposeChoice, audience) === 'duyuru';
   const moreOffered = categoryOffered || trackingShown;
@@ -553,11 +586,28 @@ export function Compose({
             pickedTeams={pickedTeams}
             onPickedTeams={setPickedTeams}
             teamsProblem={audienceProblems?.teams ?? null}
+            news={
+              newsOffered
+                ? {
+                    picked: newsPicked,
+                    onPicked: (picked) => {
+                      setNewsPicked(picked);
+                      setNewsProblem(null);
+                    },
+                    slug: newsSlug,
+                    onSlug: (slug) => {
+                      setNewsSlug(slug);
+                      setNewsProblem(null);
+                    },
+                    problem: newsProblem,
+                  }
+                : null
+            }
             disabled={busy}
           />
-          {audienceNote ? <Notice tone="info">{audienceNote}</Notice> : null}
-          {teamsUnavailable && teams.length === 0 ? <Notice tone="warning">{teamsUnavailable}</Notice> : null}
-          {crowd && tried >= AUDIENCE_STEP ? (
+          {audienceNote && !toNews ? <Notice tone="info">{audienceNote}</Notice> : null}
+          {teamsUnavailable && teams.length === 0 && !toNews ? <Notice tone="warning">{teamsUnavailable}</Notice> : null}
+          {crowd && tried >= AUDIENCE_STEP && !toNews ? (
             <p role="alert" tabIndex={-1} data-step-problem className="text-xs text-destructive outline-none">
               {crowd}
             </p>
@@ -627,6 +677,7 @@ export function Compose({
           {stepHeading}
           <ReviewPart
             line={line}
+            skips={skips}
             what={what === 'free' ? 'Serbest duyuru' : template ? template.name : '—'}
             subject={subject}
             purpose={purpose ? PURPOSE_LABEL[purpose.purpose] : null}

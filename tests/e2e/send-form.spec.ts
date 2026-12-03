@@ -471,8 +471,8 @@ test("people are sent to one by one; one whose send may be open is said so, and 
   // An empty field holds İçerik only when it is a Required variable; then the review points out the missing name.
   await expect(page.getByText(/^Kime:\s*Kişiler\s*3 kişi$/)).toBeVisible();
   await pickReminder(page);
-  await page.getByLabel("EventName").fill("GECEKODU");
-  await page.getByLabel("DetailsUrl").fill("https://skyl.app/gecekodu");
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU");
+  await page.getByLabel("Details url").fill("https://skyl.app/gecekodu");
   await next(page);
   await expect(review(page)).toContainText("Göndermeden önce bak");
   await expect(review(page)).toContainText("1. kişi (ayse@ornek.com): Bu posta alıcıyı adıyla anıyor");
@@ -484,7 +484,7 @@ test("people are sent to one by one; one whose send may be open is said so, and 
   await expect(page.getByText("Bu posta alıcıyı adıyla anıyor; adı boş giderse selamlama eksik kalır.")).toBeVisible();
   await page.getByLabel("1. kişinin adı soyadı").fill("Ayşe Yılmaz");
   await next(page);
-  await expect(page.getByLabel("EventName")).toHaveValue("GECEKODU");
+  await expect(page.getByLabel("Etkinlik adı")).toHaveValue("GECEKODU");
   await expect(preview(page, "Gönderim önizlemesi")).toContainText("Merhaba Ayşe Yılmaz, GECEKODU yarın.");
   await next(page);
   await expect(review(page)).not.toContainText("Göndermeden önce bak");
@@ -539,7 +539,7 @@ test("a template archived since the page opened is refused, said to be, and not 
   await page.goto(`/mail-tasks/create?mail_list_id=${gecekodu}`);
   // Without free.basic, the form starts on a Mail template.
   await page.getByRole("group", { name: "Şablon", exact: true }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
-  await page.getByLabel("EventName").fill("GECEKODU");
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU");
   await next(page);
   await send(page).click();
   skynotify.archiveTemplate(id);
@@ -569,7 +569,7 @@ test("who may send what: people only with mails:send, who is told to ask about a
   await page.getByLabel("1. kişinin e-posta adresi").fill("ayse@ornek.com");
   await next(page);
   await pickReminder(page);
-  await page.getByLabel("EventName").fill("GECEKODU");
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU");
   await next(page);
   await send(page).click();
   await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
@@ -605,9 +605,9 @@ test("someone who sends to people and reads lists starts on people, sent at once
   await page.getByLabel("1. kişinin e-posta adresi").fill("ayse@ornek.com");
   await next(page);
   await pickReminder(page);
-  await page.getByLabel("EventName").fill("GECEKODU");
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU");
   // Enter goes on, as Devam does.
-  await page.getByLabel("EventName").press("Enter");
+  await page.getByLabel("Etkinlik adı").press("Enter");
   await expect(step(page)).toHaveText(/Gözden geçir/);
   await send(page).click();
   await expect(dialog(page)).toBeVisible();

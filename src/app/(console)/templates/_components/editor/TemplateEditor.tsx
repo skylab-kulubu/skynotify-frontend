@@ -61,6 +61,7 @@ import { DiscardDialog, MainSourceDialog, PublishDialog, StaleComparison } from 
 import { PreviewPane, useSample } from './PreviewPane';
 import { RequiredVariablesPanel } from './RequiredVariablesPanel';
 import { ContentVisibilityPanel } from './ContentVisibilityPanel';
+import { VariableLabelsPanel } from './VariableLabelsPanel';
 import { SourcePanel, SourceTabs } from './SourcePane';
 import { TemplateLoadFailure } from './TemplateLoadFailure';
 import { HistoryLinks } from '../history/HistoryParts';
@@ -155,6 +156,8 @@ function Editor({
   });
   const [busy, setBusy] = useState<Busy>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
+  // The variables' labels, as the API last answered: writing one answers with the template.
+  const [labels, setLabels] = useState(() => template.variable_labels ?? []);
   const [dialog, setDialog] = useState<Dialog | null>(null);
 
   const dirty = isDirty(editing, stored);
@@ -369,7 +372,7 @@ function Editor({
           Senin kaydettiğin onlarınkini değiştirmez.
         </EditorNote>
       ) : null}
-      {refusal ? <RefusalNotice refusal={refusal} onRevert={{ can: changed, revert }} /> : null}
+      {refusal ? <RefusalNotice refusal={refusal} onRevert={{ can: changed, revert }} labels={labels} /> : null}
 
       <div className="grid gap-4 md:grid-cols-2">
         <FormField
@@ -388,8 +391,9 @@ function Editor({
 
       {/* Closed until asked for, side by side on a wide screen: each opens itself when it has something to say. */}
       <div className="grid items-start gap-3 lg:grid-cols-2">
-        <RequiredVariablesPanel template={template} editing={{ state, refusal, writing: busy !== null }} />
+        <RequiredVariablesPanel template={template} editing={{ state, refusal, writing: busy !== null }} labels={labels} />
         <ContentVisibilityPanel template={template} />
+        <VariableLabelsPanel templateId={template.id} names={samples.names} labels={labels} onLabels={setLabels} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
@@ -408,6 +412,7 @@ function Editor({
             source={editing.sources[active]}
             onChange={(value) => setSource(active, value)}
             variables={variables}
+            labels={labels}
             toolbar={
               active !== main || changed(active) ? (
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -470,6 +475,7 @@ function Editor({
           }
           subject={editing.subject}
           samples={samples}
+          labels={labels}
           warnings={previewWarnings}
         />
       </div>
@@ -495,6 +501,7 @@ function Editor({
           kept={kept(dialog.mode)}
           subject={stored.subject}
           sample={samples.sample}
+          labels={labels}
           busy={busy === 'main'}
           refusal={dialog.refusal}
           onConfirm={() => void makeMain(dialog.mode)}
@@ -508,6 +515,7 @@ function Editor({
           again={dialog.again}
           viewerSub={viewerSub}
           sample={samples.sample}
+          labels={labels}
           busy={busy === 'publish'}
           onConfirm={() => void publish(dialog.conflict.publishedVersionId ?? undefined)}
           onCancel={() => setDialog(null)}

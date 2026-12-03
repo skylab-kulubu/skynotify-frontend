@@ -9,7 +9,7 @@
  * always apply, in the light one never. Only the preview is rewritten; what is
  * stored and sent is the body as rendered.
  */
-import { fillSampleValues, type SampleValues } from "@/lib/mail-render/preview";
+import { fillSampleValues, type FillOptions, type SampleValues } from "@/lib/mail-render/preview";
 
 export type MailScheme = "light" | "dark";
 
@@ -101,8 +101,13 @@ export function withRemoteContentPolicy(html: string, { remote }: { remote: Remo
  */
 export function previewDocument(
   body: string,
-  { scheme, sample, remote }: { scheme: MailScheme; sample?: SampleValues; remote?: RemoteContent },
+  {
+    scheme,
+    sample,
+    remote,
+    labels,
+  }: { scheme: MailScheme; sample?: SampleValues; remote?: RemoteContent; labels?: FillOptions["labels"] },
 ): string {
-  const themed = forceColorScheme(sample ? fillSampleValues(body, sample) : body, scheme);
+  const themed = forceColorScheme(sample ? fillSampleValues(body, sample, { labels }) : body, scheme);
   return remote ? withRemoteContentPolicy(themed, { remote }) : themed;
 }

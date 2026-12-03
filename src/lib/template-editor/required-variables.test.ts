@@ -326,7 +326,7 @@ describe("marking and releasing through the API", () => {
   it("says in Turkish that a contract variable cannot be released", async () => {
     const error = await releaseRefused("link", 409, { code: "template.required_variable_in_contract", params: { name: "link" } });
     assert.deepEqual(requiredVariableProblem(error, "link"), {
-      text: "{{.link}} gönderen servisin sözleşmesinde; panelden çıkarılamaz.",
+      text: "Bağlantı gönderen servisin sözleşmesinde; panelden çıkarılamaz.",
       blockers: [],
     });
   });
@@ -334,7 +334,7 @@ describe("marking and releasing through the API", () => {
   it("says a variable the published body does not reference can be marked after publishing", async () => {
     const error = await markRefused("EventUrl", 422, missing({ name: "EventUrl", source: "operator", reason: null }));
     assert.deepEqual(requiredVariableProblem(error, "EventUrl"), {
-      text: `{{.EventUrl}} gönderilen postada geçmiyor. ${PUBLISH_FIRST}`,
+      text: `Etkinlik bağlantısı gönderilen postada geçmiyor. ${PUBLISH_FIRST}`,
       blockers: [],
     });
     // Not the save refusal's sentence, which is about a body that dropped a variable.
@@ -345,7 +345,7 @@ describe("marking and releasing through the API", () => {
     // The server checks the whole set against the published body, the new one included.
     const error = await markRefused("username", 422, missing({ name: "link", source: "contract", reason: RESET_REASON }));
     assert.deepEqual(requiredVariableProblem(error, "username"), {
-      text: "{{.username}} işaretlenemedi: gönderilen posta şunlara başvurmuyor. Önce onlara başvuran bir sürümü yayımla.",
+      text: "Kullanıcı adı işaretlenemedi: gönderilen posta şunlara başvurmuyor. Önce onlara başvuran bir sürümü yayımla.",
       blockers: [{ name: "link", source: "contract", why: RESET_REASON }],
     });
   });
@@ -357,7 +357,7 @@ describe("marking and releasing through the API", () => {
       missing({ name: "EventUrl", source: "operator", reason: null }, { name: "link", source: "contract", reason: null }),
     );
     assert.deepEqual(requiredVariableProblem(error, "EventUrl"), {
-      text: `{{.EventUrl}} gönderilen postada geçmiyor. ${PUBLISH_FIRST} Gönderilen posta şunlara da başvurmuyor:`,
+      text: `Etkinlik bağlantısı gönderilen postada geçmiyor. ${PUBLISH_FIRST} Gönderilen posta şunlara da başvurmuyor:`,
       blockers: [{ name: "link", source: "contract", why: "Gönderen servisin sözleşmesi bu değişkeni istiyor." }],
     });
   });
@@ -365,7 +365,7 @@ describe("marking and releasing through the API", () => {
   it("blames no one when the refusal names nothing it can read", async () => {
     const error = await markRefused("EventUrl", 422, { code: "template.required_variables_missing" });
     assert.deepEqual(requiredVariableProblem(error, "EventUrl"), {
-      text: "{{.EventUrl}} işaretlenemedi: gönderilen posta bu şablonun bütün zorunlu değişkenlerine başvurmuyor.",
+      text: "Etkinlik bağlantısı işaretlenemedi: gönderilen posta bu şablonun bütün zorunlu değişkenlerine başvurmuyor.",
       blockers: [],
     });
   });

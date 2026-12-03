@@ -71,7 +71,10 @@ export function approvalFields(source: FieldSource | null, variables: Variables 
   const names = requestNames(variables);
   if (source) {
     const fields = variableFields(source);
-    return [...fields, ...names.filter((name) => !fields.some((field) => field.name === name)).map((name) => namedField(name))];
+    return [
+      ...fields,
+      ...names.filter((name) => !fields.some((field) => field.name === name)).map((name) => namedField(name, undefined, source.variable_labels)),
+    ];
   }
   return names.map((name) => namedField(name, templateKey === FREE_TEMPLATE_KEY && name === FREE_BODY_VARIABLE ? "rich" : undefined));
 }
@@ -118,6 +121,7 @@ export async function fetchPinnedSource(
     html_content: version.value.html_content,
     contract_required_variables: required?.contract_required_variables ?? [],
     operator_required_variables: required?.operator_required_variables ?? [],
+    variable_labels: required?.variable_labels ?? [],
   };
 }
 

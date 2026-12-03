@@ -6,6 +6,7 @@ import { valueText } from '@/lib/mail-approvals/edit';
 import type { VariableField } from '@/lib/send-form/fields';
 import { namedTeams, teamIdsIn, type TeamNames } from '@/lib/send-form/teams';
 import { SendsLink } from './ApprovalParts';
+import { variableLabel } from '@/lib/variable-labels';
 
 function short(text: string | null): string {
   if (text === null || text === '') return 'boş';
@@ -24,7 +25,7 @@ function ChangeLine({ change, fields, teamName }: { change: ApprovalChange; fiel
   const kind = field?.kind ?? 'text';
   return (
     <li className="break-words">
-      <span className="text-secondary-foreground">{field?.label ?? change.name}</span>: “{short(valueText(change.before, kind))}” → “
+      <span className="text-secondary-foreground">{field?.label ?? (change.name === null ? '' : variableLabel(change.name))}</span>: “{short(valueText(change.before, kind))}” → “
       {short(valueText(change.after, kind))}”
     </li>
   );

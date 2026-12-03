@@ -195,7 +195,7 @@ describe("an approver's edit", () => {
     const start = inputFromVariables(reminder, { EventName: "GECEKODU", TicketUrl: "" }).input;
     assert.deepEqual(editedVariables(reminder, { EventName: "GECEKODU", TicketUrl: "" }, start, { values: { EventName: " ", TicketUrl: "" }, rich: {} }), {
       ok: false,
-      problems: { EventName: "EventName boş bırakılamaz." },
+      problems: { EventName: "Etkinlik adı boş bırakılamaz." },
     });
   });
 });
@@ -517,7 +517,11 @@ describe("the version a request is pinned to, read for its fields", () => {
 
   it("is the version's subject and body, with the template's Required variables", async () => {
     const { api, calls } = scriptedClient(
-      json(200, { ...FREE, operator_required_variables: ["Subject"] }),
+      json(200, {
+        ...FREE,
+        operator_required_variables: ["Subject"],
+        variable_labels: [{ name: "Subject", label: "Duyurunun konusu", description: null, source: "operator" }],
+      }),
       json(200, { id: pinned.version_id, subject: "{{.Subject}} (v1)", html_content: "<p>{{.Subject}}</p>" }),
     );
     assert.deepEqual(await fetchPinnedSource(api, pinned), {
@@ -525,6 +529,7 @@ describe("the version a request is pinned to, read for its fields", () => {
       html_content: "<p>{{.Subject}}</p>",
       contract_required_variables: [],
       operator_required_variables: ["Subject"],
+      variable_labels: [{ name: "Subject", label: "Duyurunun konusu", description: null, source: "operator" }],
     });
     assert.deepEqual(
       calls.map((call) => call.url),
@@ -543,6 +548,7 @@ describe("the version a request is pinned to, read for its fields", () => {
       html_content: "H",
       contract_required_variables: [],
       operator_required_variables: [],
+      variable_labels: [],
     });
     const gone = scriptedClient(json(404, { code: "server.not_found" }), json(404, { code: "server.not_found" }));
     assert.equal(await fetchPinnedSource(gone.api, pinned), null);

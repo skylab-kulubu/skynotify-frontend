@@ -19,8 +19,10 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { TemplateMeta } from "../../../emails/types";
+import { VARIABLE_LABELS } from "../../../emails/variable-labels";
 import { apiErrorFromResponse } from "../api/errors";
 import { renderSource } from "../mail-render";
+import { referencedVariables } from "../mail-render/go-template";
 
 const EMAILS_DIR = join(import.meta.dirname, "..", "..", "..", "emails");
 
@@ -216,6 +218,45 @@ interface SeedPayload {
   content_sensitive: boolean;
   contract_required_variables: NonNullable<TemplateMeta["requiredVariables"]>;
   sensitive_variables?: string[];
+  variable_labels: SeedVariableLabel[];
+}
+
+/** A variable's label as the seed writes it (skynotify-backend requests.VariableLabel). */
+export interface SeedVariableLabel {
+  name: string;
+  label: string;
+  description?: string;
+}
+
+const referenced = (text: string): string[] => {
+  try {
+    return referencedVariables(text);
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * The labels of a template's variables from emails/variable-labels.ts: every
+ * variable its meta declares, requires or samples, and every one its subject
+ * or render references, that the list names. Sorted by name, byte by byte, as
+ * SkyNotify keeps them.
+ */
+export function seedVariableLabels(meta: TemplateMeta, html: string): SeedVariableLabel[] {
+  const names = new Set([
+    ...meta.variables,
+    ...(meta.requiredVariables ?? []).map(({ name }) => name),
+    ...Object.keys(meta.sample),
+    ...referenced(meta.subject),
+    ...referenced(html),
+  ]);
+  return [...names]
+    .filter((name) => Object.prototype.hasOwnProperty.call(VARIABLE_LABELS, name))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .map((name) => {
+      const { label, description } = VARIABLE_LABELS[name];
+      return description === undefined ? { name, label } : { name, label, description };
+    });
 }
 
 /** Runs the seed and resolves to the exit code the command should end with. */
@@ -248,6 +289,11 @@ export async function runSeed(run: SeedRun): Promise<number> {
         // SkyNotify then keeps the list it has, and a SkyNotify from before the
         // field (skynotify-backend #65) never sees it.
         ...(meta.sensitiveVariables !== undefined && { sensitive_variables: meta.sensitiveVariables }),
+        // Like the contract, always sent: the repo's labels replace the
+        // seed's set on SkyNotify (an operator's label stays over one), and
+        // change no version, so no request waiting on approval is
+        // republished. A SkyNotify from before the field ignores it.
+        variable_labels: seedVariableLabels(meta, rendered.html),
       },
     });
   }

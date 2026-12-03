@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import type { ReactNode } from 'react';
 import { AUTHORING_MODE_LABEL } from '@/lib/templates';
 import { EDITABLE_MODES, type EditableMode } from '@/lib/template-editor/editor-state';
+import type { VariableLabel } from '@/lib/variable-labels';
 
 const CodeEditor = dynamic(() => import('./CodeEditor'), {
   ssr: false,
@@ -99,6 +100,7 @@ export function SourcePanel({
   toolbar,
   underTabs = true,
   variables = [],
+  labels,
   readOnly = false,
 }: {
   mode: EditableMode;
@@ -111,6 +113,8 @@ export function SourcePanel({
   underTabs?: boolean;
   /** The variables the Visual editor offers to insert. */
   variables?: readonly string[];
+  /** The template's variable labels, which the Visual editor shows variables by. */
+  labels?: readonly VariableLabel[];
   /** Shown, not edited (the Visual editor; code is shown read-only elsewhere). */
   readOnly?: boolean;
 }) {
@@ -133,6 +137,7 @@ export function SourcePanel({
               value={source}
               onChange={onChange}
               variables={variables}
+              labels={labels}
               label={`${AUTHORING_MODE_LABEL.visual} kaynağı`}
               editable={!readOnly}
               wording={TEMPLATE_WORDING}
