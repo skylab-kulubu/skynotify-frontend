@@ -27,6 +27,7 @@ import {
   type DataListColumn,
 } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { PersonHistoryLink } from '@/components/people/PersonHistoryLink';
 import { useCan, useConsole } from '@/components/layout/ConsoleContext';
 import { ROLE } from '@/lib/access';
 import type { ApiClient } from '@/lib/api/client';
@@ -561,11 +562,14 @@ function RecipientPanel({
           ))}
         </span>
       ) : null}
-      {canOpen ? (
-        <Button variant="outline" size="sm" aria-label={`${name}: içeriği gör`} onClick={onOpen}>
-          Postayı gör
-        </Button>
-      ) : null}
+      <span className="flex flex-wrap gap-2 empty:hidden">
+        {canOpen ? (
+          <Button variant="outline" size="sm" aria-label={`${name}: içeriği gör`} onClick={onOpen}>
+            Postayı gör
+          </Button>
+        ) : null}
+        <PersonHistoryLink email={row.recipient_email} />
+      </span>
     </div>
   );
 }
