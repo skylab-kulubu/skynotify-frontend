@@ -48,7 +48,13 @@ import {
   sendHref,
   sendListHref,
   templateLabel,
+  DEFAULT_SEND_SORT,
+  MANUAL_TYPES,
+  SEND_SORTS,
+  sendListFiltered,
+  sortValue,
   type SendAudience,
+  type SendListView,
   type SendSummary,
 } from "./sends";
 
@@ -205,19 +211,56 @@ describe("the send list's address", () => {
     );
   });
 
-  it("reads the kind, the status, whatever its case, the search and the page", () => {
-    assert.deepEqual(readSendListView(params("status=failed&page=3")), { kind: "manual", status: "failed", q: "", page: 3 });
-    assert.deepEqual(readSendListView(params("kind=System&status=Sending")), { kind: "system", status: "sending", q: "", page: 1 });
-    assert.deepEqual(readSendListView(params("status=%20sent%20&q=%20b%C3%BClten%20")), { kind: "manual", status: "sent", q: "bülten", page: 1 });
+  const view = (overrides: Partial<SendListView> = {}): SendListView => ({
+    kind: "manual",
+    type: "all",
+    status: "all",
+    q: "",
+    from: "",
+    to: "",
+    mine: false,
+    sort: DEFAULT_SEND_SORT,
+    page: 1,
+    ...overrides,
   });
 
-  // The API answers 400 to any other status or kind; the list shows the default instead.
-  it("falls back to the people's sends, every status, the first page for anything else", () => {
+  it("reads the kind, the status, whatever its case, the search and the page", () => {
+    assert.deepEqual(readSendListView(params("status=failed&page=3")), view({ status: "failed", page: 3 }));
+    assert.deepEqual(readSendListView(params("kind=System&status=Sending")), view({ kind: "system", status: "sending" }));
+    assert.deepEqual(readSendListView(params("status=%20sent%20&q=%20b%C3%BClten%20")), view({ status: "sent", q: "bülten" }));
+  });
+
+  it("reads a type of the people's sends, a date range, the viewer's own and the order", () => {
+    assert.deepEqual(
+      readSendListView(params("kind=bulk&from=2026-11-01&to=2026-11-30&mine=1&sort=open_rate&order=asc")),
+      view({ type: "bulk", from: "2026-11-01", to: "2026-11-30", mine: true, sort: { field: "open_rate", direction: "asc" } }),
+    );
+    assert.deepEqual(readSendListView(params("kind=single")), view({ type: "single" }));
+    assert.deepEqual(readSendListView(params("order=asc")), view({ sort: { field: "created_at", direction: "asc" } }));
+    // A range typed backwards reads the right way round.
+    assert.deepEqual(readSendListView(params("from=2026-11-30&to=2026-11-01")), view({ from: "2026-11-01", to: "2026-11-30" }));
+  });
+
+  // The API answers 400 to any other status, kind, day or order; the list shows the default instead.
+  it("falls back to the people's sends, every status, any day, newest first, the first page for anything else", () => {
     for (const search of ["", "status=pending", "status=empty", "status=constructor", "status=all"]) {
       assert.equal(readSendListView(params(search)).status, "all", search);
     }
-    for (const search of ["kind=bulk", "kind=single", "kind=", "kind=manual"]) {
+    for (const search of ["kind=bulk", "kind=single", "kind=", "kind=manual", "kind=system,bulk"]) {
       assert.equal(readSendListView(params(search)).kind, "manual", search);
+    }
+    for (const search of ["kind=system", "kind=manual", "kind=all", "kind="]) {
+      assert.equal(readSendListView(params(search)).type, "all", search);
+    }
+    for (const day of ["2026-02-30", "2026-13-01", "26-11-01", "dün", "2026-11-01T10:00:00Z"]) {
+      assert.equal(readSendListView(params(`from=${day}&to=${day}`)).from, "", day);
+      assert.equal(readSendListView(params(`from=${day}&to=${day}`)).to, "", day);
+    }
+    for (const search of ["sort=status", "sort=", "order=up", "_sort=open_rate"]) {
+      assert.deepEqual(readSendListView(params(search)).sort, DEFAULT_SEND_SORT, search);
+    }
+    for (const search of ["mine=true", "mine=0", "mine="]) {
+      assert.equal(readSendListView(params(search)).mine, false, search);
     }
     for (const page of ["0", "-2", "2.5", "abc", ""]) {
       assert.equal(readSendListView(params(`page=${page}`)).page, 1, page);
@@ -236,16 +279,41 @@ describe("the send list's address", () => {
     assert.equal(sendListHref({ status: "sent", page: 3 }), "/mail-tasks?status=sent&page=3");
     assert.equal(sendListHref({ kind: "system", q: " kod ", page: 2 }), "/mail-tasks?kind=system&q=kod&page=2");
     assert.equal(sendListHref({ kind: "manual", q: "  " }), "/mail-tasks");
+    assert.equal(sendListHref({ type: "single", mine: true }), "/mail-tasks?kind=single&mine=1");
+    // A type belongs to the people's sends: the other tab drops it.
+    assert.equal(sendListHref({ kind: "system", type: "bulk" }), "/mail-tasks?kind=system");
+    assert.equal(sendListHref({ from: "2026-11-01", to: "2026-11-30" }), "/mail-tasks?from=2026-11-01&to=2026-11-30");
+    assert.equal(sendListHref({ sort: DEFAULT_SEND_SORT }), "/mail-tasks");
+    assert.equal(sendListHref({ sort: { field: "open_rate", direction: "desc" } }), "/mail-tasks?sort=open_rate");
+    assert.equal(sendListHref({ sort: { field: "created_at", direction: "asc" } }), "/mail-tasks?order=asc");
   });
 
-  it("round-trips every tab and filter", () => {
+  it("round-trips every tab, type, status and order", () => {
     for (const tab of KIND_TABS) {
-      for (const filter of statusFilters("sent")) {
-        const view = { kind: tab.value, status: filter.value, q: "Kasım bülteni", page: 2 };
-        const search = new URL(sendListHref(view), "http://x").searchParams;
-        assert.deepEqual(readSendListView(search), view);
+      for (const type of tab.value === "manual" ? MANUAL_TYPES.map((item) => item.value) : (["all"] as const)) {
+        for (const filter of statusFilters("sent")) {
+          for (const { sort } of SEND_SORTS) {
+            const shown = view({ kind: tab.value, type, status: filter.value, q: "Kasım bülteni", from: "2026-11-01", to: "2026-11-30", mine: true, sort, page: 2 });
+            const search = new URL(sendListHref(shown), "http://x").searchParams;
+            assert.deepEqual(readSendListView(search), shown);
+          }
+        }
       }
     }
+  });
+
+  it("knows when a filter beyond the tab, the status and the search is on", () => {
+    assert.equal(sendListFiltered(view()), false);
+    assert.equal(sendListFiltered(view({ status: "failed", q: "kod", sort: SEND_SORTS[3].sort })), false);
+    assert.equal(sendListFiltered(view({ type: "bulk" })), true);
+    assert.equal(sendListFiltered(view({ from: "2026-11-01" })), true);
+    assert.equal(sendListFiltered(view({ to: "2026-11-01" })), true);
+    assert.equal(sendListFiltered(view({ mine: true })), true);
+  });
+
+  it("offers newest first, oldest first and the open rate both ways", () => {
+    assert.deepEqual(SEND_SORTS.map((option) => option.value), ["created_at:desc", "created_at:asc", "open_rate:desc", "open_rate:asc"]);
+    assert.equal(sortValue(DEFAULT_SEND_SORT), "created_at:desc");
   });
 });
 
@@ -258,11 +326,15 @@ describe("the send form's address", () => {
   });
 });
 
+function listView(overrides: Partial<SendListView> = {}): SendListView {
+  return { kind: "manual", type: "all", status: "all", q: "", from: "", to: "", mine: false, sort: DEFAULT_SEND_SORT, page: 1, ...overrides };
+}
+
 describe("a page of sends", () => {
   it("asks for the people's sends (bulk and single), the chosen status and the page's slice, and keeps the total", async () => {
     const { api, calls } = scriptedClient(json(200, [], { "X-Total-Count": "31" }));
 
-    const page = await fetchSendPage(api, { kind: "manual", status: "failed", q: "", page: 2 });
+    const page = await fetchSendPage(api, listView({ status: "failed", page: 2 }), null);
 
     assert.equal(
       calls[0].url,
@@ -274,16 +346,39 @@ describe("a page of sends", () => {
   it("asks for system mail on the Otomatik postalar tab, with the search, and no status for Tümü", async () => {
     const { api, calls } = scriptedClient(json(200, []));
 
-    await fetchSendPage(api, { kind: "system", status: "all", q: "giriş kodu", page: 1 });
+    await fetchSendPage(api, listView({ kind: "system", q: "giriş kodu" }), null);
 
     assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks?kind=system&q=giri%C5%9F+kodu&_start=0&_end=${SEND_PAGE_SIZE}`);
+  });
+
+  it("asks for one type, the range, the viewer's own and the order as skynotify-backend names them", async () => {
+    const { api, calls } = scriptedClient(json(200, []));
+
+    await fetchSendPage(
+      api,
+      listView({ type: "single", from: "2026-11-01", to: "2026-11-30", mine: true, sort: { field: "open_rate", direction: "asc" } }),
+      "viewer-sub",
+    );
+
+    assert.equal(
+      calls[0].url,
+      `${TEST_BASE_URL}/mail_tasks?kind=single&from=2026-11-01&to=2026-11-30&sent_by=viewer-sub&_sort=open_rate&_order=asc&_start=0&_end=${SEND_PAGE_SIZE}`,
+    );
+  });
+
+  it("asks for oldest first with the order alone, and never for someone else's sends without a viewer", async () => {
+    const { api, calls } = scriptedClient(json(200, []));
+
+    await fetchSendPage(api, listView({ mine: true, sort: { field: "created_at", direction: "asc" } }), null);
+
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks?kind=bulk%2Csingle&_order=asc&_start=0&_end=${SEND_PAGE_SIZE}`);
   });
 
   it("counts the other tab with one row", async () => {
     const { api, calls } = scriptedClient(json(200, [], { "X-Total-Count": "1204" }));
 
-    assert.equal(await fetchSendCount(api, { kind: "system", status: "failed", q: "" }), 1204);
-    assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks?kind=system&status=failed&_start=0&_end=1`);
+    assert.equal(await fetchSendCount(api, listView({ kind: "system", status: "failed", from: "2026-11-01", mine: true }), "viewer-sub"), 1204);
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks?kind=system&status=failed&from=2026-11-01&sent_by=viewer-sub&_start=0&_end=1`);
   });
 });
 
@@ -315,10 +410,11 @@ describe("a send's address", () => {
     assert.equal(sendHref(SEND_ID, { tab: "recipients" }), `/mail-tasks/show/${SEND_ID}`);
     assert.equal(sendHref(SEND_ID, { tab: "tracking" }), `/mail-tasks/show/${SEND_ID}?tab=takip`);
     assert.equal(sendHref(SEND_ID, { tab: "content" }), `/mail-tasks/show/${SEND_ID}?tab=icerik`);
-    for (const tab of ["recipients", "tracking", "content"] as const) {
+    assert.equal(sendHref(SEND_ID, { tab: "history" }), `/mail-tasks/show/${SEND_ID}?tab=gecmis`);
+    for (const tab of ["recipients", "tracking", "content", "history"] as const) {
       assert.equal(readSendTab(new URL(sendHref(SEND_ID, { tab }), "http://x").searchParams), tab);
     }
-    assert.equal(readSendTab(params("tab=gecmis")), "recipients");
+    assert.equal(readSendTab(params("tab=olaylar")), "recipients");
     assert.equal(readSendTab(params("tab=TAKIP")), "tracking");
   });
 

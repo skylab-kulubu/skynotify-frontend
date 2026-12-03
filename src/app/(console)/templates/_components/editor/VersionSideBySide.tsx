@@ -6,6 +6,7 @@ import type { MailScheme } from '@/components/mail-preview/preview-document';
 import { versionLine } from '@/lib/template-history/history';
 import { AUTHORING_MODE_LABEL, type TemplateVersion } from '@/lib/templates';
 import { MailFrame, SchemeToggle, SubjectPreview } from '@/components/mail-preview/MailPreview';
+import type { VariableLabel } from '@/lib/variable-labels';
 
 /** One column of a side-by-side comparison. */
 export type VersionSide = Readonly<{
@@ -21,11 +22,13 @@ function VersionColumn({
   side,
   viewerSub,
   sample,
+  labels,
   scheme,
 }: {
   side: VersionSide;
   viewerSub: string | null;
   sample: SampleValues;
+  labels?: readonly VariableLabel[];
   scheme: MailScheme;
 }) {
   const { label, version, actions } = side;
@@ -46,8 +49,15 @@ function VersionColumn({
       </div>
       {version ? (
         <>
-          <SubjectPreview subject={version.subject} sample={sample} />
-          <MailFrame title={label} html={version.html_content} sample={sample} scheme={scheme} className="h-[50vh] min-h-[320px]" />
+          <SubjectPreview subject={version.subject} sample={sample} labels={labels} />
+          <MailFrame
+            title={label}
+            html={version.html_content}
+            sample={sample}
+            labels={labels}
+            scheme={scheme}
+            className="h-[50vh] min-h-[320px]"
+          />
         </>
       ) : (
         <p className="text-xs text-subtle-foreground">Yayımlanmış bir sürüm yok.</p>
@@ -66,10 +76,13 @@ export function VersionSideBySide({
   sides,
   viewerSub,
   sample,
+  labels,
 }: {
   sides: readonly [VersionSide, VersionSide];
   viewerSub: string | null;
   sample: SampleValues;
+  /** The template's variable labels, for a field with no value. */
+  labels?: readonly VariableLabel[];
 }) {
   const [scheme, setScheme] = useState<MailScheme>('light');
   return (
@@ -79,7 +92,7 @@ export function VersionSideBySide({
       </div>
       <div className="grid gap-4 md:grid-cols-2 md:gap-y-2">
         {sides.map((side) => (
-          <VersionColumn key={side.label} side={side} viewerSub={viewerSub} sample={sample} scheme={scheme} />
+          <VersionColumn key={side.label} side={side} viewerSub={viewerSub} sample={sample} labels={labels} scheme={scheme} />
         ))}
       </div>
     </>

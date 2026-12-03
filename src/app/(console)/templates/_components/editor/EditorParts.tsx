@@ -7,6 +7,7 @@ import type { SampleValues } from '@/lib/mail-render/preview';
 import type { Blocker, EditableMode } from '@/lib/template-editor/editor-state';
 import type { MissingVariable, VersionProblem } from '@/lib/template-editor/refusals';
 import { AUTHORING_MODE_LABEL } from '@/lib/templates';
+import { variableLabel, type VariableLabel } from '@/lib/variable-labels';
 import { Button, Input, Notice } from '@skylab-kulubu/skylcn-ui';
 
 /**
@@ -76,13 +77,23 @@ export function EditorNote({ tone = 'info', children }: { tone?: 'info' | 'warni
 
 export type Refusal = Readonly<{ title: string; problem?: VersionProblem; blockers?: readonly Blocker[] }>;
 
+/** A variable as a person reads it: its label, and the name the body reaches it by, smaller. */
+export function VariableName({ name, labels }: { name: string; labels?: readonly VariableLabel[] | null }) {
+  return (
+    <>
+      <span className="font-medium">{variableLabel(name, labels)}</span>{' '}
+      <code className="text-2xs font-mono break-all opacity-70">{variableAction(name)}</code>
+    </>
+  );
+}
+
 /** Required variables a body does not reference, each with why the mail needs it and where that comes from. */
-export function MissingVariables({ missing }: { missing: readonly MissingVariable[] }) {
+export function MissingVariables({ missing, labels }: { missing: readonly MissingVariable[]; labels?: readonly VariableLabel[] | null }) {
   return (
     <ul className="space-y-1.5">
       {missing.map((variable) => (
         <li key={`${variable.source}:${variable.name}`}>
-          <code className="rounded bg-destructive/10 px-1 font-mono text-xs">{variableAction(variable.name)}</code>{' '}
+          <VariableName name={variable.name} labels={labels} />{' '}
           {variable.why} ({variable.source === 'contract' ? 'gönderen servisin sözleşmesi' : 'operatör işaretledi'})
         </li>
       ))}
@@ -100,8 +111,11 @@ export function MissingVariables({ missing }: { missing: readonly MissingVariabl
 export function RefusalNotice({
   refusal,
   onRevert,
+  labels,
 }: {
   refusal: Refusal;
+  /** The template's variable labels, for the variables a refusal names. */
+  labels?: readonly VariableLabel[] | null;
   /** Sets one source back as stored; offered for each source that blocks and has unsaved changes. */
   onRevert?: { can: (mode: EditableMode) => boolean; revert: (mode: EditableMode) => void };
 }) {
@@ -114,7 +128,7 @@ export function RefusalNotice({
       <p className="font-medium">{title}</p>
       <div className="mt-1.5 space-y-2">
         {problem ? <p>{problem.message}</p> : null}
-        {problem?.kind === 'missing-variables' && problem.missing.length > 0 ? <MissingVariables missing={problem.missing} /> : null}
+        {problem?.kind === 'missing-variables' && problem.missing.length > 0 ? <MissingVariables missing={problem.missing} labels={labels} /> : null}
         {problem?.kind === 'unparseable' && problem.detail ? (
           <pre className="overflow-x-auto rounded bg-destructive/10 px-2 py-1 font-mono text-xs whitespace-pre-wrap">{problem.detail}</pre>
         ) : null}
@@ -149,8 +163,11 @@ export function SamplePanel({
   names,
   sample,
   onType,
+  labels,
 }: {
   names: readonly string[];
+  /** The template's variable labels: each field says its label, and the name the body reaches it by. */
+  labels?: readonly VariableLabel[] | null;
   /** The values in use, by name. */
   sample: SampleValues;
   onType: (name: string, value: string) => void;
@@ -173,8 +190,16 @@ export function SamplePanel({
           <div className="grid gap-3 sm:grid-cols-2">
             {names.map((name) => (
               <label key={name} className="block min-w-0 space-y-1">
-                <span className="block truncate font-mono text-xs text-muted-foreground">{name}</span>
-                <Input inputSize="sm" value={shown(name)} placeholder={`«${name}»`} onChange={(event) => onType(name, event.target.value)} />
+                <span className="flex min-w-0 items-baseline gap-1.5 text-xs text-muted-foreground">
+                  <span className="truncate">{variableLabel(name, labels)}</span>
+                  <span className="text-2xs truncate font-mono text-subtle-foreground">{name}</span>
+                </span>
+                <Input
+                  inputSize="sm"
+                  value={shown(name)}
+                  placeholder={`«${variableLabel(name, labels)}»`}
+                  onChange={(event) => onType(name, event.target.value)}
+                />
               </label>
             ))}
           </div>

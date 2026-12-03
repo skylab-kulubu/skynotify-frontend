@@ -33,8 +33,11 @@ describe("a preview with sample values", () => {
     );
   });
 
-  it("names a field that has no sample value rather than leaving it blank", () => {
-    assert.equal(fillSampleValues("<p>{{.EventName}}</p>", {}), "<p>«EventName»</p>");
+  it("names a field that has no sample value rather than leaving it blank, by its label", () => {
+    assert.equal(fillSampleValues("<p>{{.EventName}}</p>", {}), "<p>«Etkinlik adı»</p>");
+    assert.equal(fillSampleValues("<p>{{.SpeakerName}}</p>", {}), "<p>«Speaker name»</p>");
+    const labels = [{ name: "EventName", label: "Atölye", description: null, source: "operator" as const }];
+    assert.equal(fillSampleValues("<p>{{.EventName}}</p>", {}, { labels }), "<p>«Atölye»</p>");
   });
 
   it("inserts a safeHTML value as markup, and nothing when it has none", () => {

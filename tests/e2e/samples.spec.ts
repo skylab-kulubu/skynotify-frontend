@@ -27,8 +27,8 @@ test("a template the repo does not have previews with realistic values, and type
   await expect(page.getByText("GECEKODU 2026 kaydın")).toBeVisible();
 
   await page.getByText(/Örnek değerler/).click();
-  await page.getByLabel("FirstName").fill("Zeynep");
-  await page.getByLabel("Seat").fill("B-12");
+  await page.getByRole("textbox", { name: "Ad FirstName" }).fill("Zeynep");
+  await page.getByRole("textbox", { name: "Seat Seat" }).fill("B-12");
   await expect(body).toContainText("Merhaba Zeynep");
   await expect(body).toContainText("B-12");
 

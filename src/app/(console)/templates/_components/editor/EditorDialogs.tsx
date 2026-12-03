@@ -12,6 +12,7 @@ import type { EditableMode } from '@/lib/template-editor/editor-state';
 import { EditorNote, RefusalNotice, RenderWarnings, type Refusal } from './EditorParts';
 import { MailFrame, SchemeToggle, SubjectPreview } from '@/components/mail-preview/MailPreview';
 import { VersionSideBySide } from './VersionSideBySide';
+import type { VariableLabel } from '@/lib/variable-labels';
 
 export function PublishDialog({
   name,
@@ -77,6 +78,7 @@ export function MainSourceDialog({
   kept,
   subject,
   sample,
+  labels,
   busy,
   refusal,
   onConfirm,
@@ -90,6 +92,8 @@ export function MainSourceDialog({
   kept: readonly EditableMode[];
   subject: string;
   sample: SampleValues;
+  /** The template's variable labels: a field with no value shows as «its label». */
+  labels?: readonly VariableLabel[];
   busy: boolean;
   refusal: Refusal | null;
   onConfirm: () => void;
@@ -109,20 +113,21 @@ export function MainSourceDialog({
             : null}
         </p>
         <p>Ad, konu ve öteki kaynaklardaki kaydedilmemiş değişiklikler buna girmez.</p>
-        {refusal ? <RefusalNotice refusal={refusal} /> : null}
+        {refusal ? <RefusalNotice refusal={refusal} labels={labels} /> : null}
         {current && !current.ok ? (
           <EditorNote tone="warning">
             {label} kaynağının önizlemesi oluşturulamadı; gönderilen kaynak yapılamaz: {current.message}
           </EditorNote>
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <SubjectPreview subject={subject} sample={sample} />
+          <SubjectPreview subject={subject} sample={sample} labels={labels} />
           <SchemeToggle value={scheme} onChange={setScheme} />
         </div>
         <MailFrame
           title="Gönderilecek posta"
           html={current?.ok ? current.html : null}
           sample={sample}
+          labels={labels}
           scheme={scheme}
           className="h-[55vh] min-h-[360px]"
         />
@@ -151,6 +156,7 @@ export function StaleComparison({
   again,
   viewerSub,
   sample,
+  labels,
   busy,
   onConfirm,
   onCancel,
@@ -161,6 +167,7 @@ export function StaleComparison({
   again: boolean;
   viewerSub: string | null;
   sample: SampleValues;
+  labels?: readonly VariableLabel[];
   busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -184,6 +191,7 @@ export function StaleComparison({
           ]}
           viewerSub={viewerSub}
           sample={sample}
+          labels={labels}
         />
         <DangerActions
           onCancel={onCancel}

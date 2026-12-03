@@ -98,8 +98,8 @@ test("a member who sends nothing submits from the send form, held to the Require
   await page.getByRole("radio", { name: /^Şablondan/ }).click();
   await page.getByRole("group", { name: "Şablon", exact: true }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
   await next(page);
-  await expect(page.getByText("EventName boş bırakılamaz.", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("EventName")).toBeFocused();
+  await expect(page.getByText("Etkinlik adı boş bırakılamaz.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Etkinlik adı")).toBeFocused();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await page.getByRole("radio", { name: /^Serbest duyuru/ }).click();
@@ -168,7 +168,7 @@ test("a sender who may send can still submit several people as one request, the 
   await page.getByLabel("2. kişinin e-posta adresi").fill("mert@ornek.com");
   await next(page);
   await page.getByRole("group", { name: "Şablon", exact: true }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
-  await page.getByLabel("EventName").fill("GECEKODU");
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU");
   await next(page);
   await expect(page.getByRole("button", { name: "Gönder…", exact: true })).toBeVisible();
 
@@ -189,9 +189,9 @@ test("a sender who may send can still submit several people as one request, the 
   // The mark stays on the refused address while other rows and fields change, the form's own problems beside it.
   await page.getByLabel("1. kişinin adı soyadı").fill("Ali Can Yıldız");
   await next(page);
-  await page.getByLabel("EventName").fill("");
+  await page.getByLabel("Etkinlik adı").fill("");
   await next(page);
-  await expect(page.getByText("EventName boş bırakılamaz.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Etkinlik adı boş bırakılamaz.", { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await changeAudience(page);
   await expect(page.getByLabel("3. kişinin e-posta adresi")).toHaveAttribute("aria-invalid", "true");
@@ -200,7 +200,7 @@ test("a sender who may send can still submit several people as one request, the 
   await expect(page.getByText("Bu geçerli bir e-posta adresi değil.")).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: "onaya sunulamadı" })).toHaveCount(0);
   await next(page);
-  await page.getByLabel("EventName").fill("GECEKODU");
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU");
   await next(page);
 
   await page.getByRole("button", { name: "Onaya sun…" }).click();
@@ -238,7 +238,7 @@ test("one person goes for approval among the recipients too, and a missing role 
   await page.getByLabel("1. kişinin e-posta adresi").fill("ali@ornek.com");
   await next(page);
   await page.getByRole("group", { name: "Şablon", exact: true }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
-  await page.getByLabel("EventName").fill("GECEKODU");
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU");
   await next(page);
   await page.getByRole("button", { name: "Onaya sun…" }).click();
   await expect(dialog(page, "Onaya sun")).toContainText("Ali Can <ali@ornek.com>");

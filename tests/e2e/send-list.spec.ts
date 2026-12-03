@@ -1,8 +1,10 @@
 /**
  * The send list (Gönderimler): the sends people make open first, the mail
  * services send by themselves on the second tab, each with its count; a
- * search narrows both. The view lives in the address. The mock API filters
- * by skynotify-backend's `kind` (one value or several, comma separated) and `q`.
+ * search narrows both, as do the type, a date range and whose sends they are;
+ * the order is newest first or another. The view lives in the address. The
+ * mock API filters by skynotify-backend's `kind` (one value or several, comma
+ * separated), `q`, `from`/`to`, `sent_by`, and orders by `_sort`/`_order` (B1).
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
@@ -94,4 +96,89 @@ test("the home screen sums up the sends people make, its tiles and its last five
   });
   await page.goto("/");
   expect(new URL((await asked).url()).searchParams.get("kind")).toBe("bulk,single");
+});
+
+/** Three sends people made in November: a list send by the viewer, one to Ayşe and one more list send by someone else. */
+function seedNovember(skynotify: MockSkyNotify) {
+  const bulletin = skynotify.addTemplate({ name: "Kasım bülteni", subject: "SKY LAB Kasım bülteni", mainMode: "html", htmlContent: "<p>Bülten</p>", plainText: "Bülten" });
+  const invite = skynotify.addTemplate({ name: "Atölye daveti", subject: "Atölye", mainMode: "html", htmlContent: "<p>Atölye</p>", plainText: "Atölye" });
+  const list = skynotify.addList({ name: "GECEKODU üyeleri", recipients: [{ full_name: "Ece Ak", email: "ece@ornek.com" }] });
+  const other = "4b2a0000-0000-4000-8000-0000000000aa";
+  skynotify.addSend({ templateId: bulletin.id, listId: list, createdAt: "2026-11-10T09:00:00Z" });
+  skynotify.addSend({ templateId: invite.id, recipients: [{ full_name: "Ayşe Yılmaz", email: "ayse@ornek.com" }], sentBy: other, createdAt: "2026-11-20T09:00:00Z" });
+  skynotify.addSend({ templateId: invite.id, listId: list, sentBy: other, createdAt: "2026-11-25T09:00:00Z" });
+}
+
+/** The next request for a page of the list (not the other tab's count, which asks for one row). */
+async function nextPage(page: Page, act: () => Promise<void>): Promise<URLSearchParams> {
+  const asked = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return url.pathname.endsWith("/mail_tasks") && url.searchParams.get("_end") !== "1";
+  });
+  await act();
+  return new URL((await asked).url()).searchParams;
+}
+
+async function choose(page: Page, select: string, option: string) {
+  await page.getByRole("combobox", { name: select }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+}
+
+test("the type, whose sends and the order narrow the list, live in the address and clear at once", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  seedNovember(skynotify);
+  await page.goto("/mail-tasks");
+  await expect(rows(page)).toHaveCount(4);
+  await expect(rows(page).nth(1)).toContainText("Atölye daveti");
+
+  await choose(page, "Tür", "Tek kişiye");
+  await expect(page).toHaveURL("/mail-tasks?kind=single");
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page).nth(1)).toContainText("Ayşe Yılmaz");
+
+  // Ayşe's send is someone else's: none of the viewer's own is to one person.
+  const mine = await nextPage(page, () => choose(page, "Gönderen", "Benim gönderdiklerim"));
+  await expect(page).toHaveURL("/mail-tasks?kind=single&mine=1");
+  await expect(page.getByText("Süzgece uyan gönderim yok.")).toBeVisible();
+  expect(mine.get("kind")).toBe("single");
+  expect(mine.get("sent_by")).toBeTruthy();
+
+  await page.getByRole("button", { name: "Temizle" }).click();
+  await expect(page).toHaveURL("/mail-tasks");
+  await expect(rows(page)).toHaveCount(4);
+
+  const oldest = await nextPage(page, () => choose(page, "Sıralama", "Eski önce"));
+  await expect(page).toHaveURL("/mail-tasks?order=asc");
+  await expect(rows(page).nth(1)).toContainText("Kasım bülteni");
+  expect(oldest.get("_order")).toBe("asc");
+  expect(oldest.get("_sort")).toBeNull();
+
+  // The date column's header asks for the order too: pressed on oldest first, it goes back to newest first.
+  await page.getByRole("table", { name: "Gönderimler" }).getByRole("columnheader", { name: "Tarih" }).getByRole("button").click();
+  await expect(page).toHaveURL("/mail-tasks");
+  await expect(rows(page).nth(1)).toContainText("Atölye daveti");
+
+  const byRate = await nextPage(page, () => choose(page, "Sıralama", "Açılma oranı yüksek"));
+  await expect(page).toHaveURL("/mail-tasks?sort=open_rate");
+  expect(byRate.get("_sort")).toBe("open_rate");
+  expect(byRate.get("_order")).toBeNull();
+});
+
+test("a date range from the address narrows the list and asks for the days", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  seedNovember(skynotify);
+
+  const asked = await nextPage(page, async () => {
+    await page.goto("/mail-tasks?from=2026-11-15&to=2026-11-22");
+  });
+  expect(asked.get("from")).toBe("2026-11-15");
+  expect(asked.get("to")).toBe("2026-11-22");
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page).nth(1)).toContainText("Ayşe Yılmaz");
+  await expect(page.getByRole("button", { name: /Tarih aralığı/ })).toContainText("15");
+
+  // Temizle takes the range off.
+  await page.getByRole("button", { name: "Temizle" }).click();
+  await expect(page).toHaveURL("/mail-tasks");
+  await expect(rows(page)).toHaveCount(4);
 });

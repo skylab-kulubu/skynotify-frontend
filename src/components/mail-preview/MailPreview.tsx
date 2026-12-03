@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { Loader2 } from 'lucide-react';
-import { fillSampleValues, type SampleValues } from '@/lib/mail-render/preview';
+import { fillSampleValues, type FillOptions, type SampleValues } from '@/lib/mail-render/preview';
 import { previewDocument, type MailScheme, type RemoteContent } from './preview-document';
 import { FilterPills } from '@skylab-kulubu/skylcn-ui';
 
@@ -29,6 +29,7 @@ export function MailFrame({
   className = 'h-[65vh] min-h-[420px]',
   emptyText,
   remote,
+  labels,
 }: {
   title: string;
   /** Null while there is nothing to show yet. */
@@ -45,10 +46,12 @@ export function MailFrame({
    * never counted as its recipient opening it.
    */
   remote?: RemoteContent;
+  /** The template's variable labels: a field with no value shows as «its label». */
+  labels?: FillOptions['labels'];
 }) {
   const srcDoc = useMemo(
-    () => (html === null ? null : previewDocument(html, { scheme, sample, remote })),
-    [html, scheme, sample, remote],
+    () => (html === null ? null : previewDocument(html, { scheme, sample, remote, labels })),
+    [html, scheme, sample, remote, labels],
   );
   if (srcDoc === null) {
     return (
@@ -79,8 +82,16 @@ export function MailFrame({
 }
 
 /** The subject as it reaches an inbox: variables filled, as text. */
-export function SubjectPreview({ subject, sample }: { subject: string; sample: SampleValues }) {
-  const filled = fillSampleValues(subject, sample, { as: 'text' });
+export function SubjectPreview({
+  subject,
+  sample,
+  labels,
+}: {
+  subject: string;
+  sample: SampleValues;
+  labels?: FillOptions['labels'];
+}) {
+  const filled = fillSampleValues(subject, sample, { as: 'text', labels });
   return (
     <p className="text-sm break-words text-secondary-foreground">
       <span className="text-2xs mr-2 font-medium tracking-[0.14em] text-subtle-foreground uppercase">Konu</span>

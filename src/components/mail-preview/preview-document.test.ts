@@ -53,7 +53,7 @@ describe("the preview document", () => {
   });
 
   it("marks a variable with no sample value so it stands out", () => {
-    assert.match(previewDocument("<p>{{.FirstName}}</p>", { scheme: "light", sample: {} }), /«FirstName»/);
+    assert.match(previewDocument("<p>{{.FirstName}}</p>", { scheme: "light", sample: {} }), /«Ad»/);
   });
 });
 

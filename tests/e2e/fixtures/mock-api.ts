@@ -52,6 +52,8 @@
  *    send (`refuseListSend`). Both answer 201
  *    `{id}`, and the send can be read back — alone, with its recipients'
  *    queue, or in `GET /mail_tasks`, newest first;
+ *  - `GET /mail_tasks/:id/events` (mails:read) answers what a test set with
+ *    `setEvents` (skynotify-backend B3), none otherwise;
  *  - `GET /mail_tasks/summary` (mails:read; `days` 1..90, `recent` 1..20)
  *    counts the queue and the sends, zero-fills the days up to the mock's
  *    today and gives the latest sends; `sender_paused` is what a test set
@@ -121,6 +123,7 @@ import type { Page, Route } from "@playwright/test";
 import { referencedVariables } from "../../../src/lib/mail-render/go-template";
 import { fillSampleValues } from "../../../src/lib/mail-render/preview";
 import { isVariableName } from "../../../src/lib/template-editor/required-variables";
+import type { VariableLabel } from "../../../src/lib/variable-labels";
 import { E2E_API_URL } from "./env";
 import { ROLES, VIEWER, accessToken, personOf, type Person, type Profile } from "./session";
 
@@ -171,6 +174,8 @@ type Row = {
   seed_refusal: SeedRefusal | null;
   /** Whether its sends' content is never shown; null leaves it to the kind of send. */
   content_sensitive: boolean | null;
+  /** The variables' labels (`PUT …/variable-labels/{name}`); none when left out. */
+  variable_labels?: VariableLabel[];
 };
 
 /**
@@ -239,6 +244,8 @@ type SendRecord = {
   tracking?: TrackingFixture;
   /** Who opened its masked content, newest first (`recordContentViews`). */
   contentViews?: ContentViewFixture[];
+  /** Its history (`setEvents`): the events, or the answer the route gives instead. */
+  events?: unknown[] | Answer;
 };
 
 /** One opening of a sensitive send's mail, as `GET /mail_tasks/:id/content-views` gives it. */
@@ -415,6 +422,8 @@ export class MockSkyNotify {
     operatorRequired?: string[];
     /** Whether its sends' content is never shown; left to the kind of send when not given. */
     contentSensitive?: boolean | null;
+    /** The variables' labels, the repo's or an operator's. */
+    labels?: VariableLabel[];
   }): { id: string; versionId: string } {
     const id = this.nextId("7e3a1c00");
     const at = this.now();
@@ -436,6 +445,7 @@ export class MockSkyNotify {
       operator_required_variables: input.operatorRequired ?? [],
       seed_refusal: null,
       content_sensitive: input.contentSensitive ?? null,
+      variable_labels: input.labels ?? [],
     });
     const version = this.write(id, input.author ?? TEMPLATE_SEED, null, {
       name: input.name,
@@ -512,6 +522,8 @@ export class MockSkyNotify {
     status?: QueueStatus;
     cleared?: boolean;
     masked?: boolean;
+    /** When it was made, instead of the mock's next minute. */
+    createdAt?: string;
   }): string {
     const list = input.listId ? this.lists.get(input.listId) ?? null : null;
     const recipients = list ? list.recipients : input.recipients ?? [];
@@ -522,6 +534,7 @@ export class MockSkyNotify {
     const id = (answer.body as { id: string }).id;
     this.sends.get(id)!.cleared = input.cleared ?? false;
     this.sends.get(id)!.masked = input.masked ?? false;
+    if (input.createdAt) this.sends.get(id)!.created_at = input.createdAt;
     return id;
   }
 
@@ -548,6 +561,11 @@ export class MockSkyNotify {
   /** Who opened the send's content, newest first; its row ids are `${sendId}-${index}`. */
   recordContentViews(id: string, views: ContentViewFixture[]) {
     this.sends.get(id)!.contentViews = views;
+  }
+
+  /** The send's history, as `GET /mail_tasks/:id/events` gives it, or the answer the route gives instead (a 403). */
+  setEvents(id: string, events: unknown[] | Answer) {
+    this.sends.get(id)!.events = events;
   }
 
   /** The requests for who opened a send's content. */
@@ -670,9 +688,9 @@ export class MockSkyNotify {
     return this.requests.filter((request) => request.method === "POST" && request.path.startsWith("/mail_approvals"));
   }
 
-  /** The sends the page asked to open, in order. */
+  /** The sends the page asked to open, in order (counting who a send would not reach opens none). */
   sendRequests(): Recorded[] {
-    return this.requests.filter((request) => request.method === "POST" && request.path.startsWith("/mail_tasks"));
+    return this.requests.filter((request) => request.method === "POST" && request.path.startsWith("/mail_tasks") && request.path !== "/mail_tasks/skip-count");
   }
 
   row(id: string): Row {
@@ -774,6 +792,7 @@ export class MockSkyNotify {
     return {
       ...row,
       content_sensitive_locked: contentSensitiveLocked(row.key),
+      variable_labels: row.variable_labels ?? [],
       main_mode: published?.main_mode ?? null,
       drafts: this.drafts(row.id).map((draft) => this.summary(draft)),
     };
@@ -842,6 +861,7 @@ export class MockSkyNotify {
 
     const templateMatch = /^\/templates\/([^/]+)$/.exec(path);
     const requiredMatch = /^\/templates\/([^/]+)\/required-variables(?:\/([^/]+))?$/.exec(path);
+    const labelMatch = /^\/templates\/([^/]+)\/variable-labels\/([^/]+)$/.exec(path);
     const versionMatch = /^\/templates\/([^/]+)\/versions\/([^/]+)(?:\/(publish|discard|restore))?$/.exec(path);
     const historyMatch = /^\/templates\/([^/]+)\/versions$/.exec(path);
     const draftsMatch = /^\/templates\/([^/]+)\/drafts$/.exec(path);
@@ -861,28 +881,62 @@ export class MockSkyNotify {
     }
     const viewer: Viewer = { sub: personOf(profile).sub, can };
     if (method === "GET" && path === "/mail_tasks") {
-      // kind takes one value or several, comma separated (skynotify-backend feat/kind-coklu); q matches the template and the list.
+      // kind takes one value or several, comma separated (skynotify-backend feat/kind-coklu); q matches the template and the list;
+      // from/to are calendar days in Europe/Istanbul; sent_by a subject; _sort created_at or open_rate, _order asc or desc (B1).
       const kinds = (query.get("kind") ?? "").split(",").map((kind) => kind.trim()).filter(Boolean);
       if (kinds.some((kind) => !["bulk", "single", "system"].includes(kind))) {
         return refuse(400, "validation.error", { kind: "must be one of bulk, single, system" });
       }
+      const sort = query.get("_sort") ?? "created_at";
+      const order = query.get("_order") ?? "desc";
+      if (!["created_at", "open_rate"].includes(sort) || !["asc", "desc"].includes(order)) return refuse(400, "validation.error");
+      const day = (name: "from" | "to") => {
+        const value = query.get(name);
+        if (value === null) return null;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+        return Date.parse(`${value}T${name === "from" ? "00:00:00.000" : "23:59:59.999"}+03:00`);
+      };
+      const from = day("from");
+      const to = day("to");
+      if (from === undefined || to === undefined) return refuse(400, "validation.error");
+      const sentBy = query.get("sent_by");
       const search = query.get("q")?.trim().toLocaleLowerCase("tr-TR") ?? "";
+      const rate = (send: SendRecord): number | null => {
+        const report = send.tracking?.summary.report as { unique_likely_human_opens?: number; tracked_recipients?: number } | null | undefined;
+        return report?.tracked_recipients ? (report.unique_likely_human_opens ?? 0) / report.tracked_recipients : null;
+      };
       const sends = [...this.sends.keys()]
         .reverse()
         .map((id) => this.sends.get(id)!)
         .filter((send) => kinds.length === 0 || kinds.includes(sendKind(send)))
+        .filter((send) => from === null || Date.parse(send.created_at) >= from)
+        .filter((send) => to === null || Date.parse(send.created_at) <= to)
+        .filter((send) => sentBy === null || send.sent_by === sentBy)
         .filter(
           (send) =>
             !search ||
             [send.template.name, send.template.key ?? "", send.template.subject, send.list?.name ?? ""].some((text) =>
               text.toLocaleLowerCase("tr-TR").includes(search),
             ),
-        )
-        .map((send) => this.readSend(send.id, false).body);
-      return this.page(sends, query);
+        );
+      const direction = order === "asc" ? 1 : -1;
+      sends.sort((a, b) => {
+        if (sort === "open_rate") {
+          const [x, y] = [rate(a), rate(b)];
+          // Sends with no rate last, either way.
+          if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+          if (x !== y) return (x - y) * direction;
+        }
+        return (Date.parse(a.created_at) - Date.parse(b.created_at)) * (sort === "open_rate" ? -1 : direction);
+      });
+      return this.page(sends.map((send) => this.readSend(send.id, false).body), query);
     }
     if (method === "GET" && path === "/mail_tasks/summary") {
       return can("skynotify:mails:read") ? this.sendSummary(query) : refuse(403, "server.forbidden");
+    }
+    // Kişi geçmişi (skynotify-backend #151): every mail to one address, newest first.
+    if (method === "GET" && path === "/recipients/history") {
+      return can("skynotify:mails:read") ? this.recipientHistory(query) : refuse(403, "server.forbidden");
     }
     const contentMatch = /^\/mail_tasks\/([^/]+)\/queue\/([^/]+)\/content$/.exec(path);
     if (method === "GET" && contentMatch) {
@@ -898,6 +952,15 @@ export class MockSkyNotify {
       const start = Number(query.get("_start") ?? 0);
       const end = Number(query.get("_end") ?? 10);
       return { status: 200, body: views.slice(start, end), headers: { "X-Total-Count": String(views.length) } };
+    }
+    // A send's history (skynotify-backend B3): mails:read, oldest first.
+    const eventsMatch = /^\/mail_tasks\/([^/]+)\/events$/.exec(path);
+    if (method === "GET" && eventsMatch) {
+      if (!can("skynotify:mails:read")) return refuse(403, "server.forbidden");
+      const send = this.sends.get(eventsMatch[1]);
+      if (!send) return refuse(404, "server.not_found");
+      const events = send.events ?? [];
+      return Array.isArray(events) ? { status: 200, body: events } : events;
     }
     const trackingMatch = /^\/mail_tasks\/([^/]+)\/tracking(\/recipients)?$/.exec(path);
     if (method === "GET" && trackingMatch) return this.trackingRead(trackingMatch[1], Boolean(trackingMatch[2]), query, viewer);
@@ -934,6 +997,22 @@ export class MockSkyNotify {
       if (typeof value !== "boolean") return refuse(400, "validation.error");
       if (!value && contentSensitiveLocked(row.key)) return refuse(409, "template.content_sensitive_locked", { key: row.key });
       row.content_sensitive = value;
+      return { status: 200, body: this.served(row) };
+    }
+    // An operator's label over the repo's; removing it leaves none here (the mock keeps no repo set beside it).
+    if (labelMatch && (method === "PUT" || method === "DELETE")) {
+      if (request.authorization !== `Bearer ${accessToken("writer")}`) return refuse(403, "server.forbidden");
+      const row = this.inUse(labelMatch[1]);
+      if (!row) return refuse(404, "server.not_found");
+      const name = decodeURIComponent(labelMatch[2]);
+      const { label, description } = asFields(body);
+      const others = (row.variable_labels ?? []).filter((entry) => entry.name !== name);
+      row.variable_labels =
+        method === "PUT"
+          ? [...others, { name, label: String(label).trim(), description: description ? String(description) : null, source: "operator" as const }].sort(
+              (a, b) => (a.name < b.name ? -1 : 1),
+            )
+          : others;
       return { status: 200, body: this.served(row) };
     }
     if (requiredMatch && ((method === "POST" && !requiredMatch[2]) || (method === "DELETE" && requiredMatch[2]))) {
@@ -1133,6 +1212,64 @@ export class MockSkyNotify {
         masked_by: access === "masked" ? "variables" : null,
       },
     };
+  }
+
+  /**
+   * `GET /recipients/history?email=`, as internal/handlers/recipient_history.go
+   * answers it: the address whole and case-insensitively, newest first, each
+   * row with its send and its opens and clicks; 400 validation.error for what
+   * is not an address.
+   */
+  private recipientHistory(query: URLSearchParams): Answer {
+    const email = query.get("email")?.trim().toLowerCase() ?? "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return refuse(400, "validation.error", { email: "must be an address" });
+    const rows = [...this.sends.values()].reverse().flatMap((send) =>
+      send.recipients
+        .map((recipient, index) => ({ recipient, index }))
+        .filter(({ recipient }) => recipient.email.toLowerCase() === email)
+        .map(({ recipient, index }) => {
+          const opened = send.tracking?.recipients.find((row) => row.recipient_email === recipient.email);
+          return {
+            id: `${send.id}-${index}`,
+            task_id: send.id,
+            recipient_email: recipient.email,
+            recipient_full_name: recipient.full_name,
+            recipient_sub: null,
+            status: recipient.status,
+            error: recipient.status === "failed" ? "suppressed: dsn 5.1.1" : null,
+            attempts: recipient.status === "pending" ? 0 : 1,
+            skipped: recipient.status === "failed",
+            undelivered: false,
+            suppressed_but_sent: false,
+            queued_at: send.created_at,
+            sent_at: recipient.status === "sent" ? send.created_at : null,
+            subject: send.template.subject,
+            content: send.cleared ? "deleted" : "available",
+            tracking: {
+              tracked: send.tracking !== undefined,
+              skip_reason: send.tracking ? null : "not_requested",
+              first_open_at: opened?.first_open_at ?? null,
+              first_likely_human_open_at: opened?.first_likely_human_open_at ?? null,
+              opens: opened?.open_count ?? 0,
+              clicks: Array.isArray(opened?.clicked_links) ? (opened.clicked_links as { clicks: number }[]).reduce((sum, link) => sum + link.clicks, 0) : 0,
+              last_clicked_at: opened?.last_clicked_at ?? null,
+            },
+            send: {
+              created_at: send.created_at,
+              sent_by: send.sent_by,
+              kind: sendKind(send),
+              purpose: send.list ? "duyuru" : "islem",
+              category: null,
+              template_id: send.template.id,
+              template_name: send.template.name,
+              template_key: send.template.key,
+              mail_list_id: send.list?.id ?? null,
+              mail_list_name: send.list?.name ?? null,
+            },
+          };
+        }),
+    );
+    return this.page(rows, query);
   }
 
   /** A send as the list, the detail and the summary give it (`Send`), or its recipients' queue. */

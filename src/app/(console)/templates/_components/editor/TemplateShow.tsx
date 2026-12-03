@@ -106,6 +106,7 @@ function Show({ template, version }: { template: MailTemplate; version: Template
                 onChange={() => {}}
                 empty={null}
                 underTabs={false}
+                labels={template.variable_labels}
                 readOnly
               />
             ) : (
@@ -119,7 +120,14 @@ function Show({ template, version }: { template: MailTemplate; version: Template
             )}
           </div>
         </section>
-        <PreviewPane html={stored.html} pending={false} failure={null} subject={stored.subject} samples={samples} />
+        <PreviewPane
+          html={stored.html}
+          pending={false}
+          failure={null}
+          subject={stored.subject}
+          samples={samples}
+          labels={template.variable_labels}
+        />
       </div>
     </div>
   );

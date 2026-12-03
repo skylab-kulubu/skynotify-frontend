@@ -28,15 +28,16 @@ const textbox = (page: Page) => page.getByRole("textbox", { name: "Görsel kayna
 
 const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Görsel düzenleyici araçları" });
 
-async function insertVariable(page: Page, name: string, how: "known" | "typed") {
+/** Puts a variable in: a known one picked by its label, or one typed by its name; either shows by its label. */
+async function insertVariable(page: Page, name: string, how: "known" | "typed", label: string) {
   await toolbar(page).getByRole("button", { name: "Değişken ekle" }).click();
   if (how === "known") {
-    await page.getByRole("group", { name: "Bu şablonun bildiği değişkenler" }).getByRole("button", { name }).click();
+    await page.getByRole("group", { name: "Bu şablonun bildiği değişkenler" }).getByRole("button", { name: label, exact: true }).click();
   } else {
     await page.getByLabel("Başka bir değişken").fill(name);
     await page.getByRole("button", { name: "Ekle", exact: true }).click();
   }
-  await expect(textbox(page).getByLabel(`Değişken ${name}`).last()).toBeVisible();
+  await expect(textbox(page).getByLabel(`Değişken ${label}`).last()).toBeVisible();
   await expect(textbox(page)).toBeFocused();
 }
 
@@ -80,7 +81,7 @@ test("a Visual source is written from blocks and made the Main source, the JSX s
   await toolbar(page).getByRole("radio", { name: "Başlık" }).click();
   await expect(toolbar(page).getByRole("radio", { name: "Başlık" })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.type("Merhaba ");
-  await insertVariable(page, "FirstName", "known");
+  await insertVariable(page, "FirstName", "known", "Ad");
   await page.keyboard.press("Enter");
 
   // A paragraph: bold, italic and a link from the toolbar, and a variable typed by name.
@@ -90,7 +91,7 @@ test("a Visual source is written from blocks and made the Main source, the JSX s
   await page.keyboard.type(" açıldı. ");
   await typeWith(page, "İtalik", "Takımın");
   await page.keyboard.type(": ");
-  await insertVariable(page, "TeamName", "typed");
+  await insertVariable(page, "TeamName", "typed", "Ekip");
   await page.keyboard.type(". Ayrıntılar burada");
   for (let step = 0; step < "burada".length; step += 1) await page.keyboard.press("Shift+ArrowLeft");
   await toolbar(page).getByRole("button", { name: "Bağlantı" }).click();
@@ -108,7 +109,7 @@ test("a Visual source is written from blocks and made the Main source, the JSX s
   await button.getByLabel("Etiket").fill("Bilete git");
   await button.getByRole("group", { name: "Bağlantı" }).getByRole("button", { name: "Değişken" }).click();
   await button.getByLabel("Bağlantının değişkeni").fill("TicketUrl");
-  await expect(button).toContainText("TicketUrl boş gelirse buton hiç görünmez");
+  await expect(button).toContainText("Bilet bağlantısı boş gelirse buton hiç görünmez");
   await textbox(page).getByRole("group", { name: "Buton" }).locator("p").first().click();
   await toolbar(page).getByRole("button", { name: "Ayraç ekle" }).click();
   await expect(textbox(page).locator("hr")).toHaveCount(1);
@@ -116,11 +117,11 @@ test("a Visual source is written from blocks and made the Main source, the JSX s
   // A section shown when a variable is set, and one shown when it is not ("boşsa").
   await textbox(page).locator("p").last().click();
   await page.keyboard.type("Yer: ");
-  await insertVariable(page, "Venue", "typed");
+  await insertVariable(page, "Venue", "typed", "Yer");
   await toolbar(page).getByRole("button", { name: "Koşullu bölüm ekle" }).click();
   const whenSet = page.getByRole("group", { name: "Koşullu bölüm" }).first();
-  await whenSet.getByRole("group", { name: "Bilinen değişkenler" }).getByRole("button", { name: "Venue" }).click();
-  await expect(whenSet).toContainText("Venue doluysa görünür");
+  await whenSet.getByRole("group", { name: "Bilinen değişkenler" }).getByRole("button", { name: "Yer", exact: true }).click();
+  await expect(whenSet).toContainText("Yer doluysa görünür");
 
   await textbox(page).locator("p").last().click();
   await page.keyboard.type("Yer yakında duyurulacak.");
@@ -128,7 +129,7 @@ test("a Visual source is written from blocks and made the Main source, the JSX s
   const whenUnset = page.getByRole("group", { name: "Koşullu bölüm" }).last();
   await whenUnset.getByLabel("Koşulun değişkeni").fill("Venue");
   await whenUnset.getByLabel("Ne zaman görünsün").selectOption("unset");
-  await expect(whenUnset).toContainText("Venue boşsa görünür");
+  await expect(whenUnset).toContainText("Yer boşsa görünür");
 
   await expect(preview(page, "Posta önizlemesi")).toContainText("Bilete git");
   await expect(preview(page, "Posta önizlemesi")).toContainText("Yer yakında duyurulacak.");
