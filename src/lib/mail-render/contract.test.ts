@@ -50,6 +50,9 @@ const CONTRACTS: Record<string, string[]> = {
   "core.team-page-consent-notice": ["HideAt", "SettingsURL"],
   "club.management-term": ["Notice"],
   "club.news": ["ReadMoreUrl", "UnsubscribeUrl"],
+  // skymail-backend internal/notices: ClubAddress on every notice (ticket 35).
+  "skymail.club-address-added": ["ClubAddress"],
+  "skymail.club-address-removed": ["ClubAddress"],
   "account.security-alert": [],
   "account.primary-email-changed": [],
   "account.deletion-requested": ["Deadline"],

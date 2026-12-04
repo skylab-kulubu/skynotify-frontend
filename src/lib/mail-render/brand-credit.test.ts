@@ -58,6 +58,8 @@ const BRAND_OF: Record<string, Brand> = {
   "club.privilege-change": "account",
   "club.management-term": "account",
   "club.news": "skylab",
+  "skymail.club-address-added": "account",
+  "skymail.club-address-removed": "account",
   "forms.status-changed": "forms",
   "forms.attempt-update": "forms",
   "forms.form-copy": "forms",

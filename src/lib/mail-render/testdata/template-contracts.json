@@ -2349,6 +2349,48 @@
       "{{safeHTML .BodyHtml}}"
     ]
   },
+  "skymail.club-address-added": {
+    "subject": "Kulüp adresin hesabına eklendi",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "ClubAddress"
+    ],
+    "requiredVariables": [
+      "ClubAddress"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "ClubAddress"
+    ],
+    "referenced": [
+      "ClubAddress"
+    ],
+    "actions": [
+      "{{.ClubAddress}}"
+    ]
+  },
+  "skymail.club-address-removed": {
+    "subject": "Kulüp adresin hesabından kaldırıldı",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "ClubAddress"
+    ],
+    "requiredVariables": [
+      "ClubAddress"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "ClubAddress"
+    ],
+    "referenced": [
+      "ClubAddress"
+    ],
+    "actions": [
+      "{{.ClubAddress}}"
+    ]
+  },
   "forms.status-changed": {
     "subject": "{{if eq .status `approved`}}{{if or .nextFormId .linkedFormId}}Sonraki adıma geçtiniz{{else}}Cevabınız onaylandı{{end}}{{else if eq .status `declined`}}Cevabınız kabul edilmedi{{else if eq .status `returned`}}Cevabınızda düzeltme istendi{{else if eq .status `reopened`}}Yeniden başvurabilirsiniz{{else}}Cevabınız incelendi{{end}} · {{.formTitle}}",
     "system": true,
