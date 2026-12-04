@@ -28,7 +28,7 @@ export const meta: TemplateMeta = {
       { From: "Ayşe Yılmaz", Subject: "Sponsor görüşmesi" },
       { From: "Dış Firma", Subject: "Re: GECEKODU 2026 stant" },
     ],
-    MailUrl: "https://mail.yildizskylab.com",
+    MailUrl: "https://mail.example.com",
   },
 };
 
