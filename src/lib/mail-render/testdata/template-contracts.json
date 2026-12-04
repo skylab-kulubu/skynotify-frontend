@@ -2687,6 +2687,7 @@
       "{{.QuestionCount}}",
       "{{.QuestionsUrl}}",
       "{{.TeamUrl}}",
+      "{{if .OpenCount}}",
       "{{if .QuestionCount}}"
     ]
   }

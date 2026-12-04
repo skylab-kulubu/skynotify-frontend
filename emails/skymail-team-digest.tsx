@@ -43,7 +43,9 @@ export default function SkymailTeamDigest() {
         <RowsEnd />
       </Rows>
 
+      {ifSet("OpenCount")}
       <Cta href={v("TeamUrl")}>info@ / Sahipsiz'i aç</Cta>
+      {end}
 
       {ifSet("QuestionCount")}
       <Paragraph>
