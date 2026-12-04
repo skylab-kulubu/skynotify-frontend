@@ -2,6 +2,11 @@
  * One axe check per main screen, against WCAG 2.2 AA (the tags
  * account-center uses), with the mock API's made-up data: a template, a
  * list, a send to it and an approval waiting on it.
+ *
+ * Left out, one place: the mail preview frames (MailPreview, `sandbox=""`).
+ * They hold the mail's own HTML, not the panel's, and their sandbox runs no
+ * script, so axe cannot enter them (the run stalls). Each frame element
+ * carries its title.
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
@@ -57,7 +62,7 @@ async function mockSuppressions(page: Page) {
 const SCREENS: { name: string; profile: Profile | null; path: (ids: Ids) => string; ready: (page: Page) => Locator }[] = [
   { name: "Giriş", profile: null, path: () => "/login", ready: (page) => page.getByRole("button", { name: "SKY LAB ile giriş yap" }) },
   { name: "Ana sayfa", profile: "sender", path: () => "/", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first() },
-  { name: "Şablonlar", profile: "writer", path: () => "/templates", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first() },
+  { name: "Şablonlar", profile: "writer", path: () => "/templates", ready: (page) => page.getByRole("main").getByText(TEMPLATE).filter({ visible: true }).first() },
   { name: "Şablon", profile: "writer", path: (ids) => `/templates/show/${ids.template}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }) },
   { name: "Şablonu düzenle", profile: "writer", path: (ids) => `/templates/edit/${ids.template}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }) },
   { name: "Yeni şablon", profile: "writer", path: () => "/templates/create", ready: (page) => page.getByRole("main").getByRole("heading").first() },
@@ -94,7 +99,10 @@ for (const screen of SCREENS) {
     await expect(screen.ready(page)).toBeVisible();
     // Colours are judged once skylcn's entrance animations have settled.
     await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
-    const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    const accessibility = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .exclude('iframe[sandbox=""]')
+      .analyze();
     expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
   });
 }
