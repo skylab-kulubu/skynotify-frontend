@@ -74,6 +74,22 @@ describe("the event's line", () => {
   });
 });
 
+describe("a retry of the failures (motor 05)", () => {
+  it("says who retried them, and that the mails that may have gone out went too", () => {
+    assert.deepEqual(eventLine(event("retry_requested", { actor: AYSE })), { who: "Ayşe Yılmaz", what: "başarısızları yeniden denedi" });
+    assert.deepEqual(eventLine(event("retry_requested", { actor: AYSE, reason: "with_uncertain" })), {
+      who: "Ayşe Yılmaz",
+      what: "gitmiş olabilecekler dahil başarısızları yeniden denedi",
+    });
+    assert.deepEqual(eventLine(event("retry_requested", { actor: null })), { who: null, what: "Başarısızlar yeniden denendi" });
+  });
+
+  it("tells how many went back", () => {
+    assert.deepEqual(eventCounts(event("retry_requested", { counts: { requeued: 12 } })), ["12 alıcı yeniden sıraya alındı"]);
+    assert.equal(eventTone(event("retry_requested")), "neutral");
+  });
+});
+
 describe("the numbers", () => {
   it("tells only the numbers that are there", () => {
     assert.deepEqual(eventCounts(event("queued", { counts: { recipients: 1532 } })), ["1.532 alıcı"]);

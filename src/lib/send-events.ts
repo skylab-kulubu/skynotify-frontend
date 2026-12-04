@@ -20,7 +20,8 @@ export type SendEventKind =
   | "retried"
   | "cancelled"
   | "finished"
-  | "bounced";
+  | "bounced"
+  | "retry_requested";
 
 /** Who did it: a person, a service account's token, or Notify itself. */
 export type SendEventActor = Readonly<{
@@ -33,7 +34,7 @@ export type SendEventActor = Readonly<{
 
 /** The numbers an event tells; only the ones that apply are there. */
 export type SendEventCounts = Readonly<
-  Partial<Record<"recipients" | "sent" | "failed" | "skipped" | "cancelled" | "retries" | "bounced", number>>
+  Partial<Record<"recipients" | "sent" | "failed" | "skipped" | "cancelled" | "retries" | "bounced" | "requeued", number>>
 >;
 
 export type SendEvent = Readonly<{
@@ -43,7 +44,8 @@ export type SendEvent = Readonly<{
   until?: string | null;
   /** Null for what Notify did by itself (queued, retried, finished, bounced, a pause by the failure rate). */
   actor?: SendEventActor | null;
-  reason?: "operator" | "failure_rate" | null;
+  /** retry_requested: `with_uncertain` when the mails that may have gone out were retried too. */
+  reason?: "operator" | "failure_rate" | "with_uncertain" | null;
   /** An approval event's note, or a rejection's reason. */
   note?: string | null;
   approval_id?: string | null;
@@ -71,6 +73,7 @@ const DONE_BY: Partial<Record<SendEventKind, string>> = {
   paused: "duraklattı",
   resumed: "sürdürdü",
   cancelled: "kalanları iptal etti",
+  retry_requested: "başarısızları yeniden denedi",
 };
 
 /** What happened by itself. */
@@ -83,6 +86,7 @@ const HAPPENED: Partial<Record<SendEventKind, string>> = {
   cancelled: "Kalanlar iptal edildi",
   finished: "Bitti",
   bounced: "Geri döndü",
+  retry_requested: "Başarısızlar yeniden denendi",
 };
 
 /**
@@ -97,6 +101,10 @@ export function eventLine(event: SendEvent): { who: string | null; what: string 
   }
   if (event.kind === "paused" && event.reason === "failure_rate") {
     return { who: null, what: "Hatalar çoğaldı, kendiliğinden duraklatıldı" };
+  }
+  if (event.kind === "retry_requested" && event.reason === "with_uncertain") {
+    const what = "gitmiş olabilecekler dahil başarısızları yeniden denedi";
+    return event.actor ? { who: actorName(event.actor), what } : { who: null, what: "Gitmiş olabilecekler dahil başarısızlar yeniden denendi" };
   }
   const byWhom = DONE_BY[event.kind];
   if (event.actor && byWhom) return { who: actorName(event.actor), what: byWhom };
@@ -122,6 +130,9 @@ export function eventCounts(event: Pick<SendEvent, "kind" | "counts">): string[]
       break;
     case "bounced":
       add(counts.bounced, "alıcı: adres yok");
+      break;
+    case "retry_requested":
+      add(counts.requeued, "alıcı yeniden sıraya alındı");
       break;
     case "finished":
       add(counts.sent, "gönderildi");

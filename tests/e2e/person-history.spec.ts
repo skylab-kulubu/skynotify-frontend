@@ -185,3 +185,62 @@ test("one who does not read the sends has no Kişi geçmişi", async ({ page, sk
   await expect(page.getByText("Bu sayfayı görme yetkin yok")).toBeVisible();
   expect(historyReads(skynotify)).toHaveLength(0);
 });
+
+test("a send's recipient opens Kişi geçmişi searched, the address never in the address bar", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  const { codeSend } = seed(skynotify);
+  const addresses: string[] = [];
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) addresses.push(frame.url());
+  });
+
+  await page.goto(`/mail-tasks/show/${codeSend}`);
+  await page.getByRole("table", { name: "Alıcılar" }).getByRole("row", { name: /Ayşe Yılmaz/ }).click();
+  await page.getByRole("button", { name: "ayse@ornek.com: kişi geçmişi" }).click();
+
+  await expect(page).toHaveURL("/people");
+  await expect(box(page)).toHaveValue("ayse@ornek.com");
+  await expect(list(page).getByRole("row")).toHaveCount(3);
+  expect(historyReads(skynotify)).toHaveLength(1);
+  expect(addresses.some((url) => url.includes("ayse"))).toBe(false);
+});
+
+const bounce = {
+  id: "s1",
+  address: "kayip@ornek.com",
+  reason: "bounce",
+  stream: "all",
+  source: "dsn",
+  reason_code: "5.1.1",
+  count: 2,
+  first_seen: "2026-11-20T09:00:00Z",
+  last_seen: "2026-11-24T09:00:00Z",
+  exempt_flagged_at: null,
+};
+
+async function mockSuppressions(page: Page) {
+  await page.route(`${E2E_API_URL}/suppressions**`, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/suppressions/bounces")) {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ days: 30, sent: 0, hard: 0, soft: 0, delay: 0, hard_rate: 0, reader: [] }) });
+    }
+    return route.fulfill({ status: 200, contentType: "application/json", headers: { "X-Total-Count": "1" }, body: JSON.stringify([bounce]) });
+  });
+}
+
+test("an Engellenen adresler row opens Kişi geçmişi for a reader of the sends only", async ({ page, skynotify, signIn }) => {
+  seed(skynotify);
+  await signIn("bounceKeeper");
+  await mockSuppressions(page);
+  await page.goto("/suppressions");
+  await expect(page.getByRole("button", { name: "kayip@ornek.com engelini kaldır" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "kayip@ornek.com: kişi geçmişi" })).toHaveCount(0);
+
+  await signIn("bounceReader");
+  await page.goto("/suppressions");
+  await page.getByRole("button", { name: "kayip@ornek.com: kişi geçmişi" }).click();
+  await expect(page).toHaveURL("/people");
+  await expect(box(page)).toHaveValue("kayip@ornek.com");
+  await expect(page.getByText("Bu adrese giden posta yok.")).toBeVisible();
+  expect(historyReads(skynotify)).toHaveLength(1);
+});

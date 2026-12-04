@@ -1,8 +1,9 @@
 'use client';
 
 // A send's Geçmiş tab (skynotify-backend B3): what happened to it, oldest
-// first — who made it or asked for it, who paused, resumed or cancelled it,
-// the mailer's retries, when it finished and the numbers each step tells.
+// first — who made it or asked for it, who paused, resumed or cancelled it or
+// retried its failures, the mailer's retries, when it finished and the
+// numbers each step tells.
 
 import Link from 'next/link';
 import {
@@ -16,6 +17,7 @@ import {
   Pause,
   Play,
   Plus,
+  RotateCcw,
   RotateCw,
   type LucideIcon,
 } from 'lucide-react';
@@ -35,6 +37,7 @@ const ICON: Partial<Record<SendEventKind, LucideIcon>> = {
   cancelled: Ban,
   finished: CheckCircle2,
   bounced: MailX,
+  retry_requested: RotateCcw,
 };
 
 /** The numbers, a note, and on the request's first step a link to it. */
@@ -83,10 +86,10 @@ function timelineItem(event: SendEvent, index: number, approval: string | null):
 }
 
 export function SendHistory({ send }: { send: Send }) {
-  // A pause, a resume or a cancel on this page changes the send: the history is read again.
+  // A pause, a resume, a cancel or a retry on this page changes the send: the history is read again.
   const state = useApiLoad(
     (api, signal) => fetchSendEvents(api, send.id, signal),
-    `${send.id}:events:${send.paused_at ?? ''}:${send.cancelled_at ?? ''}`,
+    `${send.id}:events:${send.paused_at ?? ''}:${send.cancelled_at ?? ''}:${send.retry_rounds ?? 0}`,
   );
 
   return (
