@@ -211,4 +211,10 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   QuestionsUrl: { label: "Adresler bağlantısı" },
   TeamUrl: { label: "info@ / Sahipsiz bağlantısı" },
   UnreadCount: { label: "Okunmamış konuşma sayısı" },
+
+  // SkyMail's mailbox size warning.
+  AlertPercent: { label: "Uyarı eşiği (%)" },
+  Percent: { label: "Doluluk (%)" },
+  QuotaGb: { label: "Kota (GB)" },
+  UsedGb: { label: "Kullanılan (GB)" },
 };

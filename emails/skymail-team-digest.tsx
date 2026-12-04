@@ -12,7 +12,7 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "account",
   trigger:
-    "skymail-backend, her gün İstanbul 08:00'de, info@ / Sahipsiz'in Açık'ında konuşma ya da YK'dan çıkan birinin kulüp adresi için açık \"bırakılsın mı?\" sorusu varsa, kulüp adresi etkin olan her YK üyesine (yeni posta bildirimi tercihi \"kapalı\" olan hariç) (POST /v1/notifications: isteğe bağlı, kategori skymail, yalnız e-posta, system şeridi; Idempotency-Key kişi + gün). Yalnız sayılar (ortak kutu bilet 19).",
+    "skymail-backend, her gün İstanbul 08:00'de, info@ / Sahipsiz'in Açık'ında konuşma ya da YK'dan çıkan birinin kulüp adresi için açık \"bırakılsın mı?\" sorusu varsa, kulüp adresi etkin olan her YK üyesine (yeni posta bildirimi tercihi \"kapalı\" olan hariç) (POST /v1/notifications: isteğe bağlı, kategori skymail, yalnız e-posta, system şeridi; kişi + gün başına bir; Idempotency-Key bildirimin rastgele kimliği, kişiyi anmaz). Yalnız sayılar (ortak kutu bilet 19).",
   // skymail-backend internal/mailnotify: OpenCount (conversations in Açık),
   // QuestionCount (open release questions), TeamUrl (SkyMail's info@ /
   // Sahipsiz) and QuestionsUrl (its Adresler), always; a count may be 0.

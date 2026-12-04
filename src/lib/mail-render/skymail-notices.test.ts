@@ -14,6 +14,8 @@ const SKYMAIL_SENDS: Record<string, string[]> = {
   "skymail.digest": ["UnreadCount", "NewCount", "Items", "MailUrl"],
   "skymail.new": ["UnreadCount", "NewCount", "Items", "MailUrl"],
   "skymail.team-digest": ["OpenCount", "QuestionCount", "TeamUrl", "QuestionsUrl"],
+  // internal/mailboxsize (ticket 20): YK, when info@ passes its threshold.
+  "skymail.mailbox-size": ["UsedGb", "QuotaGb", "Percent", "AlertPercent", "TeamUrl"],
 };
 
 async function rendered(key: string) {

@@ -67,6 +67,8 @@ const CONTRACTS: Record<string, string[]> = {
   "skymail.digest": ["UnreadCount", "MailUrl"],
   "skymail.new": ["NewCount", "MailUrl"],
   "skymail.team-digest": ["OpenCount", "TeamUrl"],
+  // skymail-backend internal/mailboxsize (ticket 20).
+  "skymail.mailbox-size": ["Percent", "UsedGb"],
 };
 
 describe("the contract Required variables declared in emails/", () => {
