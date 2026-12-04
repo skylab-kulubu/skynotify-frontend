@@ -67,7 +67,10 @@ dönüş adresini ve `http://localhost:3000` çıkış dönüşünü kabul ediyo
 eklenmez; yerel geliştirme production'a karşı yapılmaz.
 
 Canlıda geri dönüş adresi `<AUTH_URL>/api/auth/callback/keycloak`, çıkış dönüşü
-sitenin kök adresidir (Refine uygulamasının kullandığı adres).
+sitenin kök adresidir (Refine uygulamasının kullandığı adres). "Çıkış yap" önce
+Keycloak oturumunu sunucudan kapatır (`POST <KEYCLOAK_ISSUER>/protocol/openid-connect/logout`,
+`client_id` + refresh token), sonra çerezi siler ve tarayıcıyı Keycloak'ın
+end_session'ına gönderir.
 
 ## Kontroller
 

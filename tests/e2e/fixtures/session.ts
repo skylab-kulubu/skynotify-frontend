@@ -72,31 +72,151 @@ export function accessToken(profile: Profile): string {
   return `${base64url({ alg: "none", typ: "JWT" })}.${base64url(claims)}.`;
 }
 
+/**
+ * Tokens of a real Keycloak's size, for the session cookie's own tests
+ * (session-cookie.spec.ts): RS256 signatures and the claims Keycloak writes
+ * for the `skynotify` client (realm roles, scope, its session, the person's
+ * names). Access, refresh and id token make the session cookie about 5.5 KB,
+ * past what one cookie holds: Auth.js splits it into parts (`name.0`,
+ * `name.1`), as it splits a real one (4.5–8 KB). Fixed times: the mock API
+ * compares the access token as a string, and takes this one too.
+ */
+const KEYCLOAK_HEADER = { alg: "RS256", typ: "JWT", kid: "Xk3vD9qL2mN8pR4tW6yZ1aB5cE7fH0jK" };
+/** An RS256 signature's length of made-up bytes: nothing here checks it. */
+const RS256_SIGNATURE = Buffer.alloc(256, 7).toString("base64url");
+const ISSUED_AT = 1_764_806_400;
+const KEYCLOAK_ISSUER = "https://keycloak.e2e.invalid/realms/e2e";
+const KEYCLOAK_SESSION = "3f1c9a52-7b4e-4d21-9c8a-5e6f7a8b9c0d";
+
+function keycloakPerson(profile: Profile) {
+  const person = personOf(profile);
+  const [given = "", ...family] = person.name.split(" ");
+  return {
+    sub: person.sub,
+    sid: KEYCLOAK_SESSION,
+    azp: "skynotify",
+    acr: "1",
+    email_verified: true,
+    name: person.name,
+    preferred_username: person.email.split("@")[0],
+    given_name: given,
+    family_name: family.join(" "),
+    email: person.email,
+  };
+}
+
+const jwt = (header: unknown, claims: unknown, signature: string) => `${base64url(header)}.${base64url(claims)}.${signature}`;
+
+/** A Keycloak-sized bearer token for `profile`, with the same subject and `skynotify` roles as accessToken's. */
+export function keycloakAccessToken(profile: Profile): string {
+  return jwt(
+    KEYCLOAK_HEADER,
+    {
+      exp: ISSUED_AT + 300,
+      iat: ISSUED_AT,
+      auth_time: ISSUED_AT - 600,
+      jti: "onrtac:5e0b7c1d-2f4a-4b8e-9d3c-7a6f1e2b0c94",
+      iss: KEYCLOAK_ISSUER,
+      aud: ["skynotify-backend", "account"],
+      typ: "Bearer",
+      ...keycloakPerson(profile),
+      "allowed-origins": ["https://notify.yildizskylab.com", "https://sandbox-notify.yildizskylab.com"],
+      realm_access: { roles: ["default-roles-e-skylab", "offline_access", "uma_authorization", "member"] },
+      resource_access: {
+        skynotify: { roles: ROLES[profile] },
+        account: { roles: ["manage-account", "manage-account-links", "view-profile"] },
+      },
+      scope: "openid profile email",
+    },
+    RS256_SIGNATURE,
+  );
+}
+
+function keycloakRefreshToken(profile: Profile): string {
+  const header = { alg: "HS512", typ: "JWT", kid: "b7e1c2d3-4f5a-6b7c-8d9e-0f1a2b3c4d5e" };
+  const claims = {
+    exp: ISSUED_AT + 1800,
+    iat: ISSUED_AT,
+    jti: "3a9d1c7e-0b2f-4e6a-8c5d-1f7b9e3a2c40",
+    iss: KEYCLOAK_ISSUER,
+    aud: KEYCLOAK_ISSUER,
+    sub: personOf(profile).sub,
+    typ: "Refresh",
+    azp: "skynotify",
+    sid: KEYCLOAK_SESSION,
+    scope: "openid web-origins acr profile roles basic email",
+  };
+  return jwt(header, claims, Buffer.alloc(64, 9).toString("base64url"));
+}
+
+function keycloakIdToken(profile: Profile): string {
+  return jwt(
+    KEYCLOAK_HEADER,
+    {
+      exp: ISSUED_AT + 300,
+      iat: ISSUED_AT,
+      auth_time: ISSUED_AT - 600,
+      jti: "ntrtac:8c2e4a6b-1d3f-4b5a-9e7c-2f0d8b6a4c13",
+      iss: KEYCLOAK_ISSUER,
+      aud: "skynotify",
+      typ: "ID",
+      at_hash: "q9Zr2pX0vL4mN7kB1cD3fA",
+      ...keycloakPerson(profile),
+    },
+    RS256_SIGNATURE,
+  );
+}
+
 export const SESSION_COOKIE = "authjs.session-token";
 
-export async function sessionCookie(profile: Profile) {
+/** How much of the session one cookie carries, as Auth.js splits it (4096 less an empty cookie's 160). */
+const CHUNK_SIZE = 4096 - 160;
+
+export type SessionOptions = Readonly<{
+  /** Keycloak-sized tokens: the session cookie comes in parts. */
+  keycloakSized?: boolean;
+  /** An access token that has run out: the next read refreshes it, and Keycloak (never reached here) refuses. */
+  expired?: boolean;
+}>;
+
+/** The session's cookies: one, or its parts (`name.0`, `name.1`, …) when it is larger than a cookie holds. */
+export async function sessionCookies(profile: Profile, { keycloakSized = false, expired = false }: SessionOptions = {}) {
   const value = await encode({
     secret: E2E_AUTH_SECRET,
     salt: SESSION_COOKIE,
     token: {
-      accessToken: accessToken(profile),
-      refreshToken: "not-a-refresh-token",
-      expiresAt: Date.now() + 24 * 3600_000,
+      accessToken: keycloakSized ? keycloakAccessToken(profile) : accessToken(profile),
+      refreshToken: keycloakSized ? keycloakRefreshToken(profile) : "not-a-refresh-token",
+      ...(keycloakSized ? { idToken: keycloakIdToken(profile) } : {}),
+      expiresAt: expired ? Date.now() - 60_000 : Date.now() + 24 * 3600_000,
       roles: [...ROLES[profile]],
       subject: personOf(profile).sub,
       user: { name: personOf(profile).name, email: personOf(profile).email },
     },
   });
-  return {
-    name: SESSION_COOKIE,
-    value,
-    url: E2E_BASE_URL,
-    httpOnly: true,
-    sameSite: "Lax" as const,
-  };
+  const cookie = (name: string, part: string) => ({ name, value: part, url: E2E_BASE_URL, httpOnly: true, sameSite: "Lax" as const });
+  if (value.length <= CHUNK_SIZE) return [cookie(SESSION_COOKIE, value)];
+  const parts: string[] = [];
+  for (let at = 0; at < value.length; at += CHUNK_SIZE) parts.push(value.slice(at, at + CHUNK_SIZE));
+  return parts.map((part, i) => cookie(`${SESSION_COOKIE}.${i}`, part));
 }
 
 /** What a session cookie holds, or null when it is not one this server could have written. */
 export function readSession(value: string) {
   return decode({ token: value, secret: E2E_AUTH_SECRET, salt: SESSION_COOKIE }).catch(() => null);
+}
+
+/** The browser's session cookies: the whole one or its parts, by name. */
+export function sessionParts<T extends { name: string }>(cookies: readonly T[]): T[] {
+  return cookies
+    .filter((cookie) => cookie.name === SESSION_COOKIE || /^authjs\.session-token\.\d+$/.test(cookie.name))
+    .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+}
+
+/** The session the browser's cookies hold, its parts joined in order; null when there is none it could read. */
+export async function sessionIn(cookies: readonly { name: string; value: string }[]) {
+  const parts = sessionParts(cookies);
+  const whole = parts.find((cookie) => cookie.name === SESSION_COOKIE);
+  const value = whole ? whole.value : parts.map((cookie) => cookie.value).join("");
+  return value ? readSession(value) : null;
 }

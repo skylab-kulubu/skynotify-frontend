@@ -223,6 +223,51 @@ async function requestTokens(
 }
 
 /**
+ * Ends the person's Keycloak session from this server (the back channel,
+ * OpenID Connect RP-initiated logout with the refresh token: Keycloak's
+ * POST …/protocol/openid-connect/logout; the public client sends its
+ * client_id alone), so the refresh token is dead at once, whatever the
+ * browser does next (OWASP: invalidate the session on the server). The
+ * browser's end_session redirect still follows, for Keycloak's own cookie.
+ * True when Keycloak took it; a failure is one line without the token and
+ * never stops the sign-out.
+ */
+export async function endKeycloakSession(
+  refreshToken: string,
+  {
+    issuer,
+    clientId,
+    fetch = globalThis.fetch,
+    log = console.warn,
+  }: { issuer: string; clientId: string; fetch?: typeof globalThis.fetch; log?: (line: string) => void },
+): Promise<boolean> {
+  try {
+    const response = await fetch(`${issuer}/protocol/openid-connect/logout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: clientId, refresh_token: refreshToken }).toString(),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (response.ok) return true;
+    log(`SkyNotify: keycloak logout failed status=${response.status} error=${await oauthError(response)}`);
+    return false;
+  } catch (error) {
+    log(`SkyNotify: keycloak logout failed status=0 error=${error instanceof Error ? error.name : "unknown"}`);
+    return false;
+  }
+}
+
+/** An OAuth error answer's `error` code (RFC 6749 §5.2), or "unknown": never the rest of the body. */
+async function oauthError(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { error?: unknown };
+    return typeof body.error === "string" && /^[a-z_]{1,64}$/.test(body.error) ? body.error : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+/**
  * Returns the token unchanged while it has time left (unless `force`), and
  * otherwise trades the refresh token for a new one (shared with every read
  * that needs the same trade, see RefreshStore). The roles are read again from
@@ -260,6 +305,22 @@ export async function refreshIfExpiring(
     subject: tokenSubject(tokens.access_token),
     error: undefined,
   };
+}
+
+/**
+ * The token a forced refresh got for this same Keycloak session, or null: no
+ * refresh token, a token already refused, a refresh Keycloak refused or did
+ * not answer, or tokens of another session (`sid`) or person (`sub`). The
+ * refreshRoles action writes the session cookie only with this. A refused
+ * refresh writes nothing, so an action that answers after "Çıkış yap" (whose
+ * back channel ended the Keycloak session) cannot put the old session back.
+ */
+export async function refreshedSession(token: SessionToken, options: RefreshOptions): Promise<SessionToken | null> {
+  if (!token.refreshToken || token.error) return null;
+  const next = await refreshIfExpiring(token, { ...options, force: true });
+  if (next === token || next.error) return null;
+  const [before, after] = [claims(token.accessToken), claims(next.accessToken)];
+  return before.sub === after.sub && before.sid === after.sid ? next : null;
 }
 
 
