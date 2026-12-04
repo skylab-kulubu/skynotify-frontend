@@ -4,11 +4,14 @@
  */
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
-import { generateKeyPair, SignJWT, type CryptoKey, type JWTPayload } from "jose";
+import { exportSPKI, generateKeyPair, SignJWT, type CryptoKey, type JWTPayload } from "jose";
 import {
   BACKCHANNEL_LOGOUT_EVENT,
   createEndedSessions,
   handleBackchannelLogout,
+  jwtCallbackToken,
+  liveSessionToken,
+  readForm,
   REMEMBER_MS,
   verifyLogoutToken,
   type VerifiedLogout,
@@ -24,12 +27,14 @@ const access = (claims: Record<string, unknown>) => `${b64({ alg: "none" })}.${b
 
 let privateKey: CryptoKey;
 let otherKey: CryptoKey;
+let publicPem: string;
 let key: (header: { alg?: string }) => Promise<CryptoKey>;
 
 before(async () => {
   const pair = await generateKeyPair("RS256");
   privateKey = pair.privateKey;
   otherKey = (await generateKeyPair("RS256")).privateKey;
+  publicPem = await exportSPKI(pair.publicKey);
   key = async () => pair.publicKey;
 });
 
@@ -62,6 +67,18 @@ describe("the logout token", () => {
     assert.equal((await verify(await sign(claims(), { typ: null }))).sid, "kc-session-1");
   });
 
+  it("is taken with an aud that is an array naming this client", async () => {
+    assert.equal((await verify(await sign(claims({ aud: [CLIENT, "account"] })))).sid, "kc-session-1");
+  });
+
+  it("is taken with sid alone, and ends that session", async () => {
+    const verified = await verify(await sign(claims({ sub: undefined })));
+    assert.deepEqual(verified, { jti: "c3f6b7e2-0b1d-4d9e-9a51-6c2f0f1e7a10", issuedAt: Math.floor(NOW / 1000) - 10, sid: "kc-session-1" });
+    const sessions = createEndedSessions();
+    sessions.record(verified, NOW);
+    assert.equal(sessions.ended({ accessToken: access({ sid: "kc-session-1", sub: "ayse" }), subject: "ayse" }, NOW), true);
+  });
+
   const refused: Array<[string, () => Promise<string>]> = [
     ["another issuer", () => sign(claims({ iss: "https://e.yildizskylab.com/realms/e-skylab-sandbox" }))],
     ["another client", () => sign(claims({ aud: "skymail" }))],
@@ -76,6 +93,16 @@ describe("the logout token", () => {
     ["another typ", () => sign(claims(), { typ: "JWT" })],
     ["another key", () => sign(claims(), { signer: otherKey })],
     ["no signature", async () => `${b64({ alg: "none", typ: "logout+jwt" })}.${b64(claims())}.${"x".repeat(40)}`],
+    [
+      "an ID token (azp, nonce, typ JWT, no events)",
+      () => sign({ iss: ISSUER, aud: CLIENT, azp: CLIENT, sub: "ayse", sid: "kc-session-1", iat: Math.floor(NOW / 1000) - 10, exp: Math.floor(NOW / 1000) + 300, nonce: "n-1", jti: "id-token-jti-1", auth_time: Math.floor(NOW / 1000) - 20 }, { typ: "JWT" }),
+    ],
+    [
+      "HS256 keyed with the realm's public key (algorithm confusion)",
+      () => new SignJWT(claims()).setProtectedHeader({ alg: "HS256", typ: "logout+jwt" }).sign(new TextEncoder().encode(publicPem)),
+    ],
+    ["an exp in the past", () => sign(claims({ exp: Math.floor(NOW / 1000) - 60 }))],
+    ["an aud array without this client", () => sign(claims({ aud: ["skymail", "account"] }))],
   ];
   for (const [name, make] of refused) {
     it(`is refused with ${name}`, async () => {
@@ -161,8 +188,87 @@ describe("the endpoint", () => {
     assert.equal((await call(post("logout_token=a&logout_token=b"))).response.status, 400);
   });
 
-  it("answers 415 to another media type and 413 to a large body", async () => {
-    assert.equal((await call(post(JSON.stringify({ logout_token: "x" }), "application/json"))).response.status, 415);
-    assert.equal((await call(post(`logout_token=${"a".repeat(20_000)}`))).response.status, 413);
+  it("answers 400 invalid_request to a body that is not the form or is too large (§2.8)", async () => {
+    for (const [request, outcome] of [
+      [post(JSON.stringify({ logout_token: "x" }), "application/json"), "unsupported_media_type"],
+      [post(`logout_token=${"a".repeat(20_000)}`), "too_large"],
+    ] as const) {
+      const { response, lines } = await call(request);
+      assert.equal(response.status, 400);
+      assert.deepEqual(await response.json(), { error: "invalid_request" });
+      assert.deepEqual(lines, [`SkyNotify: backchannel logout outcome=${outcome}`]);
+    }
+  });
+});
+
+describe("the form", () => {
+  const url = "https://notify.yildizskylab.com/api/auth/backchannel-logout";
+  const form = { "Content-Type": "application/x-www-form-urlencoded" };
+
+  /** A body streamed in chunks, with no Content-Length: the cap must hold on the stream itself. */
+  function streamed(chunks: number, size: number): Request {
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent++ >= chunks) return controller.close();
+        controller.enqueue(new TextEncoder().encode("a".repeat(size)));
+      },
+    });
+    return new Request(url, { method: "POST", headers: form, body, duplex: "half" } as RequestInit);
+  }
+
+  it("is cut off on the stream past the cap, with or without a Content-Length", async () => {
+    const request = streamed(100, 1024);
+    assert.equal(request.headers.get("content-length"), null);
+    assert.equal(await readForm(request, 16_384), "too_large");
+    assert.equal(await readForm(new Request(url, { method: "POST", headers: { ...form, "Content-Length": "99999" }, body: "logout_token=x" }), 16_384), "too_large");
+  });
+
+  it("is refused with another media type, an encoding, a bad length or bytes that are not UTF-8", async () => {
+    assert.equal(await readForm(new Request(url, { method: "POST", headers: { "Content-Type": "text/plain" }, body: "logout_token=x" })), "unsupported_media_type");
+    assert.equal(await readForm(new Request(url, { method: "POST", headers: { ...form, "Content-Encoding": "gzip" }, body: "logout_token=x" })), "encoded_body");
+    assert.equal(await readForm(new Request(url, { method: "POST", headers: { ...form, "Content-Length": "1e3" }, body: "logout_token=x" })), "invalid_length");
+    assert.equal(await readForm(new Request(url, { method: "POST", headers: form, body: new Uint8Array([0x6c, 0x3d, 0xff]) })), "not_utf8");
+  });
+
+  it("is read when it is the form within the cap", async () => {
+    const read = await readForm(streamed(2, 100));
+    assert.ok(read instanceof URLSearchParams);
+    const parsed = await readForm(new Request(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" }, body: "logout_token=abc" }));
+    assert.ok(parsed instanceof URLSearchParams && parsed.get("logout_token") === "abc");
+  });
+});
+
+describe("the session cookie of an ended session", () => {
+  const ended = () => {
+    const sessions = createEndedSessions();
+    sessions.record({ jti: "jti-ended-1", issuedAt: NOW / 1000, sid: "kc-session-1" }, NOW);
+    return sessions;
+  };
+  const cookie = () => ({ accessToken: access({ sid: "kc-session-1", sub: "ayse" }), refreshToken: "r1", idToken: "id1", expiresAt: NOW + 60_000, roles: [], subject: "ayse", user: {} });
+
+  it("makes the jwt callback answer null (Auth.js removes the cookie) without a refresh", async () => {
+    let refreshed = 0;
+    const refresh = async <T,>(token: T) => {
+      refreshed++;
+      return token;
+    };
+    assert.equal(await jwtCallbackToken({ token: cookie() }, { clientId: CLIENT, refresh, sessions: ended(), now }), null);
+    assert.equal(refreshed, 0);
+    const other = { ...cookie(), accessToken: access({ sid: "kc-session-2", sub: "ayse" }) };
+    assert.deepEqual(await jwtCallbackToken({ token: other }, { clientId: CLIENT, refresh, sessions: ended(), now }), other);
+    assert.equal(refreshed, 1);
+    // A sign-in builds a new token whatever is remembered.
+    const signedIn = await jwtCallbackToken({ token: cookie(), account: { access_token: access({ sid: "kc-session-1", sub: "ayse" }) } }, { clientId: CLIENT, refresh, sessions: ended(), now });
+    assert.equal(signedIn?.signedInAt, NOW);
+  });
+
+  it("makes sessionToken answer no session, refresh or not", async () => {
+    for (const refresh of [null, async <T,>(token: T) => token]) {
+      assert.equal(await liveSessionToken(cookie(), { refresh, sessions: ended(), now }), null);
+    }
+    const live = { ...cookie(), accessToken: access({ sid: "kc-session-2" }) };
+    assert.equal(await liveSessionToken(live, { refresh: null, sessions: ended(), now }), live);
+    assert.equal(await liveSessionToken(null, { refresh: null, sessions: ended(), now }), null);
   });
 });

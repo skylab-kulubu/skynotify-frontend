@@ -37,7 +37,7 @@
  * before this file. A shared store (Redis, a database) would close that gap.
  */
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
-import { sessionIdOf } from "./session-token";
+import { sessionIdOf, tokenFromSignIn, type SessionToken, type SignInAccount } from "./session-token";
 
 export const BACKCHANNEL_LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout";
 
@@ -199,37 +199,73 @@ export type LogoutLog = (line: string) => void;
 
 export type HandleOptions = VerifyOptions & { sessions?: EndedSessions; log?: LogoutLog };
 
-function answer(status: number): Response {
+function answer(status: 200 | 400): Response {
   return status === 200
     ? new Response(null, { status, headers: { "Cache-Control": "no-store" } })
     : Response.json({ error: "invalid_request" }, { status, headers: { "Cache-Control": "no-store" } });
 }
 
+/** Why a request body is not taken (the log line's outcome). */
+type BodyRefusal = "unsupported_media_type" | "encoded_body" | "invalid_length" | "too_large" | "not_utf8";
+
+/**
+ * The form a request carries, read as account-center reads it
+ * (src/server/auth/request-body.ts readUrlEncodedBody): the media type
+ * application/x-www-form-urlencoded, no content encoding, a declared length
+ * within maxBytes, and the stream itself cut off the moment it passes
+ * maxBytes, whether a length was declared or not.
+ */
+export async function readForm(request: Request, maxBytes = MAX_BODY_BYTES): Promise<URLSearchParams | BodyRefusal> {
+  const type = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
+  if (type !== "application/x-www-form-urlencoded") return "unsupported_media_type";
+  const encoding = request.headers.get("content-encoding")?.trim().toLowerCase();
+  if (encoding && encoding !== "identity") return "encoded_body";
+  const declared = request.headers.get("content-length");
+  if (declared !== null && !/^\d+$/.test(declared)) return "invalid_length";
+  if (declared !== null && Number(declared) > maxBytes) return "too_large";
+  const chunks: Uint8Array[] = [];
+  let read = 0;
+  const reader = request.body?.getReader();
+  if (reader) {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      read += value.byteLength;
+      if (read > maxBytes) {
+        await reader.cancel();
+        return "too_large";
+      }
+      chunks.push(value);
+    }
+  }
+  const bytes = new Uint8Array(read);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return new URLSearchParams(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    return "not_utf8";
+  }
+}
+
 /**
  * The back-channel logout endpoint (§2.5, §2.8): a form POST with exactly one
- * `logout_token`. 200 once the session is ended, 400 for a token that is not
- * accepted or was used already, 413 and 415 for a body that is not the form.
- * One log line per request, with the outcome only: never the token, `sid`,
- * `sub` or anything of the person.
+ * `logout_token`. 200 once the session is ended; 400 `invalid_request` for
+ * anything else (§2.8: a body that is not the form or is too large, a token
+ * that is not accepted, one used already). One log line per request, with
+ * the outcome only: never the token, `sid`, `sub` or anything of the person.
  */
 export async function handleBackchannelLogout(request: Request, options: HandleOptions): Promise<Response> {
   const { sessions = endedSessions(), log = console.warn, now = Date.now } = options;
-  const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
-  if (type !== "application/x-www-form-urlencoded") {
-    log("SkyNotify: backchannel logout outcome=unsupported_media_type");
-    return answer(415);
+  const form = await readForm(request);
+  if (typeof form === "string") {
+    log(`SkyNotify: backchannel logout outcome=${form}`);
+    return answer(400);
   }
-  const length = Number(request.headers.get("content-length") ?? "0");
-  if (!Number.isFinite(length) || length > MAX_BODY_BYTES) {
-    log("SkyNotify: backchannel logout outcome=too_large");
-    return answer(413);
-  }
-  const body = await request.text();
-  if (new TextEncoder().encode(body).length > MAX_BODY_BYTES) {
-    log("SkyNotify: backchannel logout outcome=too_large");
-    return answer(413);
-  }
-  const tokens = new URLSearchParams(body).getAll("logout_token");
+  const tokens = form.getAll("logout_token");
   if (tokens.length !== 1 || !tokens[0]) {
     log("SkyNotify: backchannel logout outcome=invalid_request");
     return answer(400);
@@ -247,4 +283,32 @@ export async function handleBackchannelLogout(request: Request, options: HandleO
   }
   log("SkyNotify: backchannel logout outcome=success");
   return answer(200);
+}
+
+/**
+ * The jwt callback's token (src/auth.ts): built from the sign-in, null for a
+ * session Keycloak ended (Auth.js removes the cookie), otherwise refreshed.
+ */
+export async function jwtCallbackToken(
+  { token, account, profile }: { token: SessionToken; account?: SignInAccount | null; profile?: { name?: unknown; email?: unknown } | null },
+  { clientId, refresh, sessions = endedSessions(), now = Date.now }:
+    { clientId: string; refresh: (token: SessionToken) => Promise<SessionToken>; sessions?: EndedSessions; now?: () => number },
+): Promise<SessionToken | null> {
+  if (account) return tokenFromSignIn(account, { clientId, profile: profile ?? {}, now });
+  if (sessions.ended(token, now())) return null;
+  return refresh(token);
+}
+
+/**
+ * The token sessionToken (server-token.ts) hands the server: none for a
+ * session Keycloak ended, otherwise the cookie's, refreshed when asked.
+ */
+export async function liveSessionToken<T extends SessionMark>(
+  token: T | null,
+  { refresh, sessions = endedSessions(), now = Date.now }:
+    { refresh: ((token: T) => Promise<T>) | null; sessions?: EndedSessions; now?: () => number },
+): Promise<T | null> {
+  if (token && sessions.ended(token, now())) return null;
+  if (!token || !refresh || !token.accessToken) return token;
+  return refresh(token);
 }

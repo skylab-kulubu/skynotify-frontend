@@ -274,6 +274,23 @@ export async function endKeycloakSession(
   }
 }
 
+/**
+ * Keycloak's end_session address (OpenID Connect RP-Initiated Logout 1.0) the
+ * browser goes to on "Çıkış yap": client_id and the return to this site,
+ * with id_token_hint when the session has one. A session Keycloak already
+ * ended (back-channel logout) has none: with client_id alone and no
+ * Keycloak session in the browser, Keycloak returns at once without its
+ * confirmation screen; an id_token_hint of the ended session would make it
+ * ask (a session other than the browser's).
+ */
+export function keycloakLogoutUrl({ issuer, clientId, returnTo, idToken }: { issuer: string; clientId: string; returnTo: string; idToken?: string }): string {
+  const logout = new URL(`${issuer}/protocol/openid-connect/logout`);
+  logout.searchParams.set("client_id", clientId);
+  logout.searchParams.set("post_logout_redirect_uri", returnTo);
+  if (idToken) logout.searchParams.set("id_token_hint", idToken);
+  return logout.toString();
+}
+
 /** An OAuth error answer's `error` code (RFC 6749 §5.2), or "unknown": never the rest of the body. */
 async function oauthError(response: Response): Promise<string> {
   try {
