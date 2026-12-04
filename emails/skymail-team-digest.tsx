@@ -25,8 +25,8 @@ export const meta: TemplateMeta = {
   sample: {
     OpenCount: 5,
     QuestionCount: 1,
-    TeamUrl: "https://mail.yildizskylab.com/team",
-    QuestionsUrl: "https://mail.yildizskylab.com/addresses",
+    TeamUrl: "https://mail.example.com/team",
+    QuestionsUrl: "https://mail.example.com/addresses",
   },
 };
 
