@@ -61,10 +61,18 @@ import ClubPrivilegeChange, { meta as clubPrivilegeChange } from "./club-privile
 import ClubManagementTerm, { meta as clubManagementTerm } from "./club-management-term";
 import ClubNews, { meta as clubNews } from "./club-news";
 
+import SkymailClubAddressAdded, { meta as skymailClubAddressAdded } from "./skymail-club-address-added";
+import SkymailClubAddressRemoved, { meta as skymailClubAddressRemoved } from "./skymail-club-address-removed";
+
 import FormsStatusChanged, { meta as formsStatusChanged } from "./forms-status-changed";
 import FormsAttemptUpdate, { meta as formsAttemptUpdate } from "./forms-attempt-update";
 import FormsFormCopy, { meta as formsFormCopy } from "./forms-form-copy";
 import FormsPendingReminder, { meta as formsPendingReminder } from "./forms-pending-reminder";
+
+import SkymailDigest, { meta as skymailDigest } from "./skymail-digest";
+import SkymailNew, { meta as skymailNew } from "./skymail-new";
+import SkymailTeamDigest, { meta as skymailTeamDigest } from "./skymail-team-digest";
+import SkymailMailboxSize, { meta as skymailMailboxSize } from "./skymail-mailbox-size";
 
 export interface EmailTemplate {
   meta: TemplateMeta;
@@ -124,10 +132,18 @@ export const templates: EmailTemplate[] = [
   { meta: clubManagementTerm, Component: ClubManagementTerm },
   { meta: clubNews, Component: ClubNews },
 
+  { meta: skymailClubAddressAdded, Component: SkymailClubAddressAdded },
+  { meta: skymailClubAddressRemoved, Component: SkymailClubAddressRemoved },
+
   { meta: formsStatusChanged, Component: FormsStatusChanged },
   { meta: formsAttemptUpdate, Component: FormsAttemptUpdate },
   { meta: formsFormCopy, Component: FormsFormCopy },
   { meta: formsPendingReminder, Component: FormsPendingReminder },
+
+  { meta: skymailDigest, Component: SkymailDigest },
+  { meta: skymailNew, Component: SkymailNew },
+  { meta: skymailTeamDigest, Component: SkymailTeamDigest },
+  { meta: skymailMailboxSize, Component: SkymailMailboxSize },
 ];
 
 export function findTemplate(key: string): EmailTemplate | undefined {

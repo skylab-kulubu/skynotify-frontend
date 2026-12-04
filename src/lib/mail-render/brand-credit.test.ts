@@ -58,10 +58,16 @@ const BRAND_OF: Record<string, Brand> = {
   "club.privilege-change": "account",
   "club.management-term": "account",
   "club.news": "skylab",
+  "skymail.club-address-added": "account",
+  "skymail.club-address-removed": "account",
   "forms.status-changed": "forms",
   "forms.attempt-update": "forms",
   "forms.form-copy": "forms",
   "forms.pending-reminder": "forms",
+  "skymail.digest": "account",
+  "skymail.new": "account",
+  "skymail.team-digest": "account",
+  "skymail.mailbox-size": "account",
 };
 
 /** The name beside the logo, and the footer's credit lines, last one last. */

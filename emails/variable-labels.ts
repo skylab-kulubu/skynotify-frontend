@@ -77,6 +77,7 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   IpAddress: { label: "IP adresi" },
   Location: { label: "Konum" },
   OccurredAt: { label: "Zaman" },
+  ClubAddress: { label: "Kulüp adresi", description: "SkyMail'in kişiye verdiği ya da bıraktığı kulüp e-posta adresi." },
 
   // Events.
   EventId: { label: "Etkinlik kimliği" },
@@ -201,4 +202,19 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   status: { label: "Durum" },
   submittedAt: { label: "Gönderilme tarihi" },
   totalPending: { label: "Bekleyen sayısı" },
+
+  // SkyMail's new mail notices.
+  MailUrl: { label: "SkyMail bağlantısı" },
+  NewCount: { label: "Yeni ileti sayısı", description: "Son bildirimden beri gelen okunmamış ileti." },
+  OpenCount: { label: "Açık konuşma sayısı", description: "info@ / Sahipsiz'in Açık'ında bekleyen konuşma." },
+  QuestionCount: { label: "Açık soru sayısı", description: "Yanıt bekleyen \"bırakılsın mı?\" sorusu." },
+  QuestionsUrl: { label: "Adresler bağlantısı" },
+  TeamUrl: { label: "info@ / Sahipsiz bağlantısı" },
+  UnreadCount: { label: "Okunmamış konuşma sayısı" },
+
+  // SkyMail's mailbox size warning.
+  AlertPercent: { label: "Uyarı eşiği (%)" },
+  Percent: { label: "Doluluk (%)" },
+  QuotaGb: { label: "Kota (GB)" },
+  UsedGb: { label: "Kullanılan (GB)" },
 };

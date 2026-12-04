@@ -2349,6 +2349,48 @@
       "{{safeHTML .BodyHtml}}"
     ]
   },
+  "skymail.club-address-added": {
+    "subject": "Kulüp adresin hesabına eklendi",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "ClubAddress"
+    ],
+    "requiredVariables": [
+      "ClubAddress"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "ClubAddress"
+    ],
+    "referenced": [
+      "ClubAddress"
+    ],
+    "actions": [
+      "{{.ClubAddress}}"
+    ]
+  },
+  "skymail.club-address-removed": {
+    "subject": "Kulüp adresin hesabından kaldırıldı",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "ClubAddress"
+    ],
+    "requiredVariables": [
+      "ClubAddress"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "ClubAddress"
+    ],
+    "referenced": [
+      "ClubAddress"
+    ],
+    "actions": [
+      "{{.ClubAddress}}"
+    ]
+  },
   "forms.status-changed": {
     "subject": "{{if eq .status `approved`}}{{if or .nextFormId .linkedFormId}}Sonraki adıma geçtiniz{{else}}Cevabınız onaylandı{{end}}{{else if eq .status `declined`}}Cevabınız kabul edilmedi{{else if eq .status `returned`}}Cevabınızda düzeltme istendi{{else if eq .status `reopened`}}Yeniden başvurabilirsiniz{{else}}Cevabınız incelendi{{end}} · {{.formTitle}}",
     "system": true,
@@ -2579,6 +2621,154 @@
       "{{if .firstName}}",
       "{{len .forms}}",
       "{{range .forms}}"
+    ]
+  },
+  "skymail.digest": {
+    "subject": "SkyMail'de {{.UnreadCount}} okunmamış konuşma",
+    "system": true,
+    "contentSensitive": true,
+    "variables": [
+      "UnreadCount",
+      "NewCount",
+      "Items",
+      "MailUrl"
+    ],
+    "requiredVariables": [
+      "UnreadCount",
+      "MailUrl"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Items",
+      "MailUrl",
+      "NewCount",
+      "UnreadCount"
+    ],
+    "referenced": [
+      "Items",
+      "MailUrl",
+      "NewCount",
+      "UnreadCount"
+    ],
+    "actions": [
+      "{{.From}}",
+      "{{.MailUrl}}",
+      "{{.NewCount}}",
+      "{{.Subject}}",
+      "{{.UnreadCount}}",
+      "{{if .Subject}}",
+      "{{range .Items}}"
+    ]
+  },
+  "skymail.new": {
+    "subject": "SkyMail'e yeni posta geldi",
+    "system": true,
+    "contentSensitive": true,
+    "variables": [
+      "UnreadCount",
+      "NewCount",
+      "Items",
+      "MailUrl"
+    ],
+    "requiredVariables": [
+      "NewCount",
+      "MailUrl"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Items",
+      "MailUrl",
+      "NewCount",
+      "UnreadCount"
+    ],
+    "referenced": [
+      "Items",
+      "MailUrl",
+      "NewCount",
+      "UnreadCount"
+    ],
+    "actions": [
+      "{{.From}}",
+      "{{.MailUrl}}",
+      "{{.NewCount}}",
+      "{{.Subject}}",
+      "{{.UnreadCount}}",
+      "{{if .Subject}}",
+      "{{range .Items}}"
+    ]
+  },
+  "skymail.team-digest": {
+    "subject": "SkyMail ekip özeti",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "OpenCount",
+      "QuestionCount",
+      "TeamUrl",
+      "QuestionsUrl"
+    ],
+    "requiredVariables": [
+      "OpenCount",
+      "TeamUrl"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "OpenCount",
+      "QuestionCount",
+      "QuestionsUrl",
+      "TeamUrl"
+    ],
+    "referenced": [
+      "OpenCount",
+      "QuestionCount",
+      "QuestionsUrl",
+      "TeamUrl"
+    ],
+    "actions": [
+      "{{.OpenCount}}",
+      "{{.QuestionCount}}",
+      "{{.QuestionsUrl}}",
+      "{{.TeamUrl}}",
+      "{{if .OpenCount}}",
+      "{{if .QuestionCount}}"
+    ]
+  },
+  "skymail.mailbox-size": {
+    "subject": "info@ kutusu %{{.Percent}} dolu",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "UsedGb",
+      "QuotaGb",
+      "Percent",
+      "AlertPercent",
+      "TeamUrl"
+    ],
+    "requiredVariables": [
+      "Percent",
+      "UsedGb"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "AlertPercent",
+      "Percent",
+      "QuotaGb",
+      "TeamUrl",
+      "UsedGb"
+    ],
+    "referenced": [
+      "AlertPercent",
+      "Percent",
+      "QuotaGb",
+      "TeamUrl",
+      "UsedGb"
+    ],
+    "actions": [
+      "{{.AlertPercent}}",
+      "{{.Percent}}",
+      "{{.QuotaGb}}",
+      "{{.TeamUrl}}",
+      "{{.UsedGb}}"
     ]
   }
 }

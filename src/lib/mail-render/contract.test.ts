@@ -50,6 +50,9 @@ const CONTRACTS: Record<string, string[]> = {
   "core.team-page-consent-notice": ["HideAt", "SettingsURL"],
   "club.management-term": ["Notice"],
   "club.news": ["ReadMoreUrl", "UnsubscribeUrl"],
+  // skymail-backend internal/notices: ClubAddress on every notice (ticket 35).
+  "skymail.club-address-added": ["ClubAddress"],
+  "skymail.club-address-removed": ["ClubAddress"],
   "account.security-alert": [],
   "account.primary-email-changed": [],
   "account.deletion-requested": ["Deadline"],
@@ -59,6 +62,13 @@ const CONTRACTS: Record<string, string[]> = {
   "forms.attempt-update": ["formTitle", "formId", "kind"],
   "forms.form-copy": ["formTitle", "answers"],
   "forms.pending-reminder": ["totalPending", "forms"],
+  // skymail-backend internal/mailnotify: every variable on every notice
+  // (ticket 19).
+  "skymail.digest": ["UnreadCount", "MailUrl"],
+  "skymail.new": ["NewCount", "MailUrl"],
+  "skymail.team-digest": ["OpenCount", "TeamUrl"],
+  // skymail-backend internal/mailboxsize (ticket 20).
+  "skymail.mailbox-size": ["Percent", "UsedGb"],
 };
 
 describe("the contract Required variables declared in emails/", () => {
