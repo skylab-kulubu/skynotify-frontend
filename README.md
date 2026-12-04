@@ -364,8 +364,7 @@ gh workflow run seed-templates.yml --ref main -f environment=sandbox -f dry_run=
 Yalnız `main`'den koşar. Çıktı çalışmanın Summary sayfasındadır. Seed, Keycloak'taki
 `skynotify-seed` servis hesabıyla yazar (`skynotify:access` + `skynotify:templates:write`).
 Secret'ı yalnız `seed-sandbox` / `seed-production` GitHub ortamlarında durur ve kimse
-görmez. Kurulumu ve secret'ın yenilenmesi SKY LAB ops'taki
-`skynotify-seed-github-wizard.sh` ile yapılır.
+görmez. Kurulumu ve secret'ın yenilenmesi operatör adımıdır.
 
 Şablonların görünümü `emails/theme.tsx`'tedir (SKY LAB Forms'un mail düzeni). Logolar
 Notify'ın kendi sitesinden, `public/mail/` altından (`https://notify.yildizskylab.com/mail/…`)
