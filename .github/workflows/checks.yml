@@ -60,6 +60,8 @@ jobs:
           tested_on_main() {
             local tree run_id head_sha
             tree=$(git rev-parse 'HEAD^{tree}')
+            # Success is filtered here, not with the API's status= filter: that list leaves some green runs out
+            # for hours (2026-12-04: main dc4638c's run was missing, so production rebuilt instead of promoting).
             while read -r run_id head_sha; do
               [[ $run_id =~ ^[0-9]+$ && $head_sha =~ ^[0-9a-f]{40}$ ]] || continue
               [[ $(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head_sha" --jq .tree.sha) == "$tree" ]] || continue
@@ -69,8 +71,8 @@ jobs:
                 return 0
               fi
             done < <(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/checks.yml/runs" \
-              -f branch=main -f event=push -f status=success -f per_page=50 \
-              --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')
+              -f branch=main -f event=push -f per_page=50 \
+              --jq '.workflow_runs[] | select(.status == "completed" and .conclusion == "success") | "\(.id) \(.head_sha)"')
             return 1
           }
 
