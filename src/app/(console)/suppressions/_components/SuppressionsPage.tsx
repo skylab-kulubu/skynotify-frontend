@@ -11,6 +11,7 @@ import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { AppShellFill, Button, DataListFooter, FilterPills, Notice, Pagination, SearchInput, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useCan } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { PersonHistoryLink } from '@/components/people/PersonHistoryLink';
 import { DataTable } from '@/components/tables/DataTable';
 import { FormField } from '@/components/common/FormField';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
@@ -155,16 +156,21 @@ export function SuppressionsPage() {
           {
             key: 'actions',
             header: '',
-            render: (_: unknown, row: Suppression) =>
-              rowAction(row, powers) === 'reactivate' ? (
-                <Button variant="ghost" size="xs" onClick={() => setAsked(row)} aria-label={`${row.address} çıkışını geri al`}>
-                  Geri al
-                </Button>
-              ) : rowAction(row, powers) === 'remove' ? (
-                <Button variant="ghost" size="xs" onClick={() => setRemoving(row)} aria-label={`${row.address} engelini kaldır`}>
-                  Kaldır
-                </Button>
-              ) : null,
+            // Kişi geçmişi for a reader of the sends, then the one action.
+            render: (_: unknown, row: Suppression) => (
+              <span className="flex flex-wrap justify-end gap-1">
+                <PersonHistoryLink email={row.address} variant="ghost" size="xs" />
+                {rowAction(row, powers) === 'reactivate' ? (
+                  <Button variant="ghost" size="xs" onClick={() => setAsked(row)} aria-label={`${row.address} çıkışını geri al`}>
+                    Geri al
+                  </Button>
+                ) : rowAction(row, powers) === 'remove' ? (
+                  <Button variant="ghost" size="xs" onClick={() => setRemoving(row)} aria-label={`${row.address} engelini kaldır`}>
+                    Kaldır
+                  </Button>
+                ) : null}
+              </span>
+            ),
           },
         ]
       : []),
