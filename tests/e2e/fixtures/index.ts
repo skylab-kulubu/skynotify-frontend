@@ -5,11 +5,11 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import { E2E_BASE_URL } from "./env";
 import { MockSkyNotify } from "./mock-api";
-import { sessionCookie, type Profile } from "./session";
+import { sessionCookies, type Profile, type SessionOptions } from "./session";
 
 export { expect };
 
-export const test = base.extend<{ skynotify: MockSkyNotify; signIn: (profile?: Profile) => Promise<void> }>({
+export const test = base.extend<{ skynotify: MockSkyNotify; signIn: (profile?: Profile, options?: SessionOptions) => Promise<void> }>({
   // Playwright hands each fixture its value through the second argument; it is
   // named `provide` here so the React hooks lint does not take it for `use`.
   page: async ({ page }, provide) => {
@@ -23,8 +23,8 @@ export const test = base.extend<{ skynotify: MockSkyNotify; signIn: (profile?: P
     await provide(skynotify);
   },
   signIn: async ({ context }, provide) => {
-    await provide(async (profile = "writer") => {
-      await context.addCookies([await sessionCookie(profile)]);
+    await provide(async (profile = "writer", options) => {
+      await context.addCookies(await sessionCookies(profile, options));
     });
   },
 });

@@ -1,7 +1,9 @@
 /**
  * Every page but the sign-in screen needs a live session; the rule itself is
  * the `authorized` callback in src/auth.ts. Running it here also lets Auth.js
- * write a refreshed token back to the session cookie on navigation.
+ * write a refreshed token back to the session cookie on navigation; a
+ * background request (a prefetch, a server action, an RSC fetch) writes it
+ * only when the session changed (src/lib/auth/quiet-session-writes.ts).
  *
  * A request it lets through gets the console's Content-Security-Policy
  * (src/lib/content-security-policy.ts) around a fresh nonce. The policy goes
@@ -13,6 +15,7 @@
 import type { NextFetchEvent, NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { quietSessionWrites } from "@/lib/auth/quiet-session-writes";
 import {
   contentSecurityPolicy,
   CSP_HEADER_NAMES,
@@ -54,7 +57,7 @@ function withContentSecurityPolicy(request: NextRequest): Response {
 const sessionThenPolicy = Promise.resolve(auth(withContentSecurityPolicy) as unknown as Proxy | Promise<Proxy>);
 
 export async function proxy(request: NextRequest, event: NextFetchEvent): Promise<Response> {
-  return (await sessionThenPolicy)(request, event);
+  return quietSessionWrites(request, await (await sessionThenPolicy)(request, event));
 }
 
 export const config = {
