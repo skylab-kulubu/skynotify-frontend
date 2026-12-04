@@ -1,0 +1,84 @@
+# Notify paneli (skynotify-frontend) + API'si (skynotify-backend) + PostgreSQL 17,
+# GHCR'deki hazır imajlarla. Ayrıntı: README, "Hızlı başlangıç".
+#
+#   docker compose -f docker-compose.yml --env-file notify.env up -d
+#   curl -i http://localhost:8080/api/health                  # 200 {"status":"ok"}: panel
+#   curl -i http://localhost:8080/api/skynotify/ready         # 204: API ve veritabanı
+#   Panel: http://localhost:8080
+#
+# Keycloak bu dosyada yok: KEYCLOAK_ISSUER hem tarayıcının hem kapsayıcıların
+# erişebildiği bir realm olmalı. O realm'de `skynotify` (public) ve
+# `skynotify-backend` (gizli, servis hesabı) istemcileri gerekir; README, "İlk giriş".
+#
+# Sır değerleri (AUTH_SECRET, veritabanı parolası, servis istemcisinin sırrı,
+# SMTP parolası) yalnız ortamdan ya da --env-file dosyasından gelir; burada sabit
+# sır yok. MAIL_SENDER=paused ile posta kuyruğa yazılır ama gönderilmez.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: skynotify
+      POSTGRES_DB: skynotify
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD gerekli}
+    volumes:
+      - skynotify-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skynotify -d skynotify"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  skynotify-backend:
+    # production: yayındaki sürüm; latest/sandbox: main'in son hali.
+    image: ghcr.io/skylab-kulubu/skynotify-backend:${SKYNOTIFY_TAG:-production}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://skynotify:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD gerekli}@postgres:5432/skynotify?sslmode=disable&pool_max_conns=5
+      # Boş veritabanında bütün göçleri açılışta uygular.
+      DATABASE_MIGRATIONS_MODE: apply
+      APP_PORT: "3000"
+      MAIL_SENDER: ${MAIL_SENDER:-paused}
+      SMTP_HOST: ${SMTP_HOST:-smtp.example.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:-noreply@example.com}
+      SMTP_USER: ${SMTP_USER:-noreply@example.com}
+      SMTP_PASS: ${SMTP_PASS:?SMTP_PASS gerekli (MAIL_SENDER=paused iken herhangi bir değer)}
+      SMTP_FQDN: ${SMTP_FQDN:-notify.example.com}
+      KEYCLOAK_REALM_URL: ${KEYCLOAK_ISSUER:?KEYCLOAK_ISSUER gerekli (ör. https://sso.example.com/realms/e-skylab)}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-skynotify}
+      KEYCLOAK_SERVICE_CLIENT_ID: ${KEYCLOAK_SERVICE_CLIENT_ID:-skynotify-backend}
+      KEYCLOAK_SERVICE_CLIENT_SECRET: ${KEYCLOAK_SERVICE_CLIENT_SECRET:?KEYCLOAK_SERVICE_CLIENT_SECRET gerekli}
+      # Onay postalarındaki panel bağlantıları.
+      SKYNOTIFY_UI_URL: ${PUBLIC_URL:-http://localhost:8080}
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  skynotify-frontend:
+    image: ghcr.io/skylab-kulubu/skynotify-frontend:${SKYNOTIFY_FRONTEND_TAG:-production}
+    environment:
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET gerekli (openssl rand -base64 33)}
+      AUTH_URL: ${PUBLIC_URL:-http://localhost:8080}
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:?KEYCLOAK_ISSUER gerekli}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-skynotify}
+      # Tarayıcının gittiği adres: Caddy aynı kökende API'ye iletir.
+      API_URL: ${PUBLIC_URL:-http://localhost:8080}/api/skynotify/v1
+    stop_grace_period: 15s
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.10-alpine
+    depends_on:
+      - skynotify-frontend
+      - skynotify-backend
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    restart: unless-stopped
+
+volumes:
+  skynotify-db:

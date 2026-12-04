@@ -4526,6 +4526,7 @@ __metadata:
     eslint: "npm:^9.25.0"
     eslint-plugin-react-hooks: "npm:^5.2.0"
     globals: "npm:^16.0.0"
+    jose: "npm:^6.0.6"
     lucide-react: "npm:^1.55.0"
     monaco-editor: "npm:0.55.1"
     next: "npm:~16.4.6"

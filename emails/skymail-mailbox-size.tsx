@@ -26,7 +26,7 @@ export const meta: TemplateMeta = {
     QuotaGb: 100,
     Percent: 81,
     AlertPercent: 80,
-    TeamUrl: "https://mail.yildizskylab.com/team",
+    TeamUrl: "https://mail.example.com/team",
   },
 };
 

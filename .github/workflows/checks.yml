@@ -5,7 +5,8 @@ name: Checks
 # - full: pushes to main, a manual run (gh workflow run checks.yml --ref <branch>), pull requests
 #   into production or rewrite whose tree main has not tested, and pull requests into main
 #   labelled full-ci.
-# - fast: pull requests into main. verify and e2e run unless only documentation changed.
+# - fast: pull requests into main. verify and e2e run unless only documentation changed
+#   (docs/, examples/, *.md, LICENSE).
 # - tested: pull requests into production (the release squash) whose tree a push to main has
 #   already tested green. Nothing runs again; release.yml promotes that tree's main image.
 # The required check is the job named checks (the gate), as the branch protection rules ask.
@@ -93,7 +94,7 @@ jobs:
           code=false
           while IFS= read -r path; do
             case $path in
-              docs/* | *.md | LICENSE) ;;
+              docs/* | examples/* | *.md | LICENSE) ;;
               *) code=true ;;
             esac
           done <<<"$changed"

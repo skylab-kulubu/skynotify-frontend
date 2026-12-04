@@ -1,0 +1,12 @@
+# Notify paneli ve API'si tek kökende: tarayıcı API'ye aynı adresten gider
+# (skynotify-backend CORS başlığı göndermez; production'da bunu kulübün kenarı yapar).
+#   http://localhost:8080/                    → skynotify-frontend
+#   http://localhost:8080/api/skynotify/v1/…  → skynotify-backend /v1/…
+:8080 {
+	handle_path /api/skynotify/* {
+		reverse_proxy skynotify-backend:3000
+	}
+	handle {
+		reverse_proxy skynotify-frontend:3000
+	}
+}
