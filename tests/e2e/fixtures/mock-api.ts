@@ -125,7 +125,7 @@ import { fillSampleValues } from "../../../src/lib/mail-render/preview";
 import { isVariableName } from "../../../src/lib/template-editor/required-variables";
 import type { VariableLabel } from "../../../src/lib/variable-labels";
 import { E2E_API_URL } from "./env";
-import { ROLES, VIEWER, accessToken, personOf, type Person, type Profile } from "./session";
+import { ROLES, VIEWER, accessToken, keycloakAccessToken, personOf, type Person, type Profile } from "./session";
 
 type Mode = "jsx" | "visual" | "html";
 
@@ -845,7 +845,10 @@ export class MockSkyNotify {
     frameUrl?: string;
   }): Answer {
     const { method, path, body } = request;
-    const profile = (Object.keys(ROLES) as Profile[]).find((candidate) => request.authorization === `Bearer ${accessToken(candidate)}`);
+    const profile = (Object.keys(ROLES) as Profile[]).find(
+      (candidate) =>
+        request.authorization === `Bearer ${accessToken(candidate)}` || request.authorization === `Bearer ${keycloakAccessToken(candidate)}`,
+    );
     const authorized = profile !== undefined;
     this.requests.push({ method, path, body, authorized, frameUrl: request.frameUrl ?? "" });
     if (!profile) return refuse(401, "server.unauthorized");

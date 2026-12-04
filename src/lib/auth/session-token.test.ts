@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   createRefreshStore,
+  endKeycloakSession,
   refreshIfExpiring,
   sessionFromToken,
   tokenFromSignIn,
@@ -378,6 +379,33 @@ describe("a forced refresh", () => {
     const next = await refreshIfExpiring(token, { ...options(fetch), force: true });
 
     assert.equal(next, token);
+  });
+});
+
+// "Çıkış yap" ends Keycloak's session from the server first, so a session
+// cookie a late response puts back holds a dead refresh token.
+describe("signing out", () => {
+  it("ends the Keycloak session from the server with the public client's id and the refresh token", async () => {
+    let seen: { url: string; body: URLSearchParams } | null = null;
+    const fetch = (async (url: string, init?: RequestInit) => {
+      seen = { url, body: new URLSearchParams(String(init?.body)) };
+      return new Response(null, { status: 204 });
+    }) as unknown as typeof globalThis.fetch;
+    const ok = await endKeycloakSession("r1", { issuer: ISSUER, clientId: CLIENT_ID, fetch, log: () => undefined });
+    assert.equal(ok, true);
+    assert.equal(seen!.url, `${ISSUER}/protocol/openid-connect/logout`);
+    assert.deepEqual(Object.fromEntries(seen!.body), { client_id: "skynotify", refresh_token: "r1" });
+  });
+
+  it("never stops the sign-out: a refusal or no answer is one line without the token", async () => {
+    const lines: string[] = [];
+    const refused = (async () => new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 })) as unknown as typeof globalThis.fetch;
+    assert.equal(await endKeycloakSession("r1", { issuer: ISSUER, clientId: CLIENT_ID, fetch: refused, log: (line) => lines.push(line) }), false);
+    const down = (async () => {
+      throw new TypeError("fetch failed");
+    }) as unknown as typeof globalThis.fetch;
+    assert.equal(await endKeycloakSession("r1", { issuer: ISSUER, clientId: CLIENT_ID, fetch: down, log: (line) => lines.push(line) }), false);
+    assert.deepEqual(lines, ["SkyNotify: keycloak logout failed status=400 error=invalid_grant", "SkyNotify: keycloak logout failed status=0 error=TypeError"]);
   });
 });
 

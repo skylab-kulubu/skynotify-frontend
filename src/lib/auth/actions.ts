@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { getToken } from "next-auth/jwt";
 import { signIn, signOut, updateSession } from "@/auth";
 import { safeCallbackPath } from "@/lib/auth/redirect";
-import type { SessionToken } from "@/lib/auth/session-token";
+import { endKeycloakSession, type SessionToken } from "@/lib/auth/session-token";
 import { keycloakSettings } from "@/lib/runtime-config";
 
 /** Sends the browser to Keycloak's login, coming back to `callbackUrl`. */
@@ -40,10 +40,12 @@ async function appOrigin(): Promise<string> {
 }
 
 /**
- * Ends both sessions: Auth.js's cookie here, then Keycloak's single sign-on
- * session, which would otherwise sign the next "Giriş yap" straight back in
- * as the same person. Keycloak returns to this site's origin — the address
- * the Refine app already used — so no new logout address is needed.
+ * Ends both sessions: Keycloak's from this server (the back channel, with
+ * the refresh token), Auth.js's cookie here, then the browser goes through
+ * Keycloak's end_session for its single sign-on cookie, which would
+ * otherwise sign the next "Giriş yap" straight back in as the same person.
+ * Keycloak returns to this site's origin — the address the Refine app
+ * already used — so no new logout address is needed.
  */
 export async function signOutOfKeycloak(): Promise<void> {
   const cookieStore = await cookies();
@@ -56,9 +58,11 @@ export async function signOutOfKeycloak(): Promise<void> {
     secureCookie,
   })) as Partial<SessionToken> | null;
 
+  const { issuer, clientId } = keycloakSettings();
+  // Keycloak's session ends on the server first: its refresh token is dead whatever the browser does next.
+  if (token?.refreshToken) await endKeycloakSession(token.refreshToken, { issuer, clientId });
   await signOut({ redirect: false });
 
-  const { issuer, clientId } = keycloakSettings();
   const logout = new URL(`${issuer}/protocol/openid-connect/logout`);
   logout.searchParams.set("client_id", clientId);
   logout.searchParams.set("post_logout_redirect_uri", await appOrigin());
