@@ -92,7 +92,8 @@ SIGTERM'de süren istekleri bitirip çıkar: durdurma süresini en az 10 saniye 
 - `skynotify` istemcisi: **public** (sır yok), standart akış açık, PKCE. Geçerli
   dönüş adresi `<AUTH_URL>/api/auth/callback/keycloak`, çıkış dönüşü `<AUTH_URL>`
   (örnekte `http://localhost:8080/api/auth/callback/keycloak` ve
-  `http://localhost:8080`). Token'ın `aud`'unda `skynotify` olmalıdır; API bunu ister.
+  `http://localhost:8080`). Arka kanal çıkışı için
+  `backchannel.logout.url` = `<AUTH_URL>/api/auth/backchannel-logout`, oturum gerekli. Token'ın `aud`'unda `skynotify` olmalıdır; API bunu ister.
 - Panelin izinleri bu istemcinin rolleridir (`resource_access.skynotify.roles`).
   Girişin kapısı `skynotify:access`; onsuz hiçbir rol sayılmaz. İşe göre:
   `skynotify:templates:read|write`, `skynotify:lists:read|write`,
@@ -245,7 +246,8 @@ token'ıyla çağırır. Kullandığı kaynaklar: `/templates` (ve `/templates/b
 sözleşmesi ve OpenAPI belgesi [skynotify-backend](https://github.com/skylab-kulubu/skynotify-backend#readme)'dedir;
 API'lerin ortak belge sayfası (Scalar) `api.yildizskylab.com` kökünde hazırlanıyor.
 
-Panelin kendi uçları yalnız Auth.js'in `/api/auth/*` uçları ve `/api/health`'tir.
+Panelin kendi uçları yalnız Auth.js'in `/api/auth/*` uçları, Keycloak'ın arka kanal çıkışı
+(`POST /api/auth/backchannel-logout`) ve `/api/health`'tir.
 
 ## Olaylar
 
@@ -284,6 +286,15 @@ sitenin kök adresidir (eski Refine uygulamasının da kullandığı adres). "Ç
 önce Keycloak oturumunu sunucudan kapatır (`POST <KEYCLOAK_ISSUER>/protocol/openid-connect/logout`,
 `client_id` + refresh token), sonra çerezi siler ve tarayıcıyı Keycloak'ın
 end_session'ına gönderir.
+
+Oturum başka bir yerde biterse (başka bir kulüp sitesinde çıkış, yönetici, devre dışı ya da
+silinen hesap) Keycloak çıkış token'ını `<AUTH_URL>/api/auth/backchannel-logout`'a gönderir
+(OIDC Back-Channel Logout 1.0; istemcide `backchannel.logout.url` ve
+`backchannel.logout.session.required`, e-skylab-keycloak'ın uzlaştırıcısı kurar). Token
+doğrulanır (imza, `iss`, `aud`, `iat`, `events`, `jti` tekrarı, `sid`/`sub`) ve o oturumun çerezi
+bir sonraki okumada düşer (`src/lib/auth/backchannel-logout.ts`). Bellek süreçtedir: birden çok
+süreçte diğerleri oturumu en geç erişim token'ı bitince düşürür. Tarayıcının elinde kalmış erişim
+token'ı geri alınmaz, süresi (300 sn) dolana kadar çalışır.
 
 `dev` ve `build`, Next.js'ten önce `scripts/build-editor-assets.ts`'i koşar
 (`yarn editor:assets`): Mail template editörünün render sandbox'ı
@@ -383,7 +394,8 @@ değişkenleri (`SKYNOTIFY_URL`, `SKYNOTIFY_TOKEN` ya da `KEYCLOAK_TOKEN_URL` +
 - **Oturum:** Auth.js oturumu `AUTH_SECRET` ile şifreli bir çerezde tutar (JWT
   stratejisi); veritabanı yoktur. Keycloak istemcisi public'tir, kod değişimini
   PKCE ve `state` korur. Token süresi dolmadan yenilenir; yenilenemezse kişi
-  giriş ekranına döner. Çıkış Keycloak oturumunu da sunucudan kapatır.
+  giriş ekranına döner. Çıkış Keycloak oturumunu da sunucudan kapatır; başka yerde biten
+  oturumu Keycloak arka kanal çıkışıyla bildirir, çerez bir sonraki okumada düşer.
 - **Panel yetki vermez:** rolleri yalnız menüyü ve sayfaları göstermek için okur;
   her isteği Notify API'si kendi rolleriyle denetler.
 - **Başlıklar:** istek başına nonce'lu Content-Security-Policy (`CSP_MODE=enforce`
@@ -435,4 +447,4 @@ değişkenleri (`SKYNOTIFY_URL`, `SKYNOTIFY_TOKEN` ya da `KEYCLOAK_TOKEN_URL` +
 
 ## Lisans
 
-[MIT](LICENSE)
+MIT — bkz. [LICENSE](LICENSE).

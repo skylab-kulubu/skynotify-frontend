@@ -15,10 +15,10 @@ import "server-only";
 import { NextResponse } from "next/server";
 import NextAuth from "next-auth";
 import Keycloak from "next-auth/providers/keycloak";
+import { jwtCallbackToken } from "@/lib/auth/backchannel-logout";
 import {
   refreshIfExpiring,
   sessionFromToken,
-  tokenFromSignIn,
   type ExposedSession,
   type SessionToken,
 } from "@/lib/auth/session-token";
@@ -74,9 +74,12 @@ export const { handlers, auth, signIn, signOut, unstable_update: updateSession }
        * What the update sends is ignored: the cookie only takes what Keycloak
        * says.
        */
+      // A session Keycloak ended (back-channel logout) comes back null: Auth.js removes the cookie.
       async jwt({ token, account, profile, trigger }) {
-        if (account) return tokenFromSignIn(account, { clientId, profile: profile ?? {} });
-        return refreshIfExpiring(token, { issuer, clientId, force: trigger === "update" });
+        return jwtCallbackToken({ token, account, profile }, {
+          clientId,
+          refresh: (current) => refreshIfExpiring(current, { issuer, clientId, force: trigger === "update" }),
+        });
       },
       // What reaches the browser: never the refresh or ID token.
       async session({ session, token }) {
