@@ -2732,5 +2732,43 @@
       "{{if .OpenCount}}",
       "{{if .QuestionCount}}"
     ]
+  },
+  "skymail.mailbox-size": {
+    "subject": "info@ kutusu %{{.Percent}} dolu",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "UsedGb",
+      "QuotaGb",
+      "Percent",
+      "AlertPercent",
+      "TeamUrl"
+    ],
+    "requiredVariables": [
+      "Percent",
+      "UsedGb"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "AlertPercent",
+      "Percent",
+      "QuotaGb",
+      "TeamUrl",
+      "UsedGb"
+    ],
+    "referenced": [
+      "AlertPercent",
+      "Percent",
+      "QuotaGb",
+      "TeamUrl",
+      "UsedGb"
+    ],
+    "actions": [
+      "{{.AlertPercent}}",
+      "{{.Percent}}",
+      "{{.QuotaGb}}",
+      "{{.TeamUrl}}",
+      "{{.UsedGb}}"
+    ]
   }
 }

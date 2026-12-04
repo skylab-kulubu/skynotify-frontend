@@ -67,6 +67,7 @@ const BRAND_OF: Record<string, Brand> = {
   "skymail.digest": "account",
   "skymail.new": "account",
   "skymail.team-digest": "account",
+  "skymail.mailbox-size": "account",
 };
 
 /** The name beside the logo, and the footer's credit lines, last one last. */

@@ -72,6 +72,7 @@ import FormsPendingReminder, { meta as formsPendingReminder } from "./forms-pend
 import SkymailDigest, { meta as skymailDigest } from "./skymail-digest";
 import SkymailNew, { meta as skymailNew } from "./skymail-new";
 import SkymailTeamDigest, { meta as skymailTeamDigest } from "./skymail-team-digest";
+import SkymailMailboxSize, { meta as skymailMailboxSize } from "./skymail-mailbox-size";
 
 export interface EmailTemplate {
   meta: TemplateMeta;
@@ -142,6 +143,7 @@ export const templates: EmailTemplate[] = [
   { meta: skymailDigest, Component: SkymailDigest },
   { meta: skymailNew, Component: SkymailNew },
   { meta: skymailTeamDigest, Component: SkymailTeamDigest },
+  { meta: skymailMailboxSize, Component: SkymailMailboxSize },
 ];
 
 export function findTemplate(key: string): EmailTemplate | undefined {

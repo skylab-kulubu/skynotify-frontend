@@ -12,7 +12,7 @@ export const meta: TemplateMeta = {
   contentSensitive: true,
   brand: "account",
   trigger:
-    "skymail-backend, her gün İstanbul 08:00'de, yeni posta bildirimi tercihi \"günlük\" (varsayılan) olan ve kulüp adresi etkin olan kişiye, son bildiriminden beri Benim postalarım'ın Gelen kutusuna okunmamış posta geldiyse (POST /v1/notifications: isteğe bağlı, kategori skymail, yalnız e-posta, system şeridi; tercih SkyMail'de, Idempotency-Key kişi + gün). Gövde ve ek taşımaz (ortak kutu bilet 19).",
+    "skymail-backend, her gün İstanbul 08:00'de, yeni posta bildirimi tercihi \"günlük\" (varsayılan) olan ve kulüp adresi etkin olan kişiye, son bildiriminden beri Benim postalarım'ın Gelen kutusuna okunmamış posta geldiyse (POST /v1/notifications: isteğe bağlı, kategori skymail, yalnız e-posta, system şeridi; tercih SkyMail'de, kişi + gün başına bir; Idempotency-Key bildirimin rastgele kimliği, kişiyi anmaz). Gövde ve ek taşımaz (ortak kutu bilet 19).",
   // skymail-backend internal/mailnotify: UnreadCount (unread conversations
   // in the Inbox), NewCount (unread messages since the last notice), Items
   // (the newest five unread conversations, each { From, Subject }: the
