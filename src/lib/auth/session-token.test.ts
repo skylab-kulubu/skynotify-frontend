@@ -9,6 +9,7 @@ import { describe, it } from "node:test";
 import {
   createRefreshStore,
   endKeycloakSession,
+  refreshedSession,
   refreshIfExpiring,
   sessionFromToken,
   tokenFromSignIn,
@@ -379,6 +380,51 @@ describe("a forced refresh", () => {
     const next = await refreshIfExpiring(token, { ...options(fetch), force: true });
 
     assert.equal(next, token);
+  });
+});
+
+// The refreshRoles action writes the session cookie only with what this
+// gives: a refused refresh writes nothing, so an action that answers after
+// "Çıkış yap" cannot put the old session back.
+describe("the refresh a role check may write", () => {
+  const session = (sid: string, sub = "user-1") =>
+    accessToken({ sub, sid, resource_access: { skynotify: { roles: ["skynotify:access", "skynotify:templates:write"] } } });
+  const signedInto = (sid: string) => signedIn({ accessToken: accessToken({ sub: "user-1", sid }) });
+
+  it("is the new token of the same Keycloak session", async () => {
+    const { fetch, calls } = tokenEndpoint(() => Response.json({ access_token: session("s1"), refresh_token: "refresh-2", expires_in: 300 }));
+
+    const next = await refreshedSession(signedInto("s1"), options(fetch));
+
+    assert.equal(calls.length, 1);
+    assert.equal(next?.refreshToken, "refresh-2");
+    assert.deepEqual(next?.roles, ["skynotify:access", "skynotify:templates:write"]);
+  });
+
+  it("is nothing when Keycloak refuses (the session ended) or does not answer, even with time left on the token", async () => {
+    const refused = tokenEndpoint(() => Response.json({ error: "invalid_grant" }, { status: 400 }));
+    assert.equal(await refreshedSession(signedInto("s1"), options(refused.fetch)), null);
+    const down = tokenEndpoint(() => {
+      throw new TypeError("fetch failed");
+    });
+    assert.equal(await refreshedSession(signedInto("s1"), options(down.fetch)), null);
+    // Run out: refused all the same, and still nothing to write.
+    const late = tokenEndpoint(() => Response.json({ error: "invalid_grant" }, { status: 400 }));
+    assert.equal(await refreshedSession(signedIn({ accessToken: accessToken({ sub: "user-1", sid: "s1" }), expiresAt: NOW - 1 }), options(late.fetch)), null);
+  });
+
+  it("is nothing for tokens of another session or person", async () => {
+    const other = tokenEndpoint(() => Response.json({ access_token: session("s2"), expires_in: 300 }));
+    assert.equal(await refreshedSession(signedInto("s1"), options(other.fetch)), null);
+    const someoneElse = tokenEndpoint(() => Response.json({ access_token: session("s1", "user-2"), expires_in: 300 }));
+    assert.equal(await refreshedSession(signedInto("s1"), options(someoneElse.fetch)), null);
+  });
+
+  it("does not go to Keycloak without a refresh token or for a token already refused", async () => {
+    const { fetch, calls } = tokenEndpoint(() => assert.fail("no refresh expected"));
+    assert.equal(await refreshedSession(signedIn({ refreshToken: undefined }), options(fetch)), null);
+    assert.equal(await refreshedSession(signedIn({ error: "RefreshAccessTokenError" }), options(fetch)), null);
+    assert.equal(calls.length, 0);
   });
 });
 

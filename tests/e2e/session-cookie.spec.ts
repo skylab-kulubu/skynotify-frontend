@@ -1,15 +1,17 @@
 /**
  * Who writes the session cookie (src/lib/auth/session-cookie-writes.ts). A
  * background answer — a session read (getSession, as the API client does),
- * a link's prefetch — that left before "Çıkış yap" or an account change and
- * arrives after it puts no session back. A page the person opens still
+ * a link's prefetch, the role check's server action (refreshRoles) — that
+ * left before "Çıkış yap" or an account change and arrives after it puts no
+ * session back. A page the person opens still
  * slides the cookie's expiry, and a background answer whose session changed
  * still writes it. Every session here is Keycloak-sized, so its cookie comes
  * in parts, as a real one does.
  */
-import type { Page, Request } from "@playwright/test";
+import type { BrowserContext, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { E2E_BASE_URL } from "./fixtures/env";
+import type { MockSkyNotify } from "./fixtures/mock-api";
 import { APPROVER, SESSION_COOKIE, VIEWER, sessionIn, sessionParts } from "./fixtures/session";
 
 const PARTS = [`${SESSION_COOKIE}.0`, `${SESSION_COOKIE}.1`];
@@ -53,6 +55,15 @@ test("a session read that answers after Çıkış yap in another tab puts no ses
   await read.atServer;
 
   // ...and before the answer arrives, the person signs out in another tab.
+  await signOutInAnotherTab(context, skynotify);
+
+  read.release();
+  expect(await reading).toBe(200);
+  expect(sessionParts(await context.cookies())).toEqual([]);
+});
+
+/** Signs out in a tab of its own, as the person would in another tab, and waits for the session cookie to go. */
+async function signOutInAnotherTab(context: BrowserContext, skynotify: MockSkyNotify) {
   const other = await context.newPage();
   await other.route((url) => !url.href.startsWith(E2E_BASE_URL) && /^https?:/.test(url.protocol), (route) => route.abort());
   await skynotify.attach(other);
@@ -63,9 +74,34 @@ test("a session read that answers after Çıkış yap in another tab puts no ses
   await other.getByRole("menuitem", { name: "Çıkış yap" }).click();
   await leaving;
   await expect.poll(async () => sessionParts(await context.cookies())).toEqual([]);
+}
 
-  read.release();
-  expect(await reading).toBe(200);
+test("a role check that answers after Çıkış yap in another tab puts no session back", async ({ context, page, skynotify, signIn }) => {
+  await signIn("reader", { keycloakSized: true });
+  // The page needs a role the reader lacks: before saying no it has the token
+  // refreshed (refreshRoles, a server action). Keycloak never answers here, as
+  // it refuses a session "Çıkış yap" ended.
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let reached!: () => void;
+  const atServer = new Promise<void>((resolve) => (reached = resolve));
+  await page.route(
+    (url) => url.pathname === "/templates/create",
+    async (route) => {
+      if (route.request().method() !== "POST" || !route.request().headers()["next-action"]) return route.fallback();
+      const response = await route.fetch();
+      reached();
+      await released;
+      await route.fulfill({ response });
+    },
+  );
+  await page.goto("/templates/create");
+  await atServer;
+
+  await signOutInAnotherTab(context, skynotify);
+
+  release();
+  await expect(page.getByText("Bu sayfayı görme yetkin yok")).toBeVisible();
   expect(sessionParts(await context.cookies())).toEqual([]);
 });
 

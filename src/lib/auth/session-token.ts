@@ -307,6 +307,22 @@ export async function refreshIfExpiring(
   };
 }
 
+/**
+ * The token a forced refresh got for this same Keycloak session, or null: no
+ * refresh token, a token already refused, a refresh Keycloak refused or did
+ * not answer, or tokens of another session (`sid`) or person (`sub`). The
+ * refreshRoles action writes the session cookie only with this. A refused
+ * refresh writes nothing, so an action that answers after "Çıkış yap" (whose
+ * back channel ended the Keycloak session) cannot put the old session back.
+ */
+export async function refreshedSession(token: SessionToken, options: RefreshOptions): Promise<SessionToken | null> {
+  if (!token.refreshToken || token.error) return null;
+  const next = await refreshIfExpiring(token, { ...options, force: true });
+  if (next === token || next.error) return null;
+  const [before, after] = [claims(token.accessToken), claims(next.accessToken)];
+  return before.sub === after.sub && before.sid === after.sid ? next : null;
+}
+
 
 /** What /api/auth/session gives the browser. */
 export type ExposedSession = {
