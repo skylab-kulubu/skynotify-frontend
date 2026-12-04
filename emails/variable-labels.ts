@@ -201,4 +201,13 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   status: { label: "Durum" },
   submittedAt: { label: "Gönderilme tarihi" },
   totalPending: { label: "Bekleyen sayısı" },
+
+  // SkyMail's new mail notices.
+  MailUrl: { label: "SkyMail bağlantısı" },
+  NewCount: { label: "Yeni ileti sayısı", description: "Son bildirimden beri gelen okunmamış ileti." },
+  OpenCount: { label: "Açık konuşma sayısı", description: "info@ / Sahipsiz'in Açık'ında bekleyen konuşma." },
+  QuestionCount: { label: "Açık soru sayısı", description: "Yanıt bekleyen \"bırakılsın mı?\" sorusu." },
+  QuestionsUrl: { label: "Adresler bağlantısı" },
+  TeamUrl: { label: "info@ / Sahipsiz bağlantısı" },
+  UnreadCount: { label: "Okunmamış konuşma sayısı" },
 };

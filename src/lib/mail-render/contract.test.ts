@@ -59,6 +59,11 @@ const CONTRACTS: Record<string, string[]> = {
   "forms.attempt-update": ["formTitle", "formId", "kind"],
   "forms.form-copy": ["formTitle", "answers"],
   "forms.pending-reminder": ["totalPending", "forms"],
+  // skymail-backend internal/mailnotify: every variable on every notice
+  // (ticket 19).
+  "skymail.digest": ["UnreadCount", "MailUrl"],
+  "skymail.new": ["NewCount", "MailUrl"],
+  "skymail.team-digest": ["OpenCount", "TeamUrl"],
 };
 
 describe("the contract Required variables declared in emails/", () => {

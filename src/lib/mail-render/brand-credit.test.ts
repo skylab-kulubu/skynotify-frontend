@@ -62,6 +62,9 @@ const BRAND_OF: Record<string, Brand> = {
   "forms.attempt-update": "forms",
   "forms.form-copy": "forms",
   "forms.pending-reminder": "forms",
+  "skymail.digest": "account",
+  "skymail.new": "account",
+  "skymail.team-digest": "account",
 };
 
 /** The name beside the logo, and the footer's credit lines, last one last. */

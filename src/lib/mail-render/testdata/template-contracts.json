@@ -2580,5 +2580,114 @@
       "{{len .forms}}",
       "{{range .forms}}"
     ]
+  },
+  "skymail.digest": {
+    "subject": "SkyMail'de {{.UnreadCount}} okunmamış konuşma",
+    "system": true,
+    "contentSensitive": true,
+    "variables": [
+      "UnreadCount",
+      "NewCount",
+      "Items",
+      "MailUrl"
+    ],
+    "requiredVariables": [
+      "UnreadCount",
+      "MailUrl"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Items",
+      "MailUrl",
+      "NewCount",
+      "UnreadCount"
+    ],
+    "referenced": [
+      "Items",
+      "MailUrl",
+      "NewCount",
+      "UnreadCount"
+    ],
+    "actions": [
+      "{{.From}}",
+      "{{.MailUrl}}",
+      "{{.NewCount}}",
+      "{{.Subject}}",
+      "{{.UnreadCount}}",
+      "{{if .Subject}}",
+      "{{range .Items}}"
+    ]
+  },
+  "skymail.new": {
+    "subject": "SkyMail'e yeni posta geldi",
+    "system": true,
+    "contentSensitive": true,
+    "variables": [
+      "UnreadCount",
+      "NewCount",
+      "Items",
+      "MailUrl"
+    ],
+    "requiredVariables": [
+      "NewCount",
+      "MailUrl"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Items",
+      "MailUrl",
+      "NewCount",
+      "UnreadCount"
+    ],
+    "referenced": [
+      "Items",
+      "MailUrl",
+      "NewCount",
+      "UnreadCount"
+    ],
+    "actions": [
+      "{{.From}}",
+      "{{.MailUrl}}",
+      "{{.NewCount}}",
+      "{{.Subject}}",
+      "{{.UnreadCount}}",
+      "{{if .Subject}}",
+      "{{range .Items}}"
+    ]
+  },
+  "skymail.team-digest": {
+    "subject": "SkyMail ekip özeti",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "OpenCount",
+      "QuestionCount",
+      "TeamUrl",
+      "QuestionsUrl"
+    ],
+    "requiredVariables": [
+      "OpenCount",
+      "TeamUrl"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "OpenCount",
+      "QuestionCount",
+      "QuestionsUrl",
+      "TeamUrl"
+    ],
+    "referenced": [
+      "OpenCount",
+      "QuestionCount",
+      "QuestionsUrl",
+      "TeamUrl"
+    ],
+    "actions": [
+      "{{.OpenCount}}",
+      "{{.QuestionCount}}",
+      "{{.QuestionsUrl}}",
+      "{{.TeamUrl}}",
+      "{{if .QuestionCount}}"
+    ]
   }
 }

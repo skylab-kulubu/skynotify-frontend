@@ -66,6 +66,10 @@ import FormsAttemptUpdate, { meta as formsAttemptUpdate } from "./forms-attempt-
 import FormsFormCopy, { meta as formsFormCopy } from "./forms-form-copy";
 import FormsPendingReminder, { meta as formsPendingReminder } from "./forms-pending-reminder";
 
+import SkymailDigest, { meta as skymailDigest } from "./skymail-digest";
+import SkymailNew, { meta as skymailNew } from "./skymail-new";
+import SkymailTeamDigest, { meta as skymailTeamDigest } from "./skymail-team-digest";
+
 export interface EmailTemplate {
   meta: TemplateMeta;
   Component: ComponentType;
@@ -128,6 +132,10 @@ export const templates: EmailTemplate[] = [
   { meta: formsAttemptUpdate, Component: FormsAttemptUpdate },
   { meta: formsFormCopy, Component: FormsFormCopy },
   { meta: formsPendingReminder, Component: FormsPendingReminder },
+
+  { meta: skymailDigest, Component: SkymailDigest },
+  { meta: skymailNew, Component: SkymailNew },
+  { meta: skymailTeamDigest, Component: SkymailTeamDigest },
 ];
 
 export function findTemplate(key: string): EmailTemplate | undefined {
