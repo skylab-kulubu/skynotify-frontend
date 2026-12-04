@@ -25,6 +25,12 @@ export type SessionToken = {
    * none. Absent from a cookie written before it was kept, until its next refresh.
    */
   subject?: string | null;
+  /**
+   * Epoch milliseconds of the sign-in: a back-channel logout that names only
+   * the person ends the sessions signed in before it (backchannel-logout.ts).
+   * Absent from a cookie written before it was kept.
+   */
+  signedInAt?: number;
   user: SessionUser;
   error?: typeof REFRESH_ERROR;
 };
@@ -87,6 +93,16 @@ function tokenSubject(accessToken: string): string | null {
   return typeof sub === "string" && sub !== "" ? sub : null;
 }
 
+/**
+ * The Keycloak session (`sid`) the access token belongs to, read like the
+ * roles; null when it carries none. A back-channel logout names it
+ * (backchannel-logout.ts).
+ */
+export function sessionIdOf(accessToken: string): string | null {
+  const sid = claims(accessToken).sid;
+  return typeof sid === "string" && sid !== "" ? sid : null;
+}
+
 function pickUser(profile: { name?: unknown; email?: unknown }): SessionUser {
   const user: SessionUser = {};
   if (typeof profile.name === "string" && profile.name !== "") user.name = profile.name;
@@ -96,7 +112,7 @@ function pickUser(profile: { name?: unknown; email?: unknown }): SessionUser {
 
 export function tokenFromSignIn(
   account: SignInAccount,
-  { clientId, profile }: { clientId: string; profile: { name?: unknown; email?: unknown } },
+  { clientId, profile, now = Date.now }: { clientId: string; profile: { name?: unknown; email?: unknown }; now?: () => number },
 ): SessionToken {
   const accessToken = account.access_token ?? "";
   const expiresAt =
@@ -111,6 +127,7 @@ export function tokenFromSignIn(
     expiresAt,
     roles: clientRoles(accessToken, clientId),
     subject: tokenSubject(accessToken),
+    signedInAt: now(),
     user: pickUser(profile),
   };
 }

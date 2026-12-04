@@ -12,6 +12,7 @@ import {
   refreshedSession,
   refreshIfExpiring,
   sessionFromToken,
+  sessionIdOf,
   tokenFromSignIn,
   type RefreshOptions,
   type SessionToken,
@@ -38,6 +39,16 @@ function tokenWithRoles(roles: string[]): string {
     realm_access: { roles: ["offline_access"] },
   });
 }
+
+describe("the Keycloak session and the sign-in time", () => {
+  it("are read from the access token's sid and kept from the sign-in", () => {
+    assert.equal(sessionIdOf(accessToken({ sid: "kc-1" })), "kc-1");
+    assert.equal(sessionIdOf(accessToken({ sub: "ayse" })), null);
+    assert.equal(sessionIdOf("not a jwt"), null);
+    const signedIn = tokenFromSignIn({ access_token: accessToken({ sub: "ayse" }) }, { clientId: CLIENT_ID, profile: {}, now: () => NOW });
+    assert.equal(signedIn.signedInAt, NOW);
+  });
+});
 
 describe("signing in", () => {
   it("keeps SkyNotify's client roles from the access token and nothing else", () => {
