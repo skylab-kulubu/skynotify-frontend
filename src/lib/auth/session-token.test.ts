@@ -9,9 +9,11 @@ import { describe, it } from "node:test";
 import {
   createRefreshStore,
   endKeycloakSession,
+  keycloakLogoutUrl,
   refreshedSession,
   refreshIfExpiring,
   sessionFromToken,
+  sessionIdOf,
   tokenFromSignIn,
   type RefreshOptions,
   type SessionToken,
@@ -38,6 +40,16 @@ function tokenWithRoles(roles: string[]): string {
     realm_access: { roles: ["offline_access"] },
   });
 }
+
+describe("the Keycloak session and the sign-in time", () => {
+  it("are read from the access token's sid and kept from the sign-in", () => {
+    assert.equal(sessionIdOf(accessToken({ sid: "kc-1" })), "kc-1");
+    assert.equal(sessionIdOf(accessToken({ sub: "ayse" })), null);
+    assert.equal(sessionIdOf("not a jwt"), null);
+    const signedIn = tokenFromSignIn({ access_token: accessToken({ sub: "ayse" }) }, { clientId: CLIENT_ID, profile: {}, now: () => NOW });
+    assert.equal(signedIn.signedInAt, NOW);
+  });
+});
 
 describe("signing in", () => {
   it("keeps SkyNotify's client roles from the access token and nothing else", () => {
@@ -546,5 +558,15 @@ describe("who the session belongs to", () => {
 
     assert.equal(sessionFromToken({ expires }, signedIn({ subject: "user-1" })).subject, "user-1");
     assert.equal(sessionFromToken({ expires }, signedIn({ subject: null })).subject, null);
+  });
+});
+
+describe("Keycloak's end_session address", () => {
+  it("carries id_token_hint for a live session, client_id alone for one Keycloak ended", () => {
+    const live = new URL(keycloakLogoutUrl({ issuer: ISSUER, clientId: CLIENT_ID, returnTo: "https://notify.yildizskylab.com", idToken: "id1" }));
+    assert.equal(live.pathname, "/realms/e-skylab-sandbox/protocol/openid-connect/logout");
+    assert.deepEqual(Object.fromEntries(live.searchParams), { client_id: CLIENT_ID, post_logout_redirect_uri: "https://notify.yildizskylab.com", id_token_hint: "id1" });
+    const ended = new URL(keycloakLogoutUrl({ issuer: ISSUER, clientId: CLIENT_ID, returnTo: "https://notify.yildizskylab.com" }));
+    assert.deepEqual(Object.fromEntries(ended.searchParams), { client_id: CLIENT_ID, post_logout_redirect_uri: "https://notify.yildizskylab.com" });
   });
 });

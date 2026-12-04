@@ -21,7 +21,7 @@ const pattern = JSON.parse(literal) as string;
 const guarded = new RegExp(`^${pattern}$`);
 
 describe("the proxy's matcher", () => {
-  for (const path of ["/mail/skylab-ink.png", "/mail/skylab-lilac.png", "/skylab.svg", "/api/health"]) {
+  for (const path of ["/mail/skylab-ink.png", "/mail/skylab-lilac.png", "/skylab.svg", "/api/health", "/api/auth/backchannel-logout"]) {
     it(`lets ${path} through without a session`, () => {
       assert.equal(guarded.test(path), false);
     });
