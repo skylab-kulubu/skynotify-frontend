@@ -25,6 +25,12 @@ export type SessionToken = {
    * none. Absent from a cookie written before it was kept, until its next refresh.
    */
   subject?: string | null;
+  /**
+   * Epoch milliseconds of the sign-in: a back-channel logout that names only
+   * the person ends the sessions signed in before it (backchannel-logout.ts).
+   * Absent from a cookie written before it was kept.
+   */
+  signedInAt?: number;
   user: SessionUser;
   error?: typeof REFRESH_ERROR;
 };
@@ -87,6 +93,16 @@ function tokenSubject(accessToken: string): string | null {
   return typeof sub === "string" && sub !== "" ? sub : null;
 }
 
+/**
+ * The Keycloak session (`sid`) the access token belongs to, read like the
+ * roles; null when it carries none. A back-channel logout names it
+ * (backchannel-logout.ts).
+ */
+export function sessionIdOf(accessToken: string): string | null {
+  const sid = claims(accessToken).sid;
+  return typeof sid === "string" && sid !== "" ? sid : null;
+}
+
 function pickUser(profile: { name?: unknown; email?: unknown }): SessionUser {
   const user: SessionUser = {};
   if (typeof profile.name === "string" && profile.name !== "") user.name = profile.name;
@@ -96,7 +112,7 @@ function pickUser(profile: { name?: unknown; email?: unknown }): SessionUser {
 
 export function tokenFromSignIn(
   account: SignInAccount,
-  { clientId, profile }: { clientId: string; profile: { name?: unknown; email?: unknown } },
+  { clientId, profile, now = Date.now }: { clientId: string; profile: { name?: unknown; email?: unknown }; now?: () => number },
 ): SessionToken {
   const accessToken = account.access_token ?? "";
   const expiresAt =
@@ -111,6 +127,7 @@ export function tokenFromSignIn(
     expiresAt,
     roles: clientRoles(accessToken, clientId),
     subject: tokenSubject(accessToken),
+    signedInAt: now(),
     user: pickUser(profile),
   };
 }
@@ -255,6 +272,23 @@ export async function endKeycloakSession(
     log(`SkyNotify: keycloak logout failed status=0 error=${error instanceof Error ? error.name : "unknown"}`);
     return false;
   }
+}
+
+/**
+ * Keycloak's end_session address (OpenID Connect RP-Initiated Logout 1.0) the
+ * browser goes to on "Çıkış yap": client_id and the return to this site,
+ * with id_token_hint when the session has one. A session Keycloak already
+ * ended (back-channel logout) has none: with client_id alone and no
+ * Keycloak session in the browser, Keycloak returns at once without its
+ * confirmation screen; an id_token_hint of the ended session would make it
+ * ask (a session other than the browser's).
+ */
+export function keycloakLogoutUrl({ issuer, clientId, returnTo, idToken }: { issuer: string; clientId: string; returnTo: string; idToken?: string }): string {
+  const logout = new URL(`${issuer}/protocol/openid-connect/logout`);
+  logout.searchParams.set("client_id", clientId);
+  logout.searchParams.set("post_logout_redirect_uri", returnTo);
+  if (idToken) logout.searchParams.set("id_token_hint", idToken);
+  return logout.toString();
 }
 
 /** An OAuth error answer's `error` code (RFC 6749 §5.2), or "unknown": never the rest of the body. */

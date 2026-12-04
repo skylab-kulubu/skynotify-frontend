@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { getToken } from "next-auth/jwt";
 import { signIn, signOut, updateSession } from "@/auth";
 import { safeCallbackPath } from "@/lib/auth/redirect";
-import { endKeycloakSession, refreshedSession, type SessionToken } from "@/lib/auth/session-token";
+import { liveSessionToken } from "@/lib/auth/backchannel-logout";
+import { endKeycloakSession, keycloakLogoutUrl, refreshedSession, type SessionToken } from "@/lib/auth/session-token";
 import { keycloakSettings } from "@/lib/runtime-config";
 
 /** Sends the browser to Keycloak's login, coming back to `callbackUrl`. */
@@ -74,16 +75,13 @@ async function appOrigin(): Promise<string> {
  * already used — so no new logout address is needed.
  */
 export async function signOutOfKeycloak(): Promise<void> {
-  const token = await requestToken();
+  // null when Keycloak already ended the session (back-channel logout): no
+  // refresh token to spend, no id_token_hint (keycloakLogoutUrl).
+  const token = await liveSessionToken(await requestToken(), { refresh: null });
 
   const { issuer, clientId } = keycloakSettings();
   // Keycloak's session ends on the server first: its refresh token is dead whatever the browser does next.
   if (token?.refreshToken) await endKeycloakSession(token.refreshToken, { issuer, clientId });
   await signOut({ redirect: false });
-
-  const logout = new URL(`${issuer}/protocol/openid-connect/logout`);
-  logout.searchParams.set("client_id", clientId);
-  logout.searchParams.set("post_logout_redirect_uri", await appOrigin());
-  if (token?.idToken) logout.searchParams.set("id_token_hint", token.idToken);
-  redirect(logout.toString());
+  redirect(keycloakLogoutUrl({ issuer, clientId, returnTo: await appOrigin(), idToken: token?.idToken }));
 }

@@ -72,6 +72,15 @@ Keycloak oturumunu sunucudan kapatır (`POST <KEYCLOAK_ISSUER>/protocol/openid-c
 `client_id` + refresh token), sonra çerezi siler ve tarayıcıyı Keycloak'ın
 end_session'ına gönderir.
 
+Oturum başka bir yerde biterse (başka bir kulüp sitesinde çıkış, yönetici, devre dışı ya da
+silinen hesap) Keycloak çıkış token'ını `<AUTH_URL>/api/auth/backchannel-logout`'a gönderir
+(OIDC Back-Channel Logout 1.0; istemcide `backchannel.logout.url` ve
+`backchannel.logout.session.required`, e-skylab-keycloak'ın uzlaştırıcısı kurar). Token
+doğrulanır (imza, `iss`, `aud`, `iat`, `events`, `jti` tekrarı, `sid`/`sub`) ve o oturumun çerezi
+bir sonraki okumada düşer (`src/lib/auth/backchannel-logout.ts`). Bellek süreçtedir: birden çok
+süreçte diğerleri oturumu en geç erişim token'ı bitince düşürür. Tarayıcının elinde kalmış erişim
+token'ı geri alınmaz, süresi (300 sn) dolana kadar çalışır.
+
 ## Kontroller
 
 ```sh
