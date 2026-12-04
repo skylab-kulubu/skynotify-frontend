@@ -77,6 +77,7 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   IpAddress: { label: "IP adresi" },
   Location: { label: "Konum" },
   OccurredAt: { label: "Zaman" },
+  ClubAddress: { label: "Kulüp adresi", description: "SkyMail'in kişiye verdiği ya da bıraktığı kulüp e-posta adresi." },
 
   // Events.
   EventId: { label: "Etkinlik kimliği" },

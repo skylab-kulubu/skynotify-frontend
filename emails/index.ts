@@ -61,6 +61,9 @@ import ClubPrivilegeChange, { meta as clubPrivilegeChange } from "./club-privile
 import ClubManagementTerm, { meta as clubManagementTerm } from "./club-management-term";
 import ClubNews, { meta as clubNews } from "./club-news";
 
+import SkymailClubAddressAdded, { meta as skymailClubAddressAdded } from "./skymail-club-address-added";
+import SkymailClubAddressRemoved, { meta as skymailClubAddressRemoved } from "./skymail-club-address-removed";
+
 import FormsStatusChanged, { meta as formsStatusChanged } from "./forms-status-changed";
 import FormsAttemptUpdate, { meta as formsAttemptUpdate } from "./forms-attempt-update";
 import FormsFormCopy, { meta as formsFormCopy } from "./forms-form-copy";
@@ -123,6 +126,9 @@ export const templates: EmailTemplate[] = [
   { meta: clubPrivilegeChange, Component: ClubPrivilegeChange },
   { meta: clubManagementTerm, Component: ClubManagementTerm },
   { meta: clubNews, Component: ClubNews },
+
+  { meta: skymailClubAddressAdded, Component: SkymailClubAddressAdded },
+  { meta: skymailClubAddressRemoved, Component: SkymailClubAddressRemoved },
 
   { meta: formsStatusChanged, Component: FormsStatusChanged },
   { meta: formsAttemptUpdate, Component: FormsAttemptUpdate },
