@@ -152,7 +152,7 @@ flowchart LR
 |---|---|
 | Çatı | Next.js 16.4 (App Router, `output: "standalone"`), React 19 |
 | Dil | TypeScript 5.9 |
-| Görünüm | Tailwind CSS 4, kulübün tasarım sistemi `@skylab-kulubu/skylcn-ui` 0.3.0-onizleme.1 ([ADR 0055](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0055-skylcn-ui-is-the-shared-design-system.md)), lucide-react, Recharts |
+| Görünüm | Tailwind CSS 4, kulübün tasarım sistemi `@skylab-kulubu/skylcn-ui` ^0.3.0 (npm) ([ADR 0055](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0055-skylcn-ui-is-the-shared-design-system.md)), lucide-react, Recharts |
 | Kimlik | Auth.js v5 (`next-auth` 5.0.0-beta.32), Keycloak public istemcisi, PKCE + `state` |
 | Şablon editörü | Monaco 0.55.1 (panelden sunulur, CDN yok), Tiptap 3 (görsel düzenleyici), `@babel/standalone` + React Email (JSX render, sandbox'lı iframe ve worker) |
 | Posta şablonları | React Email (`@react-email/components`, `@react-email/render`) |

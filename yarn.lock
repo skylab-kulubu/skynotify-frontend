@@ -1287,9 +1287,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@skylab-kulubu/skylcn-ui@https://github.com/skylab-kulubu/skylcn-ui/releases/download/v0.3.0-onizleme.1/skylab-kulubu-skylcn-ui-0.3.0-onizleme.1.tgz":
-  version: 0.3.0-onizleme.1
-  resolution: "@skylab-kulubu/skylcn-ui@https://github.com/skylab-kulubu/skylcn-ui/releases/download/v0.3.0-onizleme.1/skylab-kulubu-skylcn-ui-0.3.0-onizleme.1.tgz"
+"@skylab-kulubu/skylcn-ui@npm:^0.3.0":
+  version: 0.3.0
+  resolution: "@skylab-kulubu/skylcn-ui@npm:0.3.0"
   dependencies:
     "@base-ui/react": "npm:^1.8.0"
     "@tanstack/react-table": "npm:^9.2.4"
@@ -1305,7 +1305,7 @@ __metadata:
   peerDependencies:
     react: ^19.0.0
     react-dom: ^19.0.0
-  checksum: 10c0/034f13353410b976355cac2c6c7e570d3a2a5993104344a23b57460ce46eaa61e7eb067dae1e84ab6dab4c0bfb2509d12d2a809ed44f12659117dd06e1634d38
+  checksum: 10c0/ed5ef6a79d42e7bc132a3b00012a790bbd0260713e950a4457363b24fa6402c845dab216ee3ae432563511c5712bcee6dc65f7d6d4ea6e43895d3bfa8c034912
   languageName: node
   linkType: hard
 
@@ -4529,7 +4529,7 @@ __metadata:
     "@playwright/test": "npm:1.63.0"
     "@react-email/components": "npm:^1.0.8"
     "@react-email/render": "npm:^2.0.4"
-    "@skylab-kulubu/skylcn-ui": "https://github.com/skylab-kulubu/skylcn-ui/releases/download/v0.3.0-onizleme.1/skylab-kulubu-skylcn-ui-0.3.0-onizleme.1.tgz"
+    "@skylab-kulubu/skylcn-ui": "npm:^0.3.0"
     "@tailwindcss/postcss": "npm:^4.3.3"
     "@tiptap/core": "npm:^3.12.1"
     "@tiptap/extension-list": "npm:^3.12.1"
