@@ -45,7 +45,9 @@ export async function refreshRoles(): Promise<string[] | null> {
     if (!token?.accessToken || !(await refreshedSession(token as SessionToken, { issuer, clientId }))) return null;
     // Auth.js's update writes it: its jwt callback's forced refresh gets this
     // same result from the refresh store (session-token.ts), keyed by the
-    // refresh token it spent, without going to Keycloak again.
+    // refresh token it spent, without going to Keycloak again (pinned in
+    // session-token.test.ts: a realm that revokes used refresh tokens would
+    // refuse a second trade).
     const session = await updateSession({});
     if (!session || session.error || !Array.isArray(session.roles)) return null;
     return session.roles;

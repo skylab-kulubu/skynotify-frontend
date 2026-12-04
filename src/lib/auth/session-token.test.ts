@@ -420,6 +420,23 @@ describe("the refresh a role check may write", () => {
     assert.equal(await refreshedSession(signedInto("s1"), options(someoneElse.fetch)), null);
   });
 
+  // refreshRoles then writes through Auth.js's update, whose jwt callback
+  // forces a refresh of the same cookie again (actions.ts). It must get this
+  // result from the store: a realm that revokes a used refresh token would
+  // refuse a second trade, and the session would end.
+  it("leaves the update's own forced refresh to the store: Keycloak is asked once", async () => {
+    const { fetch, calls } = tokenEndpoint(() => Response.json({ access_token: session("s1"), refresh_token: "refresh-2", expires_in: 300 }));
+    const shared = options(fetch);
+    const token = signedInto("s1");
+
+    const checked = await refreshedSession(token, shared);
+    const written = await refreshIfExpiring(token, { ...shared, force: true });
+
+    assert.equal(calls.length, 1);
+    assert.equal(written.accessToken, checked?.accessToken);
+    assert.equal(written.refreshToken, "refresh-2");
+  });
+
   it("does not go to Keycloak without a refresh token or for a token already refused", async () => {
     const { fetch, calls } = tokenEndpoint(() => assert.fail("no refresh expected"));
     assert.equal(await refreshedSession(signedIn({ refreshToken: undefined }), options(fetch)), null);
