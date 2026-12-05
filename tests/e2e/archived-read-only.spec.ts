@@ -61,7 +61,9 @@ test("an archived list shows its recipients and offers nothing that sends or cha
   await expect(page).toHaveURL(`/mailing-lists/show/${listId}`);
   await expect(page.getByText(/^Bu liste arşivlendi/)).toBeVisible();
   await expect(page.getByText("ali@ornek.com")).toBeVisible();
+  // On the page itself: the menu keeps its own Yeni gönderim.
+  const main = page.getByRole("main");
   for (const name of ["Yeni gönderim", "Düzenle", "Arşivle", "Alıcı ekle", "Geri al"]) {
-    await expect(page.getByRole("button", { name }).or(page.getByRole("link", { name }))).toHaveCount(0);
+    await expect(main.getByRole("button", { name }).or(main.getByRole("link", { name }))).toHaveCount(0);
   }
 });
