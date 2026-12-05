@@ -4,14 +4,16 @@
  * The template editor (`/templates/edit/<id>`): the operator's draft in
  * progress, or the published version a draft starts from; its name, subject
  * and a source per Authoring mode, with a live preview; and saving a draft,
- * choosing the Main source, publishing and discarding (ADR-0046, ADR-0047).
+ * choosing the Main source, publishing and discarding (ADR-0046, ADR-0047); and
+ * archiving the template (ADR-0042).
  *
  * Nothing here renders a source itself: renders come from the sandbox
  * (src/lib/template-editor/render-bridge.ts), and what may be sent is decided
  * by src/lib/template-editor/editor-state.ts.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { FileWarning } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Archive, FileWarning } from 'lucide-react';
 import { FormField } from '@/components/common/FormField';
 import { Badge, Button, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
@@ -20,7 +22,7 @@ import { RoleGate } from '@/components/layout/RoleGate';
 import { ROLE } from '@/lib/access';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { formatClubTime } from '@/lib/format';
-import { useFlashNotice, type NoticeData } from '@/lib/notice';
+import { flashNotice, useFlashNotice, type NoticeData } from '@/lib/notice';
 import { renderOf } from '@/lib/mail-render/save';
 import {
   EDITABLE_MODES,
@@ -45,6 +47,7 @@ import { offeredVariables } from '@/lib/template-editor/visual-variables';
 import { renderWarnings } from '@/lib/mail-render/warnings';
 import {
   AUTHORING_MODE_LABEL,
+  archiveTemplate,
   discardDraft,
   fetchTemplate,
   fetchVersion,
@@ -65,6 +68,7 @@ import { VariableLabelsPanel } from './VariableLabelsPanel';
 import { SourcePanel, SourceTabs } from './SourcePane';
 import { TemplateLoadFailure } from './TemplateLoadFailure';
 import { HistoryLinks } from '../history/HistoryParts';
+import { ArchiveTemplateDialog, archivedNotice } from '../ArchiveTemplateDialog';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 
 type Loaded = { template: MailTemplate; version: TemplateVersion | null; loadedAt: number };
@@ -145,6 +149,8 @@ function Editor({
   startVisual: boolean;
 }) {
   const api = useApi();
+  const router = useRouter();
+  const [archiving, setArchiving] = useState(false);
   const [stored, setStored] = useState(() => storedFromVersion(version, template.name));
   const [editing, setEditing] = useState<Content>(() => {
     const opened = contentOf(stored);
@@ -324,6 +330,20 @@ function Editor({
             <HistoryLinks template={template} fullNavigation />
           </>
         }
+        actions={
+          // A System template is sent by a service by its key: no one archives it (its Sistem badge says which it is).
+          template.system ? null : (
+            <Button
+              variant="outline"
+              onClick={() => setArchiving(true)}
+              disabled={dirty || busy !== null}
+              title={dirty ? 'Arşivlemeden önce değişiklikleri kaydet ya da geri al.' : undefined}
+            >
+              <Archive className="h-4 w-4" aria-hidden />
+              Arşivle
+            </Button>
+          )
+        }
       />
 
       {notice ? <OutcomeNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
@@ -480,6 +500,16 @@ function Editor({
         />
       </div>
 
+      <ArchiveTemplateDialog
+        template={archiving ? { id: template.id, name: template.name } : null}
+        archive={(target) => archiveTemplate(api, target.id)}
+        onClose={() => setArchiving(false)}
+        onArchived={(archived) => {
+          // The list says it, with Geri al: an archived template no longer opens here.
+          flashNotice(templateHref.index, archivedNotice(archived));
+          router.push(templateHref.index);
+        }}
+      />
       {dialog?.kind === 'publish' ? (
         <PublishDialog
           name={editing.name}
