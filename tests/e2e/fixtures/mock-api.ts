@@ -1078,7 +1078,9 @@ export class MockSkyNotify {
 
   /** Internal lists paged, every group on every page; X-Total-Count counts both. */
   private listPage(query: URLSearchParams): Answer {
-    const current = [...this.lists.values()].filter((list) => list.archived_at === null);
+    // lifecycle: current (default), inactive or all, as skynotify-backend GetLists; a group is never archived.
+    const lifecycle = query.get("lifecycle") ?? "current";
+    const current = [...this.lists.values()].filter((list) => (lifecycle === "all" || (lifecycle === "inactive") === (list.archived_at !== null)));
     const internal = current.filter((list) => list.source === "internal");
     const groups = current.filter((list) => list.source === "keycloak");
     const start = Number(query.get("_start") ?? 0);
