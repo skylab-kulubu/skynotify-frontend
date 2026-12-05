@@ -28,7 +28,8 @@ test("a template on a later page is found by its key", async ({ page, skynotify,
   // The search and the archive filter go together.
   await page.getByRole("group", { name: "Gösterilen şablonlar" }).getByRole("button", { name: "Arşivli" }).click();
   await expect(page).toHaveURL(/lifecycle=inactive&q=EVENT\.cancel/);
-  await expect(page.getByText("Bu aramaya uyan şablon yok.")).toBeVisible();
+  // Said in the table and in the phone list; the one shown counts.
+  await expect(page.getByText("Bu aramaya uyan şablon yok.").filter({ visible: true })).toBeVisible();
 });
 
 test("a list and a request are found by name", async ({ page, skynotify, signIn }) => {
