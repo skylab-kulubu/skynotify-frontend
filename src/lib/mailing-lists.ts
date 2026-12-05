@@ -91,7 +91,7 @@ export function toListRow(list: MailingList): ListRow {
 
 /** Everything a list's row and page offer, decided in one place. */
 export type ListActions = Readonly<{
-  /** Its page opens; every read of an archived list answers 404, so it does not. */
+  /** Its page opens: an archived list's too, read as it was (`lifecycle=all`), with nothing to change on it. */
   open: boolean;
   /** Rename and archive it, add and remove its recipients. */
   change: boolean;
@@ -112,7 +112,7 @@ export function listActions(row: ListRow, roles: readonly string[]): ListActions
   const owned = !row.external && !archived;
   const canWrite = hasRole(roles, ROLE.listsWrite);
   return {
-    open: !archived,
+    open: true,
     change: owned && canWrite,
     restore: archived && canWrite,
     compose: !archived && sendAccess(roles).list,
@@ -162,12 +162,18 @@ export function isListId(id: string): boolean {
 
 /**
  * One current list by id — an internal list or a Keycloak group. An archived
- * list answers 404. A malformed id would make the API answer 500, so it is
- * reported as the missing list it is, without a request.
+ * list answers 404 unless `archived` asks for it too (`lifecycle=all`): its
+ * page reads it as it was. A malformed id would make the API answer 500, so it
+ * is reported as the missing list it is, without a request.
  */
-export async function fetchList(api: ApiClient, id: string, signal?: AbortSignal): Promise<MailingList> {
+export async function fetchList(
+  api: ApiClient,
+  id: string,
+  signal?: AbortSignal,
+  { archived = false }: { archived?: boolean } = {},
+): Promise<MailingList> {
   if (!isListId(id)) throw new ApiError(404, "server.not_found");
-  return api.get<MailingList>(`/mailing_lists/${id}`, { signal });
+  return api.get<MailingList>(`/mailing_lists/${id}`, { signal, query: archived ? { lifecycle: "all" } : undefined });
 }
 
 /**
@@ -176,13 +182,13 @@ export async function fetchList(api: ApiClient, id: string, signal?: AbortSignal
  */
 export async function fetchRecipientPage(
   api: ApiClient,
-  list: { id: string; external: boolean },
+  list: { id: string; external: boolean; archived?: boolean },
   page: number,
   signal?: AbortSignal,
 ): Promise<{ recipients: Recipient[]; total: number }> {
   const range = pageRange(page, RECIPIENT_PAGE_SIZE);
   const answer = await api.getPage<Recipient>(`/mailing_lists/${list.id}/recipients`, {
-    query: range,
+    query: list.archived ? { lifecycle: "all", ...range } : range,
     signal,
   });
   if (list.external) {
