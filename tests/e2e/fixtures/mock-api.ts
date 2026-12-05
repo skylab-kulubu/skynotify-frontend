@@ -401,6 +401,9 @@ export class MockSkyNotify {
     return new Date(this.clock).toISOString();
   }
 
+  /** Each template's changes of content_sensitive, newest first. */
+  contentSensitiveEvents = new Map<string, { id: string; actor: Author; old_value: boolean | null; new_value: boolean | null; created_at: string }[]>();
+
   /** The Notification types `GET /notification_types` lists (iletişim-servisi 10, dilim 2); none by default. */
   notificationTypes: unknown[] = [];
 
@@ -999,8 +1002,27 @@ export class MockSkyNotify {
       const value = asFields(body).content_sensitive;
       if (typeof value !== "boolean") return refuse(400, "validation.error");
       if (!value && contentSensitiveLocked(row.key)) return refuse(409, "template.content_sensitive_locked", { key: row.key });
+      if (row.content_sensitive !== value) {
+        const person = personOf(profile);
+        const events = this.contentSensitiveEvents.get(row.id) ?? [];
+        events.unshift({
+          id: this.nextId("c5e7a100"),
+          actor: { kind: "operator", sub: person.sub, name: person.name },
+          old_value: row.content_sensitive ?? null,
+          new_value: value,
+          created_at: this.now(),
+        });
+        this.contentSensitiveEvents.set(row.id, events);
+      }
       row.content_sensitive = value;
       return { status: 200, body: this.served(row) };
+    }
+    // The switch's changes (skynotify-backend ListContentSensitiveEvents): templates:read, archived templates included, newest first.
+    const sensitiveEventsMatch = /^\/templates\/([^/]+)\/content-sensitive\/events$/.exec(path);
+    if (method === "GET" && sensitiveEventsMatch) {
+      if (!can("skynotify:templates:read")) return refuse(403, "server.forbidden");
+      if (!this.rows.has(sensitiveEventsMatch[1])) return refuse(404, "server.not_found");
+      return this.page(this.contentSensitiveEvents.get(sensitiveEventsMatch[1]) ?? [], query);
     }
     // An operator's label over the repo's; removing it leaves none here (the mock keeps no repo set beside it).
     if (labelMatch && (method === "PUT" || method === "DELETE")) {

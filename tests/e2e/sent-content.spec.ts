@@ -249,6 +249,7 @@ test("the template editor's switch records who opens a template's content, after
   // Closed until asked for.
   await panel.locator("summary").click();
   await expect(toggle).not.toBeChecked();
+  await expect(panel).toContainText("Bu ayar hiç değiştirilmedi.");
 
   // Asked first; cancelling writes nothing.
   await toggle.click();
@@ -271,6 +272,11 @@ test("the template editor's switch records who opens a template's content, after
   await expect(toggle).not.toBeChecked();
   expect(toggles().map((request) => request.body)).toEqual([{ content_sensitive: true }, { content_sensitive: false }]);
   await expect(panel.getByText(/mask/i)).toHaveCount(0);
+  // Who changed it and when, newest first (skynotify-backend ListContentSensitiveEvents).
+  await expect(panel.getByRole("list", { name: "Değişiklikler" }).getByRole("listitem")).toHaveText([
+    /^Sen: Kaydedilir → Kaydedilmez · /,
+    /^Sen: Ayarlanmadı → Kaydedilir · /,
+  ]);
 
   const { id: resetId } = skynotify.addTemplate({
     name: "Keycloak · Parola Sıfırlama",
