@@ -16,17 +16,16 @@ test("a template on a later page is found by its key", async ({ page, skynotify,
   }
 
   await page.goto("/templates");
-  const table = page.getByRole("table", { name: "Şablonlar" });
   await expect(page.getByText("31 şablon")).toBeVisible();
-  await expect(table.getByText("Etkinlik iptali")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Etkinlik iptali" })).toHaveCount(0);
 
   await page.getByRole("searchbox", { name: "Şablon ara" }).fill("EVENT.cancel");
   await expect(page).toHaveURL(/\/templates\?q=EVENT\.cancel$/);
   await expect(page.getByText("1 şablon")).toBeVisible();
-  await expect(table.getByRole("link", { name: "Etkinlik iptali" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Etkinlik iptali" })).toBeVisible();
 
   // The search and the archive filter go together.
-  await page.getByRole("radio", { name: "Arşivli" }).click();
+  await page.getByRole("group", { name: "Gösterilen şablonlar" }).getByRole("button", { name: "Arşivli" }).click();
   await expect(page).toHaveURL(/lifecycle=inactive&q=EVENT\.cancel/);
   await expect(page.getByText("Bu aramaya uyan şablon yok.")).toBeVisible();
 });
