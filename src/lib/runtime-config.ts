@@ -1,4 +1,5 @@
 import "server-only";
+import { defaultLinks } from "./environment";
 
 /**
  * Settings that differ between sandbox and production, read from the process
@@ -51,16 +52,15 @@ export function keycloakSettings(): { issuer: string; clientId: string } {
 }
 
 export function publicConfig(): PublicConfig {
+  const apiUrl = required("API_URL").replace(/\/+$/, "");
+  // Unset, a link leads within the environment the API is in (sandbox or production).
+  const defaults = defaultLinks(apiUrl);
   return {
-    apiUrl: required("API_URL").replace(/\/+$/, ""),
+    apiUrl,
     consoles: [
-      { id: "admin", label: "Yönetim", href: read("ADMIN_URL") ?? "https://admin.yildizskylab.com" },
-      {
-        id: "forms",
-        label: "Forms",
-        href: read("FORMS_ADMIN_URL") ?? "https://forms.yildizskylab.com/admin",
-      },
+      { id: "admin", label: "Yönetim", href: read("ADMIN_URL") ?? defaults.admin },
+      { id: "forms", label: "Forms", href: read("FORMS_ADMIN_URL") ?? defaults.forms },
     ],
-    accountUrl: read("ACCOUNT_URL") ?? "https://my.yildizskylab.com",
+    accountUrl: read("ACCOUNT_URL") ?? defaults.account,
   };
 }
