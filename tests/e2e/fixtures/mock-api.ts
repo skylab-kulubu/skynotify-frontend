@@ -353,6 +353,12 @@ const hasCode = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "
 /** What an API route answers: a status, a JSON body if any, and headers such as X-Total-Count. */
 export type Answer = { status: number; body?: unknown; headers?: Record<string, string> };
 
+/** Whether any of `texts` holds the API's `q` (any case, as skynotify_search_fold compares them); every row without one. */
+const matches = (query: URLSearchParams, ...texts: (string | null | undefined)[]): boolean => {
+  const q = query.get("q")?.trim().toLocaleLowerCase("tr-TR") ?? "";
+  return !q || texts.some((text) => (text ?? "").toLocaleLowerCase("tr-TR").includes(q));
+};
+
 const refuse = (status: number, code: string, params?: Record<string, unknown>): Answer => ({
   status,
   body: { code, message: code, ...(params ? { params } : {}) },
@@ -1037,15 +1043,15 @@ export class MockSkyNotify {
 
   private templateList(query: URLSearchParams): Answer {
     const lifecycle = query.get("lifecycle") ?? "current";
-    const rows = [...this.rows.values()].filter(
-      (row) => lifecycle === "all" || (lifecycle === "inactive") === (row.archived_at !== null),
-    );
+    const rows = [...this.rows.values()]
+      .filter((row) => lifecycle === "all" || (lifecycle === "inactive") === (row.archived_at !== null))
+      .filter((row) => matches(query, row.name, row.key, row.subject));
     return this.page(rows.map((row) => this.served(row)), query);
   }
 
   /** Internal lists paged, every group on every page; X-Total-Count counts both. */
   private listPage(query: URLSearchParams): Answer {
-    const current = [...this.lists.values()].filter((list) => list.archived_at === null);
+    const current = [...this.lists.values()].filter((list) => list.archived_at === null && matches(query, list.name, list.description));
     const internal = current.filter((list) => list.source === "internal");
     const groups = current.filter((list) => list.source === "keycloak");
     const start = Number(query.get("_start") ?? 0);
@@ -1590,6 +1596,11 @@ export class MockSkyNotify {
       const listed = [...this.approvals.values()]
         .filter((record) => !own || record.submitter.sub === caller.sub)
         .filter((record) => !state || this.stateOf(record) === state)
+        .filter((record) => {
+          const template = this.rows.get(record.templateId);
+          const list = record.listId ? this.lists.get(record.listId) : undefined;
+          return matches(query, template?.name, template?.key, template?.subject, list?.name, record.submitter.name);
+        })
         .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at))
         .map((record) => this.approvalView(record, false));
       return this.page(listed, query);
