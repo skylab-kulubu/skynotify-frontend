@@ -10,10 +10,11 @@ const html = "<!DOCTYPE html><html><body><p>Merhaba</p></body></html>";
 
 test("a template on a later page is found by its key", async ({ page, skynotify, signIn }) => {
   await signIn("writer");
-  skynotify.addTemplate({ name: "Etkinlik iptali", key: "event.cancelled", subject: "İptal", mainMode: "html", html, htmlContent: html, plainText: "x" });
+  // The mock lists in the order added, as the API lists the newest first: the old template comes last, on page 2.
   for (let i = 1; i <= 30; i += 1) {
     skynotify.addTemplate({ name: `Bülten ${i}`, subject: `Bülten ${i}`, mainMode: "html", html, htmlContent: html, plainText: "x" });
   }
+  skynotify.addTemplate({ name: "Etkinlik iptali", key: "event.cancelled", subject: "İptal", mainMode: "html", html, htmlContent: html, plainText: "x" });
 
   await page.goto("/templates");
   await expect(page.getByText("31 şablon")).toBeVisible();
