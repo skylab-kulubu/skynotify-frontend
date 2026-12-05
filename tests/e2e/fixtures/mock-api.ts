@@ -976,6 +976,25 @@ export class MockSkyNotify {
       return row && row.archived_at === null ? { status: 200, body: this.served(row) } : refuse(404, "server.not_found");
     }
     if (method === "POST" && path === "/templates") return this.create(asFields(body));
+    // Archiving (ADR-0042): templates:write; a System template is refused for good (ADR-0045).
+    if (method === "DELETE" && templateMatch) {
+      if (!can("skynotify:templates:write")) return refuse(403, "server.forbidden");
+      const row = this.rows.get(templateMatch[1]);
+      if (!row || row.archived_at !== null) return refuse(404, "server.not_found");
+      if (row.system) return refuse(409, "template.system_protected");
+      row.archived_at = this.now();
+      row.archived_by = personOf(profile).sub;
+      return { status: 204 };
+    }
+    const restoreMatch = /^\/templates\/([^/]+)\/restore$/.exec(path);
+    if (method === "POST" && restoreMatch) {
+      if (!can("skynotify:templates:write")) return refuse(403, "server.forbidden");
+      const row = this.rows.get(restoreMatch[1]);
+      if (!row) return refuse(404, "server.not_found");
+      row.archived_at = null;
+      row.archived_by = null;
+      return { status: 200, body: this.served(row) };
+    }
     if (method === "GET" && historyMatch) return this.history(historyMatch[1], new URLSearchParams(request.search ?? ""));
     if (versionMatch) {
       const [, templateId, versionId, action] = versionMatch;
