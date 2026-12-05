@@ -4,8 +4,9 @@
 // 04; src/lib/suppressions.ts). The section needs
 // skynotify:suppressions:manage or skynotify:unsubscribes:reactivate
 // (src/lib/access.ts): the first removes a bounce and reads the bounce rate
-// (skymail-bounce-isleme 08), the second reverses an unsubscribe and reads
-// the reversals.
+// (skymail-bounce-isleme 08) and the addresses with repeated soft bounces
+// (ADR 0073 decision 5), the second reverses an unsubscribe and reads the
+// reversals.
 
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { AppShellFill, Button, DataListFooter, FilterPills, Notice, Pagination, SearchInput, StateCard } from '@skylab-kulubu/skylcn-ui';
@@ -26,11 +27,14 @@ import {
   REMOVE_WARNING,
   REASON_FILTERS,
   REASON_LENGTH,
+  SOFT_BOUNCE_PAGE_SIZE,
+  SOFT_BOUNCE_RULE,
   SUPPRESSION_PAGE_SIZE,
   bounceRateLine,
   exemptNote,
   fetchBounceSummary,
   fetchReactivationPage,
+  fetchSoftBouncePage,
   fetchSuppressionPage,
   reactivate,
   reactivateRefusal,
@@ -44,16 +48,23 @@ import {
   rowDetail,
   sectionParts,
   shortTime,
+  softBounceReason,
   type Page,
   type ReasonFilter,
   type Reactivation,
+  type SoftBounce,
   type Suppression,
 } from '@/lib/suppressions';
 import { loadFailureArt } from '@/components/common/load-failure';
 
-/** One row of pills: the blocked addresses by reason, then (to reactivate) the reversed unsubscribes. */
-type View = ReasonFilter | 'reactivations';
+/**
+ * One row of pills: the blocked addresses by reason, then (to manage) the
+ * addresses with repeated soft bounces, which are not blocked, and (to
+ * reactivate) the reversed unsubscribes.
+ */
+type View = ReasonFilter | 'soft' | 'reactivations';
 
+const SOFT_VIEW = { value: 'soft', label: 'Tekrarlayan yumuşak ret' } as const;
 const REACTIVATIONS_VIEW = { value: 'reactivations', label: 'Geri alınanlar' } as const;
 
 // Tailwind's sm: a phone keeps the address and the reason, and leaves the time out.
@@ -90,10 +101,12 @@ function Loaded<T>({ query, title, children }: { query: Query<Page<T>>; title: s
 export function SuppressionsPage() {
   const canReactivate = useCan(ROLE.unsubscribesReactivate);
   const canManage = useCan(ROLE.suppressionsManage);
-  const powers = { canManage, canReactivate };
+  // One who reads the sends (DK) reads the section and changes nothing in it.
+  const canRead = useCan(ROLE.mailsRead);
+  const powers = { canManage, canReactivate, canRead };
   const parts = sectionParts(powers);
   const wide = useWide();
-  const [view, setView] = useState<'list' | 'reactivations'>('list');
+  const [view, setView] = useState<'list' | 'soft' | 'reactivations'>('list');
   const [reason, setReason] = useState<ReasonFilter>('all');
   const [page, setPage] = useState(1);
   const [typed, setTyped] = useState('');
@@ -106,12 +119,16 @@ export function SuppressionsPage() {
     (api, signal) => fetchSuppressionPage(api, { reason, page, q: search }, signal),
     `list:${reason}:${page}:${search}`,
   );
+  const softBounces = useApiLoad(
+    (api, signal) => (view === 'soft' ? fetchSoftBouncePage(api, { page, q: search }, signal) : Promise.resolve({ rows: [], total: 0 })),
+    `soft:${view}:${page}:${search}`,
+  );
   const reactivations = useApiLoad(
     (api, signal) => (view === 'reactivations' ? fetchReactivationPage(api, page, signal) : Promise.resolve({ rows: [], total: 0 })),
     `reactivations:${view}:${page}`,
   );
 
-  const show = (next: { view?: 'list' | 'reactivations'; reason?: ReasonFilter; search?: string }) => {
+  const show = (next: { view?: 'list' | 'soft' | 'reactivations'; reason?: ReasonFilter; search?: string }) => {
     if (next.view) setView(next.view);
     if (next.reason) setReason(next.reason);
     if (next.search !== undefined) setSearch(next.search.trim());
@@ -130,8 +147,12 @@ export function SuppressionsPage() {
     if (!next.trim() && search) show({ search: '' });
   };
 
-  const views: ReadonlyArray<{ value: View; label: string }> = parts.reactivations ? [...REASON_FILTERS, REACTIVATIONS_VIEW] : REASON_FILTERS;
-  const pick = (next: View) => (next === 'reactivations' ? show({ view: next }) : show({ view: 'list', reason: next }));
+  const views: ReadonlyArray<{ value: View; label: string }> = [
+    ...REASON_FILTERS,
+    ...(parts.softBounces ? [SOFT_VIEW] : []),
+    ...(parts.reactivations ? [REACTIVATIONS_VIEW] : []),
+  ];
+  const pick = (next: View) => (next === 'reactivations' || next === 'soft' ? show({ view: next }) : show({ view: 'list', reason: next }));
 
   // Address, why, when, and the one action; where it came from and its codes are in its dialog.
   const listColumns = [
@@ -176,6 +197,23 @@ export function SuppressionsPage() {
       : []),
   ];
 
+  // The address, how many mails, when the last came back and why; Kişi geçmişi for a reader of the sends.
+  const softColumns = [
+    { key: 'address', header: 'Adres', render: (value: string) => <span className="break-all whitespace-normal text-foreground">{value}</span> },
+    { key: 'count', header: 'Posta', render: (value: number) => <span className="tabular-nums">{value}</span> },
+    { key: 'last_code', header: 'Son ret', render: (_: unknown, row: SoftBounce) => <span className="block whitespace-normal">{softBounceReason(row)}</span> },
+    ...(wide ? [{ key: 'last_bounced_at', header: 'Son kez', render: (value: string) => shortTime(value) }] : []),
+    {
+      key: 'actions',
+      header: '',
+      render: (_: unknown, row: SoftBounce) => (
+        <span className="flex justify-end">
+          <PersonHistoryLink email={row.address} variant="ghost" size="xs" />
+        </span>
+      ),
+    },
+  ];
+
   // Who, when and why; never the address.
   const reactivationColumns = [
     { key: 'reactivated_at', header: 'Geri alındı', render: (value: string) => shortTime(value) },
@@ -184,8 +222,9 @@ export function SuppressionsPage() {
     { key: 'unsubscribed_at', header: 'Çıktı', render: (value: string) => shortTime(value) },
   ];
 
-  const current = view === 'list' ? suppressions : reactivations;
+  const current = view === 'list' ? suppressions : view === 'soft' ? softBounces : reactivations;
   const total = current.status === 'success' ? current.data.total : null;
+  const pageSize = view === 'soft' ? SOFT_BOUNCE_PAGE_SIZE : SUPPRESSION_PAGE_SIZE;
 
   // As in Forms, the list keeps to the screen: its rows scroll, the paging stays at the foot.
   return (
@@ -200,9 +239,9 @@ export function SuppressionsPage() {
           <div className="max-w-full overflow-x-auto [&_button]:whitespace-nowrap">
             <FilterPills aria-label="Görünüm" value={view === 'list' ? reason : view} options={views} onValueChange={pick} />
           </div>
-          {total !== null ? <p className="text-xs text-subtle-foreground tabular-nums">{total} {view === 'list' ? 'adres' : 'kayıt'}</p> : null}
+          {total !== null ? <p className="text-xs text-subtle-foreground tabular-nums">{total} {view === 'reactivations' ? 'kayıt' : 'adres'}</p> : null}
         </div>
-        {view === 'list' ? (
+        {view !== 'reactivations' ? (
           <form role="search" onSubmit={submitSearch} className="w-full sm:w-64">
             <SearchInput
               aria-label="Adreste ara"
@@ -220,15 +259,30 @@ export function SuppressionsPage() {
         <Loaded query={suppressions} title="Engellenen adresler">
           {(data) => <DataTable fill label="Engellenen adresler" data={data.rows} columns={listColumns} emptyText={search ? 'Bu aramaya uyan adres yok.' : 'Engellenen adres yok.'} />}
         </Loaded>
+      ) : view === 'soft' ? (
+        <>
+          <p className="text-sm text-muted-foreground">{SOFT_BOUNCE_RULE}</p>
+          <Loaded query={softBounces} title="Tekrarlayan yumuşak retler">
+            {(data) => (
+              <DataTable
+                fill
+                label="Tekrarlayan yumuşak ret"
+                data={data.rows}
+                columns={softColumns}
+                emptyText={search ? 'Bu aramaya uyan adres yok.' : 'Son 30 günde tekrarlayan yumuşak ret yok.'}
+              />
+            )}
+          </Loaded>
+        </>
       ) : (
         <Loaded query={reactivations} title="Geri alınanlar">
           {(data) => <DataTable fill label="Geri alınanlar" data={data.rows} columns={reactivationColumns} emptyText="Geri alınan çıkış yok." />}
         </Loaded>
       )}
 
-      {total !== null && total > SUPPRESSION_PAGE_SIZE ? (
+      {total !== null && total > pageSize ? (
         <DataListFooter className="justify-end">
-          <Pagination aria-label="Sayfalar" current={page} totalPages={pageCount(total, SUPPRESSION_PAGE_SIZE)} onPageChange={setPage} />
+          <Pagination aria-label="Sayfalar" current={page} totalPages={pageCount(total, pageSize)} onPageChange={setPage} />
         </DataListFooter>
       ) : null}
 

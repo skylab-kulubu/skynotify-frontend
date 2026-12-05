@@ -871,7 +871,7 @@ export class MockSkyNotify {
 
     if (method === "GET" && path === "/templates") return this.templateList(query);
     if (method === "GET" && path === "/notification_types") {
-      return can("skynotify:templates:read") ? { status: 200, body: this.notificationTypes } : refuse(403, "server.forbidden");
+      return can("skynotify:templates:read", "skynotify:mails:read") ? { status: 200, body: this.notificationTypes } : refuse(403, "server.forbidden");
     }
     if (method === "GET" && path === "/mailing_lists") return this.listPage(query);
     const listMatch = /^\/mailing_lists\/([^/]+)(\/recipients)?$/.exec(path);

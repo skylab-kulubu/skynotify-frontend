@@ -22,7 +22,7 @@ import type { MailScheme } from '@/components/mail-preview/preview-document';
 import { Audience } from '@/components/sends/Audience';
 import { SectionTitle } from '@/components/sends/SectionTitle';
 import { VariableFields } from '@/components/sends/compose/VariableFields';
-import { ROLE } from '@/lib/access';
+import { ROLE, readsLists, readsTemplates } from '@/lib/access';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { approvalViewer, viewerActions, type ViewerActions } from '@/lib/mail-approvals/actions';
 import { formatClubTime } from '@/lib/format';
@@ -118,7 +118,7 @@ function ApprovalView({
 }) {
   const api = useApi();
   const { roles, user } = useConsole();
-  const canReadTemplates = useCan(ROLE.templatesRead);
+  const canReadTemplates = readsTemplates(roles);
   const viewer = approvalViewer(roles, user);
   const now = new Date();
   const actions = viewerActions(approval, viewer, now);
@@ -152,7 +152,7 @@ function ApprovalView({
 
   // A team category names its group by id; the request's own group is named already, any other is read (skynotify:lists:read).
   const groupId = approval.audience.source === 'keycloak' ? approval.audience.mail_list_id?.toLowerCase() : null;
-  const canReadLists = useCan(ROLE.listsRead);
+  const canReadLists = readsLists(roles);
   const otherTeam = canReadLists ? categoryTeam(approval.category, groupId) : null;
   const team = useApiLoad(
     (client, signal) => (otherTeam ? fetchList(client, otherTeam, signal) : Promise.resolve(null)),

@@ -17,6 +17,7 @@ import { formatCount, formatSendTime, type AudienceLabel } from '@/lib/sends';
  * name and how many more.
  */
 export function Audience({ audience, className = '' }: { audience: AudienceLabel; className?: string }) {
+  // lists:read only: the approval rows link the whole row, and a list link over it is too small a target (WCAG 2.5.8).
   const canReadLists = useCan(ROLE.listsRead);
   const { config } = useConsole();
   const console = config.consoles.find((item) => item.id === 'forms');
