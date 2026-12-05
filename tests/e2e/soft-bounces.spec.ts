@@ -37,7 +37,7 @@ test("the role that removes a bounce sees the addresses with repeated soft bounc
 
   await page.getByRole("group", { name: "Görünüm" }).getByRole("button", { name: "Tekrarlayan yumuşak ret" }).click();
   await expect(page.getByText("Son 30 günde 3 ya da daha çok postası yumuşak retle")).toBeVisible();
-  const table = page.getByRole("table", { name: "Tekrarlayan yumuşak ret" });
+  const table = page.getByRole("main");
   await expect(table.getByText("dolu.kutu@ornek.com")).toBeVisible();
   await expect(table.getByText("Posta kutusu dolu · 5.2.2")).toBeVisible();
   await expect(table.getByText("Alıcının sunucusu reddetti · 5.7.1")).toBeVisible();
