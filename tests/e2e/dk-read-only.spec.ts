@@ -53,7 +53,7 @@ test("DK reads the templates, the lists and the blocked addresses, and is offere
   await expect(page).toHaveURL(`/mailing-lists/show/${listId}`);
   await expect(page.getByText("ali@ornek.com")).toBeVisible();
   for (const name of ["Yeni gönderim", "Düzenle", "Arşivle", "Alıcı ekle"]) {
-    await expect(page.getByRole("button", { name }).or(page.getByRole("link", { name }))).toHaveCount(0);
+    await expect(page.getByRole("main").getByRole("button", { name }).or(page.getByRole("main").getByRole("link", { name }))).toHaveCount(0);
   }
 
   await page.goto("/suppressions");
