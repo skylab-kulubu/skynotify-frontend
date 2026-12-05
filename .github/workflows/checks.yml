@@ -1,6 +1,6 @@
 name: Checks
 
-# Every check the repo has. The image is built by release.yml; nothing here publishes or needs a
+# Every check the repo has. The image is built by ghcr.yml; nothing here publishes or needs a
 # secret. The scope job picks one of three modes:
 # - full: pushes to main, a manual run (gh workflow run checks.yml --ref <branch>), pull requests
 #   into production or rewrite whose tree main has not tested, and pull requests into main
@@ -8,7 +8,7 @@ name: Checks
 # - fast: pull requests into main. verify and e2e run unless only documentation changed
 #   (docs/, examples/, *.md, LICENSE).
 # - tested: pull requests into production (the release squash) whose tree a push to main has
-#   already tested green. Nothing runs again; release.yml promotes that tree's main image.
+#   already tested green. Nothing runs again; ghcr.yml promotes that tree's main image.
 # The required check is the job named checks (the gate), as the branch protection rules ask.
 on:
   pull_request:
@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 # A new push to a PR cancels that PR's older run; pushes and manual runs are never cancelled (every
-# main commit keeps its own run, which release.yml reads).
+# main commit keeps its own run, which ghcr.yml reads).
 concurrency:
   group: checks-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
