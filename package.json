@@ -9,7 +9,7 @@
     "@monaco-editor/react": "^4.7.0",
     "@react-email/components": "^1.0.8",
     "@react-email/render": "^2.0.4",
-    "@skylab-kulubu/skylcn-ui": "https://github.com/skylab-kulubu/skylcn-ui/releases/download/v0.3.0-onizleme.1/skylab-kulubu-skylcn-ui-0.3.0-onizleme.1.tgz",
+    "@skylab-kulubu/skylcn-ui": "^0.3.0",
     "@tiptap/core": "^3.12.1",
     "@tiptap/extension-list": "^3.12.1",
     "@tiptap/extensions": "^3.12.1",
@@ -28,6 +28,7 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.11.0",
     "@eslint/js": "^9.25.0",
     "@next/eslint-plugin-next": "^16.1.0",
     "@playwright/test": "1.63.0",
