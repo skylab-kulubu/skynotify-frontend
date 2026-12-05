@@ -29,7 +29,8 @@ import { Disclosure } from './EditorParts';
 const FIRST_CHANGES = 5;
 const ALL_CHANGES = 100;
 
-export function ContentVisibilityPanel({ template }: { template: MailTemplate }) {
+/** `readOnly`: the read-only page's (a reader, DK): the setting and its changes, no switch to change it. */
+export function ContentVisibilityPanel({ template, readOnly = false }: { template: MailTemplate; readOnly?: boolean }) {
   const api = useApi();
   const [current, setCurrent] = useState(template);
   const [asking, setAsking] = useState<boolean | null>(null);
@@ -61,7 +62,7 @@ export function ContentVisibilityPanel({ template }: { template: MailTemplate })
           title="İçeriği açanları kaydet"
           description={visibility.text}
           checked={visibility.recorded}
-          disabled={visibility.locked || busy}
+          disabled={readOnly || visibility.locked || busy}
           onCheckedChange={(checked: boolean) => {
             setError(null);
             setAsking(checked);
@@ -70,7 +71,7 @@ export function ContentVisibilityPanel({ template }: { template: MailTemplate })
         {error && asking === null ? <Notice tone="danger">{error}</Notice> : null}
         <ChangeList templateId={current.id} round={changes} />
       </Disclosure>
-      {asking !== null ? (
+      {asking !== null && !readOnly ? (
         <PanelDialog
           isOpen
           onClose={() => (busy ? undefined : setAsking(null))}
@@ -129,6 +130,8 @@ function ChangeList({ templateId, round }: { templateId: string; round: number }
         <Button variant="ghost" size="xs" className="mt-1" onClick={() => setAll(true)}>
           Tümünü göster ({total})
         </Button>
+      ) : all && total > events.length ? (
+        <p className="mt-1 text-xs text-subtle-foreground">En yeni {events.length} değişiklik gösteriliyor ({total} değişiklik var).</p>
       ) : null}
     </div>
   );

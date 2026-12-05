@@ -297,3 +297,27 @@ test("the template editor's switch records who opens a template's content, after
   await expect(lockedToggle).toBeChecked();
   await expect(lockedToggle).toBeDisabled();
 });
+
+test("a reader sees the content switch and its changes on the read-only page, and cannot change it", async ({ page, skynotify, signIn }) => {
+  await signIn("reader");
+  const { id } = skynotify.addTemplate({
+    name: "Hoş geldin",
+    key: "account.welcome",
+    contentSensitive: true,
+    subject: "Hoş geldin",
+    mainMode: "html",
+    html: "<p>Hoş geldin {{.FullName}}</p>",
+    htmlContent: "<p>Hoş geldin {{.FullName}}</p>",
+    plainText: "Hoş geldin {{.FullName}}",
+  });
+  skynotify.contentSensitiveEvents.set(id, [
+    { id: "e1", actor: { kind: "operator", sub: "1b7e2d94-3c5a-4f08-8e61-2d9c4a7b3f10", name: "Mehmet Kaya" }, old_value: null, new_value: true, created_at: "2026-12-03T11:00:00Z" },
+  ]);
+
+  await page.goto(`/templates/show/${id}`);
+  const panel = page.getByRole("region", { name: "Gönderilen içerik" });
+  await panel.locator("summary").click();
+  await expect(panel.getByRole("switch", { name: /İçeriği açanları kaydet/ })).toBeDisabled();
+  await expect(panel.getByRole("list", { name: "Değişiklikler" }).getByRole("listitem")).toHaveText([/^Mehmet Kaya: Ayarlanmadı → Kaydedilir · /]);
+  expect(skynotify.requests.filter((request) => request.method === "PUT")).toEqual([]);
+});
