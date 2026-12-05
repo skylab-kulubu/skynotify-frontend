@@ -19,7 +19,8 @@ import { recipientSummary, type Send, type SendSummary } from "./sends";
 
 const SENDER = "31ef736f-72da-4a40-8791-d523199cf9f0";
 const WRITER = ["skynotify:access", "skynotify:mails:read", "skynotify:mails:write"];
-const ANNOUNCER = ["skynotify:access", "skynotify:mails:read", "skynotify:announcements:send"];
+/** YK: a direct sender (mails:write and mails:send). */
+const ANNOUNCER = ["skynotify:access", "skynotify:mails:read", "skynotify:mails:write", "skynotify:mails:send"];
 
 function send(overrides: Partial<Send> = {}): Send {
   return {
