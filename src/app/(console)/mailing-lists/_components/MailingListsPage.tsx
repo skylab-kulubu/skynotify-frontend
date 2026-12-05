@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
-import { AppShellFill, Badge, Button, DataListFooter, FilterPills, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { AppShellFill, Badge, Button, DataListFooter, FilterPills, Pagination, SearchInput, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { DataTable } from '@/components/tables/DataTable';
@@ -10,7 +10,8 @@ import { ROW_ACTION_CLASS, RowActions } from '@/components/tables/RowActions';
 import { NavButton } from '@/components/common/NavButton';
 import { ROLE, hasRole, sectionLabel } from '@/lib/access';
 import { formatDateTime } from '@/lib/format';
-import { LIFECYCLE_FILTERS, type Lifecycle } from '@/lib/list-view';
+import { LIFECYCLE_FILTERS, MAX_LIST_SEARCH, type Lifecycle } from '@/lib/list-view';
+import { useAddressSearch } from '@/lib/ui/use-address-search';
 import {
   LIST_PAGE_SIZE,
   fetchListPage,
@@ -44,6 +45,7 @@ export function MailingListsPage() {
     canRestore: canWrite,
   });
   const { view, state } = list;
+  const [typed, setTyped] = useAddressSearch(view.q ?? '', (q) => list.show({ ...view, q, page: 1 }));
 
   const columns = [
     {
@@ -104,11 +106,22 @@ export function MailingListsPage() {
           aria-label="Gösterilen listeler"
           value={view.lifecycle}
           options={LIFECYCLE_FILTERS}
-          onValueChange={(next) => list.show({ lifecycle: next, page: 1 })}
+          onValueChange={(next) => list.show({ ...view, lifecycle: next, page: 1 })}
         />
-        {state.status === 'success' ? (
-          <p className="text-xs text-subtle-foreground tabular-nums">{state.data.total} liste</p>
-        ) : null}
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          {state.status === 'success' ? (
+            <p className="text-xs text-subtle-foreground tabular-nums">{state.data.total} liste</p>
+          ) : null}
+          <SearchInput
+            value={typed}
+            onValueChange={setTyped}
+            maxLength={MAX_LIST_SEARCH}
+            placeholder="Liste ya da grup ara"
+            aria-label="Liste ara"
+            autoComplete="off"
+            className="w-full sm:w-64"
+          />
+        </div>
       </div>
 
       {state.status === 'loading' ? (
@@ -121,7 +134,7 @@ export function MailingListsPage() {
         </StateCard>
       ) : (
         <>
-          <DataTable fill label="Listeler" data={state.data.rows} columns={columns} emptyText={EMPTY_TEXT[view.lifecycle]} />
+          <DataTable fill label="Listeler" data={state.data.rows} columns={columns} emptyText={view.q ? 'Bu aramaya uyan liste yok.' : EMPTY_TEXT[view.lifecycle]} />
           {(list.lastPage ?? 1) > 1 ? (
             <DataListFooter className="justify-end">
               <Pagination
