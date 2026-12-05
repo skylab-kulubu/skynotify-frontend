@@ -101,7 +101,9 @@ function Loaded<T>({ query, title, children }: { query: Query<Page<T>>; title: s
 export function SuppressionsPage() {
   const canReactivate = useCan(ROLE.unsubscribesReactivate);
   const canManage = useCan(ROLE.suppressionsManage);
-  const powers = { canManage, canReactivate };
+  // One who reads the sends (DK) reads the section and changes nothing in it.
+  const canRead = useCan(ROLE.mailsRead);
+  const powers = { canManage, canReactivate, canRead };
   const parts = sectionParts(powers);
   const wide = useWide();
   const [view, setView] = useState<'list' | 'soft' | 'reactivations'>('list');

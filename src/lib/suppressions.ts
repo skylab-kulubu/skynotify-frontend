@@ -164,8 +164,12 @@ export function removeRefusal(error: unknown): { text: string; reload: boolean }
   return { text: refusal.message, reload: false };
 }
 
-/** The viewer's suppression roles (skynotify-backend main.go registerSuppressionRoutes). */
-export type SuppressionPowers = Readonly<{ canManage: boolean; canReactivate: boolean }>;
+/**
+ * The viewer's suppression roles (skynotify-backend main.go
+ * registerSuppressionRoutes); `canRead` is one who reads the sends
+ * (`mails:read`, DK), who reads all of it and changes none.
+ */
+export type SuppressionPowers = Readonly<{ canManage: boolean; canReactivate: boolean; canRead?: boolean }>;
 
 /** A row's one action: Kaldır on a bounce (manage), Geri al on an unsubscribe (reactivate); null when the viewer may do neither. */
 export function rowAction(row: Pick<Suppression, "reason">, can: SuppressionPowers): "remove" | "reactivate" | null {
@@ -175,15 +179,17 @@ export function rowAction(row: Pick<Suppression, "reason">, can: SuppressionPowe
 
 /**
  * The parts of the section the viewer's roles open: the bounce rate and the
- * repeated soft bounces (manage), the reversals (reactivate), the action
- * column (either).
+ * repeated soft bounces (manage), the reversals (reactivate), and for one
+ * who reads the sends all three to read; the action column for either write
+ * role, or a reader (its Kişi geçmişi only: rowAction offers them nothing).
  */
 export function sectionParts(can: SuppressionPowers): { bounceRate: boolean; softBounces: boolean; reactivations: boolean; actions: boolean } {
+  const reads = can.canRead === true;
   return {
-    bounceRate: can.canManage,
-    softBounces: can.canManage,
-    reactivations: can.canReactivate,
-    actions: can.canManage || can.canReactivate,
+    bounceRate: can.canManage || reads,
+    softBounces: can.canManage || reads,
+    reactivations: can.canReactivate || reads,
+    actions: can.canManage || can.canReactivate || reads,
   };
 }
 

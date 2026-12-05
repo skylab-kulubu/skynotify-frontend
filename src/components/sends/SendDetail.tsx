@@ -28,8 +28,8 @@ import {
 } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PersonHistoryLink } from '@/components/people/PersonHistoryLink';
-import { useCan, useConsole } from '@/components/layout/ConsoleContext';
-import { ROLE } from '@/lib/access';
+import { useConsole } from '@/components/layout/ConsoleContext';
+import { readsLists } from '@/lib/access';
 import type { ApiClient } from '@/lib/api/client';
 import { useApiLoad, type Query } from '@/lib/api/react';
 import { readsContentViews } from '@/lib/content-views';
@@ -262,7 +262,7 @@ const TAB_LABEL: Readonly<Record<SendTab, string>> = {
 
 /** "GECEKODU üyeleri · 24 Kas 14:02": who it went to (a list linked for one who reads lists) and when. */
 function SendLine({ send }: { send: Send }) {
-  const canReadLists = useCan(ROLE.listsRead);
+  const canReadLists = readsLists(useConsole().roles);
   const audience = audienceLabel(send.audience);
   const name =
     audience.listId && canReadLists ? (

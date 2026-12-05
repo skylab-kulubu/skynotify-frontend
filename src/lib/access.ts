@@ -53,6 +53,14 @@ export type NavItem = Readonly<{
  * writes templates, though a reader still opens them by their address.
  * Kişi geçmişi (every mail to one address) is a reading of the sends, so it
  * sits with them, for whoever reads them.
+ *
+ * Who reads the sends (`mails:read`) also reads what they are made of and
+ * whom they skip — templates, lists, blocked addresses — and changes none of
+ * it (skynotify-backend registerTemplateRoutes): that is how DK, who holds
+ * `mails:read` and none of the other reading roles, reads everything in
+ * Notify and writes nothing (e-skylab ADR-0077; Yusuf 2026-12-05). Yönetim
+ * shows to them for reading; no write is offered (each page decides its
+ * buttons by the write roles).
  */
 export const NAVIGATION: readonly NavItem[] = [
   { href: "/", label: "Özet", menu: ROLE.mailsRead },
@@ -60,9 +68,14 @@ export const NAVIGATION: readonly NavItem[] = [
   { href: "/mail-tasks", label: "Gönderimler", requires: ROLE.mailsRead },
   { href: "/mail-approvals", label: "Onaylar" },
   { href: "/people", label: "Kişi geçmişi", requires: ROLE.mailsRead },
-  { href: "/templates", label: "Şablonlar", requires: ROLE.templatesRead, menu: ROLE.templatesWrite, admin: true },
-  { href: "/mailing-lists", label: "Listeler", requires: ROLE.listsRead, admin: true },
-  { href: "/suppressions", label: "Engellenen adresler", requires: [ROLE.suppressionsManage, ROLE.unsubscribesReactivate], admin: true },
+  { href: "/templates", label: "Şablonlar", requires: [ROLE.templatesRead, ROLE.mailsRead], menu: [ROLE.templatesWrite, ROLE.mailsRead], admin: true },
+  { href: "/mailing-lists", label: "Listeler", requires: [ROLE.listsRead, ROLE.mailsRead], admin: true },
+  {
+    href: "/suppressions",
+    label: "Engellenen adresler",
+    requires: [ROLE.suppressionsManage, ROLE.unsubscribesReactivate, ROLE.mailsRead],
+    admin: true,
+  },
 ];
 
 /** The mail approvals' name for one who only submits: their own requests are all they see there. */
@@ -184,6 +197,16 @@ export function homeScreen(
 /** Whether the viewer decides sends submitted for approval (Mail onayı). */
 export function isApprover(roles: readonly string[]): boolean {
   return hasRole(roles, ROLE.mailsApprove);
+}
+
+/** Whether the viewer reads the templates: with `templates:read`, or as one who reads the sends (DK). Reading opens no send form. */
+export function readsTemplates(roles: readonly string[]): boolean {
+  return hasRole(roles, ROLE.templatesRead) || hasRole(roles, ROLE.mailsRead);
+}
+
+/** Whether the viewer reads the mailing lists and their recipients: with `lists:read`, or as one who reads the sends (DK). */
+export function readsLists(roles: readonly string[]): boolean {
+  return hasRole(roles, ROLE.listsRead) || hasRole(roles, ROLE.mailsRead);
 }
 
 /** Whether `roles` hold any one of `anyOf` (and `skynotify:access`); none asked for is only access. */

@@ -234,9 +234,18 @@ describe("what each viewer may do on the list", () => {
 });
 
 describe("the repeated soft bounces", () => {
-  it("are read by the role that removes a bounce, and by no other", () => {
+  it("are read by the role that removes a bounce, and by one who reads the sends", () => {
     assert.equal(sectionParts({ canManage: true, canReactivate: false }).softBounces, true);
     assert.equal(sectionParts({ canManage: false, canReactivate: true }).softBounces, false);
+    assert.equal(sectionParts({ canManage: false, canReactivate: false, canRead: true }).softBounces, true);
+  });
+
+  // DK (mails:read alone) reads every part and is offered no action (rowAction).
+  it("open every part to read for one who reads the sends, and no action", () => {
+    const dk = { canManage: false, canReactivate: false, canRead: true };
+    assert.deepEqual(sectionParts(dk), { bounceRate: true, softBounces: true, reactivations: true, actions: true });
+    assert.equal(rowAction({ reason: "bounce" }, dk), null);
+    assert.equal(rowAction({ reason: "unsubscribed" }, dk), null);
   });
 
   it("say why the last one came back, with its code", () => {

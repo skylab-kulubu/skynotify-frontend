@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { UserRound, Users } from 'lucide-react';
 import { Badge } from '@skylab-kulubu/skylcn-ui';
-import { useCan, useConsole } from '@/components/layout/ConsoleContext';
+import { useConsole } from '@/components/layout/ConsoleContext';
 import { formResponsesHref } from '@/lib/form-mail-source';
-import { ROLE } from '@/lib/access';
+import { readsLists } from '@/lib/access';
 import { listHref } from '@/lib/mailing-lists';
 import { formatCount, formatSendTime, type AudienceLabel } from '@/lib/sends';
 
@@ -17,7 +17,7 @@ import { formatCount, formatSendTime, type AudienceLabel } from '@/lib/sends';
  * name and how many more.
  */
 export function Audience({ audience, className = '' }: { audience: AudienceLabel; className?: string }) {
-  const canReadLists = useCan(ROLE.listsRead);
+  const canReadLists = readsLists(useConsole().roles);
   const { config } = useConsole();
   const console = config.consoles.find((item) => item.id === 'forms');
   const formHref = audience.formId && console ? formResponsesHref(console.href, audience.formId) : null;
