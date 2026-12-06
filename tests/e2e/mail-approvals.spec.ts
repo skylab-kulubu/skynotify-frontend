@@ -737,7 +737,8 @@ test("an approver narrows the list to the requests they submitted", async ({ pag
   await page.getByRole("button", { name: "İsteklerim" }).click();
   await expect(page).toHaveURL("/mail-approvals?state=all&mine=true");
   await expect(page.getByRole("row").filter({ hasText: "Onay bekliyor" })).toHaveCount(1);
-  await expect(page.getByRole("row").filter({ hasText: APPROVER.name })).toHaveCount(1);
+  // Their own requests show when they were submitted, not who asked (spec §8.6).
+  await expect(page.getByRole("row").filter({ hasText: "Kendi duyurum" })).toHaveCount(1);
   // The mock lists an approver's own only when asked with mine=true, as the API does.
   await expect(page.getByRole("row").filter({ hasText: MEMBER.name })).toHaveCount(0);
 });

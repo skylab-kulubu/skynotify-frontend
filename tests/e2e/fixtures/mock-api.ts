@@ -81,6 +81,10 @@
  *    single for one person, with the fields for one filled, people for
  *    several;
  *  - an approver (`mails:approve`) lists and reads everyone's requests,
+ *    and so does one who reads the sends (`mails:read`; skynotify-backend
+ *    #196, hub ticket 23 / S1b), deciding none (403 on approve, return,
+ *    reject; 403 mail_approval.not_submitter on another's accept, decline,
+ *    resubmit);
  *    anyone else only their own (404 for another's); a request past its
  *    deadline reads as expired; an action on it records the expiry and
  *    answers 409 mail_approval.expired;
@@ -1700,6 +1704,8 @@ export class MockSkyNotify {
     can: (...roles: string[]) => boolean,
   ): Answer {
     const approver = can("skynotify:mails:approve");
+    // skynotify-backend #196 (hub ticket 23, S1b): who reads the sends reads everyone's requests; deciding stays the approver's.
+    const readsAll = approver || can("skynotify:mails:read");
     const fields = asFields(body);
     const refused = (action: string) => {
       const answer = this.approvalRefusals.get(action);
@@ -1740,7 +1746,7 @@ export class MockSkyNotify {
       if (state && !["pending", "returned", "approved", "rejected", "declined", "expired"].includes(state)) {
         return refuse(400, "validation.error", { errors: [{ field: "state", code: "oneof" }] });
       }
-      const own = !approver || query.get("mine") === "true";
+      const own = !readsAll || query.get("mine") === "true";
       const listed = [...this.approvals.values()]
         .filter((record) => !own || record.submitter.sub === caller.sub)
         .filter((record) => !state || this.stateOf(record) === state)
@@ -1758,7 +1764,7 @@ export class MockSkyNotify {
     if (!match) return refuse(404, "server.not_found");
     const [, id, action] = match;
     const record = this.approvals.get(id);
-    if (!record || (!approver && record.submitter.sub !== caller.sub)) return refuse(404, "server.not_found");
+    if (!record || (!readsAll && record.submitter.sub !== caller.sub)) return refuse(404, "server.not_found");
     if (method === "GET" && !action) return { status: 200, body: this.approvalView(record, true) };
     if (method !== "POST" || !action) return refuse(405, "server.method_not_allowed");
 
