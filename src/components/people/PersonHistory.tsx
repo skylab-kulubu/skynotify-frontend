@@ -1,13 +1,16 @@
 'use client';
 
-// Kişi geçmişi (skymail-yeni-tasarim 13): every mail SkyNotify queued to one
+// Kişi geçmişi (skymail-yeni-tasarim 13; rewrite, hub spec
+// skynotify-frontend-rewrite §8.8): every mail SkyNotify queued to one
 // address, newest first (src/lib/recipient-history.ts). The API records each
 // read, so the screen asks only when the operator searches, never as they type.
-// A row opens to every fact of its mail, a way to its send and, while the
-// content is kept, the mail as it went out. As in Forms, the list keeps to the
-// screen: its rows scroll, the paging stays at the foot (from md up).
+// A row is a link to its mail's page (Posta takibi), where every fact of it and
+// the mail itself are; its send is a link of its own. The box also takes a
+// mail's id (a Message-ID or its queue row id): that opens the mail's page
+// straight away (B-1, GET /mail_queue/{itemId}). As in Forms, the list keeps to
+// the screen: its rows scroll, the paging stays at the foot (from md up).
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Lock } from 'lucide-react';
 import {
@@ -22,23 +25,19 @@ import {
 } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useConsole } from '@/components/layout/ConsoleContext';
-import { FigureLine } from '@/components/common/FigureLine';
 import { NavButton } from '@/components/common/NavButton';
 import { loadFailureArt } from '@/components/common/load-failure';
 import { RecipientStatusBadge } from '@/components/sends/StatusBadge';
-import { SentContentDialog } from '@/components/sends/SentContentDialog';
 import { SCROLL_BOX } from '@/components/tables/scroll-box';
 import { sectionLabel } from '@/lib/access';
-import { useApiLoad } from '@/lib/api/react';
+import { ApiError } from '@/lib/api/errors';
+import { useApi, useApiLoad } from '@/lib/api/react';
 import { pageCount } from '@/lib/list-view';
 import {
   HISTORY_PAGE_SIZE,
   HISTORY_PATH,
   addressProblem,
-  clickedText,
-  failureReason,
   fetchHistoryPage,
-  historyFacts,
   historyFailure,
   historyStatus,
   isReturn,
@@ -55,7 +54,8 @@ import {
   type HistoryItem,
   type HistoryPage,
 } from '@/lib/recipient-history';
-import { formatCount, sendHref } from '@/lib/sends';
+import { formatCount, recipientMailHref, SEND_LIST_PATH, sendHref } from '@/lib/sends';
+import { mailIdOf, type MailId } from './mail-id';
 
 function Quiet({ children }: { children: string }) {
   return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
@@ -67,27 +67,47 @@ function sendLine(item: HistoryItem): string {
   return kind ? `${sendName(item.send)} · ${kind}` : sendName(item.send);
 }
 
-const COLUMNS: DataListColumn<HistoryItem>[] = [
-  {
-    id: 'mail',
-    width: 'minmax(0,2fr)',
-    header: 'Posta',
-    // A phone shows this column and the status only: the time goes under the subject.
-    cell: (item) => (
-      <span className="flex min-w-0 flex-col">
-        <span className="truncate text-sm font-medium text-foreground">{subjectText(item)}</span>
-        <span className="text-2xs truncate text-subtle-foreground">
-          <span className="sm:hidden">{mailTime(item)} · </span>
-          {sendLine(item)}
+/**
+ * The list's columns. Tıklama waits for skynotify-backend B-2 (hub ticket 22):
+ * until a mail's clicks are counted on its own buttons alone, the backend's
+ * count holds clicks on the frame's links too, and is not shown.
+ */
+function columns(onLeave: () => void): DataListColumn<HistoryItem>[] {
+  return [
+    { id: 'time', width: '9.5rem', from: 'sm', header: 'Tarih', cell: (item) => <Quiet>{mailTime(item)}</Quiet> },
+    {
+      id: 'mail',
+      width: 'minmax(0,2fr)',
+      header: 'Posta',
+      // A phone shows this column and the status only: the time goes under the subject.
+      cell: (item) => (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-sm font-medium text-foreground">{subjectText(item)}</span>
+          <span className="text-2xs truncate text-subtle-foreground">
+            <span className="sm:hidden">{mailTime(item)} · </span>
+            {sendLine(item)}
+          </span>
         </span>
-      </span>
-    ),
-  },
-  { id: 'status', width: '7.5rem', header: 'Durum', cell: (item) => <RecipientStatusBadge status={historyStatus(item)} /> },
-  { id: 'time', width: '9.5rem', from: 'sm', header: 'Tarih', cell: (item) => <Quiet>{mailTime(item)}</Quiet> },
-  { id: 'opened', width: '9.5rem', from: 'md', header: 'Açılma', cell: (item) => <Quiet>{openedText(item.tracking)}</Quiet> },
-  { id: 'clicked', width: '5rem', from: 'md', header: 'Tıklama', align: 'end', cell: (item) => <Quiet>{clickedText(item.tracking)}</Quiet> },
-];
+      ),
+    },
+    { id: 'status', width: '7.5rem', header: 'Durum', cell: (item) => <RecipientStatusBadge status={historyStatus(item)} /> },
+    { id: 'opened', width: '9.5rem', from: 'md', header: 'Açılma', cell: (item) => <Quiet>{openedText(item.tracking)}</Quiet> },
+    {
+      id: 'send',
+      width: '8rem',
+      from: 'md',
+      header: 'Gönderim',
+      align: 'end',
+      // Lifted above the row's own link and shown, not on hover. A phone leaves the column out: its send is a press away on the mail's page.
+      interactive: true,
+      cell: (item) => (
+        <NavButton variant="ghost" size="xs" href={sendHref(item.task_id)} onClick={onLeave} aria-label={`${subjectText(item)}: gönderimi aç`}>
+          Gönderimi aç
+        </NavButton>
+      ),
+    },
+  ];
+}
 
 type Search = Readonly<{ email: string; page: number }>;
 
@@ -104,7 +124,7 @@ export function PersonHistory() {
   const sub = user.sub ?? null;
   const router = useRouter();
   const back = isReturn(useSearchParams());
-  // Set when leaving for a send: the flag written then is for the way back, not for now.
+  // Set when leaving for a mail or a send: the flag written then is for the way back, not for now.
   const leaving = useRef(false);
   useEffect(() => {
     if (!back || leaving.current) return;
@@ -115,31 +135,72 @@ export function PersonHistory() {
     setSearch({ email, page: 1 });
   }, [back, sub, router]);
 
-  /** Before a send opens: the entry left behind becomes the way back. */
-  const leaveForSend = () => {
+  /** Before a mail's page or a send opens: the entry left behind becomes the way back. */
+  const leaveForMail = useCallback(() => {
     leaving.current = true;
     window.history.replaceState(null, '', RETURN_HREF);
-  };
+  }, []);
 
   const state = useApiLoad(
     (api, signal) => (search ? fetchHistoryPage(api, search.email, search.page, signal) : Promise.resolve(null)),
     search ? `${search.email}:${search.page}` : 'none',
   );
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const found = addressProblem(typed);
+  const api = useApi();
+  const [finding, setFinding] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+
+  /** An address searched: its mails, page 1, kept as the tab's last search. */
+  const searchAddress = (raw: string) => {
+    const found = addressProblem(raw);
     setProblem(found);
     if (found) return;
-    const email = normalizeAddress(typed);
+    const email = normalizeAddress(raw);
     rememberSearch(sub, email);
     setEdited(false);
     setSearch({ email, page: 1 });
   };
 
+  /**
+   * A mail's id: its page, found by the id (B-1); said under the box when
+   * there is none. One that could be an address as well is searched as one
+   * when no mail has it.
+   */
+  const findMail = async (id: MailId, raw: string) => {
+    setFinding(true);
+    try {
+      const found = await api.get<{ id: string; task_id: string }>(`/mail_queue/${encodeURIComponent(id.rowId)}`);
+      router.push(recipientMailHref(found.task_id, found.id));
+    } catch (error) {
+      setFinding(false);
+      const status = error instanceof ApiError ? error.status : 0;
+      // A backend before B-1 has no such route (Fiber's own "Cannot GET …"): it finds no mail by its id at all.
+      const noRoute = status === 404 && error instanceof ApiError && /^Cannot [A-Z]+ /.test(String(error.params?.original_message ?? ''));
+      if ((status === 404 || status === 400) && id.alsoAddress) searchAddress(raw);
+      else if (noRoute) setProblem('İleti kimliğiyle arama bu sunucuda yok; adresle ara.');
+      else if (status === 404 || status === 400) setProblem('Bu kimlikte posta yok.');
+      else if (status === 403) setRefused(historyFailure(error).text);
+      else setProblem(`Posta aranamadı: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setRefused(null);
+    const id = mailIdOf(typed);
+    if (id) {
+      setProblem(null);
+      setSearch(null);
+      void findMail(id, typed);
+      return;
+    }
+    searchAddress(typed);
+  };
+
   const type = (next: string) => {
     setTyped(next);
     setProblem(null);
+    setRefused(null);
     setEdited(true);
     // Emptied (its clear button too): nothing searched.
     if (!next.trim()) {
@@ -155,22 +216,21 @@ export function PersonHistory() {
     <AppShellFill>
       <PageHeader title={sectionLabel('/people')} />
 
-      <form role="search" onSubmit={submit} className="flex w-full flex-col gap-1.5 sm:max-w-md" noValidate>
+      <form role="search" onSubmit={submit} className="flex w-full flex-col gap-1.5 sm:max-w-2xl" noValidate>
         <div className="flex gap-2">
           <SearchInput
-            aria-label="E-posta adresi"
+            aria-label="E-posta adresi ya da ileti kimliği"
             aria-invalid={shownProblem ? true : undefined}
-            aria-describedby={shownProblem ? 'person-search-problem' : undefined}
+            aria-describedby={shownProblem ? 'person-search-problem' : 'person-search-note'}
             value={typed}
             onValueChange={type}
-            placeholder="E-posta adresi"
+            placeholder="E-posta adresi ya da ileti kimliği"
             maxLength={320}
             autoComplete="off"
             spellCheck={false}
-            inputMode="email"
             className="min-w-0 flex-1"
           />
-          <Button type="submit" variant="outline" size="md">
+          <Button type="submit" variant="outline" size="md" disabled={finding}>
             Ara
           </Button>
         </div>
@@ -178,10 +238,16 @@ export function PersonHistory() {
           <p id="person-search-problem" className="text-xs text-destructive">
             {shownProblem}
           </p>
-        ) : null}
+        ) : (
+          <p id="person-search-note" className="text-2xs text-subtle-foreground">
+            Her arama kayda geçer.
+          </p>
+        )}
       </form>
 
-      {search === null || failure?.kind === 'address' ? null : failure?.kind === 'forbidden' ? (
+      {refused ? (
+        <StateCard icon={Lock} tone="warning" title={refused} />
+      ) : search === null || failure?.kind === 'address' ? null : failure?.kind === 'forbidden' ? (
         <StateCard icon={Lock} tone="warning" title={failure.text} />
       ) : state.status === 'error' ? (
         <StateCard {...loadFailureArt(state.error)} tone="danger" title="Kişi geçmişi yüklenemedi" description={state.error.message}>
@@ -195,7 +261,7 @@ export function PersonHistory() {
           page={search.page}
           data={state.status === 'success' ? state.data : null}
           onPage={(page) => setSearch({ email: search.email, page })}
-          onLeave={leaveForSend}
+          onLeave={leaveForMail}
         />
       )}
     </AppShellFill>
@@ -213,31 +279,37 @@ function History({
   page: number;
   data: HistoryPage | null;
   onPage: (page: number) => void;
-  /** Before a send opens from a row. */
+  /** Before a mail's page or its send opens from a row. */
   onLeave: () => void;
 }) {
-  const [opened, setOpened] = useState<{ sendId: string; rowId: string; recipient: string } | null>(null);
   const items = data?.items ?? [];
   const total = data?.total ?? null;
   const lastPage = total !== null ? pageCount(total, HISTORY_PAGE_SIZE) : 1;
   const first = (page - 1) * HISTORY_PAGE_SIZE + 1;
   const name = personName(items, email);
+  const listColumns = useMemo(() => columns(onLeave), [onLeave]);
+
+  // A row's own link (rowHref) opens in this tab: the entry left behind becomes the way back, as the send's button does.
+  const leaveByRow = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if ((event.target as Element).closest(`a[href^="${SEND_LIST_PATH}/show/"]`)) onLeave();
+  };
 
   return (
     <>
       {total ? (
-        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
-          <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            {name !== email ? <span className="text-sm font-medium text-foreground">{name}</span> : null}
-            <span className="text-xs break-all text-subtle-foreground">{email}</span>
-          </p>
-          <FigureLine
-            figures={[
-              { key: 'total', label: 'Posta', value: formatCount(total) },
-              ...(page === 1 && items[0] ? [{ key: 'last', label: 'Son posta', value: mailTime(items[0]) }] : []),
-            ]}
-          />
-        </div>
+        <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-xs text-subtle-foreground">
+          {name !== email ? <span className="text-sm font-medium text-foreground">{name}</span> : null}
+          <span className="break-all">{email}</span>
+          <span aria-hidden>·</span>
+          <span className="tabular-nums">{formatCount(total)} posta</span>
+          {page === 1 && items[0] ? (
+            <>
+              <span aria-hidden>·</span>
+              <span className="tabular-nums">son posta {mailTime(items[0])}</span>
+            </>
+          ) : null}
+        </p>
       ) : null}
 
       <DataList<HistoryItem>
@@ -247,16 +319,11 @@ function History({
         aria-label="Bu adrese giden postalar"
         rows={items}
         loading={data === null}
-        columns={COLUMNS}
+        columns={listColumns}
         getRowId={(item) => item.id}
-        rowLabel={(item) => subjectText(item)}
-        renderPanel={(item) => (
-          <MailPanel
-            item={item}
-            onOpen={() => setOpened({ sendId: item.task_id, rowId: item.id, recipient: personName([item], email) })}
-            onLeave={onLeave}
-          />
-        )}
+        rowHref={(item) => recipientMailHref(item.task_id, item.id)}
+        rowLabel={(item) => `${subjectText(item)}: postanın takibi`}
+        onClickCapture={leaveByRow}
         empty={{ title: 'Bu adrese giden posta yok.' }}
       />
       <DataListFooter>
@@ -265,37 +332,6 @@ function History({
         </span>
         {lastPage > 1 ? <Pagination aria-label="Posta sayfaları" current={page} totalPages={lastPage} onPageChange={onPage} /> : null}
       </DataListFooter>
-      {opened ? <SentContentDialog sendId={opened.sendId} rowId={opened.rowId} recipient={opened.recipient} onClose={() => setOpened(null)} /> : null}
     </>
-  );
-}
-
-/** What a mail's row opens to: every fact of it, its send, and the mail itself while it is kept. */
-function MailPanel({ item, onOpen, onLeave }: { item: HistoryItem; onOpen: () => void; onLeave: () => void }) {
-  const facts = historyFacts(item);
-  const subject = subjectText(item);
-  return (
-    <div className="space-y-3 px-1 py-2">
-      <dl className="grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-[auto_1fr]">
-        {facts.map(([term, value], index) => (
-          <div key={`${term}-${index}`} className="contents">
-            <dt className="text-subtle-foreground">{term}</dt>
-            <dd className="min-w-0 break-words text-secondary-foreground tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {/* The relay's own reply, as the send's page shows it; a known reason is already a fact above. */}
-      {item.error?.trim() && failureReason(item.error) === null ? <p className="text-xs break-words text-destructive">{item.error}</p> : null}
-      <div className="flex flex-wrap gap-2">
-        <NavButton variant="outline" size="sm" href={sendHref(item.task_id)} onClick={onLeave} aria-label={`${subject}: gönderimi aç`}>
-          Gönderimi aç
-        </NavButton>
-        {item.content === 'available' ? (
-          <Button variant="outline" size="sm" aria-label={`${subject}: postayı gör`} onClick={onOpen}>
-            Postayı gör
-          </Button>
-        ) : null}
-      </div>
-    </div>
   );
 }
