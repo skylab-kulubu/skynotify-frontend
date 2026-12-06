@@ -213,10 +213,9 @@ export type ApprovalListView = Readonly<{ state: ApprovalFilter; mine: boolean; 
 /**
  * Who looks at the list. `reader`: one who reads the sends (`mails:read`)
  * and decides nothing (DK, ADMIN, /ROLLER/SKYNOTIFY-MAILS-READ). They read
- * everyone's requests too (Yusuf 2026-12-06, S1b; skynotify-backend hub
- * ticket 23): who reads a send reads what it was made from. Until that
- * backend is live the API lists them only their own, and the list says so
- * by showing nothing more.
+ * everyone's requests too (Yusuf 2026-12-06, S1b; skynotify-backend #196,
+ * hub ticket 23): who reads a send reads what it was made from. What waits
+ * for them is still only their own returned requests (mine=true).
  */
 export type Viewer = Readonly<{ approver: boolean; reader?: boolean }>;
 

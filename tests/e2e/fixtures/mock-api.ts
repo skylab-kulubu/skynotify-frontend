@@ -81,8 +81,10 @@
  *    single for one person, with the fields for one filled, people for
  *    several;
  *  - an approver (`mails:approve`) lists and reads everyone's requests,
- *    and so does one who reads the sends (`mails:read`; PROPOSED, hub
- *    ticket 23 / S1b), deciding none (403 on approve, return, reject);
+ *    and so does one who reads the sends (`mails:read`; skynotify-backend
+ *    #196, hub ticket 23 / S1b), deciding none (403 on approve, return,
+ *    reject; 403 mail_approval.not_submitter on another's accept, decline,
+ *    resubmit);
  *    anyone else only their own (404 for another's); a request past its
  *    deadline reads as expired; an action on it records the expiry and
  *    answers 409 mail_approval.expired;
@@ -1702,7 +1704,7 @@ export class MockSkyNotify {
     can: (...roles: string[]) => boolean,
   ): Answer {
     const approver = can("skynotify:mails:approve");
-    // Hub ticket 23 (S1b): who reads the sends reads everyone's requests; deciding stays the approver's.
+    // skynotify-backend #196 (hub ticket 23, S1b): who reads the sends reads everyone's requests; deciding stays the approver's.
     const readsAll = approver || can("skynotify:mails:read");
     const fields = asFields(body);
     const refused = (action: string) => {
