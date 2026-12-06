@@ -41,11 +41,28 @@ type TypeScriptApi = {
 };
 
 /**
+ * vs-dark with the two token colours that miss WCAG AA at the editor's 13 px
+ * raised: comments (#608B4E, 4.2:1) and HTML/JSX tag delimiters (#808080,
+ * 4.2:1) on #1E1E1E. Every other colour of vs-dark already passes.
+ */
+const DARK_THEME = 'skynotify-dark';
+
+/**
  * JSX parses as TSX with the automatic runtime, as the render module compiles
  * it. Only syntax errors are marked: the editor has no types for the club's
  * mail components, and the render tells what does not compile.
  */
 const configure: BeforeMount = (monaco) => {
+  monaco.editor.defineTheme(DARK_THEME, {
+    base: 'vs-dark',
+    inherit: true,
+    rules: [
+      { token: 'comment', foreground: '7FB06E' },
+      { token: 'delimiter.html', foreground: '9E9E9E' },
+      { token: 'delimiter.xml', foreground: '9E9E9E' },
+    ],
+    colors: {},
+  });
   const withTop = monaco as unknown as { typescript?: TypeScriptApi; languages: { typescript?: TypeScriptApi } };
   const typescript = withTop.typescript?.typescriptDefaults ? withTop.typescript : withTop.languages.typescript;
   if (!typescript?.typescriptDefaults) return;
@@ -93,7 +110,7 @@ export default function CodeEditor({
       language={LANGUAGE[mode]}
       value={value}
       onChange={(next) => onChange(next ?? '')}
-      theme={theme === 'light' ? 'vs' : 'vs-dark'}
+      theme={theme === 'light' ? 'vs' : DARK_THEME}
       beforeMount={configure}
       onMount={keepLf}
       loading={<p className="p-4 text-xs text-subtle-foreground">Kod düzenleyici yükleniyor…</p>}
