@@ -1380,11 +1380,13 @@ export class MockSkyNotify {
     const reactivateMatch = /^\/suppressions\/([^/]+)\/reactivate$/.exec(path);
     if (method === "POST" && reactivateMatch) {
       if (!can(REACTIVATE)) return refuse(403, "server.forbidden");
+      // The reason is checked first, by characters: its length, then any address in it.
+      const reason = String((body as { reason?: unknown } | null)?.reason ?? "").trim();
+      if ([...reason].length < 10 || [...reason].length > 500) return refuse(400, "suppression.reason_required");
       const row = this.suppressionRows.find((candidate) => candidate.id === decodeURIComponent(reactivateMatch[1]));
+      if (reason.includes("@") || (row && reason.toLowerCase().includes(row.address.toLowerCase()))) return refuse(400, "suppression.reason_has_address");
       if (!row) return refuse(404, "server.not_found");
       if (row.reason !== "unsubscribed") return refuse(409, "suppression.use_delete");
-      const reason = String((body as { reason?: unknown } | null)?.reason ?? "").trim();
-      if (reason.length < 10 || reason.length > 500) return refuse(400, "validation.error", { reason: "10-500" });
       this.suppressionRows = this.suppressionRows.filter((candidate) => candidate !== row);
       this.reactivationRows = [
         { id: this.reactivationRows.length + 1, actor: "operator", actor_sub: personOf(profile).sub, reason, stream: "duyuru", source: "link", unsubscribed_at: row.first_seen, reactivated_at: this.now() },

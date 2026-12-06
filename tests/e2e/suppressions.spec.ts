@@ -107,6 +107,7 @@ test("YK removes a bounce, reverses an unsubscribe with a reason, and reads ever
   await menu.getByRole("menuitem", { name: "Çıkışı geri al" }).click();
   const back = page.getByRole("dialog", { name: "Çıkışı geri al" });
   await back.getByRole("textbox", { name: "Gerekçe" }).fill("istedi");
+  await expect(back.getByText("Gerekçe 10–500 karakter olmalı.")).toBeVisible();
   await expect(back.getByRole("button", { name: "Geri al" })).toBeDisabled();
   await back.getByRole("textbox", { name: "Gerekçe" }).fill("Kişi telefonla geri almak istedi.");
   await back.getByRole("button", { name: "Geri al" }).click();

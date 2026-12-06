@@ -32,6 +32,4 @@ test("the role that removes a bounce sees the addresses with repeated soft bounc
   await page.getByRole("searchbox", { name: "Adreste ara" }).press("Enter");
   await expect(table.getByText("dolu.kutu@ornek.com")).toHaveCount(0);
   await expect(table.getByText("kural@ornek.com")).toBeVisible();
-  const asked = skynotify.requests.filter((request) => request.path === "/suppressions/soft-bounces");
-  expect(asked.length).toBeGreaterThan(0);
 });

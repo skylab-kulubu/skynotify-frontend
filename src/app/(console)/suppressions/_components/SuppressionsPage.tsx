@@ -46,7 +46,6 @@ import {
   REACTIVATE_WARNING,
   REMOVE_WARNING,
   REASON_FILTERS,
-  REASON_LENGTH,
   SOFT_BOUNCE_PAGE_SIZE,
   SOFT_BOUNCE_RULE,
   SUPPRESSION_PAGE_SIZE,
@@ -240,16 +239,27 @@ export function SuppressionsPage() {
   const softColumns: DataListColumn<SoftBounce>[] = [
     { id: 'address', width: 'minmax(0,2fr)', header: 'Adres', cell: (row) => <Address value={row.address} /> },
     { id: 'count', width: '5rem', header: 'Posta', align: 'end', cell: (row) => <Quiet>{COUNT.format(row.count)}</Quiet> },
-    { id: 'last_code', width: 'minmax(0,1.4fr)', from: 'sm', header: 'Son ret', cell: (row) => <span className="text-xs text-secondary-foreground">{softBounceReason(row)}</span> },
+    { id: 'last_code', width: 'minmax(0,1.4fr)', header: 'Son ret', cell: (row) => <span className="text-xs text-secondary-foreground">{softBounceReason(row)}</span> },
     { id: 'last_bounced_at', width: '8rem', from: 'md', header: 'Son kez', cell: (row) => <Quiet>{shortTime(row.last_bounced_at)}</Quiet> },
     { id: 'actions', width: '3rem', header: '', label: 'İşlemler', align: 'end', cell: (row) => <RowMenu address={row.address} actions={history(row.address)} /> },
   ];
 
   // Who, when and why; never the address.
   const reactivationColumns: DataListColumn<Reactivation>[] = [
-    { id: 'reactivated_at', width: '8rem', header: 'Geri alındı', cell: (row) => <Quiet>{shortTime(row.reactivated_at)}</Quiet> },
+    {
+      id: 'reactivated_at',
+      width: '8rem',
+      header: 'Geri alındı',
+      // A phone leaves the Çıktı column out: its time goes under this one.
+      cell: (row) => (
+        <span className="flex flex-col">
+          <Quiet>{shortTime(row.reactivated_at)}</Quiet>
+          <span className="text-2xs text-subtle-foreground tabular-nums md:hidden">çıktı {shortTime(row.unsubscribed_at)}</span>
+        </span>
+      ),
+    },
     { id: 'actor', width: 'minmax(0,1fr)', header: 'Kim', cell: (row) => <span className="text-xs break-all text-secondary-foreground">{reactivatedBy(row)}</span> },
-    { id: 'reason', width: 'minmax(0,2fr)', from: 'sm', header: 'Gerekçe', cell: (row) => <span className="text-xs whitespace-pre-wrap text-secondary-foreground">{row.reason ?? '—'}</span> },
+    { id: 'reason', width: 'minmax(0,2fr)', header: 'Gerekçe', cell: (row) => <span className="text-xs whitespace-pre-wrap text-secondary-foreground">{row.reason ?? '—'}</span> },
     { id: 'unsubscribed_at', width: '8rem', from: 'md', header: 'Çıktı', cell: (row) => <Quiet>{shortTime(row.unsubscribed_at)}</Quiet> },
   ];
 
@@ -365,9 +375,12 @@ export function SuppressionsPage() {
 
 /** The figures a reader of the bounce rate sees over the list: the mail of the last 30 days, what did not arrive, the soft refusals, the report reader. */
 function figuresOf(summary: BounceSummary): StripFigure[] {
-  const readers = summary.reader;
+  // The reader that is on decides its state; a dry run or one turned off since leaves its old row behind.
+  const live = summary.reader.filter((state) => state.mode === 'on');
+  const readers = live.length > 0 ? live : summary.reader;
   const broken = readers.filter((state) => state.last_error);
   const lastRead = readers.map((state) => state.last_polled_at).filter((at): at is string => Boolean(at)).sort().at(-1) ?? null;
+  const mailboxes = readers.map((state) => state.mailbox).join(', ');
   return [
     { key: 'sent', label: `Gönderilen · ${summary.days} gün`, value: COUNT.format(summary.sent) },
     {
@@ -381,8 +394,8 @@ function figuresOf(summary: BounceSummary): StripFigure[] {
     {
       key: 'reader',
       label: 'Rapor okuyucu',
-      value: readers.length === 0 ? 'Kapalı' : broken.length > 0 ? 'Hata' : readers.every((state) => state.mode === 'dry-run') ? 'Deneme' : 'Çalışıyor',
-      note: lastRead ? `son okuma ${shortTime(lastRead)}` : undefined,
+      value: readers.length === 0 ? 'Kapalı' : broken.length > 0 ? 'Hata' : live.length === 0 ? 'Deneme' : 'Çalışıyor',
+      note: [mailboxes, lastRead ? `son okuma ${shortTime(lastRead)}` : null].filter(Boolean).join(' · ') || undefined,
       tone: broken.length > 0 ? 'bad' : undefined,
     },
   ];
@@ -523,7 +536,7 @@ function ReactivateDialog({
           maxLength={500}
           autoComplete="off"
           disabled={busy}
-          error={refused ?? (problem !== REASON_LENGTH ? problem : null)}
+          error={refused ?? (text.trim() ? problem : null)}
         />
       </div>
       <PrimaryActions onCancel={close} onConfirm={() => void confirm()} confirmLabel="Geri al" pendingLabel="Geri alınıyor…" isPending={busy} confirmDisabled={problem !== null} />
