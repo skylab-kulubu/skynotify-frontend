@@ -215,13 +215,14 @@ test("a date range from the address narrows the list and asks for the days", asy
   await expect(rows(page)).toHaveCount(4);
 });
 
-test("Kime names the list as a link for one whom its page opens; the rest of the row opens the send", async ({ page, skynotify, signIn }) => {
+test("one who reads the sends without lists:read opens the list from Kime too", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
   seed(skynotify);
   await page.goto("/mail-tasks");
 
-  // watcher has no lists:read: a list's page would not open for them, so the name is text.
-  await expect(rows(page).filter({ hasText: "GECEKODU üyeleri" }).getByRole("link", { name: "GECEKODU üyeleri" })).toHaveCount(0);
+  // mails:read opens the lists' pages (#248, ticket 01): the name is a link to one.
+  await rows(page).filter({ hasText: "GECEKODU üyeleri" }).getByRole("link", { name: "GECEKODU üyeleri" }).click();
+  await expect(page.getByRole("heading", { name: "GECEKODU üyeleri", level: 1 })).toBeVisible();
 });
 
 test("YK presses the list in Kime to its page, and Kime's person to the send", async ({ page, skynotify, signIn }) => {
@@ -252,8 +253,8 @@ test("DK reads the list and every filter and has nothing to send from it", async
   await page.getByRole("group", { name: "Durum" }).getByRole("button", { name: "Tümü" }).click();
   await expect(page).toHaveURL("/mail-tasks");
   await expect(rows(page)).toHaveCount(3);
-  // DK reads the lists, but a list's page does not open for DK until the gate follows the reading roles: no link.
-  await expect(rows(page).filter({ hasText: "GECEKODU üyeleri" }).getByRole("link", { name: "GECEKODU üyeleri" })).toHaveCount(0);
+  // DK reads the lists and their pages open for DK: the list's name is a link.
+  await expect(rows(page).filter({ hasText: "GECEKODU üyeleri" }).getByRole("link", { name: "GECEKODU üyeleri" })).toHaveAttribute("href", /^\/mailing-lists\/show\//);
 });
 
 test("YK sends from the header, and an empty list offers the first send", async ({ page, skynotify, signIn }) => {

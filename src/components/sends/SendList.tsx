@@ -118,8 +118,8 @@ function columnsFor(linkLists: boolean): DataListColumn<Send>[] {
 
 /**
  * Whether Kime's list is a link: the viewer reads the lists and the panel's
- * gate opens a list's page for them. Until the gate follows the reading
- * roles (hub ticket 01) DK reads the lists but would land on "yetkin yok".
+ * gate opens a list's page for them (lists:read or mails:read since hub
+ * ticket 01), so no link lands on "yetkin yok".
  */
 function linksLists(roles: readonly string[]): boolean {
   return readsLists(roles) && hasAnyRole(roles, requiredRolesFor(listHref.show('-')));
