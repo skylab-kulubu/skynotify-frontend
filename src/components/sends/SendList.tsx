@@ -13,7 +13,7 @@
 // under the header and the paging stays at the foot (from md up).
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import {
@@ -130,6 +130,18 @@ function dateOf(day: string): Date | undefined {
 function rangeLabel(from: string, to: string): string {
   if (from && to) return from === to ? `Tarih: ${dayLabel(from)}` : `Tarih: ${dayLabel(from)} – ${dayLabel(to)}`;
   return from ? `Tarih: ${dayLabel(from)} sonrası` : `Tarih: ${dayLabel(to)} öncesi`;
+}
+
+/** A control in the Filtreler panel under its name; the control keeps its own accessible name. */
+function PanelField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-2xs text-subtle-foreground" aria-hidden>
+        {label}
+      </span>
+      {children}
+    </div>
+  );
 }
 
 /** value, once it has stopped changing for a moment: typing asks the server once, not per key. */
@@ -269,8 +281,11 @@ export function SendList() {
             <PopoverTrigger render={<FilterButton count={active.length} size="sm" className="shrink-0" />} />
             <PopoverContent align="end" aria-label="Filtreler" className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3 p-4">
               {showsType ? (
-                <Select size="sm" aria-label="Tür" value={view.type} options={MANUAL_TYPES} onValueChange={(type) => show({ type: type as SendManualType })} />
+                <PanelField label="Tür">
+                  <Select size="sm" aria-label="Tür" value={view.type} options={MANUAL_TYPES} onValueChange={(type) => show({ type: type as SendManualType })} />
+                </PanelField>
               ) : null}
+              <PanelField label="Tarih">
               <DateRangePicker
                 size="sm"
                 aria-label="Tarih aralığı"
@@ -279,9 +294,13 @@ export function SendList() {
                 onValueChange={pickRange}
                 presets={defaultDatePresets('tr')}
               />
+              </PanelField>
               {showsSender ? (
-                <Select size="sm" aria-label="Gönderen" value={view.mine ? 'mine' : 'all'} options={SENDER_OPTIONS} onValueChange={(sender) => show({ mine: sender === 'mine' })} />
+                <PanelField label="Gönderen">
+                  <Select size="sm" aria-label="Gönderen" value={view.mine ? 'mine' : 'all'} options={SENDER_OPTIONS} onValueChange={(sender) => show({ mine: sender === 'mine' })} />
+                </PanelField>
               ) : null}
+              <PanelField label="Sıralama">
               <Select
                 size="sm"
                 aria-label="Sıralama"
@@ -289,6 +308,7 @@ export function SendList() {
                 options={SEND_SORTS.map(({ value, label }) => ({ value, label }))}
                 onValueChange={(value) => show({ sort: SEND_SORTS.find((option) => option.value === value)?.sort ?? DEFAULT_SEND_SORT })}
               />
+              </PanelField>
             </PopoverContent>
           </Popover>
         </div>
