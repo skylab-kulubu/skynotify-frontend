@@ -42,7 +42,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { NavButton } from '@/components/common/NavButton';
 import { AudienceCell, SEND_COLUMNS } from '@/components/common/send-columns';
-import { readsLists, sectionLabel } from '@/lib/access';
+import { hasAnyRole, readsLists, requiredRolesFor, sectionLabel } from '@/lib/access';
 import { useApiLoad } from '@/lib/api/react';
 import { knownPageCount } from '@/lib/list-view';
 import { listHref } from '@/lib/mailing-lists';
@@ -91,14 +91,18 @@ const SENDER_OPTIONS = [
 
 /**
  * Kime with the list's name a link, for one who reads the lists (readsLists,
- * #248): the cell sits over the row's own link, so its link can be pressed.
+ * #248): the name alone sits over the row's own link, so the rest of the
+ * cell still opens the send.
  */
 function ListAudience({ send }: { send: Send }) {
   const audience = audienceLabel(send.audience);
   if (!audience.listId) return <AudienceCell send={send} />;
   return (
     <span className="flex min-w-0 flex-col leading-tight">
-      <Link href={listHref.show(audience.listId)} className="truncate text-sm text-secondary-foreground underline-offset-4 hover:underline">
+      <Link
+        href={listHref.show(audience.listId)}
+        className="relative z-10 self-start truncate text-sm text-secondary-foreground underline-offset-4 hover:underline"
+      >
         {audience.name}
       </Link>
       <span className="text-2xs truncate text-subtle-foreground">{peopleLabel(send.recipient_counts)}</span>
@@ -109,9 +113,16 @@ function ListAudience({ send }: { send: Send }) {
 /** The table, with Kime's list a link for one who reads the lists. */
 function columnsFor(linkLists: boolean): DataListColumn<Send>[] {
   if (!linkLists) return SEND_COLUMNS;
-  return SEND_COLUMNS.map((column) =>
-    column.id === 'audience' ? { ...column, interactive: true, cell: (send: Send) => <ListAudience send={send} /> } : column,
-  );
+  return SEND_COLUMNS.map((column) => (column.id === 'audience' ? { ...column, cell: (send: Send) => <ListAudience send={send} /> } : column));
+}
+
+/**
+ * Whether Kime's list is a link: the viewer reads the lists and the panel's
+ * gate opens a list's page for them. Until the gate follows the reading
+ * roles (hub ticket 01) DK reads the lists but would land on "yetkin yok".
+ */
+function linksLists(roles: readonly string[]): boolean {
+  return readsLists(roles) && hasAnyRole(roles, requiredRolesFor(listHref.show('-')));
 }
 
 /** A calendar day as the address keeps it, from a date the picker gives in the browser's zone. */
@@ -160,7 +171,7 @@ export function SendList() {
   const { roles, user } = useConsole();
   const canCompose = sendAccess(roles).people;
   const canNews = newsAccess(roles).prepare;
-  const columns = columnsFor(readsLists(roles));
+  const columns = columnsFor(linksLists(roles));
   const view = readSendListView(useSearchParams());
   const viewer = user.sub || null;
   // "Benim gönderdiklerim" needs the viewer's subject; without one there is nothing to pick.

@@ -205,16 +205,27 @@ test("a date range from the address narrows the list and asks for the days", asy
   await expect(rows(page)).toHaveCount(4);
 });
 
-test("Kime names the list as a link for one who reads the lists; the row still opens the send", async ({ page, skynotify, signIn }) => {
-  await signIn("dk");
+test("Kime names the list as a link for one whom its page opens; the rest of the row opens the send", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  seed(skynotify);
+  await page.goto("/mail-tasks");
+
+  // watcher has no lists:read: a list's page would not open for them, so the name is text.
+  await expect(rows(page).filter({ hasText: "GECEKODU üyeleri" }).getByRole("link", { name: "GECEKODU üyeleri" })).toHaveCount(0);
+});
+
+test("YK presses the list in Kime to its page, and Kime's person to the send", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
   seed(skynotify);
   await page.goto("/mail-tasks");
   const listRow = rows(page).filter({ hasText: "GECEKODU üyeleri" });
   await listRow.getByRole("link", { name: "GECEKODU üyeleri" }).click();
   await expect(page).toHaveURL(/\/mailing-lists\/show\//);
+  await expect(page.getByRole("heading", { name: "GECEKODU üyeleri", level: 1 })).toBeVisible();
 
   await page.goBack();
-  await rows(page).filter({ hasText: "Ayşe Yılmaz" }).getByRole("link", { name: "Kasım bülteni" }).click();
+  // The person's name in Kime is not a link of its own: pressing it opens the send, as the rest of the row does.
+  await rows(page).filter({ hasText: "ayse@ornek.com" }).getByText("Ayşe Yılmaz", { exact: true }).click();
   await expect(page).toHaveURL(/\/mail-tasks\/show\//);
 });
 
@@ -226,6 +237,7 @@ test("DK reads the list and every filter and has nothing to send from it", async
   await expect(page.getByText("Süzgece uyan gönderim yok.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Yeni gönderim" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Haberden gönder" })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("link", { name: "GECEKODU üyeleri" })).toHaveCount(0);
 
   await page.getByRole("group", { name: "Durum" }).getByRole("button", { name: "Tümü" }).click();
   await expect(page).toHaveURL("/mail-tasks");
