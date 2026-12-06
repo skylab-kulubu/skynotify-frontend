@@ -25,7 +25,8 @@ function announcement(skynotify: MockSkyNotify) {
     author: TEMPLATE_SEED,
   });
   skynotify.publishAs(id, OTHER_OPERATOR, { subject: "Mehmet'in konusu", html_source: mail("Mehmet"), html_content: mail("Mehmet") });
-  skynotify.addDraft(id, OTHER_OPERATOR, { html_source: mail("Taslak"), html_content: mail("Taslak") });
+  skynotify.addDraft(id, OTHER_OPERATOR, { html_source: mail("Taslak 1"), html_content: mail("Taslak 1") });
+  skynotify.addDraft(id, OTHER_OPERATOR, { html_source: mail("Taslak 2"), html_content: mail("Taslak 2") });
   skynotify.refuseSeed(id, ["published_by_operator"]);
   return id;
 }
@@ -46,11 +47,11 @@ for (const profile of ["writer", "reader", "dk"] as const) {
     await expect(table.getByRole("columnheader")).toContainText(["Sürüm", "Durum", "Yazan", "Tarih"]);
     const rows = table.locator('[data-slot="data-list-row"]');
     await expect(rows).toHaveCount(3);
-    await expect(rows.nth(0)).toContainText("#3");
+    await expect(rows.nth(0)).toContainText("#4");
     await expect(rows.nth(0)).toContainText("Süren taslak");
     await expect(rows.nth(1)).toContainText("Gönderilen");
     await expect(rows.nth(1)).toContainText("Mehmet'in konusu");
-    await expect(page.getByText("3 sürüm")).toBeVisible();
+    await expect(page.getByText("4 sürüm")).toBeVisible();
 
     // One line; why, and what forcing would do, under Ayrıntı.
     const refusal = page.getByRole("region", { name: "Depodaki sürüm uygulanmadı" });
@@ -59,9 +60,16 @@ for (const profile of ["writer", "reader", "dk"] as const) {
     await refusal.getByText("Ayrıntı").click();
     await expect(refusal.getByText(/zorla bayrağıyla/)).toBeVisible();
 
+    // The draft's earlier save opens under its row, by the row's own named button.
+    const fold = rows.nth(0).getByRole("button", { name: "Aynı taslağın 1 önceki kaydı (#3)" });
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await fold.click();
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("list", { name: "Sürüm #4 öncesi kayıtlar" })).toContainText("#3");
+
     // Restoring is the writer's; comparing is everyone's.
-    await expect(page.getByRole("button", { name: /^Geri getir/ })).toHaveCount(profile === "writer" ? 2 : 0);
-    await expect(page.getByRole("button", { name: /karşılaştır: sürüm #/ })).toHaveCount(3);
+    await expect(page.getByRole("button", { name: /^Geri getir/ })).toHaveCount(profile === "writer" ? 3 : 0);
+    await expect(page.getByRole("button", { name: /karşılaştır: sürüm #/ })).toHaveCount(4);
     await axe(page);
   });
 }

@@ -92,7 +92,8 @@ export function SeedRefusalNotice({ template }: { template: Pick<MailTemplate, '
             </ul>
           ) : null}
           <p className="mt-2">{text.forcing}</p>
-          <ul className="mt-2 list-disc space-y-1 pl-4">
+          <h3 className="mt-2 font-medium">Ne yapabilirsin?</h3>
+          <ul className="mt-1 list-disc space-y-1 pl-4">
             {text.whatToDo.map((step) => (
               <li key={step}>{step}</li>
             ))}
