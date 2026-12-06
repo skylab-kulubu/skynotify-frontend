@@ -118,15 +118,21 @@ function RetryBadges({ row, dash = true }: { row: RecipientRow; dash?: boolean }
  * The name, and the address beside it on a wide screen (under it on a narrow
  * one); where the Neden column waits for a wider screen, the reason under them.
  */
-function Person({ row, reasonsUntil }: { row: RecipientRow; reasonsUntil: 'sm' | 'lg' | null }) {
+/**
+ * The name and address; until the wide screen gives the reason and the open
+ * their own columns (lg: the sidebar takes its share from md up), they sit
+ * under the name.
+ */
+function Person({ row, reasons, opened }: { row: RecipientRow; reasons: boolean; opened: string | null }) {
   return (
     <span className="flex min-w-0 flex-col gap-1">
       <PersonName name={row.recipient_full_name} email={row.recipient_email} />
-      {reasonsUntil ? (
-        <span className={reasonsUntil === 'sm' ? 'sm:hidden' : 'lg:hidden'}>
+      {reasons ? (
+        <span className="lg:hidden">
           <RetryBadges row={row} dash={false} />
         </span>
       ) : null}
+      {opened ? <span className="text-2xs text-subtle-foreground tabular-nums lg:hidden">açtı {opened}</span> : null}
     </span>
   );
 }
@@ -138,21 +144,24 @@ function openedText(tracking: Pick<TrackingRecipient, 'first_likely_human_open_a
 }
 
 function columns(joined: boolean, buttons: ReadonlyMap<number, string>, reasons: boolean): DataListColumn<RecipientItem>[] {
-  // Beside the opens and clicks the reason waits for a wider screen; until then it sits under the name.
-  const reasonsFrom = joined ? 'lg' : 'sm';
+  // The reason and the open wait for a wide screen (lg: from md up the sidebar takes its share); until then they sit under the name.
+  const openedUnder = (item: RecipientItem) => {
+    const text = joined ? openedText(item.tracking) : '—';
+    return text === '—' ? null : text;
+  };
   const list: DataListColumn<RecipientItem>[] = [
-    { id: 'person', width: 'minmax(0,2fr)', header: 'Kişi', cell: (item) => <Person row={item.row} reasonsUntil={reasons ? reasonsFrom : null} /> },
+    { id: 'person', width: 'minmax(0,2fr)', header: 'Kişi', cell: (item) => <Person row={item.row} reasons={reasons} opened={openedUnder(item)} /> },
     { id: 'status', width: '7.5rem', header: 'Durum', cell: (item) => <RecipientStatusBadge status={recipientShownStatus(item.row)} /> },
   ];
-  if (reasons) list.push({ id: 'reason', width: '13rem', from: reasonsFrom, header: 'Neden', cell: (item) => <RetryBadges row={item.row} /> });
+  if (reasons) list.push({ id: 'reason', width: '13rem', from: 'lg', header: 'Neden', cell: (item) => <RetryBadges row={item.row} /> });
   if (!joined) return list;
-  list.push({ id: 'opened', width: '9rem', from: 'sm', header: 'Açtı', cell: (item) => <Quiet>{openedText(item.tracking)}</Quiet> });
+  list.push({ id: 'opened', width: '9rem', from: 'lg', header: 'Açtı', cell: (item) => <Quiet>{openedText(item.tracking)}</Quiet> });
   // A mail without buttons, or a backend that does not name them (B-2): no Tıkladı column at all.
   if (buttons.size > 0) {
     list.push({
       id: 'clicked',
       width: 'minmax(0,1.2fr)',
-      from: 'md',
+      from: 'xl',
       header: 'Tıkladı',
       cell: (item) => <Quiet>{item.tracking ? clickedButtonsText(item.tracking.clicked_links, buttons) : '—'}</Quiet>,
     });
@@ -363,7 +372,7 @@ function TrackingPage({
 function PersonName({ name: fullName, email }: { name: string; email: string }) {
   const { name, address } = mailRecipientLabel(fullName, email);
   return (
-    <span className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-2">
+    <span className="flex min-w-0 flex-col lg:flex-row lg:items-baseline lg:gap-2">
       <span className="truncate text-sm font-medium text-foreground">{name}</span>
       {address ? <span className="text-2xs truncate text-subtle-foreground">{address}</span> : null}
     </span>
