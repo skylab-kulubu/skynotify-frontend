@@ -1,12 +1,10 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { AppShellFill, Button, DataListFooter, FilterPills, Pagination, SearchInput, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { AppShellFill, Button, DataList, DataListFooter, FilterPills, Pagination, SearchInput, StateCard, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
-import { RowActions } from '@/components/tables/RowActions';
 import { NavButton } from '@/components/common/NavButton';
 import { ROLE, hasRole, sectionLabel } from '@/lib/access';
 import { useApi } from '@/lib/api/react';
@@ -22,13 +20,12 @@ import {
   templateActions,
   templateHref,
   toTemplateRow,
-  type TemplateActions,
   type TemplateRow,
 } from '@/lib/templates';
 import { useArchivableList, type ArchivableRecord } from '@/lib/ui/use-archivable-list';
 import { useAddressSearch } from '@/lib/ui/use-address-search';
 import { ArchiveTemplateDialog, archivedNotice } from './ArchiveTemplateDialog';
-import { SystemNote, TemplateName, TemplateStatus } from './TemplateRowParts';
+import { TemplateName, TemplateRowMenu, TemplateStatus } from './TemplateRowParts';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { loadFailureArt } from '@/components/common/load-failure';
 
@@ -73,58 +70,75 @@ export function TemplatesPage() {
     }
   }
 
-  const rowActions = (row: TemplateRow) => {
-    const actions = templateActions(row, roles);
-    // Said only where Arşivle would be: a reader is offered nothing either way.
-    if (actions.systemNote) return canWrite ? <SystemNote /> : null;
-    return (
-      <RowActions
-        target={`“${row.name}” şablonunu`}
-        onArchive={actions.archive ? () => list.askArchive(row) : undefined}
-        onRestore={actions.restore ? () => list.restore(row) : undefined}
-        restoring={list.isRestoring(row.id)}
-      />
-    );
-  };
-
-  const columns = [
+  const columns: readonly DataListColumn<TemplateRow>[] = [
     {
-      key: 'name',
+      id: 'name',
+      width: 'minmax(0,1.6fr)',
       header: 'Şablon',
-      render: (_: unknown, row: TemplateRow) => (
-        <div className="max-w-[20rem] min-w-[14rem]">
-          <TemplateName row={row} actions={templateActions(row, roles)} notification={typeOf(row)} />
-        </div>
-      ),
+      cell: (row) => <TemplateName row={row} notification={typeOf(row)} />,
     },
     {
-      key: 'subject',
+      id: 'subject',
+      width: 'minmax(0,1.4fr)',
+      from: 'md',
       header: 'Konu',
-      render: (value: string) => (
-        <span className="block max-w-[15rem] truncate text-secondary-foreground" title={value}>
-          {value}
+      cell: (row) => (
+        <span className="block truncate text-sm text-secondary-foreground" title={row.subject}>
+          {row.subject}
         </span>
       ),
     },
+    { id: 'status', width: '12rem', from: 'sm', header: 'Durum', interactive: true, cell: (row) => <TemplateStatus row={row} /> },
     {
-      key: 'status',
-      header: 'Durum',
-      render: (_: unknown, row: TemplateRow) => <TemplateStatus row={row} />,
-    },
-    {
-      key: 'updatedAt',
+      id: 'updatedAt',
+      width: '9rem',
+      from: 'lg',
       header: 'Güncellendi',
-      render: (value: string) => <span className="text-xs whitespace-nowrap text-secondary-foreground">{formatClubTime(value)}</span>,
+      cell: (row) => <span className="text-xs text-muted-foreground tabular-nums">{formatClubTime(row.updatedAt)}</span>,
     },
-    ...(canWrite ? [{ key: 'actions', header: '', render: (_: unknown, row: TemplateRow) => rowActions(row) }] : []),
+    {
+      id: 'actions',
+      width: '2.5rem',
+      label: 'İşlemler',
+      align: 'end',
+      interactive: true,
+      cell: (row) => {
+        const actions = templateActions(row, roles);
+        return (
+          <TemplateRowMenu
+            row={row}
+            actions={actions}
+            onArchive={() => list.askArchive(row)}
+            onRestore={() => list.restore(row)}
+            restoring={list.isRestoring(row.id)}
+          />
+        );
+      },
+    },
   ];
+
+  const emptyTitle = view.q ? 'Bu aramaya uyan şablon yok.' : EMPTY_TEXT[view.lifecycle];
+  // The first template, from an empty list: for whoever may write one.
+  const firstAction = canWrite && !view.q && view.lifecycle !== 'inactive' ? (
+    <NavButton variant="primary" href={templateHref.create}>
+      <Plus aria-hidden />
+      Yeni şablon
+    </NavButton>
+  ) : undefined;
 
   // As in Forms, the list keeps to the screen: its rows scroll, the paging stays at the foot.
   return (
-    <AppShellFill className="gap-5">
+    <AppShellFill className="gap-4">
       <PageHeader
         title={sectionLabel('/templates')}
-        actions={canWrite ? <NavButton variant="primary" href={templateHref.create}><Plus aria-hidden />Yeni şablon</NavButton> : null}
+        actions={
+          canWrite ? (
+            <NavButton variant="primary" size="sm" href={templateHref.create}>
+              <Plus aria-hidden />
+              Yeni şablon
+            </NavButton>
+          ) : null
+        }
       />
 
       {list.notice ? <OutcomeNotice {...list.notice} /> : null}
@@ -136,60 +150,50 @@ export function TemplatesPage() {
           options={LIFECYCLE_FILTERS}
           onValueChange={(next) => list.show({ ...view, lifecycle: next, page: 1 })}
         />
-        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-          {/* Present from the start, so a screen reader hears the count change with the filter. */}
-          <p className="text-xs text-subtle-foreground tabular-nums" aria-live="polite">
-            {state.status === 'success' ? `${state.data.total} şablon` : ''}
-          </p>
-          <SearchInput
-            value={typed}
-            onValueChange={setTyped}
-            maxLength={MAX_LIST_SEARCH}
-            placeholder="Ad, anahtar ya da konu ara"
-            aria-label="Şablon ara"
-            autoComplete="off"
-            className="w-full sm:w-64"
-          />
-        </div>
+        <SearchInput
+          value={typed}
+          onValueChange={setTyped}
+          maxLength={MAX_LIST_SEARCH}
+          placeholder="Ad, anahtar ya da konu ara"
+          aria-label="Şablon ara"
+          autoComplete="off"
+          className="w-full sm:w-64"
+        />
       </div>
 
-      {state.status === 'loading' ? (
-        <StateCard loading title="Şablonlar yükleniyor" />
-      ) : state.status === 'error' ? (
-        <StateCard
-          {...loadFailureArt(state.error)}
-          tone="danger"
-          title="Şablonlar yüklenemedi"
-          description={state.error.message}
-        >
+      {state.status === 'error' ? (
+        <StateCard {...loadFailureArt(state.error)} tone="danger" title="Şablonlar yüklenemedi" description={state.error.message}>
           <Button variant="outline" onClick={() => void state.reload()}>
             Tekrar dene
           </Button>
         </StateCard>
       ) : (
         <>
-          <ResponsiveTable
+          <DataList
             fill
-            label="Şablonlar"
-            rows={rows}
+            aria-label="Şablonlar"
             columns={columns}
-            emptyText={view.q ? 'Bu aramaya uyan şablon yok.' : EMPTY_TEXT[view.lifecycle]}
-            renderItem={(row) => (
-              <TemplateItem row={row} actions={templateActions(row, roles)} notification={typeOf(row)}>
-                {rowActions(row)}
-              </TemplateItem>
-            )}
+            rows={rows}
+            loading={state.status === 'loading'}
+            getRowId={(row) => row.id}
+            rowHref={(row) => templateActions(row, roles).href ?? undefined}
+            rowLabel={(row) => row.name}
+            empty={{ title: emptyTitle, children: firstAction }}
           />
-          {(list.lastPage ?? 1) > 1 ? (
-            <DataListFooter className="justify-end">
+          <DataListFooter>
+            {/* Present from the start, so a screen reader hears the count change with the filter. */}
+            <p className="text-xs text-subtle-foreground tabular-nums" aria-live="polite">
+              {state.status === 'success' ? `${state.data.total} şablon` : ''}
+            </p>
+            {(list.lastPage ?? 1) > 1 ? (
               <Pagination
                 aria-label="Şablon sayfaları"
                 current={view.page}
                 totalPages={list.lastPage ?? 1}
                 onPageChange={(next) => list.show({ ...view, page: next })}
               />
-            </DataListFooter>
-          ) : null}
+            ) : null}
+          </DataListFooter>
         </>
       )}
 
@@ -200,35 +204,5 @@ export function TemplatesPage() {
         onArchived={list.archiveDialog.onArchived}
       />
     </AppShellFill>
-  );
-}
-
-/** One template as a phone shows it: the table's columns, stacked, then its actions. */
-function TemplateItem({
-  row,
-  actions,
-  notification,
-  children,
-}: {
-  row: TemplateRow;
-  actions: TemplateActions;
-  notification?: NotificationTypeSummary;
-  children: ReactNode;
-}) {
-  return (
-    <li className="space-y-2 px-3.5 py-3 text-sm">
-      <TemplateName row={row} actions={actions} notification={notification} />
-      <p className="text-xs break-words text-secondary-foreground">
-        <span className="text-subtle-foreground">Konu: </span>
-        {row.subject}
-      </p>
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5 text-xs">
-        <TemplateStatus row={row} />
-        <span className="text-subtle-foreground">
-          Güncellendi: <span className="text-secondary-foreground">{formatClubTime(row.updatedAt)}</span>
-        </span>
-      </div>
-      {children}
-    </li>
   );
 }
