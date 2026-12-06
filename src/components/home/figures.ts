@@ -56,13 +56,13 @@ export function homeFigures(summary: SendSummary, failed: number | null | "error
   const weekBefore = days.slice(-14, -7).reduce((sum, n) => sum + n, 0);
   const waiting = summary.queue_counts.pending + summary.queue_counts.processing;
   return [
-    { key: "today", label: "Bugün gönderilen", value: formatCount(today), change: changeOf(today, yesterday), note: `dün ${formatCount(yesterday)}` },
+    { key: "today", label: "Bugün gönderilen", value: formatCount(today), change: changeOf(today, yesterday), note: `dün ${formatCount(yesterday)} posta` },
     {
       key: "week",
       label: "Son 7 gün",
       value: formatCount(week),
       change: changeOf(week, weekBefore),
-      note: `önceki 7 gün ${formatCount(weekBefore)}`,
+      note: `önceki 7 gün ${formatCount(weekBefore)} posta`,
       trend: days,
     },
     { key: "waiting", label: "Sırada", value: formatCount(waiting), note: "posta", tone: waiting > 0 ? "busy" : undefined },

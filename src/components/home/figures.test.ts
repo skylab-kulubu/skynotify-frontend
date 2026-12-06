@@ -27,10 +27,10 @@ describe("Özet's figures", () => {
       ["Bugün gönderilen", "Son 7 gün", "Sırada", "Sorunlu gönderim"],
     );
     assert.equal(byKey.today.value, "12");
-    assert.equal(byKey.today.note, "dün 8");
+    assert.equal(byKey.today.note, "dün 8 posta");
     assert.equal(byKey.today.change, 50);
     assert.equal(byKey.week.value, "70");
-    assert.equal(byKey.week.note, "önceki 7 gün 7");
+    assert.equal(byKey.week.note, "önceki 7 gün 7 posta");
     assert.equal(byKey.week.change, 900);
     assert.equal(byKey.week.trend?.length, 30);
   });

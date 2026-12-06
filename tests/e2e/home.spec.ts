@@ -97,7 +97,7 @@ test("YK sees the four figures, what waits for them and the last sends, each a p
 
   // The failed figure leads to Sorunlu over the summary's days.
   await page.goBack();
-  await figure(page, "Sorunlu gönderim").getByRole("link", { name: "1" }).click();
+  await figure(page, "Sorunlu gönderim").getByRole("link", { name: "Sorunlu gönderim: 1" }).click();
   await expect(page).toHaveURL(/\/mail-tasks\?status=failed&from=\d{4}-\d{2}-\d{2}$/);
 
   await page.goBack();
@@ -205,12 +205,17 @@ test("a list of what waits that does not load says so in its own row; the rest s
   await expect(attention(page).getByText("Sana geri gönderilen istekler okunamadı.")).toHaveCount(0);
 });
 
-test("a Leader goes on to their own requests; one with nothing to read meets the lock", async ({ page, skynotify, signIn }) => {
-  void skynotify;
+test("a Leader and the team seat go on to their own requests; one with nothing to read meets the lock", async ({ page, skynotify, signIn }) => {
   await signIn("leader");
   await page.goto("/");
   await expect(page).toHaveURL("/mail-approvals");
   await expect(page.getByRole("heading", { name: "Onaya sunduklarım", level: 1 })).toBeVisible();
+
+  // The team seat (a Leader without skynotify:access) goes the same way.
+  await signIn("teamSeat");
+  skynotify.setTeamAudiences([{ id: "7a1c2e3f-0000-4000-8000-000000000001", path: "/EKIPLER/ALGOLAB", code: "ALGOLAB", display_name: { tr: "AlgoLab" }, parent_id: null, depth: 0, category: "team:7a1c2e3f-0000-4000-8000-000000000001:duyuru", recipient_count: 42 }]);
+  await page.goto("/");
+  await expect(page).toHaveURL("/mail-approvals");
 
   await signIn("bounceKeeper");
   await page.goto("/");
