@@ -35,6 +35,7 @@ import {
 } from '@/lib/templates';
 import { PreviewPane, useSample } from './PreviewPane';
 import { RequiredVariablesPanel } from './RequiredVariablesPanel';
+import { ContentVisibilityPanel } from './ContentVisibilityPanel';
 import { SourcePanel, SourceTabs } from './SourcePane';
 import { TemplateLoadFailure } from './TemplateLoadFailure';
 import { HistoryLinks } from '../history/HistoryParts';
@@ -135,7 +136,10 @@ function Show({ template, version }: { template: MailTemplate; version: Template
           {stored.subject}
         </p>
       </div>
-      <RequiredVariablesPanel template={template} />
+      <div className="grid items-start gap-3 lg:grid-cols-2">
+        <RequiredVariablesPanel template={template} />
+        <ContentVisibilityPanel template={template} readOnly />
+      </div>
       <div className="grid gap-6 xl:grid-cols-2">
         <section aria-label="Kaynak" className="min-w-0">
           <SourceTabs

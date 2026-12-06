@@ -78,8 +78,8 @@ yazıp kapanır; değerler örnektir):
 | `API_URL` | evet | tarayıcının çağırdığı Notify API'si (`/v1` dahil) | `https://api.yildizskylab.com/api/skynotify/v1` |
 | `AUTH_URL` | production'da evet | sitenin dış adresi; Keycloak dönüş adresi bundan kurulur. Yerine `AUTH_TRUST_HOST=true` de olur | `https://notify.yildizskylab.com` |
 | `KEYCLOAK_CLIENT_ID` | hayır | public istemci (varsayılan `skynotify`) | `skynotify` |
-| `ADMIN_URL`, `FORMS_ADMIN_URL` | hayır | kulüp değiştiricideki diğer konsollar (boşsa production) | `https://admin.yildizskylab.com` |
-| `ACCOUNT_URL` | hayır | kullanıcı menüsündeki Hesap merkezi (boşsa production) | `https://my.yildizskylab.com` |
+| `ADMIN_URL`, `FORMS_ADMIN_URL` | hayır | kulüp değiştiricideki diğer konsollar (boşsa `API_URL`'nin ortamınınkiler: sandbox ya da production) | `https://admin.yildizskylab.com` |
+| `ACCOUNT_URL` | hayır | kullanıcı menüsündeki Hesap merkezi (boşsa `API_URL`'nin ortamınınki: `sandbox-my.` ya da `my.`) | `https://my.yildizskylab.com` |
 | `CSP_MODE` | hayır | `enforce`: Content-Security-Policy engeller; boşsa yalnız raporlar (`Report-Only`) | `enforce` |
 
 **Sağlık ucu:** `GET /api/health` her zaman `200 {"status":"ok"}` döner; yalnız

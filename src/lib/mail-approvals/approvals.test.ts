@@ -75,6 +75,17 @@ describe("the list's view", () => {
     assert.deepEqual(readApprovalListView(new URLSearchParams("state=nope&page=-1&mine=no"), { approver: false }), { state: "all", mine: true, page: 1 });
   });
 
+  it("reads and keeps a search, before the page, and leaves an empty one out", () => {
+    assert.deepEqual(readApprovalListView(new URLSearchParams("q=%20gecekodu%20&page=2"), { approver: true }), {
+      state: "pending",
+      mine: false,
+      page: 2,
+      q: "gecekodu",
+    });
+    assert.equal(approvalListHref({ state: "all", mine: true, page: 2, q: "gecekodu" }, { approver: false }), "/mail-approvals?q=gecekodu&page=2");
+    assert.equal(approvalListHref({ state: "pending", mine: false, page: 1, q: "" }, { approver: true }), "/mail-approvals");
+  });
+
   it("leaves the viewer's default out of the address", () => {
     assert.equal(approvalListHref({ state: "pending", mine: false, page: 1 }, { approver: true }), "/mail-approvals");
     assert.equal(approvalListHref({ state: "all", mine: false, page: 1 }, { approver: true }), "/mail-approvals?state=all");
