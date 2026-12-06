@@ -145,3 +145,24 @@ describe("a page past the end", () => {
     assert.equal(pageToMoveTo(1, 1), null);
   });
 });
+
+describe("the search", () => {
+  it("reads a trimmed search from the address and leaves none out of the view", () => {
+    assert.deepEqual(view("q=%20%20etkinlik%20"), { lifecycle: "current", page: 1, q: "etkinlik" });
+    assert.deepEqual(view("q=%20%20"), { lifecycle: "current", page: 1 });
+  });
+
+  it("cuts a search to the 200 characters the API takes", () => {
+    assert.equal(view(`q=${"ş".repeat(250)}`).q, "ş".repeat(200));
+  });
+
+  it("keeps the search in the address, before the page", () => {
+    assert.equal(listViewHref("/templates", { lifecycle: "inactive", page: 2, q: "iptal" }), "/templates?lifecycle=inactive&q=iptal&page=2");
+    assert.equal(listViewHref("/templates", { lifecycle: "current", page: 1, q: "" }), "/templates");
+  });
+
+  it("asks the API for the search only when there is one", () => {
+    assert.deepEqual(listViewQuery({ lifecycle: "current", page: 1, q: "iptal" }, 25), { lifecycle: "current", q: "iptal", _start: 0, _end: 25 });
+    assert.deepEqual(listViewQuery({ lifecycle: "current", page: 1, q: " " }, 25), { lifecycle: "current", _start: 0, _end: 25 });
+  });
+});

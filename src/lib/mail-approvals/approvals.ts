@@ -26,7 +26,7 @@
  * preview.
  */
 import type { ApiClient, ApiPage } from "../api/client";
-import { pageRange, readPage, viewHref } from "../list-view";
+import { pageRange, readPage, readSearch, viewHref } from "../list-view";
 import { isErasedSubject, personLabel, recipientLabel, samePerson } from "../people";
 import { RECIPIENT_STATUS_LABEL, SEND_LIST_PATH, audienceLabel, formatCount, type AudienceLabel, type SendAudience } from "../sends";
 import { templateTrackable, type TrackableTemplate, type TrackingAudience } from "../send-form/tracking";
@@ -208,7 +208,8 @@ export const copyApprovalHref = (id: string) => `${SEND_LIST_PATH}/create?${new 
 
 export type ApprovalFilter = ApprovalState | "all";
 /** `mine`: only the viewer's own requests — an approver's choice; anyone else sees only theirs anyway. */
-export type ApprovalListView = Readonly<{ state: ApprovalFilter; mine: boolean; page: number }>;
+/** `q` is the search (the template, the list, the form or who asked; the API's `q`), left out while there is none. */
+export type ApprovalListView = Readonly<{ state: ApprovalFilter; mine: boolean; page: number; q?: string }>;
 export type Viewer = Readonly<{ approver: boolean }>;
 
 /**
@@ -287,13 +288,16 @@ const defaultFilter = ({ approver }: Viewer): ApprovalFilter => (approver ? "pen
 export function readApprovalListView(params: URLSearchParams, viewer: Viewer): ApprovalListView {
   const raw = params.get("state");
   const state = raw === "all" || STATES.includes(raw as ApprovalState) ? (raw as ApprovalFilter) : defaultFilter(viewer);
-  return { state, mine: !viewer.approver || params.get("mine") === "true", page: readPage(params) };
+  const view = { state, mine: !viewer.approver || params.get("mine") === "true", page: readPage(params) };
+  const q = readSearch(params);
+  return q ? { ...view, q } : view;
 }
 
 export function approvalListHref(view: ApprovalListView, viewer: Viewer): string {
   return viewHref(APPROVAL_LIST_PATH, {
     state: [view.state, defaultFilter(viewer)],
     mine: [String(viewer.approver && view.mine), "false"],
+    q: [view.q?.trim() ?? "", ""],
     page: [view.page, 1],
   });
 }
@@ -309,6 +313,7 @@ export function fetchApprovalPage(
     query: {
       state: view.state === "all" ? undefined : view.state,
       mine: !approver || view.mine ? true : undefined,
+      q: view.q?.trim() || undefined,
       ...pageRange(view.page, APPROVAL_PAGE_SIZE),
     },
     signal,
