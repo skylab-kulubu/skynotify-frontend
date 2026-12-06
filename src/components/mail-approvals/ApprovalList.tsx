@@ -1,6 +1,6 @@
 'use client';
 
-// The requests for approval (ticket 20). An approver opens on what waits for
+// The requests for approval (Mail onayı; hub spec skynotify-frontend-rewrite §8.6). An approver opens on what waits for
 // their decision, then their own requests and everyone's; anyone else sees
 // only their own, the ones an approver returned to them first. The tab and
 // the page live in the address (`?state=all&mine=true&page=2`); an older link
@@ -89,11 +89,8 @@ export function ApprovalList() {
     (api, signal) => fetchApprovalPage(api, view, viewer, signal),
     `${viewer.approver}:${viewer.reader}:${view.state}:${view.mine}:${view.q ?? ''}:${view.page}`,
   );
-  // One who reads the sends has no tab of what waits, so nothing to count.
-  const waiting = useApiLoad(
-    (api, signal) => (viewer.reader ? Promise.resolve(null) : waitingCount(api, viewer, signal)),
-    `waiting:${viewer.approver}:${viewer.reader}`,
-  );
+  // What waits for the viewer: an approver's pending requests, anyone else's own returned ones (a reader's count goes on İsteklerim).
+  const waiting = useApiLoad((api, signal) => waitingCount(api, viewer, signal), `waiting:${viewer.approver}`);
   const lastPage =
     state.status === 'success'
       ? knownPageCount({ total: state.data.total, rows: state.data.items.length }, view.page, APPROVAL_PAGE_SIZE)
@@ -110,11 +107,11 @@ export function ApprovalList() {
   useLastPage(view.page, lastPage, (page) => router.replace(approvalListHref({ ...view, page }, viewer), { scroll: false }));
 
   const waitingTotal = waiting.status === 'success' ? waiting.data : null;
-  const tabs = approvalTabs(viewer).map((option) =>
-    option.value === 'waiting' && waitingTotal ? { ...option, count: waitingTotal } : option,
-  );
+  // One who reads the sends has no tab of what waits: their own returned requests are counted on İsteklerim.
+  const countedTab: ApprovalTab = viewer.reader ? 'mine' : 'waiting';
+  const tabs = approvalTabs(viewer).map((option) => (option.value === countedTab && waitingTotal ? { ...option, count: waitingTotal } : option));
   const filtered = tab === null && view.state !== 'all' ? view.state : null;
-  const empty = tab === 'all' && !viewer.approver ? EMPTY_TEXT.mine : EMPTY_TEXT[tab ?? 'filtered'];
+  const empty = tab === 'all' && !readsEveryone(viewer) ? EMPTY_TEXT.mine : EMPTY_TEXT[tab ?? 'filtered'];
 
   const columns: DataListColumn<ApprovalItem>[] = [
     {

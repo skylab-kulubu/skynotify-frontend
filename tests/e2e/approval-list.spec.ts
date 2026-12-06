@@ -17,12 +17,17 @@ const rowsOf = (page: Page, name: string) => list(page, name).getByRole("row");
 const tabs = (page: Page) => page.getByRole("group", { name: "Gösterilen istekler" });
 const decision = (page: Page) => page.getByRole("region", { name: "Karar" });
 
-/** A member's pending request, an approver's own one and the operator's (DK, ADMIN, YK sign in as the operator) returned one. */
-function seed(skynotify: MockSkyNotify) {
+/**
+ * A member's pending request, an approver's own one and, unless `own` is
+ * false, the operator's returned one (DK, ADMIN, YK and the Leader sign in
+ * as the operator; DK submits nothing).
+ */
+function seed(skynotify: MockSkyNotify, { own: withOwn = true }: { own?: boolean } = {}) {
   const free = skynotify.addTemplate({ name: "Serbest Gönderim", key: "free.basic", subject: "{{.Subject}}", mainMode: "html", htmlContent: "<p>{{.Subject}}</p>", plainText: "x" });
   const listId = skynotify.addList({ name: "GECEKODU katılımcıları", recipients: [{ full_name: "Ali Can", email: "ali@ornek.com" }] });
-  const member = skynotify.addApproval({ templateId: free.id, listId, variables: { Subject: "GECEKODU başvuruları açıldı" }, submitter: MEMBER, deadlineIn: 5 * 3600_000 });
+  const member = skynotify.addApproval({ templateId: free.id, listId, variables: { Subject: "GECEKODU başvuruları açıldı" }, submitter: MEMBER, deadlineIn: 5.5 * 3600_000 });
   skynotify.addApproval({ templateId: free.id, listId, variables: { Subject: "Onaycının duyurusu" }, submitter: APPROVER, submittedAgo: 2 * 3600_000 });
+  if (!withOwn) return { member, own: null };
   const own = skynotify.addApproval({
     templateId: free.id,
     listId,
@@ -37,13 +42,13 @@ function seed(skynotify: MockSkyNotify) {
 
 test("DK reads everyone's requests under Tümü, opens one without a single decision, and has none of their own", async ({ page, skynotify, signIn }) => {
   await signIn("dk");
-  const { member } = seed(skynotify);
+  const { member } = seed(skynotify, { own: false });
 
   await page.goto("/mail-approvals");
   await expect(page.getByRole("heading", { name: "Onaylar", level: 1 })).toBeVisible();
   await expect(tabs(page).getByRole("button")).toHaveText(["İsteklerim", "Tümü"]);
   await expect(tabs(page).getByRole("button", { name: "Tümü" })).toHaveAttribute("aria-pressed", "true");
-  await expect(rowsOf(page, "Onaylar")).toHaveCount(4);
+  await expect(rowsOf(page, "Onaylar")).toHaveCount(3);
   await expect(list(page, "Onaylar").getByRole("columnheader")).toHaveText(["Konu", "Kime", "İsteyen", "Kalan", "Durum"]);
   const row = rowsOf(page, "Onaylar").filter({ hasText: "GECEKODU başvuruları açıldı" });
   await expect(row).toContainText(MEMBER.name);
@@ -66,9 +71,13 @@ test("DK reads everyone's requests under Tümü, opens one without a single deci
 test("ADMIN finds their own request under İsteklerim and everyone's under Tümü, deciding none of them", async ({ page, skynotify, signIn }) => {
   await signIn("adminGroup");
   const { member, own } = seed(skynotify);
+  if (!own) throw new Error("seeded with the operator's own request");
+  // Their own request returned to them waits for them: İsteklerim says how many.
+  await page.goto("/mail-approvals");
+  await expect(tabs(page).getByRole("button", { name: /^İsteklerim/ })).toContainText("1");
 
   await page.goto("/mail-approvals?mine=true");
-  await expect(tabs(page).getByRole("button", { name: "İsteklerim" })).toHaveAttribute("aria-pressed", "true");
+  await expect(tabs(page).getByRole("button", { name: /^İsteklerim/ })).toHaveAttribute("aria-pressed", "true");
   await expect(rowsOf(page, "Onaylar")).toHaveCount(2);
   await expect(list(page, "Onaylar").getByRole("columnheader")).toHaveText(["Konu", "Kime", "Sunuldu", "Kalan", "Durum"]);
   await expect(rowsOf(page, "Onaylar").nth(1)).toContainText("Operatörün isteği");
@@ -97,8 +106,9 @@ test("YK decides what waits, narrows to their own requests, and finds one by its
   await expect(rowsOf(page, "Onaylar").nth(1)).toContainText("Operatörün isteği");
 
   await tabs(page).getByRole("button", { name: "Tümü" }).click();
-  await page.getByRole("searchbox", { name: "İstek ara" }).fill("başvuruları");
-  await expect(page).toHaveURL(/q=ba%C5%9Fvurular%C4%B1/);
+  // The search reads the template, the list, the form and who asked (the API's q).
+  await page.getByRole("searchbox", { name: "İstek ara" }).fill("Ayşe");
+  await expect(page).toHaveURL(/q=Ay%C5%9Fe/);
   await expect(rowsOf(page, "Onaylar")).toHaveCount(2);
   await rowsOf(page, "Onaylar").nth(1).getByRole("link", { name: "GECEKODU başvuruları açıldı" }).click();
   await expect(page).toHaveURL(`/mail-approvals/show/${member}`);
@@ -124,9 +134,9 @@ test("a Leader with no request yet is offered the first send; one they have is t
 
 test("the list passes axe", async ({ page, skynotify, signIn }) => {
   await signIn("dk");
-  seed(skynotify);
+  seed(skynotify, { own: false });
   await page.goto("/mail-approvals");
-  await expect(rowsOf(page, "Onaylar")).toHaveCount(4);
+  await expect(rowsOf(page, "Onaylar")).toHaveCount(3);
   await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
