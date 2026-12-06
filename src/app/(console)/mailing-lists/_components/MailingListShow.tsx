@@ -131,7 +131,8 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
             className={actions.change ? 'hidden sm:inline-flex' : undefined}
           >
             <Send className="h-4 w-4" aria-hidden />
-            Bu listeye gönder
+            {/* A phone keeps the icon, so the list's name keeps its room. */}
+            <span className="max-sm:sr-only">Bu listeye gönder</span>
           </NavButton>
         ) : null}
         {actions.change ? (
