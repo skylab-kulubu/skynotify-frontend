@@ -2,30 +2,33 @@
 
 // "Haberden gönder" (hub ticket duyuru-haber 08; SPEC §5.7): a published News
 // record mailed to every member or to some teams. The panel and the site open
-// it as /mail-tasks/create?source=news&slug=<slug>; SkyNotify's send list opens
-// it with no slug, to type one in. Every step reads skynotify-backend: the
-// preview is the server's own rendering of club.news, the count is core's, a
-// test mail goes to the viewer's own address only, and the send is queued by
-// the server. Only a direct sender (mails:write and mails:send: ADMIN, YK) sends; a Mail onayı path for
-// news sends comes with a later backend version.
+// it as /mail-tasks/create?source=news&slug=<slug>; SkyNotify opens it with no
+// slug, to type one in. Every step reads skynotify-backend: the preview is the
+// server's own rendering of club.news, the count is core's, a test mail goes
+// to the viewer's own address only, and the send is queued by the server. Only
+// a direct sender (mails:write and mails:send: ADMIN, YK) sends; a Mail onayı
+// path for news sends comes with a later backend version.
+//
+// In the send form's language (hub spec skynotify-frontend-rewrite §8.5): one
+// step at a time (Haber, Kitle, Biçim ve konu, Gözden geçir), Devam and Geri,
+// the mail's preview beside the form (behind "Önizle" on a phone). Going back
+// and forth keeps every value.
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AlertTriangle, SearchX } from 'lucide-react';
-import {
-  Button,
-  MultiSelect,
-  Notice,
-  SegmentedControl,
-  StateCard,
-  Stepper,
-} from '@skylab-kulubu/skylcn-ui';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AlertTriangle, SearchX, Send as SendIcon } from 'lucide-react';
+import { Button, MultiSelect, Notice, RadioCard, RadioGroup, SegmentedControl, StateCard, Stepper } from '@skylab-kulubu/skylcn-ui';
+import { Facts } from '@/components/common/Facts';
+import { FormActions } from '@/components/common/FormActions';
 import { FormField } from '@/components/common/FormField';
+import { NavButton } from '@/components/common/NavButton';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { MailFrame, SchemeToggle } from '@/components/mail-preview/MailPreview';
 import type { MailScheme } from '@/components/mail-preview/preview-document';
+import { WithPreview } from '@/components/sends/compose/PreviewPane';
+import { ROLE, hasRole } from '@/lib/access';
 import { apiErrorMessage, asApiError } from '@/lib/api/errors';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import {
@@ -46,6 +49,8 @@ import {
   testNewsMail,
   type NewsDraft,
   type NewsFormat,
+  type NewsSendCount,
+  type RenderedNewsMail,
 } from '@/lib/news-send';
 import { flashNotice } from '@/lib/notice';
 import { COMMERCIAL_STATEMENT } from '@/lib/send-form/purpose';
@@ -54,24 +59,20 @@ import { sendAccess } from '@/lib/send-form/access';
 import { formatCount, sendHref, SEND_LIST_PATH } from '@/lib/sends';
 import { loadFailureArt } from '@/components/common/load-failure';
 
+const TITLE = 'Haberden gönder';
+
+const NEWS_STEP = 0;
+const AUDIENCE_STEP = 1;
+const FORMAT_STEP = 2;
+const REVIEW_STEP = 3;
+type NewsStep = typeof NEWS_STEP | typeof AUDIENCE_STEP | typeof FORMAT_STEP | typeof REVIEW_STEP;
+
 const STEPS = [
-  { id: 'content', label: 'İçerik' },
+  { id: 'news', label: 'Haber' },
   { id: 'audience', label: 'Kitle' },
-  { id: 'format', label: 'Biçim' },
-  { id: 'subject', label: 'Konu' },
-  { id: 'test', label: 'Deneme' },
+  { id: 'format', label: 'Biçim ve konu' },
   { id: 'review', label: 'Gözden geçir' },
 ] as const;
-
-const FORMAT_OPTIONS = [
-  { value: 'full', label: 'Tam metin' },
-  { value: 'summary', label: 'Özet + bağlantı' },
-];
-
-const AUDIENCE_OPTIONS = [
-  { value: 'members', label: 'Tüm üyeler' },
-  { value: 'teams', label: 'Ekipler' },
-];
 
 const WIDTH_OPTIONS = [
   { value: 'desktop', label: 'Masaüstü' },
@@ -86,6 +87,12 @@ function useSettled<T>(value: T, ms = 400): T {
     return () => window.clearTimeout(timer);
   }, [value, ms]);
   return settled;
+}
+
+/** Where İptal leads: the send list for one who reads it, the home screen for anyone else. */
+function useCancelHref(): string {
+  const { roles } = useConsole();
+  return hasRole(roles, ROLE.mailsRead) ? SEND_LIST_PATH : '/';
 }
 
 export function NewsSendForm({ slug, problem }: { slug: string; problem?: string }) {
@@ -114,26 +121,54 @@ export function NewsSendForm({ slug, problem }: { slug: string; problem?: string
   return <NewsCompose key={slug} slug={slug} canSend={access.send} />;
 }
 
-/** No record in the address: its slug, typed in. */
+/** The step's name for screen readers, focused when the step changes. */
+function StepHeading({ step, focus }: { step: NewsStep; focus: boolean }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focus) ref.current?.focus();
+  }, [step, focus]);
+  return (
+    <h2 ref={ref} tabIndex={-1} className="sr-only outline-none">
+      {STEPS[step].label}
+    </h2>
+  );
+}
+
+/** Haber with no record in the address: its slug, typed in; Devam opens the form on it. */
 function SlugPicker() {
   const router = useRouter();
+  const cancel = useCancelHref();
   const [value, setValue] = useState('');
   return (
-    <div className="space-y-4">
-      <PageHeader title="Haberden gönder" description="Yayımlanmış bir haberi ya da duyuruyu e-postayla gönder." />
+    <div className="space-y-6">
+      <PageHeader title={TITLE} />
+      <Stepper steps={STEPS} current={NEWS_STEP} className="max-w-xl" />
       <form
-        className="flex max-w-xl flex-wrap items-end gap-2"
+        aria-label="Haber"
+        className="max-w-2xl space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
           if (value.trim()) router.push(newsSendHref(value.trim()));
         }}
       >
-        <div className="min-w-0 flex-1">
-          <FormField label="Haberin adresi (slug)" hint="Sitedeki adresin son parçası: yildizskylab.com/haberler/bahar-kayitlari için bahar-kayitlari." value={value} onChange={(event) => setValue(event.target.value)} />
-        </div>
-        <Button type="submit" variant="primary" disabled={!value.trim()}>
-          Aç
-        </Button>
+        <FormField
+          label="Haberin adresi (slug)"
+          hint="Sitedeki adresin son parçası: yildizskylab.com/haberler/bahar-kayitlari için bahar-kayitlari."
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+        />
+        <FormActions
+          cancel={
+            <NavButton variant="outline" href={cancel}>
+              İptal
+            </NavButton>
+          }
+          submit={
+            <Button type="submit" variant="primary" disabled={!value.trim()}>
+              Devam
+            </Button>
+          }
+        />
       </form>
     </div>
   );
@@ -143,6 +178,11 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
   const api = useApi();
   const router = useRouter();
   const { roles } = useConsole();
+  const cancel = useCancelHref();
+  const [step, setStep] = useState<NewsStep>(NEWS_STEP);
+  // Focus moves to a step's heading only once the sender has moved between steps.
+  const [moved, setMoved] = useState(false);
+  const [tried, setTried] = useState(false);
   const [draft, setDraft] = useState<NewsDraft>(() => emptyNewsDraft(slug));
   const settled = useSettled(draft);
   const set = (patch: Partial<NewsDraft>) => setDraft((current) => ({ ...current, ...patch }));
@@ -179,14 +219,27 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
   // The count is the settled draft's: for a moment after the audience changes it is the old one's.
   const currentCount = count.status === 'success' ? countFor(draft, settled, count.data) : null;
   const problems = sendProblems(draft, currentCount);
-  const stepIndex = preview.status !== 'success' ? 0 : !teamsChosen ? 1 : problems.length > 0 ? 3 : 5;
+  const noTeams = draft.audience.type === 'teams' && draft.audience.teams.length === 0;
+
+  const goTo = (next: NewsStep) => {
+    setMoved(true);
+    setTried(false);
+    setStep(next);
+  };
+  const next = () => {
+    if (step === AUDIENCE_STEP && noTeams) {
+      setTried(true);
+      return;
+    }
+    goTo((step + 1) as NewsStep);
+  };
 
   async function sendTest() {
     setTesting(true);
     setTestNote(null);
     try {
       await testNewsMail(api, draft);
-      setTestNote({ tone: 'success', text: 'Deneme postası kendi adresine gönderildi. Konusu “[Deneme]” ile başlar; birkaç dakika içinde gelir.' });
+      setTestNote({ tone: 'success', text: 'Deneme postası kendi adresine gönderildi. Konusu “[Deneme]” ile başlar.' });
     } catch (error) {
       setTestNote({ tone: 'danger', text: apiErrorMessage(error) });
     } finally {
@@ -223,83 +276,118 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
     }
   }
 
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Haberden gönder"
-        description={preview.status === 'success' ? preview.data.subject : slug}
-        actions={
-          <Link href={SEND_LIST_PATH} className="text-sm text-subtle-foreground hover:underline">
-            Gönderimlere dön
-          </Link>
-        }
-      />
-      <Stepper steps={STEPS} current={stepIndex} />
+  const back = (
+    <Button variant="outline" onClick={() => goTo((step - 1) as NewsStep)} disabled={sending}>
+      Geri
+    </Button>
+  );
+  const goOn = (
+    <Button variant="primary" onClick={next} disabled={step === NEWS_STEP && preview.status !== 'success'}>
+      Devam
+    </Button>
+  );
+  const heading = <StepHeading step={step} focus={moved} />;
+  const subject = preview.status === 'success' ? preview.data.subject : null;
 
-      <Step n={1} title="İçerik">
-        <NewsPreview state={preview} />
-      </Step>
-
-      <Step n={2} title="Kitle">
-        <SegmentedControl
+  const form =
+    step === NEWS_STEP ? (
+      <section aria-label="Haber" className="min-w-0 space-y-4">
+        {heading}
+        <Facts
+          className="text-sm"
+          items={[
+            { label: 'Haber', value: subject ?? (preview.status === 'loading' ? 'Okunuyor…' : '—') },
+            { label: 'Adres', value: <span className="font-mono text-xs">{slug}</span> },
+          ]}
+        />
+        {preview.status === 'error' ? <Notice tone="danger">{preview.error.message}</Notice> : null}
+        <Link href={newsSendHref('')} className="text-skylab-300 inline-block text-xs hover:underline">
+          Başka bir haber aç
+        </Link>
+        <FormActions
+          cancel={
+            <NavButton variant="outline" href={cancel}>
+              İptal
+            </NavButton>
+          }
+          submit={goOn}
+        />
+      </section>
+    ) : step === AUDIENCE_STEP ? (
+      <section aria-label="Kitle" className="min-w-0 space-y-4">
+        {heading}
+        <RadioGroup
           aria-label="Kitle"
-          options={AUDIENCE_OPTIONS}
           value={draft.audience.type}
           onValueChange={(type) => set({ audience: { type: type === 'teams' ? 'teams' : 'members', teams: draft.audience.teams } })}
-        />
+          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+        >
+          <RadioCard value="members" label="Tüm üyeler" description="Kulübün bütün üyeleri" />
+          <RadioCard value="teams" label="Ekipler" description="Alt ekipleri ve takipçileriyle" />
+        </RadioGroup>
         {draft.audience.type === 'teams' ? (
           listsAllowed ? (
             <MultiSelect
               aria-label="Ekipler"
               items={teams}
               value={draft.audience.teams}
-              onValueChange={(next) => set({ audience: { type: 'teams', teams: next } })}
+              onValueChange={(picked) => set({ audience: { type: 'teams', teams: picked } })}
               placeholder={lists.status === 'loading' ? 'Ekipler yükleniyor…' : 'Ekip seç'}
               emptyText="Bu adla bir ekip yok."
             />
           ) : (
-            <Notice tone="warning">Ekip listesini görmek için mail listelerini okuma yetkisi gerekiyor.</Notice>
+            <Notice tone="warning">Ekip listesini görmek için liste okuma yetkisi gerekiyor.</Notice>
           )
         ) : null}
-        <p className="text-xs text-subtle-foreground">Ekip seçince alt ekipleri ve ekibi takip edenler de alır.</p>
+        {tried && noTeams ? (
+          <p role="alert" className="text-xs text-destructive">
+            En az bir ekip seç.
+          </p>
+        ) : null}
         <LiveCount state={count} waiting={!teamsChosen} />
-      </Step>
-
-      <Step n={3} title="Biçim">
-        <SegmentedControl aria-label="Biçim" options={FORMAT_OPTIONS} value={draft.format} onValueChange={(format) => set({ format: format as NewsFormat })} />
-      </Step>
-
-      <Step n={4} title="Konu ve önizleme metni">
-        <div className="grid gap-3 md:grid-cols-2">
-          <FormField
-            label="Konu"
-            hint="Boş bırakılırsa haberin başlığı; duyuruda başına “Duyuru: ” gelir."
-            value={draft.subject}
-            maxLength={NEWS_SUBJECT_MAX}
-            onChange={(event) => set({ subject: event.target.value })}
-          />
-          <FormField
-            label="Önizleme metni"
-            hint="Posta kutusunda konunun yanında görünür. Boş bırakılırsa haberin özeti."
-            value={draft.preheader}
-            maxLength={NEWS_PREHEADER_MAX}
-            onChange={(event) => set({ preheader: event.target.value })}
-          />
+        <FormActions cancel={back} submit={goOn} />
+      </section>
+    ) : step === FORMAT_STEP ? (
+      <section aria-label="Biçim ve konu" className="min-w-0 space-y-4">
+        {heading}
+        <RadioGroup
+          aria-label="Biçim"
+          value={draft.format}
+          onValueChange={(format) => set({ format: format as NewsFormat })}
+          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+        >
+          <RadioCard value="full" label="Tam metin" description="Haberin tamamı postada" />
+          <RadioCard value="summary" label="Özet + bağlantı" description="Özet ve sitedeki habere bağlantı" />
+        </RadioGroup>
+        <FormField
+          label="Konu"
+          hint="Boş bırakılırsa haberin başlığı; duyuruda başına “Duyuru: ” gelir."
+          value={draft.subject}
+          maxLength={NEWS_SUBJECT_MAX}
+          onChange={(event) => set({ subject: event.target.value })}
+        />
+        <FormField
+          label="Önizleme metni"
+          hint="Posta kutusunda konunun yanında görünür. Boş bırakılırsa haberin özeti."
+          value={draft.preheader}
+          maxLength={NEWS_PREHEADER_MAX}
+          onChange={(event) => set({ preheader: event.target.value })}
+        />
+        <FormActions cancel={back} submit={goOn} />
+      </section>
+    ) : step === REVIEW_STEP ? (
+      <section aria-label="Gözden geçir" className="min-w-0 space-y-5">
+        {heading}
+        <Review draft={draft} subject={subject} count={currentCount} links={preview.status === 'success' ? mailLinks(preview.data.html) : []} />
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="outline" pending={testing} onClick={() => void sendTest()}>
+              Kendime deneme gönder
+            </Button>
+            <span className="text-xs text-subtle-foreground">Yalnız kendi adresine gider, gönderime sayılmaz.</span>
+          </div>
+          {testNote ? <Notice tone={testNote.tone}>{testNote.text}</Notice> : null}
         </div>
-      </Step>
-
-      <Step n={5} title="Deneme postası">
-        <div className="flex flex-wrap items-center gap-3">
-          <Button variant="outline" pending={testing} onClick={() => void sendTest()}>
-            Kendime gönder
-          </Button>
-          <span className="text-xs text-subtle-foreground">Yalnız kendi doğrulanmış adresine gider; gönderime sayılmaz.</span>
-        </div>
-        {testNote ? <Notice tone={testNote.tone}>{testNote.text}</Notice> : null}
-      </Step>
-
-      <Step n={6} title="Gözden geçir">
-        <Review draft={draft} count={currentCount} links={preview.status === 'success' ? mailLinks(preview.data.html) : []} />
         <label className="flex cursor-pointer items-start gap-2 text-sm text-foreground">
           <input
             type="checkbox"
@@ -310,50 +398,53 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
           <span>{COMMERCIAL_STATEMENT}</span>
         </label>
         {problems.length > 0 ? (
-          <ul className="list-disc space-y-1 pl-5 text-xs text-subtle-foreground">
-            {problems.map((problem) => (
-              <li key={problem}>{problem}</li>
+          <ul aria-label="Olası yanlışlar" className="list-disc space-y-1 pl-5 text-xs text-subtle-foreground">
+            {problems.map((item) => (
+              <li key={item}>{item}</li>
             ))}
           </ul>
         ) : null}
-        {canSend ? (
-          <Button variant="primary" pending={sending} disabled={problems.length > 0 || sending} onClick={() => void send()}>
-            Şimdi gönder
-          </Button>
-        ) : (
-          <Notice tone="info">
-            Haberi doğrudan gönderme yetkin yok. Önizleme, deneme postası ve sayı açık; haberden gönderimi onaya sunma yolu henüz yok.
-          </Notice>
+        {canSend ? null : (
+          <Notice tone="info">Haberi doğrudan gönderme yetkin yok. Önizleme, deneme postası ve sayım açık; haberden gönderimi onaya sunma yolu henüz yok.</Notice>
         )}
         {sendProblem ? (
           <p role="alert" className="text-sm text-destructive">
             {sendProblem}
           </p>
         ) : null}
-      </Step>
+        <FormActions
+          cancel={back}
+          submit={
+            canSend ? (
+              <Button variant="primary" pending={sending} disabled={problems.length > 0 || sending} onClick={() => void send()}>
+                <SendIcon aria-hidden />
+                {TITLE}
+              </Button>
+            ) : (
+              <span />
+            )
+          }
+        />
+      </section>
+    ) : null;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title={TITLE} />
+      <Stepper steps={STEPS} current={step} className="max-w-xl" />
+      <WithPreview form={form} preview={<NewsPreview state={preview} />} />
     </div>
   );
 }
 
-function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={`news-step-${n}`} className="space-y-3">
-      <h2 id={`news-step-${n}`} className="text-sm font-medium text-foreground">
-        {n}. {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-function NewsPreview({ state }: { state: ReturnType<typeof useApiLoad<import('@/lib/news-send').RenderedNewsMail>> }) {
+function NewsPreview({ state }: { state: ReturnType<typeof useApiLoad<RenderedNewsMail>> }) {
   const [scheme, setScheme] = useState<MailScheme>('light');
   const [width, setWidth] = useState('desktop');
   if (state.status === 'error') {
     return <Notice tone="danger">{state.error.message}</Notice>;
   }
   return (
-    <div className="space-y-2">
+    <section aria-label="Haber postasının önizlemesi" className="min-w-0 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl aria-label="Önizleme genişliği" options={WIDTH_OPTIONS} value={width} onValueChange={setWidth} />
         <SchemeToggle value={scheme} onChange={setScheme} />
@@ -367,12 +458,12 @@ function NewsPreview({ state }: { state: ReturnType<typeof useApiLoad<import('@/
       <div className={width === 'mobile' ? 'mx-auto max-w-[375px]' : ''}>
         <MailFrame title="Haber postası önizlemesi" html={state.status === 'success' ? state.data.html : null} scheme={scheme} className="h-[60vh] min-h-[420px]" />
       </div>
-      <p className="text-xs text-subtle-foreground">Sunucuda gerçek şablonla, seni alıcı sayarak hazırlandı. Alıcının adı ve çıkış bağlantısı her alıcı için doldurulur.</p>
-    </div>
+      <p className="text-xs text-subtle-foreground">Sunucuda gerçek şablonla, seni alıcı sayarak hazırlandı. Alıcının adı ve çıkış bağlantısı her alıcıya ayrı doldurulur.</p>
+    </section>
   );
 }
 
-function LiveCount({ state, waiting }: { state: ReturnType<typeof useApiLoad<import('@/lib/news-send').NewsSendCount | null>>; waiting: boolean }) {
+function LiveCount({ state, waiting }: { state: ReturnType<typeof useApiLoad<NewsSendCount | null>>; waiting: boolean }) {
   if (waiting) return <p className="text-xs text-subtle-foreground">Sayı için en az bir ekip seç.</p>;
   if (state.status === 'loading') return <p className="text-xs text-subtle-foreground">Alıcılar sayılıyor…</p>;
   if (state.status === 'error') return <Notice tone="danger">{state.error.message}</Notice>;
@@ -397,35 +488,32 @@ function LiveCount({ state, waiting }: { state: ReturnType<typeof useApiLoad<imp
   );
 }
 
-function Review({ draft, count, links }: { draft: NewsDraft; count: import('@/lib/news-send').NewsSendCount | null; links: string[] }) {
+/** The send read back: to whom and how many, how, with what subject, and the links the mail carries. */
+function Review({ draft, subject, count, links }: { draft: NewsDraft; subject: string | null; count: NewsSendCount | null; links: string[] }) {
   return (
-    <dl className="grid gap-2 text-sm sm:grid-cols-2">
-      <Fact term="Kitle">{draft.audience.type === 'members' ? 'Tüm üyeler' : `${draft.audience.teams.length} ekip`}</Fact>
-      <Fact term="Alıcı">{count ? formatCount(Math.max(count.counts.total - count.counts.already_received, 0)) : '—'}</Fact>
-      <Fact term="Konu">{draft.subject.trim() || 'Haberin başlığı'}</Fact>
-      <Fact term="Biçim">{draft.format === 'full' ? 'Tam metin' : 'Özet + bağlantı'}</Fact>
-      <Fact term="Postadaki bağlantılar" wide>
-        {links.length === 0 ? (
-          '—'
-        ) : (
-          <ul className="space-y-0.5">
-            {links.map((link) => (
-              <li key={link} className="truncate font-mono text-2xs">
-                {link}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Fact>
-    </dl>
-  );
-}
-
-function Fact({ term, children, wide = false }: { term: string; children: ReactNode; wide?: boolean }) {
-  return (
-    <div className={`min-w-0 rounded-md border border-border-subtle bg-card px-3.5 py-3 ${wide ? 'sm:col-span-2' : ''}`}>
-      <dt className="text-2xs text-subtle-foreground">{term}</dt>
-      <dd className="mt-1 min-w-0 text-secondary-foreground">{children}</dd>
-    </div>
+    <Facts
+      className="text-sm"
+      items={[
+        { label: 'Kitle', value: draft.audience.type === 'members' ? 'Tüm üyeler' : `${formatCount(draft.audience.teams.length)} ekip` },
+        { label: 'Alıcı', value: count ? `${formatCount(Math.max(count.counts.total - count.counts.already_received, 0))} kişi` : '—' },
+        { label: 'Konu', value: draft.subject.trim() || subject || 'Haberin başlığı' },
+        { label: 'Biçim', value: draft.format === 'full' ? 'Tam metin' : 'Özet + bağlantı' },
+        {
+          label: 'Postadaki bağlantılar',
+          value:
+            links.length === 0 ? (
+              '—'
+            ) : (
+              <ul className="space-y-0.5">
+                {links.map((link) => (
+                  <li key={link} className="truncate font-mono text-2xs">
+                    {link}
+                  </li>
+                ))}
+              </ul>
+            ),
+        },
+      ]}
+    />
   );
 }
