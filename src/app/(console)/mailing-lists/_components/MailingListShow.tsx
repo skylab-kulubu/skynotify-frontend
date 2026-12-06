@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { AlertTriangle, Archive, Lock, MoreHorizontal, Pencil, RotateCcw, Send, UserPlus } from 'lucide-react';
 import {
   AppShellFill,
@@ -65,6 +65,21 @@ export function MailingListShow({ id }: { id: string }) {
   return <ListDetail key={state.data.archived_at ?? 'current'} list={state.data} onRestored={() => void state.reload()} />;
 }
 
+const PHONE = '(max-width: 39.99rem)';
+
+/** Below Tailwind's sm: where the header folds a writer's buttons into ⋯. */
+function usePhone(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const query = window.matchMedia(PHONE);
+      query.addEventListener('change', changed);
+      return () => query.removeEventListener('change', changed);
+    },
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  );
+}
+
 /** Says the list is archived: no send to it, nothing on it changes until it is restored. */
 function ArchivedListNotice({ list }: { list: MailingList }) {
   return (
@@ -117,6 +132,7 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
   const [notice, setNotice] = useFlashNotice(listHref.show(list.id));
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [adding, setAdding] = useState(false);
+  const phone = usePhone();
 
   const header =
     actions.compose || actions.change || actions.restore ? (
@@ -146,14 +162,17 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
                 render={<IconButton icon={MoreHorizontal} label="Listenin öteki işlemleri" variant="outline" size="icon-sm" />}
               />
               <DropdownMenuContent align="end">
-                {actions.compose ? (
-                  <MenuLinkItem icon={Send} className="sm:hidden" render={<Link href={composeHref(list.id)} />}>
+                {/* Only on a phone, and left out elsewhere rather than hidden: the menu's keyboard focus would land on them. */}
+                {phone && actions.compose ? (
+                  <MenuLinkItem icon={Send} render={<Link href={composeHref(list.id)} />}>
                     Bu listeye gönder
                   </MenuLinkItem>
                 ) : null}
-                <MenuItem icon={UserPlus} className="sm:hidden" onClick={() => setAdding(true)}>
-                  Alıcı ekle
-                </MenuItem>
+                {phone ? (
+                  <MenuItem icon={UserPlus} onClick={() => setAdding(true)}>
+                    Alıcı ekle
+                  </MenuItem>
+                ) : null}
                 <MenuLinkItem icon={Pencil} render={<Link href={listHref.edit(list.id)} />}>
                   Adı değiştir
                 </MenuLinkItem>

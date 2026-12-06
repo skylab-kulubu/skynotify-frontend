@@ -61,7 +61,9 @@ test("a list writer makes a list, adds and removes a recipient, renames it, arch
   await expect(page.getByRole("status").filter({ hasText: "listeden çıkarıldı" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "zeynep@ornek.com" })).toHaveCount(0);
 
+  // On a wide screen ⋯ holds only what the header does not: the first item the keyboard reaches is Adı değiştir.
   await page.getByRole("button", { name: "Listenin öteki işlemleri" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Adı değiştir", "Arşivle"]);
   await page.getByRole("menuitem", { name: "Adı değiştir" }).click();
   await page.getByLabel("Liste adı").fill("Robotik takımı 2026");
   await page.getByRole("button", { name: "Kaydet" }).click();
