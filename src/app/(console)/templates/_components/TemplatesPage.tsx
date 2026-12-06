@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
-import { ArchiveDialog } from '@/components/common/ArchiveDialog';
 import { AppShellFill, Button, DataListFooter, FilterPills, Pagination, SearchInput, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -12,7 +11,6 @@ import { NavButton } from '@/components/common/NavButton';
 import { ROLE, hasRole, sectionLabel } from '@/lib/access';
 import { useApi } from '@/lib/api/react';
 import { LIFECYCLE_FILTERS, MAX_LIST_SEARCH, type Lifecycle } from '@/lib/list-view';
-import type { NoticeData } from '@/lib/notice';
 import { fetchNotificationTypes, type NotificationTypeSummary } from '@/lib/notification-types';
 import { formatClubTime } from '@/lib/format';
 import {
@@ -29,6 +27,7 @@ import {
 } from '@/lib/templates';
 import { useArchivableList, type ArchivableRecord } from '@/lib/ui/use-archivable-list';
 import { useAddressSearch } from '@/lib/ui/use-address-search';
+import { ArchiveTemplateDialog, archivedNotice } from './ArchiveTemplateDialog';
 import { SystemNote, TemplateName, TemplateStatus } from './TemplateRowParts';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { loadFailureArt } from '@/components/common/load-failure';
@@ -38,15 +37,6 @@ const EMPTY_TEXT: Readonly<Record<Lifecycle, string>> = {
   inactive: 'Arşivlenmiş şablon yok.',
   all: 'Hiç şablon yok.',
 };
-
-/** What the page says after an archive: the template is kept, and can come back. */
-function archivedNotice(template: ArchivableRecord): NoticeData {
-  return {
-    tone: 'success',
-    text: `“${template.name}” arşivlendi. Sürümleri ve geçmiş gönderimleri korunuyor.`,
-    restore: { id: template.id, name: template.name },
-  };
-}
 
 export function TemplatesPage() {
   const api = useApi();
@@ -203,19 +193,12 @@ export function TemplatesPage() {
         </>
       )}
 
-      <ArchiveDialog
-        {...list.archiveDialog}
-        title="Şablonu arşivle"
+      <ArchiveTemplateDialog
+        template={list.archiveDialog.record}
         archive={archive}
-        isFinalRefusal={isSystemArchiveRefusal}
-      >
-        {(template) => (
-          <p className="leading-relaxed">
-            <strong className="font-medium text-foreground">“{template.name}”</strong> arşivlenecek ve onunla gönderim
-            yapılamayacak. Sürümleri ve geçmiş gönderimleri silinmez; Arşivli süzgecinden geri alabilirsin.
-          </p>
-        )}
-      </ArchiveDialog>
+        onClose={list.archiveDialog.onClose}
+        onArchived={list.archiveDialog.onArchived}
+      />
     </AppShellFill>
   );
 }

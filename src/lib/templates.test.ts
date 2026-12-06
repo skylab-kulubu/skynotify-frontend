@@ -9,7 +9,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { TEST_BASE_URL, json, scriptedClient, type RecordedCall } from "./api/testing";
 import {
+  contentSensitiveLabel,
   contentVisibility,
+  fetchContentSensitiveEvents,
   setContentSensitive,
   TEMPLATE_PAGE_SIZE,
   archiveTemplate,
@@ -564,5 +566,20 @@ describe("whether a template's sends record who opens their content", () => {
       const visibility = contentVisibility(template);
       assert.doesNotMatch(`${visibility?.summary} ${visibility?.text}`, /mask|gizl|göster/i);
     }
+  });
+});
+
+describe("the changes of the content switch", () => {
+  it("name each value as the switch does", () => {
+    assert.equal(contentSensitiveLabel(true), "Kaydedilir");
+    assert.equal(contentSensitiveLabel(false), "Kaydedilmez");
+    assert.equal(contentSensitiveLabel(null), "Ayarlanmadı");
+  });
+
+  it("ask for the newest ones and read how many there are", async () => {
+    const { api, calls } = scriptedClient(json(200, [], { "X-Total-Count": "7" }));
+    const answer = await fetchContentSensitiveEvents(api, "t1", 5);
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/templates/t1/content-sensitive/events?_start=0&_end=5`);
+    assert.deepEqual(answer, { events: [], total: 7 });
   });
 });

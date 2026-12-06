@@ -14,7 +14,10 @@
  *  - A bounce row is removed by one with `skynotify:suppressions:manage`
  *    (`DELETE /suppressions/{id}`; skymail-bounce-isleme 08, ADR 0073
  *    decision 7): mail goes to the address again. The same role reads the
- *    bounce rate and the NDR reader's state (`GET /suppressions/bounces`).
+ *    bounce rate and the NDR reader's state (`GET /suppressions/bounces`),
+ *    and the addresses with repeated soft bounces (`GET
+ *    /suppressions/soft-bounces`, ADR 0073 decision 5): never suppressed,
+ *    only marked.
  *
  * `GET /suppressions` takes either role.
  */
@@ -170,9 +173,18 @@ export function rowAction(row: Pick<Suppression, "reason">, can: SuppressionPowe
   return can.canReactivate ? "reactivate" : null;
 }
 
-/** The parts of the section the viewer's roles open: the bounce rate (manage), the reversals (reactivate), the action column (either). */
-export function sectionParts(can: SuppressionPowers): { bounceRate: boolean; reactivations: boolean; actions: boolean } {
-  return { bounceRate: can.canManage, reactivations: can.canReactivate, actions: can.canManage || can.canReactivate };
+/**
+ * The parts of the section the viewer's roles open: the bounce rate and the
+ * repeated soft bounces (manage), the reversals (reactivate), the action
+ * column (either).
+ */
+export function sectionParts(can: SuppressionPowers): { bounceRate: boolean; softBounces: boolean; reactivations: boolean; actions: boolean } {
+  return {
+    bounceRate: can.canManage,
+    softBounces: can.canManage,
+    reactivations: can.canReactivate,
+    actions: can.canManage || can.canReactivate,
+  };
 }
 
 export const REMOVE_WARNING = "Bu adrese yeniden posta gider. Adres hâlâ yoksa ilk geri dönüşte yeniden engellenir.";
@@ -223,6 +235,46 @@ export function readerProblem(state: BounceReaderState): string | null {
 export async function fetchReactivationPage(api: ApiClient, page: number, signal?: AbortSignal): Promise<Page<Reactivation>> {
   const answer = await api.getPage<Reactivation>("/suppressions/reactivations", { query: pageRange(page, SUPPRESSION_PAGE_SIZE), signal });
   return { rows: answer.items, total: answer.total ?? answer.items.length };
+}
+
+/**
+ * An address whose mail came back softly 3 or more times in the last 30 days
+ * (a full mailbox, a policy, a time-out; `GET /suppressions/soft-bounces`).
+ * It is not blocked: mail still goes to it.
+ */
+export type SoftBounce = Readonly<{
+  address: string;
+  /** The mails refused softly in the window; a mail counts once. */
+  count: number;
+  last_bounced_at: string;
+  /** The last refusal's codes, never its text: 5.2.2, 5.7.1, 5.4.1 AS(…). */
+  last_code: string;
+}>;
+
+/** The rule the API applies, fixed (skynotify-backend SoftBounceWindowDays, SoftBounceThreshold). */
+export const SOFT_BOUNCE_RULE = "Son 30 günde 3 ya da daha çok postası yumuşak retle (dolu kutu, alıcı sunucusunun kuralı, zaman aşımı) dönen adresler. Engellenmezler, posta gitmeye devam eder.";
+
+/** The API pages these by at most 100. */
+export const SOFT_BOUNCE_PAGE_SIZE = 50;
+
+export async function fetchSoftBouncePage(
+  api: ApiClient,
+  { page, q = "" }: { page: number; q?: string },
+  signal?: AbortSignal,
+): Promise<Page<SoftBounce>> {
+  const search = q.trim();
+  const query = { ...(search ? { q: search } : {}), ...pageRange(page, SOFT_BOUNCE_PAGE_SIZE) };
+  const answer = await api.getPage<SoftBounce>("/suppressions/soft-bounces", { query, signal });
+  return { rows: answer.items, total: answer.total ?? answer.items.length };
+}
+
+/** Why the last soft bounce came back, in words, from its code: "Posta kutusu dolu · 5.2.2"; the code alone when it says nothing known. */
+export function softBounceReason(row: Pick<SoftBounce, "last_code">): string {
+  const code = row.last_code.trim();
+  const match = ENHANCED_CODE.exec(code);
+  const known = match ? (BOUNCE_REASON[`${match[1]}.${match[2]}`] ?? (match[1] === "7" ? "Alıcının sunucusu reddetti" : null)) : null;
+  if (!code) return "—";
+  return known ? `${known} · ${code}` : code;
 }
 
 export const REACTIVATE_WARNING = "Yalnız kişi isterse ya da bir hata olduysa geri al. Kişi kendi çıkışını postadaki bağlantıdan da geri alabilir.";
