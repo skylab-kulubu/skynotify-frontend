@@ -1043,7 +1043,7 @@ export class MockSkyNotify {
     // that happened to it, oldest first. skynotify-backend does not serve it yet.
     const recipientMatch = /^\/mail_tasks\/([^/]+)\/queue\/([^/]+)$/.exec(path);
     if (method === "GET" && recipientMatch) {
-      return can("skynotify:mails:read") ? this.recipientMail(recipientMatch[1], recipientMatch[2]) : refuse(403, "server.forbidden");
+      return can("skynotify:mails:read") ? this.recipientMail(recipientMatch[1], recipientMatch[2], can("skynotify:audit:read")) : refuse(403, "server.forbidden");
     }
     // Finding a mail by its queue id (PROPOSED, hub ticket 21 / B-1; Kişi geçmişi pulls it out of a Message-ID): its send.
     const queueItemMatch = /^\/mail_queue\/([^/]+)$/.exec(path);
@@ -1295,8 +1295,11 @@ export class MockSkyNotify {
     if (days === null) return refuse(400, "validation.error", { days: "must be a whole number from 1 to 90" });
     if (recent === null) return refuse(400, "validation.error", { recent: "must be a whole number from 1 to 20" });
 
-    const sends = [...this.sends.values()];
-    const rows = sends.flatMap((send) => send.recipients);
+    // kind narrows send_counts, daily_sent and recent_sends, as the list's kind does; queue_counts stays the whole queue's.
+    const kinds = (query.get("kind") ?? "").split(",").map((kind) => kind.trim()).filter(Boolean);
+    const all = [...this.sends.values()];
+    const sends = all.filter((send) => kinds.length === 0 || kinds.includes(sendKind(send)));
+    const rows = all.flatMap((send) => send.recipients);
     const rowsIn = (status: QueueStatus) => rows.filter((row) => row.status === status).length;
     const views = sends.map((send) => this.readSend(send.id, false).body as { status: "failed" | "sending" | "sent" });
     const sendsIn = (status: "failed" | "sending" | "sent") => views.filter((view) => view.status === status).length;
@@ -1317,7 +1320,7 @@ export class MockSkyNotify {
         sender_paused: this.senderPaused,
         send_counts: { failed: sendsIn("failed"), sending: sendsIn("sending"), sent: sendsIn("sent") },
         daily_sent: daily,
-        recent_sends: [...this.sends.keys()].reverse().slice(0, recent).map((id) => this.readSend(id, false).body),
+        recent_sends: sends.map((send) => send.id).reverse().slice(0, recent).map((id) => this.readSend(id, false).body),
       },
     };
   }
@@ -1399,15 +1402,16 @@ export class MockSkyNotify {
 
   /**
    * `GET /mail_tasks/:id/queue/:rowId` (PROPOSED, hub ticket 21 / B-1): one recipient's mail, its facts and its
-   * events oldest first, `sent_at` among them; setRecipient overrides any of it.
+   * events oldest first, `sent_at` among them; setRecipient overrides any of it. Its `content_viewed` events go to
+   * skynotify:audit:read alone, as the backend gives them.
    */
-  private recipientMail(sendId: string, rowId: string): Answer {
+  private recipientMail(sendId: string, rowId: string, auditor = false): Answer {
     const send = this.sends.get(sendId);
     if (!send) return refuse(404, "server.not_found");
     const recipient = rowId.startsWith(`${sendId}-`) ? send.recipients[Number(rowId.slice(sendId.length + 1))] : undefined;
     if (!recipient) return refuse(404, "server.not_found");
     const content = this.contentAccess(send);
-    return {
+    const answer: Answer = {
       status: 200,
       body: {
         id: rowId,
@@ -1435,6 +1439,9 @@ export class MockSkyNotify {
         ...this.recipientDetails.get(rowId),
       },
     };
+    const body = answer.body as { events: { kind: string }[] };
+    if (!auditor) body.events = body.events.filter((event) => event.kind !== "content_viewed");
+    return answer;
   }
 
   /** `GET /mail_tasks/:id/queue/:rowId/content`: the template filled in for the recipient, as the mailer renders it. */
