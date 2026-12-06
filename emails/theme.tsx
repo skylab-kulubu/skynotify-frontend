@@ -299,6 +299,24 @@ function Table({ children, style, ...props }: React.TableHTMLAttributes<HTMLTabl
 /** Attributes React renders but its types do not know on these elements. */
 const legacy = (attributes: Record<string, string>) => attributes as React.HTMLAttributes<HTMLElement>;
 
+/**
+ * The frame's own links (the header's name, the footer's report, KVKK,
+ * unsubscribe, preferences and credit links) are not the mail's: SkyNotify
+ * does not track them (skynotify-backend internal/tracking/links.go
+ * NoTrackAttribute), so a mail's click figures count only its own buttons
+ * and links (hub spec skynotify-frontend-rewrite §4.3, ticket 20).
+ */
+export const FRAME_LINK = { "data-skynotify-notrack": "true" } as const;
+
+/**
+ * On the frame's outer table: this frame marks its own links (FRAME_LINK).
+ * skynotify-backend reads it (ticket 22, B-2) to call every tracked link of
+ * such a mail the mail's own; a body framed before it carries no mark, and
+ * its links get no role. The number is the frame's version: raise it only
+ * when what the mark promises changes.
+ */
+export const FRAME_MARK = { "data-skynotify-frame": "2" } as const;
+
 function BrandMark({ brand }: { brand: Brand }) {
   const { label, href } = brands[brand];
   // The footer names the product again with its link, so the plain-text part
@@ -322,6 +340,7 @@ function BrandMark({ brand }: { brand: Brand }) {
           <td>
             <a
               href={href}
+              {...FRAME_LINK}
               className="t-primary"
               style={{ fontSize: "13px", lineHeight: "19px", fontWeight: 600, color: ink.primary, textDecoration: "none", fontFamily: fontStack }}
             >
@@ -354,23 +373,23 @@ function Footer({ brand, reason, sender }: { brand: Brand; reason: React.ReactNo
         </p>
       ) : null}
       <p className="t-muted" style={hasReason || sender ? { ...small, margin: "8px 0 0" } : small}>
-        <a href={REPORT} className="t-muted" style={quiet}>
+        <a href={REPORT} {...FRAME_LINK} className="t-muted" style={quiet}>
           Sorun bildir
         </a>
         {"  ·  "}
-        <a href={KVKK} className="t-muted" style={quiet}>
+        <a href={KVKK} {...FRAME_LINK} className="t-muted" style={quiet}>
           KVKK metni
         </a>
         {brand === "account" ? null : (
           <>
             {"  ·  "}
             {ifSet(UNSUBSCRIBE_URL)}
-            <a href={v(UNSUBSCRIBE_URL)} className="t-muted" style={quiet}>
+            <a href={v(UNSUBSCRIBE_URL)} {...FRAME_LINK} className="t-muted" style={quiet}>
               Abonelikten çık
             </a>
             {"  ·  "}
             {end}
-            <a href={PREFERENCES} className="t-muted" style={quiet}>
+            <a href={PREFERENCES} {...FRAME_LINK} className="t-muted" style={quiet}>
               İletişim tercihleri
             </a>
           </>
@@ -396,7 +415,7 @@ function CreditLine({ credit: { product, href, developer } }: { credit: Credit }
       <tr>
         <td className="t-muted foot-cell" style={cell}>
           <span style={{ whiteSpace: "nowrap" }}>
-            <a href={href} className="t-muted" style={{ ...link, fontWeight: 600 }}>
+            <a href={href} {...FRAME_LINK} className="t-muted" style={{ ...link, fontWeight: 600 }}>
               {product}
             </a>
             {" by WEBLAB "}
@@ -406,7 +425,7 @@ function CreditLine({ credit: { product, href, developer } }: { credit: Credit }
           <span style={{ whiteSpace: "nowrap" }}>
             {/* One string, so React writes no <!-- --> between its parts. */}
             {developer.href ? (
-              <a href={developer.href} className="t-muted" style={link}>
+              <a href={developer.href} {...FRAME_LINK} className="t-muted" style={link}>
                 {`Developed by ${developer.name}`}
               </a>
             ) : (
@@ -650,7 +669,7 @@ export function Shell({
       </Head>
       <InboxPreview text={preview} />
       <Body className="email-bg" style={{ margin: 0, padding: 0, fontFamily: fontStack }}>
-        <Table className="email-bg" {...legacy({ bgcolor: ink.page })} style={{ backgroundColor: ink.page }}>
+        <Table className="email-bg" {...legacy({ bgcolor: ink.page, ...FRAME_MARK })} style={{ backgroundColor: ink.page }}>
           <tr>
             {/* bgcolor, not only a CSS background: Gmail strips background-color
                 from <body> and <div>, and the HTML attribute is what survives. */}

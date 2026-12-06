@@ -6,7 +6,9 @@
  * once, says so, and shows the audience as a card that does not change. A
  * handshake out of time, or a source the API does not vouch for, sends the
  * sender back to Forms to prepare it again. Until now only unit tests held
- * this (hub spec skynotify-frontend-rewrite, ticket 06).
+ * this (hub spec skynotify-frontend-rewrite, ticket 06). The send form's page
+ * keeps the window that opened it (next.config.ts): under same-origin COOP the
+ * browser cut it off and the handshake never began.
  */
 import type { BrowserContext, Page, Route } from "@playwright/test";
 import { expect, test } from "./fixtures";
