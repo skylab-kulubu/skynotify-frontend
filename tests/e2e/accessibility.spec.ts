@@ -80,24 +80,40 @@ const SCREENS: readonly Screen[] = [
   // --- B sonu ---
 
   // --- C: kabuk, özet, gönderimler, yeni gönderim, onaylar, şablonlar, listeler ---
-  { name: "Giriş", profiles: [null], path: () => "/login", ready: (page) => page.getByRole("button", { name: "SKY LAB ile giriş yap" }) },
-  { name: "Ana sayfa", profiles: ["sender"], path: () => "/", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first() },
-  { name: "Şablonlar", profiles: ["writer"], path: () => "/templates", ready: (page) => page.getByRole("main").getByText(TEMPLATE).filter({ visible: true }).first() },
-  { name: "Şablon", profiles: ["writer"], path: (ids) => `/templates/show/${ids.template}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }) },
-  { name: "Şablonu düzenle", profiles: ["writer"], path: (ids) => `/templates/edit/${ids.template}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }) },
-  { name: "Yeni şablon", profiles: ["writer"], path: () => "/templates/create", ready: (page) => page.getByRole("main").getByRole("heading").first() },
+  { name: "Giriş", profiles: [null], path: () => "/login", ready: (page) => page.getByRole("button", { name: "SKY LAB ile giriş yap" }), themes: ["light", "dark"] },
+  { name: "Ana sayfa", profiles: ["sender", "yk", "dk"], path: () => "/", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
+  {
+    name: "Ana sayfa (kilit ve haber kartı)",
+    profiles: ["approverOnly", "mailsWriteOnly", "bounceKeeper"],
+    path: () => "/",
+    ready: (page) => page.getByRole("main").getByText(/Gönderim yetkin yok|Haber hazırlayabilirsin/),
+    themes: ["light", "dark"],
+  },
+  { name: "Şablonlar", profiles: ["writer", "dk"], path: () => "/templates", ready: (page) => page.getByRole("main").getByText(TEMPLATE).filter({ visible: true }).first(), themes: ["light", "dark"] },
+  { name: "Şablon", profiles: ["writer", "dk"], path: (ids) => `/templates/show/${ids.template}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }), themes: ["light", "dark"] },
+  { name: "Şablonu düzenle", profiles: ["writer"], path: (ids) => `/templates/edit/${ids.template}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }), themes: ["light", "dark"] },
+  { name: "Yeni şablon", profiles: ["writer"], path: () => "/templates/create", ready: (page) => page.getByRole("main").getByRole("heading").first(), themes: ["light", "dark"] },
   {
     name: "Sürüm geçmişi",
     profiles: ["writer"],
     path: (ids) => `/templates/history/${ids.template}`,
     ready: (page) => page.getByRole("heading", { name: "Sürüm geçmişi", level: 1 }),
   },
-  { name: "Listeler", profiles: ["sender"], path: () => "/mailing-lists", ready: (page) => page.getByRole("main").getByText(LIST).first() },
-  { name: "Liste", profiles: ["sender"], path: (ids) => `/mailing-lists/show/${ids.list}`, ready: (page) => page.getByRole("main").getByText("ayse@ornek.com").filter({ visible: true }).first() },
-  { name: "Gönderimler", profiles: ["sender"], path: () => "/mail-tasks", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first() },
-  { name: "Yeni gönderim", profiles: ["sender"], path: () => "/mail-tasks/create", ready: (page) => page.getByRole("main").getByText(LIST).first() },
-  { name: "Onaylar", profiles: ["approver"], path: () => "/mail-approvals", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first() },
-  { name: "Onay", profiles: ["approver"], path: (ids) => `/mail-approvals/show/${ids.approval}`, ready: (page) => page.getByRole("main").getByText(TEMPLATE).first() },
+  { name: "Listeler", profiles: ["sender", "dk", "listWriter"], path: () => "/mailing-lists", ready: (page) => page.getByRole("main").getByText(LIST).first(), themes: ["light", "dark"] },
+  {
+    name: "Liste",
+    profiles: ["sender", "dk", "listWriter"],
+    path: (ids) => `/mailing-lists/show/${ids.list}`,
+    ready: (page) => page.getByRole("main").getByText("ayse@ornek.com").filter({ visible: true }).first(),
+    themes: ["light", "dark"],
+  },
+  { name: "Gönderimler", profiles: ["sender", "yk", "dk", "newsPreparer"], path: () => "/mail-tasks", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
+  { name: "Yeni gönderim", profiles: ["sender", "yk"], path: () => "/mail-tasks/create", ready: (page) => page.getByRole("main").getByText(LIST).first(), themes: ["light", "dark"] },
+  { name: "Yeni gönderim (lider)", profiles: ["leader"], path: () => "/mail-tasks/create", ready: (page) => page.getByRole("region", { name: "Kime" }), themes: ["light", "dark"] },
+  { name: "Haberden gönder", profiles: ["yk", "mailsWriteOnly"], path: () => "/mail-tasks/create?source=news", ready: (page) => page.getByRole("main").getByRole("heading").first(), themes: ["light", "dark"] },
+  { name: "Onaylar", profiles: ["approver", "yk", "dk"], path: () => "/mail-approvals", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
+  { name: "Onaya sunduklarım", profiles: ["leader"], path: () => "/mail-approvals", ready: (page) => page.getByText("Henüz isteğin yok."), themes: ["light", "dark"] },
+  { name: "Onay", profiles: ["approver", "dk", "member"], path: (ids) => `/mail-approvals/show/${ids.approval}`, ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
   // --- C sonu ---
 ];
 
