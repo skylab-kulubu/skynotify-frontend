@@ -238,17 +238,10 @@ test.describe("Posta takibi", () => {
   test("Kişi geçmişi opens the recipient's history, the address kept off the link", async ({ page, skynotify, signIn }) => {
     await signIn("yk");
     const { send, row } = seed(skynotify);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(mailPath(send, row(0)));
-
-    // The header keeps Postayı gör a button; Kişi geçmişi goes under "⋯" where it does not fit.
-    const actions = page.getByRole("toolbar", { name: "Postanın işlemleri" });
-    const button = actions.getByRole("button", { name: "Kişi geçmişi" });
-    if (await button.count()) await button.click();
-    else {
-      await actions.getByRole("button", { name: "Diğer eylemler" }).click();
-      await page.getByRole("menuitem", { name: "Kişi geçmişi" }).click();
-    }
-    await expect(page).toHaveURL(/\/people\?/);
+    await page.getByRole("toolbar", { name: "Postanın işlemleri" }).getByRole("button", { name: "Kişi geçmişi" }).click();
+    await expect(page).toHaveURL("/people");
     expect(page.url()).not.toContain("example.test");
     await expect(page.getByRole("searchbox", { name: "E-posta adresi" })).toHaveValue("ali.can@example.test");
   });
@@ -289,5 +282,9 @@ test.describe("Posta takibi", () => {
     expect(eventsTop).toBeLessThan(deliveryTop);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+    // The actions that do not fit go under "⋯": Kişi geçmişi is there.
+    await page.getByRole("toolbar", { name: "Postanın işlemleri" }).getByRole("button", { name: "Diğer eylemler" }).click();
+    await page.getByRole("menuitem", { name: "Kişi geçmişi" }).click();
+    await expect(page).toHaveURL("/people");
   });
 });

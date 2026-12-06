@@ -100,7 +100,7 @@ function MailFailed({ error, sendId, onRetry }: { error: ApiError; sendId: strin
     case 'no_route':
       // A backend without B-1: no event is made up, the send's page is a press away.
       return (
-        <StateCard {...loadFailureArt(error)} tone="danger" title="Postanın olayları okunamadı" description={error.message}>
+        <StateCard {...loadFailureArt(error)} tone="danger" title="Postanın olayları okunamadı" description="Sunucu bu postanın olaylarını vermiyor.">
           <Button variant="outline" onClick={onRetry}>
             Tekrar dene
           </Button>
@@ -195,7 +195,12 @@ function MailView({ send, mail, sendLinks }: Loaded) {
             {audienceLabel(send.audience).name} · <span className="tabular-nums">{formatSendTime(send.created_at)}</span>
           </p>
         }
-        actions={actions.length > 0 ? <OverflowActions size="sm" aria-label="Postanın işlemleri" actions={actions} /> : undefined}
+        actions={
+          actions.length > 0 ? (
+            // The header gives the row only what its buttons took: room for both from sm up, "⋯" on a phone (spec §8.3b).
+            <OverflowActions size="sm" aria-label="Postanın işlemleri" actions={actions} className="sm:min-w-60" />
+          ) : undefined
+        }
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -231,7 +236,7 @@ function MailView({ send, mail, sendLinks }: Loaded) {
 
 /** The relay's reply and an earlier error read as it came, in a code face. */
 function factValue(label: string, value: string): ReactNode {
-  if (label === 'Sunucu yanıtı' || label === 'Önceki hata') return <span className="text-2xs font-mono break-all">{value}</span>;
+  if (label === 'Sunucu yanıtı' || label === 'Ayrıntı' || label === 'Önceki hata') return <span className="text-2xs font-mono break-all">{value}</span>;
   return value;
 }
 
@@ -243,7 +248,8 @@ function TrackingFacts({ mail, buttons }: { mail: Mail; buttons: readonly string
       </p>
     );
   }
-  if (mail.tracking_expired) return <p className="text-xs text-secondary-foreground">{TRACKING_EXPIRED_TEXT}</p>;
+  // Olaylar says why (TRACKING_EXPIRED_TEXT): here only that nothing is left.
+  if (mail.tracking_expired) return <Facts items={[{ label: 'Açılma', value: 'Kayıt silindi' }]} />;
   return (
     <Facts
       items={[

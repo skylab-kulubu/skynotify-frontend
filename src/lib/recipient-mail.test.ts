@@ -229,7 +229,8 @@ describe("opensText", () => {
       "2 insan olası · 1 otomatik",
     );
     assert.equal(opensText(mail()), "Görülmedi");
-    assert.equal(opensText(mail({ events: [click(null)] })), "Görülmedi; tıklamadan çıkarım");
+    assert.equal(opensText(mail({ events: [click(null)] })), "Tıklamadan çıkarım");
+    assert.equal(opensText(mail({ events: [{ kind: "open", at: "1", automated_likely: true }, click(null)] })), "Tıklamadan çıkarım · 1 otomatik");
   });
 });
 
@@ -277,9 +278,10 @@ describe("deliveryFacts", () => {
     assert.ok(!deliveryFacts(mail({ status: "pending", next_attempt_at: "2999-01-01T00:00:00Z" }), new Date("2026-09-20T09:30:00Z")).some((fact) => fact.label === "Sonraki deneme"));
   });
 
-  it("names two notes apart", () => {
-    const labels = deliveryFacts(mail({ undelivered: true, suppressed_but_sent: true })).map((fact) => fact.label);
-    assert.deepEqual(labels.filter((label) => label.startsWith("Not")), ["Not", "Not 2"]);
+  it("says an account mail went to a suppressed address, and labels the backend's own reason apart from the relay's reply", () => {
+    assert.ok(deliveryFacts(mail({ suppressed_but_sent: true })).some((fact) => fact.label === "Engel"));
+    const skipped = deliveryFacts(mail({ status: "failed", skipped: true, failure_class: "suppressed", error: "suppressed: dsn 5.1.1", sent_at: null }));
+    assert.deepEqual(skipped.slice(-2).map((fact) => [fact.label, fact.value]), [["Neden", "Engellenen adres"], ["Ayrıntı", "suppressed: dsn 5.1.1"]]);
   });
 });
 

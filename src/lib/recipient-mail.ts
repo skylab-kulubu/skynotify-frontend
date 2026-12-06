@@ -291,23 +291,17 @@ export function deliveryFacts(mail: RecipientMail, now: Date = new Date()): Mail
     facts.push({ label: "Sonraki deneme", value: formatClubTime(mail.next_attempt_at) });
   }
   if (mail.undelivered) facts.push({ label: "Not", value: "Gönderildi, ama adres yok diye geri döndü." });
-  if (mail.suppressed_but_sent) facts.push({ label: "Not", value: "Engellenen adrese hesap postası olarak gitti." });
+  if (mail.suppressed_but_sent) facts.push({ label: "Engel", value: "Adres engelli, hesap postası olarak yine gitti." });
   const reason = mail.status === "failed" || mail.skipped ? failureLabel(mail.failure_class) : null;
   if (reason) facts.push({ label: "Neden", value: reason });
-  if (mail.error?.trim()) facts.push({ label: "Sunucu yanıtı", value: mail.error.trim() });
+  // The relay's reply, or the backend's own reason for a row it did not send (suppressed:…, preference: …, cancelled).
+  if (mail.error?.trim()) facts.push({ label: RELAY_CLASSES.has(mail.failure_class ?? "") || !mail.failure_class ? "Sunucu yanıtı" : "Ayrıntı", value: mail.error.trim() });
   if (mail.last_failure?.trim() && !mail.error?.trim()) facts.push({ label: "Önceki hata", value: mail.last_failure.trim() });
-  return dedupeLabels(facts);
+  return facts;
 }
 
-/** Two notes read as one row each: the second gets its own label. */
-function dedupeLabels(facts: MailFact[]): MailFact[] {
-  const seen = new Map<string, number>();
-  return facts.map((fact) => {
-    const count = (seen.get(fact.label) ?? 0) + 1;
-    seen.set(fact.label, count);
-    return count === 1 ? fact : { ...fact, label: `${fact.label} ${count}` };
-  });
-}
+/** The failure classes whose error is the relay's own reply; the others carry the backend's reason. */
+const RELAY_CLASSES: ReadonlySet<string> = new Set(["transient", "permanent", "uncertain"]);
 
 const COUNT = new Intl.NumberFormat("tr-TR");
 
@@ -316,9 +310,10 @@ export function opensText(mail: Pick<RecipientMail, "events">): string {
   const opens = mail.events.filter((event) => event.kind === "open");
   const human = opens.filter((event) => !event.automated_likely).length;
   const automated = opens.length - human;
-  if (opens.length > 0) return `${COUNT.format(human)} insan olası · ${COUNT.format(automated)} otomatik`;
   // A click is an open the pixel did not see (images off): the tracking counts it as one.
-  if (mail.events.some((event) => event.kind === "click" && !event.automated_likely)) return "Görülmedi; tıklamadan çıkarım";
+  const inferred = human === 0 && mail.events.some((event) => event.kind === "click" && !event.automated_likely);
+  if (inferred) return automated > 0 ? `Tıklamadan çıkarım · ${COUNT.format(automated)} otomatik` : "Tıklamadan çıkarım";
+  if (opens.length > 0) return `${COUNT.format(human)} insan olası · ${COUNT.format(automated)} otomatik`;
   return "Görülmedi";
 }
 
