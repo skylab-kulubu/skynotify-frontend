@@ -348,4 +348,8 @@ test("a send to a club group says the group is Harici in Kime, as the list scree
   const link = rows(page).filter({ hasText: "YK" }).getByRole("link", { name: "YK", exact: true });
   const box = await link.boundingBox();
   expect(box && box.width >= 24 && box.height >= 24).toBe(true);
+
+  // On a phone Kime goes under the name, the tag with it.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(rows(page).filter({ hasText: "YK (Harici)" })).toHaveCount(1);
 });

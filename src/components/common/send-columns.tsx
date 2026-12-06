@@ -39,7 +39,7 @@ export function AudienceCell({ send, listHref }: { send: Pick<Send, 'audience' |
     listHref && audience.listId ? (
       <Link
         href={listHref(audience.listId)}
-        className="relative z-10 flex min-h-6 min-w-6 min-w-0 items-center text-sm text-secondary-foreground underline-offset-4 hover:underline"
+        className="relative z-10 flex min-h-6 min-w-6 items-center text-sm text-secondary-foreground underline-offset-4 hover:underline"
       >
         <span className="truncate">{audience.name}</span>
       </Link>
@@ -72,7 +72,8 @@ export const SEND_COLUMNS: DataListColumn<Send>[] = [
         <span className="truncate text-sm font-medium text-foreground">{templateLabel(send)}</span>
         <span className="text-2xs truncate font-mono text-subtle-foreground max-md:hidden">{send.template_key ?? ''}</span>
         <span className="text-2xs truncate text-subtle-foreground md:hidden">
-          {audienceLabel(send.audience).name} · {formatSendTime(send.created_at)}
+          {audienceLabel(send.audience).name}
+          {audienceLabel(send.audience).kind === 'group' ? ' (Harici)' : ''} · {formatSendTime(send.created_at)}
         </span>
       </span>
     ),
