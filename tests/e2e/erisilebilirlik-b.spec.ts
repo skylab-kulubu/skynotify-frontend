@@ -200,7 +200,8 @@ for (const width of [1024, 1280]) {
     const ids = seedEkran(skynotify);
     for (const send of [ids.trackedSend, ids.failedSend]) {
       await page.goto(`/mail-tasks/show/${send}`);
-      const name = page.getByRole("table", { name: "Alıcılar" }).getByText("Ali Can", { exact: true });
+      // The name as the cell shows it (the row link also names the row, for screen readers only).
+      const name = page.getByRole("table", { name: "Alıcılar" }).locator("span.truncate", { hasText: /^Ali Can$/ }).first();
       await expect(name).toBeVisible();
       await settled(page);
       expect((await name.boundingBox())!.width).toBeGreaterThan(40);
