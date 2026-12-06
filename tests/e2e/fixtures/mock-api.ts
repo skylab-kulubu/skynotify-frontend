@@ -414,6 +414,7 @@ export class MockSkyNotify {
   private senderPaused = false;
   private readonly recipientDetails = new Map<string, Record<string, unknown>>();
   private teamAudiences: unknown[] | null = null;
+  private newsAvailability: Record<string, unknown> | null = null;
   /** Engellenen adresler (skynotify-backend registerSuppressionRoutes): what the suppression routes answer. */
   private suppressionRows: SuppressionFixture[] = [];
   private softBounceRows: Record<string, unknown>[] = [];
@@ -633,6 +634,11 @@ export class MockSkyNotify {
   /** Turns Ekip postası on: `GET /me/team_audiences` lists these Teams (TeamAudience rows); null turns it off again (404). */
   setTeamAudiences(teams: unknown[] | null) {
     this.teamAudiences = teams;
+  }
+
+  /** What `GET /news_sends/availability` answers; null (the default) leaves it unanswered, as before (404). */
+  setNewsAvailability(answer: Record<string, unknown> | null) {
+    this.newsAvailability = answer;
   }
 
   /** The requests for who opened a send's content. */
@@ -929,6 +935,10 @@ export class MockSkyNotify {
 
     if (path === "/mail_approvals" || path.startsWith("/mail_approvals/")) {
       return this.approvalRoute(method, path, body, query, personOf(profile), can);
+    }
+
+    if (method === "GET" && path === "/news_sends/availability" && this.newsAvailability) {
+      return { status: 200, body: this.newsAvailability };
     }
 
     // Ekip postası (skynotify-backend #128): off unless a test turns it on (setTeamAudiences), as SKYNOTIFY_TEAM_SEND is.

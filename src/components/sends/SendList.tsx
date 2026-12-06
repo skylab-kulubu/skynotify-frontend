@@ -258,8 +258,9 @@ export function SendList() {
                   Haberden gönder
                 </NavButton>
               ) : null}
+              {/* On a phone the top bar's Yeni gönderim is the way in; the title keeps its room. */}
               {canCompose ? (
-                <NavButton variant="primary" href={composeHref()}>
+                <NavButton variant="primary" href={composeHref()} className="max-sm:hidden">
                   <Plus aria-hidden />
                   Yeni gönderim
                 </NavButton>

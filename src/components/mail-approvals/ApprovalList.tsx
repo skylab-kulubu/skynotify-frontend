@@ -11,14 +11,15 @@
 // home, with a new send at hand. As in Forms, the list keeps to the screen:
 // its rows scroll under the header and the paging stays at the foot.
 
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
-import { Plus } from 'lucide-react';
-import { ActiveFilters, AppShellFill, Button, DataList, DataListFooter, FilterPills, Pagination, SearchInput, StateCard, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
+import { Plus, Users } from 'lucide-react';
+import { ActiveFilters, AppShellFill, Badge, Button, DataList, DataListFooter, FilterPills, Pagination, SearchInput, StateCard, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Audience } from '@/components/sends/Audience';
-import { approvalsLabel, hasRole, isApprover, ROLE, seesOwnRequestsOnly } from '@/lib/access';
+import { approvalsLabel, hasAnyRole, hasRole, isApprover, readsLists, requiredRolesFor, ROLE, seesOwnRequestsOnly } from '@/lib/access';
 import { useApiLoad } from '@/lib/api/react';
 import { MAX_LIST_SEARCH, knownPageCount } from '@/lib/list-view';
 import { formatClubTime } from '@/lib/format';
@@ -47,7 +48,8 @@ import {
 import { NavButton } from '@/components/common/NavButton';
 import { TEAM_SEAT_SEND_LABEL } from '@/lib/chrome-breadcrumbs';
 import { sendAccess } from '@/lib/send-form/access';
-import { composeHref, formatCount } from '@/lib/sends';
+import { composeHref, formatCount, type AudienceLabel } from '@/lib/sends';
+import { listHref } from '@/lib/mailing-lists';
 import { useLastPage } from '@/lib/ui/use-last-page';
 import { useAddressSearch } from '@/lib/ui/use-address-search';
 import { ApprovalStateBadge } from './ApprovalParts';
@@ -113,6 +115,8 @@ export function ApprovalList() {
   const filtered = tab === null && view.state !== 'all' ? view.state : null;
   const empty = tab === 'all' && !readsEveryone(viewer) ? EMPTY_TEXT.mine : EMPTY_TEXT[tab ?? 'filtered'];
 
+  // A list's name links to its page for one who reads the lists and whom the gate lets in (#248, ticket 01).
+  const linkLists = readsLists(roles) && hasAnyRole(roles, requiredRolesFor(listHref.show('-')));
   const columns: DataListColumn<ApprovalItem>[] = [
     {
       id: 'subject',
@@ -125,8 +129,7 @@ export function ApprovalList() {
       width: 'minmax(0,1.5fr)',
       from: 'md',
       header: 'Kime',
-      interactive: true,
-      cell: (item) => <Audience audience={approvalAudience(item)} className="text-sm" />,
+      cell: (item) => <AudienceCell audience={approvalAudience(item)} linkLists={linkLists} />,
     },
     readsEveryone(viewer) && tab !== 'mine'
       ? {
@@ -279,6 +282,27 @@ function StateCell({ item, now }: { item: ApprovalItem; now: Date }) {
     <span className="flex min-w-0 flex-col items-start gap-1">
       <ApprovalStateBadge state={effectiveState(item, now)} />
       {reason ? <span className="text-2xs line-clamp-2 hidden whitespace-normal text-subtle-foreground sm:block">“{reason}”</span> : null}
+    </span>
+  );
+}
+
+/**
+ * Kime: a list or group by name, a link to its page when `linkLists` (24 px
+ * high and wide, above the row's own link, so the rest of the cell opens the
+ * request); anything else as the shared Audience says it.
+ */
+function AudienceCell({ audience, linkLists }: { audience: AudienceLabel; linkLists: boolean }) {
+  if (!audience.listId || !linkLists) return <Audience audience={audience} className="text-sm" />;
+  return (
+    <span className="flex min-w-0 items-center gap-1.5 text-sm">
+      <Users className="h-3.5 w-3.5 shrink-0 text-subtle-foreground" strokeWidth={1.75} aria-hidden />
+      <Link
+        href={listHref.show(audience.listId)}
+        className="hover:text-skylab-300 relative z-10 flex min-h-6 min-w-6 items-center text-secondary-foreground transition-colors"
+      >
+        <span className="truncate">{audience.name}</span>
+      </Link>
+      {audience.kind === 'group' ? <Badge tone="warning" size="xs">Harici</Badge> : null}
     </span>
   );
 }

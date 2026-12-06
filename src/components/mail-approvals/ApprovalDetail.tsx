@@ -305,7 +305,7 @@ function ApprovalView({
       <div className="min-w-0 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
         <PreviewSection
           approval={approval}
-          edited={editing && source ? (edit?.ok ? { source, variables: edit.variables, recipient } : 'invalid') : null}
+          edited={editing ? (source ? (edit?.ok ? { source, variables: edit.variables, recipient } : 'invalid') : 'unread') : null}
         />
       </div>
 
@@ -405,9 +405,8 @@ function ApprovalView({
 
 /**
  * Whether a name links to its page: the viewer reads it (readsLists,
- * readsTemplates; #248) and the panel's gate opens that page for them. Until
- * the gate follows the reading roles (hub ticket 01) a link that would land
- * on "yetkin yok" is not offered.
+ * readsTemplates; #248) and the panel's gate opens that page for them, so
+ * no link lands on "yetkin yok".
  */
 function opens(roles: readonly string[], reads: (roles: readonly string[]) => boolean, href: string): boolean {
   return reads(roles) && hasAnyRole(roles, requiredRolesFor(href));
@@ -768,9 +767,9 @@ function Recipients({ approval }: { approval: MailApproval }) {
   );
 }
 
-/** The mail as it would go out, rendered by the server, in either mail theme; never in the page itself. */
 /**
- * While the approver edits, the preview is the edit: the pinned version
+ * The mail as it would go out, rendered by the server, in either mail theme;
+ * never in the page itself. While the approver edits, the preview is the edit: the pinned version
  * filled with the fields as they stand (the send form's preview does the
  * same), until a field is not valid, when the request's own preview stays
  * with a line saying so.
@@ -781,10 +780,10 @@ type EditedPreview = Readonly<{
   recipient: Readonly<{ full_name: string; email: string }>;
 }>;
 
-function PreviewSection({ approval, edited }: { approval: MailApproval; edited: EditedPreview | 'invalid' | null }) {
+function PreviewSection({ approval, edited }: { approval: MailApproval; edited: EditedPreview | 'invalid' | 'unread' | null }) {
   const [scheme, setScheme] = useState<MailScheme>('light');
   const preview = approval.preview;
-  if (edited && edited !== 'invalid') {
+  if (edited && edited !== 'invalid' && edited !== 'unread') {
     const sample = { ...edited.variables, FullName: edited.recipient.full_name, Email: edited.recipient.email };
     return (
       <section id="preview" tabIndex={-1} aria-labelledby="preview-title" className="scroll-mt-20 space-y-3 outline-none md:scroll-mt-4">
@@ -820,6 +819,7 @@ function PreviewSection({ approval, edited }: { approval: MailApproval; edited: 
         <>
           <p className="text-xs text-subtle-foreground">{previewNote(approval)}</p>
           {edited === 'invalid' ? <p className="text-xs text-warning">Alanlar düzelince önizleme düzenlemeyi gösterir.</p> : null}
+          {edited === 'unread' ? <p className="text-xs text-warning">Şablon okunamadığı için önizleme düzenlemeyi göstermiyor.</p> : null}
           <p className="text-sm break-words text-secondary-foreground">
             <span className="text-2xs mr-2 font-medium tracking-[0.14em] text-subtle-foreground uppercase">Konu</span>
             {preview.subject.trim() === '' ? <span className="text-subtle-foreground">—</span> : preview.subject}
