@@ -336,7 +336,7 @@ dal korumasının istediği kapı `checks` işidir.
 |---|---|---|
 | `fast` | `main`'e PR | `verify` (typecheck, build, emails:render, emails:check, test, templates:check) ve `e2e`; yalnız `docs/*`, `examples/*`, `*.md`, `LICENSE` değiştiyse hiçbiri |
 | `full` | main push'u, elle koşma, `full-ci` etiketli PR, main'in test etmediği ağaçla `production`'a ya da `rewrite-2026-12`'ye PR | hepsi |
-| `tested` | `production`'a PR ve aynı ağaç main'de yeşil test edilmiş | hiçbiri tekrar koşmaz |
+| `tested` | `production`'a ya da `rewrite-2026-12`'ye PR ve aynı ağaç main'de yeşil test edilmiş | hiçbiri tekrar koşmaz |
 
 [`seed-templates.yml`](.github/workflows/seed-templates.yml) şablonları elle
 yükler (aşağıda); [`release.yml`](.github/workflows/release.yml) imajı yayımlar.
@@ -442,7 +442,10 @@ Spec ve biletler SKY LAB ops deposunda (`.scratch/skynotify-frontend-rewrite/`).
 
   Senkron her hafta ve geçişten hemen önce yapılır. `rewrite-2026-12` bu
   arada ilerlediyse push reddedilir: dal yeniden `origin/rewrite-2026-12`'den
-  açılıp merge tekrarlanır.
+  açılıp merge tekrarlanır. Dalda koruma kuralı yok (ileri sarma bu yüzden
+  geçer); bilet PR'ları yine yalnız yeşil `checks` ile birleştirilir.
+- Geçişte `checks.yml`'deki `rewrite-2026-12` satırı da main'e gelir; eski
+  bileşenlerle birlikte temizlik biletinde silinir.
 - **Geçiş:** bütün biletler girince eski bileşenler silinir, ardından
   `cutover/rewrite-2026-12-into-main` → `main` tek squash PR'ı açılır.
 - **Ortak parçalar** `src/components/common/`: `FigureStrip` (sayı şeridi),

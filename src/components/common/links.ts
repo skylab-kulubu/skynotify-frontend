@@ -53,10 +53,19 @@ export function linkTarget(url: string | null | undefined): string {
   try {
     const parsed = new URL(url);
     const path = parsed.pathname === '/' ? '' : parsed.pathname;
-    const short = `${parsed.host.replace(/^www\./, '')}${path}`;
+    const short = `${parsed.host.replace(/^www\./, '')}${readable(path)}`;
     return short.length > 40 ? `${short.slice(0, 39)}…` : short;
   } catch {
     return url;
+  }
+}
+
+/** A path as it reads: "/haber/%C3%B6zel" → "/haber/özel"; one that does not decode, as it came. */
+function readable(path: string): string {
+  try {
+    return decodeURI(path);
+  } catch {
+    return path;
   }
 }
 
@@ -92,10 +101,14 @@ const BOTTOM = 'altta';
  * Each link's name: its text in the mail, an image's alt text, its target
  * when the text was personal, or "Görsel: host" for an image link without
  * alt text. Two links with the same name and target are told apart by where
- * they sit in the mail, in the order given ("Kayıt ol · üstte", "· altta";
- * a third between them "· ortada"). An empty name says nothing is left to
- * name the link by (its address and text cleared): the screen shows no
- * placeholder for it.
+ * they sit in the mail, by `position` (else the order given): "Kayıt ol ·
+ * üstte", "· altta", a third between them "· ortada". An empty name says
+ * nothing is left to name the link by (its address and text cleared): the
+ * screen shows no placeholder for it.
+ *
+ * Call it with the send's whole link list (`clicks_by_link`) and look a
+ * clicked link up by its id: a recipient's clicks alone would not see the
+ * twin they were told apart from.
  */
 export function linkNames<T extends LinkFacts>(links: readonly T[]): Map<T, string> {
   const base = links.map(baseName);
@@ -110,7 +123,8 @@ export function linkNames<T extends LinkFacts>(links: readonly T[]): Map<T, stri
       names.set(link, base[index]);
       return;
     }
-    const order = same.indexOf(index);
+    const at = (i: number) => links[i].position ?? i;
+    const order = [...same].sort((x, y) => at(x) - at(y) || x - y).indexOf(index);
     const place = order === 0 ? TOP : order === same.length - 1 ? BOTTOM : MIDDLE;
     names.set(link, `${base[index]} · ${place}`);
   });

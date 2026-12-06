@@ -53,6 +53,16 @@ describe("a link's name", () => {
     );
   });
 
+  it("tells two alike apart by their place in the mail, not the order they came in", () => {
+    assert.deepEqual(
+      names([
+        { position: 4, url: NEWS, label: "Kayıt ol", label_source: "text", role: "content" },
+        { position: 0, url: NEWS, label: "Kayıt ol", label_source: "text", role: "content" },
+      ]),
+      ["Kayıt ol · altta", "Kayıt ol · üstte"],
+    );
+  });
+
   it("puts a third alike between them", () => {
     const link = { url: NEWS, label: "Kayıt ol", label_source: "text", role: "content" } as const;
     assert.deepEqual(names([{ ...link }, { ...link }, { ...link }]), ["Kayıt ol · üstte", "Kayıt ol · ortada", "Kayıt ol · altta"]);
@@ -103,6 +113,8 @@ describe("a link's target", () => {
   it("is the host without www and the path, shortened, with no query", () => {
     assert.equal(linkTarget(EVENT), "yildizskylab.com/etkinlik/gecekodu");
     assert.equal(linkTarget("https://yildizskylab.com/"), "yildizskylab.com");
+    assert.equal(linkTarget("https://yildizskylab.com/haber/%C3%B6zel"), "yildizskylab.com/haber/özel");
+    assert.equal(linkTarget("https://yildizskylab.com/a%E0%A4%A"), "yildizskylab.com/a%E0%A4%A");
     assert.equal(linkTarget(`https://yildizskylab.com/${"a".repeat(60)}`), `yildizskylab.com/${"a".repeat(22)}…`);
   });
 

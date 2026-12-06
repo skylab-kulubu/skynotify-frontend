@@ -898,6 +898,16 @@ export class MockSkyNotify {
     const draftsMatch = /^\/templates\/([^/]+)\/drafts$/.exec(path);
 
     if (method === "GET" && path === "/templates") return this.templateList(query);
+    // A template by its key (skynotify-backend main.go): templates:read or mails:read, and free.basic for a Leader
+    // without access (the team seat, freeTemplateOrTemplatesRead): what their send form fills in.
+    const byKeyMatch = /^\/templates\/by-key\/([^/]+)$/.exec(path);
+    if (method === "GET" && byKeyMatch) {
+      const key = decodeURIComponent(byKeyMatch[1]);
+      const seat = key === "free.basic" && (this.teamAudiences?.length ?? 0) > 0;
+      if (!seat && !can("skynotify:templates:read", "skynotify:mails:read")) return refuse(403, "server.forbidden");
+      const row = [...this.rows.values()].find((candidate) => candidate.key === key);
+      return row ? { status: 200, body: this.served(row) } : refuse(404, "server.not_found");
+    }
     if (method === "GET" && path === "/notification_types") {
       return can("skynotify:templates:read") ? { status: 200, body: this.notificationTypes } : refuse(403, "server.forbidden");
     }

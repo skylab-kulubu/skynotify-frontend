@@ -3,8 +3,8 @@
 //
 //   node tests/e2e/ekran/yanyana.cjs <eskiDizin> <yeniDizin> <çıktıDizini> [ad …]
 //
-// Ad verilmezse iki dizinde de olan bütün PNG'ler. Adı "m-" ile (ilk dört
-// harfte) olan telefon çekimidir: 390, ötekiler 1440 genişlikte. Çıktı
+// Ad verilmezse iki dizinde de olan bütün PNG'ler. Numarasından sonra "m-"
+// gelen (01m-, 20em-) telefon çekimidir: 390, ötekiler 1440 genişlikte. Çıktı
 // <çıktıDizini>/eski-yeni-<ad>.png.
 const fs = require("node:fs");
 const path = require("node:path");
@@ -32,7 +32,7 @@ const { chromium } = require("@playwright/test");
       console.log("atla", name);
       continue;
     }
-    const width = /m-/.test(name.slice(0, 4)) ? 390 : 1440;
+    const width = /^\d+[a-z]*m-/.test(name) ? 390 : 1440;
     const figure = (label, file) =>
       `<figure style="margin:0"><figcaption style="padding:4px 0 10px">${label}</figcaption>` +
       `<img src="data:image/png;base64,${fs.readFileSync(file).toString("base64")}" style="width:${width}px;display:block;border:1px solid #999"></figure>`;

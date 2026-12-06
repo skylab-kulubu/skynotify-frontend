@@ -56,6 +56,7 @@ const SHOTS: readonly Shot[] = [
     },
   },
   { name: "13-sablonlar-yk", profile: "yk", path: () => "/templates" },
+  // YK has no templates:write (Keycloak gives it to /ROLLER/SKYNOTIFY-TEMPLATE-WRITE): 14 is what YK sees there, 14w the editor.
   { name: "14-sablon-duzenle", profile: "yk", path: (ids) => `/templates/edit/${ids.bulletin}` },
   { name: "14w-sablon-duzenle-yazar", profile: "writer", path: (ids) => `/templates/edit/${ids.bulletin}` },
   { name: "15-sablon-gecmis", profile: "yk", path: (ids) => `/templates/history/${ids.bulletin}` },
