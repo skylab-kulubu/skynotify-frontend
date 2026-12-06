@@ -157,7 +157,7 @@ function History({ template }: { template: MailTemplate }) {
   });
 
   const columns: readonly DataListColumn<HistoryRow>[] = [
-    { id: 'pick', width: '1.25rem', label: 'Karşılaştırmak için seç', interactive: true, cell: (row) => <PickBox {...item(row.version)} /> },
+    { id: 'pick', width: '1.5rem', label: 'Karşılaştırmak için seç', interactive: true, cell: (row) => <PickBox {...item(row.version)} /> },
     {
       id: 'version',
       width: 'minmax(0,1fr)',
@@ -319,14 +319,17 @@ type ItemProps = Readonly<{
 
 /** The row's pick for a side-by-side comparison; picks outlive the filter and the page. */
 function PickBox({ version, picked, onPick }: ItemProps) {
+  // A 24px target around the 16px box (WCAG 2.2 target size): the row's own button lies under it.
   return (
-    <input
-      type="checkbox"
-      checked={picked}
-      onChange={onPick}
-      aria-label={`Karşılaştırmak için seç: sürüm #${version.seq}`}
-      className="accent-skylab-500 h-4 w-4 cursor-pointer"
-    />
+    <label className="grid size-6 cursor-pointer place-items-center">
+      <input
+        type="checkbox"
+        checked={picked}
+        onChange={onPick}
+        aria-label={`Karşılaştırmak için seç: sürüm #${version.seq}`}
+        className="accent-skylab-500 h-4 w-4 cursor-pointer"
+      />
+    </label>
   );
 }
 
