@@ -18,7 +18,7 @@ import { ActiveFilters, AppShellFill, Button, DataList, DataListFooter, FilterPi
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Audience } from '@/components/sends/Audience';
-import { approvalsLabel, isApprover, seesOwnRequestsOnly } from '@/lib/access';
+import { approvalsLabel, hasRole, isApprover, ROLE, seesOwnRequestsOnly } from '@/lib/access';
 import { useApiLoad } from '@/lib/api/react';
 import { MAX_LIST_SEARCH, knownPageCount } from '@/lib/list-view';
 import { formatClubTime } from '@/lib/format';
@@ -37,6 +37,7 @@ import {
   fetchApprovalPage,
   isWaiting,
   readApprovalListView,
+  readsEveryone,
   submitterName,
   waitingCount,
   type ApprovalItem,
@@ -55,7 +56,7 @@ import { loadFailureArt } from '@/components/common/load-failure';
 
 const EMPTY_TEXT: Readonly<Record<ApprovalTab | 'filtered', string>> = {
   waiting: 'Kararını bekleyen istek yok.',
-  mine: 'Henüz onaya bir şey sunmadın.',
+  mine: 'Henüz isteğin yok.',
   all: 'Henüz onaya sunulan bir şey yok.',
   filtered: 'Bu durumda istek yok.',
 };
@@ -70,7 +71,9 @@ function remaining(item: Pick<ApprovalItem, 'state' | 'deadline_at'>, now: Date)
 export function ApprovalList() {
   const router = useRouter();
   const { roles, teamSeat } = useConsole();
-  const viewer = { approver: isApprover(roles) };
+  // One who reads the sends (DK, ADMIN, /ROLLER/SKYNOTIFY-MAILS-READ) reads everyone's requests and decides none (S1b, hub ticket 23).
+  const approver = isApprover(roles);
+  const viewer = { approver, reader: !approver && hasRole(roles, ROLE.mailsRead) };
   const title = approvalsLabel(roles);
   const ownOnly = seesOwnRequestsOnly(roles);
   // One who only submits lands here (their home): a new send starts here, as in their menu.
@@ -84,9 +87,13 @@ export function ApprovalList() {
   const tab = approvalTabOf(view, viewer);
   const state = useApiLoad(
     (api, signal) => fetchApprovalPage(api, view, viewer, signal),
-    `${viewer.approver}:${view.state}:${view.mine}:${view.q ?? ''}:${view.page}`,
+    `${viewer.approver}:${viewer.reader}:${view.state}:${view.mine}:${view.q ?? ''}:${view.page}`,
   );
-  const waiting = useApiLoad((api, signal) => waitingCount(api, viewer, signal), `waiting:${viewer.approver}`);
+  // One who reads the sends has no tab of what waits, so nothing to count.
+  const waiting = useApiLoad(
+    (api, signal) => (viewer.reader ? Promise.resolve(null) : waitingCount(api, viewer, signal)),
+    `waiting:${viewer.approver}:${viewer.reader}`,
+  );
   const lastPage =
     state.status === 'success'
       ? knownPageCount({ total: state.data.total, rows: state.data.items.length }, view.page, APPROVAL_PAGE_SIZE)
@@ -124,7 +131,7 @@ export function ApprovalList() {
       interactive: true,
       cell: (item) => <Audience audience={approvalAudience(item)} className="text-sm" />,
     },
-    viewer.approver
+    readsEveryone(viewer) && tab !== 'mine'
       ? {
           id: 'submitter',
           width: '10rem',
@@ -148,7 +155,7 @@ export function ApprovalList() {
         const left = remaining(item, now);
         const hint = left ? deadlineHint(item.deadline_at, now) : null;
         return left ? (
-          <span className={`text-sm tabular-nums ${hint?.urgent ? 'text-warning' : 'text-secondary-foreground'}`}>{left}</span>
+          <span className={`text-sm tabular-nums ${hint?.urgent ? 'text-destructive' : 'text-secondary-foreground'}`}>{left}</span>
         ) : (
           <span className="text-faint-foreground">—</span>
         );
@@ -226,7 +233,17 @@ export function ApprovalList() {
             getRowId={(item) => item.id}
             rowHref={(item) => approvalHref(item.id)}
             rowLabel={(item) => approvalSubject(item)}
-            empty={{ title: view.q ? 'Bu aramaya uyan istek yok.' : empty }}
+            empty={{
+              title: view.q ? 'Bu aramaya uyan istek yok.' : empty,
+              // The first request starts here for one whose home this is.
+              children:
+                canCompose && !view.q && tab !== null ? (
+                  <NavButton variant="outline" href={composeHref()}>
+                    <Plus aria-hidden />
+                    {composeLabel}
+                  </NavButton>
+                ) : undefined,
+            }}
           />
           <DataListFooter>
             <span className="tabular-nums" aria-live="polite">

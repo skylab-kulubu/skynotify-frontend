@@ -210,27 +210,46 @@ export type ApprovalFilter = ApprovalState | "all";
 /** `mine`: only the viewer's own requests — an approver's choice; anyone else sees only theirs anyway. */
 /** `q` is the search (the template, the list, the form or who asked; the API's `q`), left out while there is none. */
 export type ApprovalListView = Readonly<{ state: ApprovalFilter; mine: boolean; page: number; q?: string }>;
-export type Viewer = Readonly<{ approver: boolean }>;
+/**
+ * Who looks at the list. `reader`: one who reads the sends (`mails:read`)
+ * and decides nothing (DK, ADMIN, /ROLLER/SKYNOTIFY-MAILS-READ). They read
+ * everyone's requests too (Yusuf 2026-12-06, S1b; skynotify-backend hub
+ * ticket 23): who reads a send reads what it was made from. Until that
+ * backend is live the API lists them only their own, and the list says so
+ * by showing nothing more.
+ */
+export type Viewer = Readonly<{ approver: boolean; reader?: boolean }>;
+
+/** Whether the viewer reads everyone's requests: an approver, or one who reads the sends. */
+export const readsEveryone = (viewer: Viewer) => viewer.approver || viewer.reader === true;
 
 /**
  * The list's tabs. An approver: what waits for their decision (everyone's
- * pending requests), the ones they asked for, and everyone's. Anyone else
- * sees only their own: the ones that wait for them (an approver's edit
- * returned to them) and all of them.
+ * pending requests), the ones they asked for, and everyone's. One who reads
+ * the sends: their own and everyone's, to read. Anyone else sees only their
+ * own: the ones that wait for them (an approver's edit returned to them)
+ * and all of them.
  */
 export type ApprovalTab = "waiting" | "mine" | "all";
 
 export function approvalTabs(viewer: Viewer): ReadonlyArray<Readonly<{ value: ApprovalTab; label: string }>> {
-  return viewer.approver
-    ? [
-        { value: "waiting", label: "Kararını bekleyen" },
-        { value: "mine", label: "İsteklerim" },
-        { value: "all", label: "Tümü" },
-      ]
-    : [
-        { value: "waiting", label: "Kararını bekleyen" },
-        { value: "all", label: "Tümü" },
-      ];
+  if (viewer.approver) {
+    return [
+      { value: "waiting", label: "Kararını bekleyen" },
+      { value: "mine", label: "İsteklerim" },
+      { value: "all", label: "Tümü" },
+    ];
+  }
+  if (viewer.reader) {
+    return [
+      { value: "mine", label: "İsteklerim" },
+      { value: "all", label: "Tümü" },
+    ];
+  }
+  return [
+    { value: "waiting", label: "Kararını bekleyen" },
+    { value: "all", label: "Tümü" },
+  ];
 }
 
 /** The state a tab's "waiting" means: an approver decides pending requests, a submitter answers returned ones. */
@@ -239,7 +258,7 @@ const waitingState = ({ approver }: Viewer): ApprovalState => (approver ? "pendi
 /** The view a tab shows, from its first page. */
 export function approvalTabView(tab: ApprovalTab, viewer: Viewer): ApprovalListView {
   if (tab === "waiting") return { state: waitingState(viewer), mine: !viewer.approver, page: 1 };
-  return { state: "all", mine: tab === "mine" || !viewer.approver, page: 1 };
+  return { state: "all", mine: tab === "mine" || !readsEveryone(viewer), page: 1 };
 }
 
 /**
@@ -247,9 +266,10 @@ export function approvalTabView(tab: ApprovalTab, viewer: Viewer): ApprovalListV
  * to one state (`?state=rejected`), which the list shows as a filter to take off.
  */
 export function approvalTabOf(view: ApprovalListView, viewer: Viewer): ApprovalTab | null {
-  if (view.state === waitingState(viewer) && view.mine === !viewer.approver) return "waiting";
+  // One who reads the sends has no waiting tab: their own returned requests are a state filter of İsteklerim.
+  if (!viewer.reader && view.state === waitingState(viewer) && view.mine === !viewer.approver) return "waiting";
   if (view.state !== "all") return null;
-  return viewer.approver && view.mine ? "mine" : "all";
+  return readsEveryone(viewer) && view.mine ? "mine" : "all";
 }
 
 /** A state filter as the list names it, when a link narrows the list to one state. */
@@ -288,7 +308,7 @@ const defaultFilter = ({ approver }: Viewer): ApprovalFilter => (approver ? "pen
 export function readApprovalListView(params: URLSearchParams, viewer: Viewer): ApprovalListView {
   const raw = params.get("state");
   const state = raw === "all" || STATES.includes(raw as ApprovalState) ? (raw as ApprovalFilter) : defaultFilter(viewer);
-  const view = { state, mine: !viewer.approver || params.get("mine") === "true", page: readPage(params) };
+  const view = { state, mine: !readsEveryone(viewer) || params.get("mine") === "true", page: readPage(params) };
   const q = readSearch(params);
   return q ? { ...view, q } : view;
 }
@@ -296,23 +316,23 @@ export function readApprovalListView(params: URLSearchParams, viewer: Viewer): A
 export function approvalListHref(view: ApprovalListView, viewer: Viewer): string {
   return viewHref(APPROVAL_LIST_PATH, {
     state: [view.state, defaultFilter(viewer)],
-    mine: [String(viewer.approver && view.mine), "false"],
+    mine: [String(readsEveryone(viewer) && view.mine), "false"],
     q: [view.q?.trim() ?? "", ""],
     page: [view.page, 1],
   });
 }
 
-/** One page of the list: everyone's or an approver's own, the viewer's own for anyone else. */
+/** One page of the list: everyone's or the viewer's own for an approver or one who reads the sends, the viewer's own for anyone else. */
 export function fetchApprovalPage(
   api: ApiClient,
   view: ApprovalListView,
-  { approver }: Viewer,
+  viewer: Viewer,
   signal?: AbortSignal,
 ): Promise<ApiPage<ApprovalItem>> {
   return api.getPage<ApprovalItem>("/mail_approvals", {
     query: {
       state: view.state === "all" ? undefined : view.state,
-      mine: !approver || view.mine ? true : undefined,
+      mine: !readsEveryone(viewer) || view.mine ? true : undefined,
       q: view.q?.trim() || undefined,
       ...pageRange(view.page, APPROVAL_PAGE_SIZE),
     },
