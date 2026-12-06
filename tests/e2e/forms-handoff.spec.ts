@@ -157,6 +157,16 @@ test("a source the API does not vouch for sends the sender back to Forms", async
   await saidBack(forms, ["skyforms:mail:ready"]);
 });
 
+// Same-origin COOP would cut the Forms window off (next.config.ts): the form alone lets its opener stay.
+test("the send form keeps the window that opened it; every other page stays same-origin", async ({ page, skynotify, signIn }) => {
+  await signIn("sender");
+  seed(skynotify);
+  const form = await page.request.get("/mail-tasks/create?source=forms");
+  expect(form.headers()["cross-origin-opener-policy"]).toBe("unsafe-none");
+  const list = await page.request.get("/mail-tasks");
+  expect(list.headers()["cross-origin-opener-policy"]).toBe("same-origin");
+});
+
 test("a handshake out of time is refused before anything is asked", async ({ page, skynotify, signIn }) => {
   await signIn("sender");
   seed(skynotify);

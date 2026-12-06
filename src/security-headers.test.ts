@@ -49,6 +49,17 @@ describe("the configured headers", async () => {
     });
   }
 
+  // Forms opens the send form and hands it the respondents by postMessage (forms-handoff.ts): same-origin would cut that window off.
+  it("lets the send form keep the Forms window that opened it, and secures it otherwise", () => {
+    const headers = headersOf("/mail-tasks/create");
+    assert.equal(headers.get("cross-origin-opener-policy"), "unsafe-none");
+    assert.equal(headers.get("x-frame-options"), "DENY");
+    assert.equal(headers.get("referrer-policy"), "same-origin");
+    for (const path of ["/mail-tasks/create/x", "/mail-tasks/createx", "/mail-approvals/edit/1"]) {
+      assert.equal(headersOf(path).get("cross-origin-opener-policy"), "same-origin", path);
+    }
+  });
+
   it("does not send the powered-by header", () => {
     assert.equal(config("phase-production-server").poweredByHeader, false);
   });
