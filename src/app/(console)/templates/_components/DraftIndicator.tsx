@@ -30,17 +30,14 @@ export function DraftIndicator({ drafts }: { drafts: DraftsInProgress }) {
 
   if (drafts.authors.length === 1) {
     const [author] = drafts.authors;
+    // One line: "taslak: sen · 23 Eyl 2026 09:23", the full line in the tooltip.
     return (
-      <div className="min-w-0 text-xs">
-        <span className="inline-flex max-w-full items-center gap-1.5 text-warning">
-          <PenLine className="h-3 w-3 shrink-0" aria-hidden />
-          <span className="truncate">
-            {`Taslak: ${author.name}`}
-          </span>
-          {author.mine ? <MineMark /> : null}
+      <span title={`Yayımlanmamış taslak: ${describe(author)}`} className="flex min-w-0 items-center gap-1.5 text-xs text-warning">
+        <PenLine className="h-3 w-3 shrink-0" aria-hidden />
+        <span className="truncate">
+          taslak: {author.mine ? 'sen' : author.name} · {formatClubTime(author.writtenAt)}
         </span>
-        <span className="text-2xs block pl-[1.125rem] text-subtle-foreground">{formatClubTime(author.writtenAt)}</span>
-      </div>
+      </span>
     );
   }
 

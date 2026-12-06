@@ -47,10 +47,16 @@ export function TemplateName({
       ) : null}
       <p className="text-2xs truncate text-subtle-foreground sm:hidden">
         {row.archivedAt ? `Arşivlendi: ${formatClubTime(row.archivedAt)}` : row.published ? 'Yayında' : 'Yayımlanmamış'}
-        {row.drafts ? ` · ${row.drafts.summary}` : ''}
+        {row.drafts ? ` · ${draftLine(row.drafts)}` : ''}
       </p>
     </div>
   );
+}
+
+/** A row's drafts in a few words: "taslak: sen", or "2 taslak · biri senin". */
+function draftLine(drafts: NonNullable<TemplateRow['drafts']>): string {
+  if (drafts.authors.length === 1) return `taslak: ${drafts.authors[0].mine ? 'sen' : drafts.authors[0].name}`;
+  return `${drafts.summary}${drafts.mine ? ' · biri senin' : ''}`;
 }
 
 /**
@@ -115,7 +121,7 @@ export function TemplateStatus({ row }: { row: TemplateRow }) {
     return <span className="text-xs text-subtle-foreground">Arşivlendi: {formatClubTime(row.archivedAt)}</span>;
   }
   return (
-    <div className="flex min-w-0 flex-col items-start gap-1.5">
+    <div className="flex min-w-0 flex-col items-start gap-1">
       <ToneBadge tone={row.published ? 'good' : 'idle'} label={row.published ? 'Yayında' : 'Yayımlanmamış'} />
       {row.drafts ? <DraftIndicator drafts={row.drafts} /> : null}
     </div>

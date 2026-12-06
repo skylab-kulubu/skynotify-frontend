@@ -88,7 +88,7 @@ export function TemplatesPage() {
         </span>
       ),
     },
-    { id: 'status', width: '12rem', from: 'sm', header: 'Durum', interactive: true, cell: (row) => <TemplateStatus row={row} /> },
+    { id: 'status', width: '15rem', from: 'sm', header: 'Durum', interactive: true, cell: (row) => <TemplateStatus row={row} /> },
     {
       id: 'updatedAt',
       width: '9rem',
