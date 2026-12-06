@@ -10,13 +10,12 @@
  * possible. The rest never goes back.
  *
  * Who may retry: the send's sender with skynotify:mails:write, and whoever
- * oversees every send (mails:approve; in transition announcements:send too),
+ * oversees every send (mails:approve, or a direct sender: mails:write and mails:send),
  * as the backend checks.
  */
-import { ROLE, hasAccess, hasRole } from "./access";
+import { ROLE, hasRole, isDirectSender } from "./access";
 import type { ApiClient } from "./api/client";
 import { asApiError } from "./api/errors";
-import { ANNOUNCEMENTS_SEND_ROLE } from "./news-send";
 import { formatCount, type RecipientRow, type Send } from "./sends";
 
 export const FAILURE_CLASSES = ["transient", "permanent", "suppressed", "preference", "reserved", "render", "cancelled", "uncertain"] as const;
@@ -79,7 +78,7 @@ const LEFT_ORDER: readonly RetryLeftReason[] = [
 /** Whether the viewer may retry this send's failures at all, whatever it holds. */
 export function mayRetry(send: Pick<Send, "sent_by">, viewer: RetryViewer): boolean {
   if (hasRole(viewer.roles, ROLE.mailsApprove)) return true;
-  if (hasAccess(viewer.roles) && viewer.roles.includes(ANNOUNCEMENTS_SEND_ROLE)) return true;
+  if (isDirectSender(viewer.roles)) return true;
   return hasRole(viewer.roles, ROLE.mailsWrite) && !!viewer.sub && send.sent_by === viewer.sub;
 }
 
