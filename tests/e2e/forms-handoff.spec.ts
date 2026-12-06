@@ -96,9 +96,10 @@ test("a prepared Forms source comes in once, as a card of the form's respondents
     now + 4 * 60_000,
   );
 
-  await expect(notify.getByText("Bahar kayıt formu")).toBeVisible();
-  await expect(notify.getByText("12 yanıtlayan")).toBeVisible();
-  await expect(notify.getByRole("link", { name: "Forma git" })).toHaveAttribute("href", `${FORMS_ORIGIN}/admin/forms/${FORM_ID}/responses`);
+  // The audience is settled: the form opens on İçerik, the respondents named above it, with no way to change them.
+  await expect(notify.locator('[aria-current="step"]')).toHaveText(/İçerik/);
+  await expect(notify.getByText(/^Kime:\s*“Bahar kayıt formu” formunu yanıtlayanlar\s*12 kişi$/)).toBeVisible();
+  await expect(notify.getByRole("button", { name: "Değiştir", exact: true })).toHaveCount(0);
   await expect(notify.getByText("Forms kaynağı doğrulandı.")).toBeVisible();
   await expect(notify.getByText("Kullanılabilir e-postası olmayan 1 yanıt atlandı.", { exact: false })).toBeVisible();
   await saidBack(forms, ["skyforms:mail:ready", "skyforms:mail:accepted"]);
@@ -127,6 +128,9 @@ test("the legacy transfer brings the people themselves into Kişiler", async ({ 
   );
 
   await expect(notify.getByText(/Eski aktarım: “Atölye formu” formundan 2 kişi eklendi/)).toBeVisible();
+  // The people are settled: İçerik first; Kime holds them, one by one.
+  await expect(notify.locator('[aria-current="step"]')).toHaveText(/İçerik/);
+  await notify.getByRole("button", { name: "Değiştir", exact: true }).click();
   await expect(notify.getByRole("button", { name: "Kişiler", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(notify.getByLabel("1. kişinin e-posta adresi")).toHaveValue("ali@ornek.com");
   await expect(notify.getByLabel("2. kişinin e-posta adresi")).toHaveValue("ece@ornek.com");
