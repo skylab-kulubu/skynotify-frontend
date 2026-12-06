@@ -11,10 +11,10 @@
  * Which version is sent, and so which drafts are stale, is read from the
  * template: one source for the badges, the comparisons and the restores.
  */
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, ChevronDown } from 'lucide-react';
-import { Badge, Button, FilterPills, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { Badge, Button, DataList, DataListFooter, FilterPills, Pagination, StateCard, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ROW_ACTION_CLASS } from '@/components/tables/RowActions';
@@ -97,6 +97,8 @@ function History({ template }: { template: MailTemplate }) {
   const [picked, setPicked] = useState<Picked[]>([]);
   const [comparing, setComparing] = useState<ComparisonRequest | null>(null);
   const [restoring, setRestoring] = useState<Restoring | null>(null);
+  // The row whose earlier saves are open.
+  const [openRow, setOpenRow] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const sentId = template.published_version_id;
@@ -129,7 +131,7 @@ function History({ template }: { template: MailTemplate }) {
     }
   }
 
-  const item = (version: TemplateVersionSummary) => ({
+  const item = (version: TemplateVersionSummary): ItemProps => ({
     version,
     templateName: template.name,
     viewerSub,
@@ -141,19 +143,47 @@ function History({ template }: { template: MailTemplate }) {
     onRestore: canWrite && version.id !== sentId ? () => setRestoring({ version, refusal: null }) : null,
   });
 
+  const columns: readonly DataListColumn<HistoryRow>[] = [
+    { id: 'pick', width: '1.25rem', label: 'Karşılaştırmak için seç', interactive: true, cell: (row) => <PickBox {...item(row.version)} /> },
+    {
+      id: 'version',
+      width: 'minmax(0,1fr)',
+      header: 'Sürüm',
+      interactive: true,
+      cell: (row) => (
+        <VersionCell
+          {...item(row.version)}
+          earlier={row.earlier}
+          open={openRow === row.version.id}
+          onToggle={() => setOpenRow((current) => (current === row.version.id ? null : row.version.id))}
+        />
+      ),
+    },
+    { id: 'state', width: '9rem', from: 'sm', header: 'Durum', cell: (row) => <VersionStateBadge badge={versionBadge(row.version, standing)} /> },
+    { id: 'author', width: '11rem', from: 'md', header: 'Yazan', cell: (row) => <AuthorText version={row.version} viewerSub={viewerSub} /> },
+    {
+      id: 'when',
+      width: '10rem',
+      from: 'lg',
+      header: 'Tarih',
+      cell: (row) => <span className="text-xs text-muted-foreground tabular-nums">{versionWhen(row.version)}</span>,
+    },
+    { id: 'actions', width: 'auto', label: 'İşlemler', align: 'end', interactive: true, cell: (row) => <VersionActions {...item(row.version)} /> },
+  ];
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         title="Sürüm geçmişi"
-        description={`“${template.name}” şablonunun sürümleri, en yenisi önce.`}
         meta={
           <>
+            <span className="text-xs text-secondary-foreground">{template.name}</span>
             {template.system ? <Badge tone="brand" size="xs">Sistem</Badge> : null}
             {template.key ? <span className="font-mono text-xs break-all text-muted-foreground">{template.key}</span> : null}
           </>
         }
         actions={
-          <NavButton variant="outline" href={canWrite ? templateHref.edit(template.id) : templateHref.show(template.id)}>
+          <NavButton variant="outline" size="sm" href={canWrite ? templateHref.edit(template.id) : templateHref.show(template.id)}>
             {canWrite ? 'Düzenleyiciye dön' : 'Şablona dön'}
           </NavButton>
         }
@@ -163,17 +193,12 @@ function History({ template }: { template: MailTemplate }) {
       <SeedRefusalNotice template={template} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <FilterPills
-            aria-label="Gösterilen sürümler"
-            value={view.state}
-            options={HISTORY_FILTERS}
-            onValueChange={(next) => show({ state: next, page: 1 })}
-          />
-          <p className="text-xs text-subtle-foreground tabular-nums" aria-live="polite">
-            {page.status === 'success' && page.data.total !== null ? `${page.data.total} sürüm` : ''}
-          </p>
-        </div>
+        <FilterPills
+          aria-label="Gösterilen sürümler"
+          value={view.state}
+          options={HISTORY_FILTERS}
+          onValueChange={(next) => show({ state: next, page: 1 })}
+        />
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-xs text-subtle-foreground" aria-live="polite">
             {picked.length === 0
@@ -181,13 +206,15 @@ function History({ template }: { template: MailTemplate }) {
               : `${picked.length} sürüm seçili: ${picked.map((pick) => `#${pick.seq}`).join(' ve ')}${picked.length === 1 ? '; bir tane daha seç.' : '.'}`}
           </p>
           {picked.length > 0 ? (
-            <button type="button" onClick={() => setPicked([])} className={`${ROW_ACTION_CLASS} text-xs text-muted-foreground hover:text-secondary-foreground`}>
+            <Button variant="ghost" size="sm" onClick={() => setPicked([])}>
               Seçimi temizle
-            </button>
+            </Button>
           ) : null}
           <Button
             variant="primary"
+            size="sm"
             disabled={picked.length !== 2}
+            title={picked.length !== 2 ? 'İki sürüm seç.' : undefined}
             onClick={() => setComparing({ versionId: picked[0].id, againstId: picked[1].id })}
           >
             Seçilenleri karşılaştır
@@ -195,29 +222,46 @@ function History({ template }: { template: MailTemplate }) {
         </div>
       </div>
 
-      {page.status === 'loading' ? (
-        <StateCard loading title="Sürümler yükleniyor" />
-      ) : page.status === 'error' ? (
+      {page.status === 'error' ? (
         <StateCard icon={AlertTriangle} tone="danger" title="Sürümler yüklenemedi" description={page.error.message}>
           <Button variant="outline" onClick={() => void page.reload()}>
             Tekrar dene
           </Button>
         </StateCard>
       ) : (
-        <div className="space-y-2">
-          <ul aria-label="Sürümler" className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
-            {page.data.versions.length === 0 ? (
-              <li className="px-4 py-6 text-center text-sm text-subtle-foreground">{EMPTY_TEXT[view.state]}</li>
-            ) : (
-              historyRows(page.data.versions).map((row) => <RowItem key={row.version.id} row={row} item={item} />)
+        <div>
+          <DataList
+            aria-label="Sürümler"
+            columns={columns}
+            rows={page.status === 'success' ? historyRows(page.data.versions) : []}
+            loading={page.status === 'loading'}
+            getRowId={(row) => row.version.id}
+            rowClassName={(row) => (picked.some((pick) => pick.id === row.version.id) ? 'bg-skylab-500/5' : undefined)}
+            empty={{ title: EMPTY_TEXT[view.state] }}
+            renderPanel={(row) => (
+              <ul aria-label={`Sürüm #${row.version.seq} öncesi kayıtlar`} className="space-y-3 border-l border-border pl-3 sm:ml-7">
+                {row.earlier.map((save) => (
+                  <li key={save.id} aria-label={`Sürüm #${save.seq}`}>
+                    <EarlierSave {...item(save)} />
+                  </li>
+                ))}
+              </ul>
             )}
-          </ul>
-          <Pagination
-            aria-label="Sürüm sayfaları"
-            current={view.page}
-            totalPages={lastPage ?? 1}
-            onPageChange={(next) => show({ ...view, page: next })}
+            canExpand={(row) => row.earlier.length > 0}
+            expandedId={openRow}
+            onExpandedChange={setOpenRow}
           />
+          <DataListFooter>
+            <p className="text-xs text-subtle-foreground tabular-nums" aria-live="polite">
+              {page.status === 'success' && page.data.total !== null ? `${page.data.total} sürüm` : ''}
+            </p>
+            <Pagination
+              aria-label="Sürüm sayfaları"
+              current={view.page}
+              totalPages={lastPage ?? 1}
+              onPageChange={(next) => show({ ...view, page: next })}
+            />
+          </DataListFooter>
         </div>
       )}
 
@@ -245,139 +289,137 @@ function History({ template }: { template: MailTemplate }) {
   );
 }
 
-type ItemProps = Parameters<typeof VersionItem>[0];
-
-/**
- * One row: a version, and the earlier saves one operator made on the same
- * base folded under it, opened on demand; each can be picked or restored.
- */
-function RowItem({ row, item }: { row: HistoryRow; item: (version: TemplateVersionSummary) => ItemProps }) {
-  const [open, setOpen] = useState(false);
-  const listId = useId();
-  const { version, earlier } = row;
-  return (
-    <li aria-label={`Sürüm #${version.seq}`} className="px-4 py-3">
-      <VersionItem {...item(version)} />
-      {earlier.length > 0 ? (
-        <div className="mt-2 pl-7">
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={listId}
-            onClick={() => setOpen((current) => !current)}
-            className={`${ROW_ACTION_CLASS} inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-secondary-foreground`}
-          >
-            <ChevronDown className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
-            Aynı taslağın {earlier.length} önceki kaydı ({earlier.length === 1 ? `#${earlier[0].seq}` : `#${earlier.at(-1)?.seq}–#${earlier[0].seq}`})
-          </button>
-          <ul id={listId} hidden={!open} aria-label={`Sürüm #${version.seq} öncesi kayıtlar`} className="mt-2 space-y-3 border-l border-border pl-3">
-            {earlier.map((save) => (
-              <li key={save.id} aria-label={`Sürüm #${save.seq}`}>
-                <VersionItem {...item(save)} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-    </li>
-  );
-}
-
-/** One version: its number, how it stands, its Main source mode, who wrote it and when, its subject. */
-function VersionItem({
-  version,
-  templateName,
-  viewerSub,
-  standing,
-  picked,
-  onPick,
-  comparison,
-  onCompare,
-  onRestore,
-}: {
+type ItemProps = Readonly<{
   version: TemplateVersionSummary;
   templateName: string;
   viewerSub: string | null;
   standing: Standing;
   picked: boolean;
   onPick: () => void;
-  /** What its Karşılaştır shows; null when there is nothing to compare it with. */
+  /** What its compare action shows; null when there is nothing to compare it with. */
   comparison: ComparisonRequest | null;
   onCompare: (pair: ComparisonRequest) => void;
   /** Null when the viewer may not restore it, or it is the version sent. */
   onRestore: (() => void) | null;
-}) {
+}>;
+
+/** The row's pick for a side-by-side comparison; picks outlive the filter and the page. */
+function PickBox({ version, picked, onPick }: ItemProps) {
+  return (
+    <input
+      type="checkbox"
+      checked={picked}
+      onChange={onPick}
+      aria-label={`Karşılaştırmak için seç: sürüm #${version.seq}`}
+      className="accent-skylab-500 h-4 w-4 cursor-pointer"
+    />
+  );
+}
+
+/** Who wrote it: a name nobody recorded, or Silinmiş kullanıcı, reads as a stand-in rather than a name. */
+function AuthorText({ version, viewerSub }: { version: TemplateVersionSummary; viewerSub: string | null }) {
   const author = versionAuthor(version, viewerSub);
-  const badge = versionBadge(version, standing);
+  return (
+    <span className={`text-xs ${author.kind === 'unknown' || author.kind === 'erased' ? 'text-subtle-foreground italic' : 'text-secondary-foreground'}`}>
+      {author.label}
+    </span>
+  );
+}
+
+/**
+ * The version: its number, Main source mode and subject; on a narrow screen
+ * also how it stands, who wrote it and when. What only some versions carry
+ * (another name, a subject a seed asked for, content from before the history)
+ * is one small line each. The earlier saves of the same draft open under it.
+ */
+function VersionCell({
+  earlier,
+  open,
+  onToggle,
+  ...props
+}: ItemProps & { earlier: readonly TemplateVersionSummary[]; open: boolean; onToggle: () => void }) {
+  const { version, templateName, viewerSub, standing } = props;
+  const author = versionAuthor(version, viewerSub);
   const name = versionName(version, templateName);
   const asked = requestedSubject(version);
-  // The one sent is compared with what came before it; any other with the one sent.
-  const compareLabel = badge.state === 'sent' ? 'Öncekiyle karşılaştır' : 'Gönderilenle karşılaştır';
   return (
-    <div className="flex items-start gap-3">
-      <input
-        type="checkbox"
-        checked={picked}
-        onChange={onPick}
-        aria-label={`Karşılaştırmak için seç: sürüm #${version.seq}`}
-        className="accent-skylab-500 mt-1 h-4 w-4 shrink-0 cursor-pointer"
-      />
-      <div className="min-w-0 flex-1 space-y-1">
+    <div className="min-w-0 space-y-0.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="font-mono text-sm font-medium text-foreground">#{version.seq}</span>
+        <span className="sm:hidden">
+          <VersionStateBadge badge={versionBadge(version, standing)} />
+        </span>
+        <MainSource mode={version.main_mode} />
+        <span className="min-w-0 truncate text-sm text-secondary-foreground">{version.subject}</span>
+      </div>
+      <p className="text-xs text-muted-foreground lg:hidden">
+        <span className="md:hidden">
+          <AuthorText version={version} viewerSub={viewerSub} />
+          {' · '}
+        </span>
+        <span className="tabular-nums">{versionWhen(version)}</span>
+      </p>
+      {author.beforeHistory ? <p className="text-2xs text-subtle-foreground">Sürüm geçmişi tutulmadan önceki içerik.</p> : null}
+      {name !== null ? <p className="text-xs break-words text-muted-foreground">Bu sürümdeki ad: “{name}”</p> : null}
+      {asked !== null ? <p className="text-xs break-words text-subtle-foreground">Depodaki sürüm “{asked}” konusunu istemişti; yukarıdaki korundu.</p> : null}
+      {earlier.length > 0 ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={onToggle}
+          className={`${ROW_ACTION_CLASS} inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-secondary-foreground`}
+        >
+          <ChevronDown className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+          Aynı taslağın {earlier.length} önceki kaydı ({earlier.length === 1 ? `#${earlier[0].seq}` : `#${earlier.at(-1)?.seq}–#${earlier[0].seq}`})
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** The row's actions: compare it with the version sent (or the one sent with what came before), restore it as a draft. */
+function VersionActions({ version, standing, comparison, onCompare, onRestore }: ItemProps) {
+  const badge = versionBadge(version, standing);
+  const compareLabel = badge.state === 'sent' ? 'Öncekiyle karşılaştır' : 'Gönderilenle karşılaştır';
+  if (!comparison && !onRestore) return null;
+  return (
+    <div className="flex flex-wrap justify-end gap-1">
+      {comparison ? (
+        <Button variant="ghost" size="sm" onClick={() => onCompare(comparison)} aria-label={`${compareLabel}: sürüm #${version.seq}`}>
+          {compareLabel}
+        </Button>
+      ) : null}
+      {onRestore ? (
+        <Button variant="ghost" size="sm" onClick={onRestore} aria-label={`Geri getir: sürüm #${version.seq}`}>
+          Geri getir
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** An earlier save of the same draft, in the row's panel: the same facts and actions as a row, on one line each. */
+function EarlierSave(props: ItemProps) {
+  const { version, viewerSub, standing } = props;
+  return (
+    <div className="flex flex-wrap items-start gap-3">
+      <span className="pt-0.5">
+        <PickBox {...props} />
+      </span>
+      <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-mono text-sm font-medium text-foreground">#{version.seq}</span>
-          <VersionStateBadge badge={badge} />
+          <VersionStateBadge badge={versionBadge(version, standing)} />
           <MainSource mode={version.main_mode} />
+          <span className="min-w-0 truncate text-sm text-secondary-foreground">{version.subject}</span>
         </div>
         <p className="text-xs text-muted-foreground">
-          {/* A name nobody recorded, or Silinmiş kullanıcı, is a stand-in rather than a name. */}
-          <span className={author.kind === 'unknown' || author.kind === 'erased' ? 'text-subtle-foreground italic' : 'text-secondary-foreground'}>
-            {author.label}
-          </span>
+          <AuthorText version={version} viewerSub={viewerSub} />
           {' · '}
-          {versionWhen(version)}
+          <span className="tabular-nums">{versionWhen(version)}</span>
         </p>
-        {author.beforeHistory ? (
-          <p className="text-2xs text-subtle-foreground">
-            Sürüm geçmişi tutulmadan önceki içerik: yazanı bilinmiyor, zamanı şablonun o güne kadarki son değişikliği.
-          </p>
-        ) : null}
-        <p className="text-sm break-words text-secondary-foreground">
-          <span className="text-subtle-foreground">Konu: </span>
-          {version.subject}
-        </p>
-        {name !== null ? (
-          <p className="text-xs break-words text-muted-foreground">
-            <span className="text-subtle-foreground">Bu sürümdeki ad: </span>“{name}”
-          </p>
-        ) : null}
-        {asked !== null ? (
-          <p className="text-xs break-words text-subtle-foreground">Depodaki sürüm bu konuyu istemişti: “{asked}”; yukarıdaki korundu.</p>
-        ) : null}
-        {comparison || onRestore ? (
-          <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs">
-            {comparison ? (
-              <button
-                type="button"
-                onClick={() => onCompare(comparison)}
-                aria-label={`${compareLabel}: sürüm #${version.seq}`}
-                className={`${ROW_ACTION_CLASS} text-skylab-300 font-medium hover:underline`}
-              >
-                {compareLabel}
-              </button>
-            ) : null}
-            {onRestore ? (
-              <button
-                type="button"
-                onClick={onRestore}
-                aria-label={`Geri getir: sürüm #${version.seq}`}
-                className={`${ROW_ACTION_CLASS} text-skylab-300 font-medium hover:underline`}
-              >
-                Geri getir
-              </button>
-            ) : null}
-          </div>
-        ) : null}
       </div>
+      <VersionActions {...props} />
     </div>
   );
 }

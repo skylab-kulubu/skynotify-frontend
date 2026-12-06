@@ -16,8 +16,12 @@ const mail = (text: string) => `<!DOCTYPE html><html><body><p>${text}</p><p>Merh
 const MIGRATED: Author = { kind: "operator", sub: null, name: null };
 const ME: Author = { kind: "operator", sub: VIEWER.sub, name: VIEWER.name };
 
-const item = (page: Page, seq: number) => page.getByRole("listitem", { name: `Sürüm #${seq}`, exact: true });
-const versions = (page: Page) => page.getByRole("list", { name: "Sürümler" }).getByRole("listitem");
+const pick = (page: Page, seq: number) => page.getByRole("checkbox", { name: `Karşılaştırmak için seç: sürüm #${seq}`, exact: true });
+/** A version's row in the table, or an earlier save opened under its row. */
+const item = (page: Page, seq: number) =>
+  page.locator('[data-slot="data-list-row"], li[aria-label^="Sürüm #"]').filter({ has: pick(page, seq) });
+/** The table's rows: one per version, earlier saves of a draft folded under theirs. */
+const versions = (page: Page) => page.getByRole("table", { name: "Sürümler" }).locator('[data-slot="data-list-row"]');
 
 test("two versions compare side by side, and restoring one opens a new draft while live mail stays", async ({
   page,
