@@ -5,7 +5,9 @@
  *
  * Records are archived, never deleted (ADR-0042). skynotify-backend's management
  * lists take `lifecycle=current|inactive|all` (default `current`) and page with
- * `_start`/`_end`, for Mail templates and mailing lists alike.
+ * `_start`/`_end`, for Mail templates and mailing lists alike. A search
+ * (`?q=`) narrows them by name: the API's `q` (skynotify-backend
+ * GetTemplates, GetLists; at most 200 characters).
  */
 
 export type Lifecycle = "current" | "inactive" | "all";
@@ -17,7 +19,8 @@ export const LIFECYCLE_FILTERS: ReadonlyArray<{ value: Lifecycle; label: string 
   { value: "all", label: "Tümü" },
 ];
 
-export type ListView = Readonly<{ lifecycle: Lifecycle; page: number }>;
+/** `q` is the search, left out while there is none. */
+export type ListView = Readonly<{ lifecycle: Lifecycle; page: number; q?: string }>;
 
 const DEFAULT_VIEW: ListView = { lifecycle: "current", page: 1 };
 
@@ -30,6 +33,14 @@ export function readOption<T extends string>(
 ): T {
   const raw = params.get(key);
   return options.find((option) => option.value === raw)?.value ?? fallback;
+}
+
+/** The longest search the API takes, in characters (skynotify-backend maxSearch). */
+export const MAX_LIST_SEARCH = 200;
+
+/** The address's search (`q`), trimmed and cut to what the API takes; "" for none. */
+export function readSearch(params: URLSearchParams): string {
+  return Array.from(params.get("q")?.trim() ?? "").slice(0, MAX_LIST_SEARCH).join("");
 }
 
 /** The address's positive whole page number; 1 for anything else. */
@@ -56,13 +67,16 @@ export function viewHref(
 
 /** The view an address asks for; anything it does not recognise falls back to the default. */
 export function readListView(params: URLSearchParams): ListView {
-  return { lifecycle: readOption(params, "lifecycle", LIFECYCLE_FILTERS, DEFAULT_VIEW.lifecycle), page: readPage(params) };
+  const view = { lifecycle: readOption(params, "lifecycle", LIFECYCLE_FILTERS, DEFAULT_VIEW.lifecycle), page: readPage(params) };
+  const q = readSearch(params);
+  return q ? { ...view, q } : view;
 }
 
 /** The address of `view` on `pathname`, leaving the defaults out. */
 export function listViewHref(pathname: string, view: ListView): string {
   return viewHref(pathname, {
     lifecycle: [view.lifecycle, DEFAULT_VIEW.lifecycle],
+    q: [view.q?.trim() ?? "", ""],
     page: [view.page, DEFAULT_VIEW.page],
   });
 }
@@ -72,12 +86,13 @@ export function pageRange(page: number, pageSize: number): { _start: number; _en
   return { _start: (page - 1) * pageSize, _end: page * pageSize };
 }
 
-/** The API query for a view: its lifecycle filter and its page's slice. */
+/** The API query for a view: its lifecycle filter, its search if any, and its page's slice. */
 export function listViewQuery(
   view: ListView,
   pageSize: number,
-): { lifecycle: Lifecycle; _start: number; _end: number } {
-  return { lifecycle: view.lifecycle, ...pageRange(view.page, pageSize) };
+): { lifecycle: Lifecycle; q?: string; _start: number; _end: number } {
+  const q = view.q?.trim();
+  return { lifecycle: view.lifecycle, ...(q ? { q } : {}), ...pageRange(view.page, pageSize) };
 }
 
 /** How many pages `total` rows fill; an empty list still has its one page. */

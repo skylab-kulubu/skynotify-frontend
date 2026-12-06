@@ -154,9 +154,9 @@ describe("what a row allows", () => {
     assert.equal(listActions(current, [...READER, "skynotify:templates:read"]).compose, true);
   });
 
-  // The API hides an archived list from every read, so it cannot be opened.
-  it("lets a writer only restore an archived list", () => {
-    assert.deepEqual(allowed(listActions(archived, WRITER)), ["restore"]);
+  // An archived list opens read-only (lifecycle=all); nothing on it is written until it is restored.
+  it("lets a writer only open and restore an archived list", () => {
+    assert.deepEqual(allowed(listActions(archived, WRITER)), ["open", "restore"]);
   });
 
   // Keycloak owns the group; everyone, a reader too, is told it is read-only.
@@ -168,7 +168,7 @@ describe("what a row allows", () => {
 
   it("offers a reader nothing that writes", () => {
     assert.deepEqual(allowed(listActions(current, READER)), ["open"]);
-    assert.deepEqual(allowed(listActions(archived, READER)), []);
+    assert.deepEqual(allowed(listActions(archived, READER)), ["open"]);
   });
 
   it("offers nothing that writes without skynotify:access, whatever else the token carries", () => {

@@ -30,7 +30,8 @@ import type { Send } from "./sends";
 const SENDER = "31ef736f-72da-4a40-8791-d523199cf9f0";
 const WRITER = ["skynotify:access", "skynotify:mails:read", "skynotify:mails:write"];
 const APPROVER = ["skynotify:access", "skynotify:mails:read", "skynotify:mails:approve"];
-const ANNOUNCER = ["skynotify:access", "skynotify:mails:read", "skynotify:announcements:send"];
+/** YK: a direct sender (mails:write and mails:send). */
+const ANNOUNCER = ["skynotify:access", "skynotify:mails:read", "skynotify:mails:write", "skynotify:mails:send"];
 const WATCHER = ["skynotify:access", "skynotify:mails:read"];
 
 const NONE: FailureCounts = { transient: 0, permanent: 0, suppressed: 0, preference: 0, reserved: 0, render: 0, cancelled: 0, uncertain: 0 };
@@ -65,7 +66,7 @@ describe("who sees Başarısızları yeniden dene", () => {
     assert.equal(label(send(), { roles: WRITER, sub: null }), null);
   });
 
-  it("who oversees every send, on any send; announcements:send too, in transition", () => {
+  it("who oversees every send, on any send; a direct sender too", () => {
     assert.equal(label(send(), { roles: APPROVER, sub: "someone-else" }), "Başarısızları yeniden dene (2)");
     assert.equal(label(send(), { roles: ANNOUNCER, sub: "someone-else" }), "Başarısızları yeniden dene (2)");
   });
@@ -97,7 +98,7 @@ describe("the uncertain rows", () => {
     assert.equal(offersUncertain(send({ uncertain: 0, failures: NONE }), APPROVER), false);
   });
 
-  it("are never offered to the sender or to announcements:send alone", () => {
+  it("are never offered to the sender or to a direct sender", () => {
     assert.equal(offersUncertain(send(), WRITER), false);
     assert.equal(offersUncertain(send(), ANNOUNCER), false);
   });
