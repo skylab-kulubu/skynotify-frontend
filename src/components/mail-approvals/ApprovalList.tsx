@@ -1,6 +1,6 @@
 'use client';
 
-// The requests for approval (ticket 20). An approver opens on what waits for
+// The requests for approval (Mail onayı; hub spec skynotify-frontend-rewrite §8.6). An approver opens on what waits for
 // their decision, then their own requests and everyone's; anyone else sees
 // only their own, the ones an approver returned to them first. The tab and
 // the page live in the address (`?state=all&mine=true&page=2`); an older link
@@ -18,7 +18,7 @@ import { ActiveFilters, AppShellFill, Button, DataList, DataListFooter, FilterPi
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Audience } from '@/components/sends/Audience';
-import { approvalsLabel, isApprover, seesOwnRequestsOnly } from '@/lib/access';
+import { approvalsLabel, hasRole, isApprover, ROLE, seesOwnRequestsOnly } from '@/lib/access';
 import { useApiLoad } from '@/lib/api/react';
 import { MAX_LIST_SEARCH, knownPageCount } from '@/lib/list-view';
 import { formatClubTime } from '@/lib/format';
@@ -37,6 +37,7 @@ import {
   fetchApprovalPage,
   isWaiting,
   readApprovalListView,
+  readsEveryone,
   submitterName,
   waitingCount,
   type ApprovalItem,
@@ -55,7 +56,7 @@ import { loadFailureArt } from '@/components/common/load-failure';
 
 const EMPTY_TEXT: Readonly<Record<ApprovalTab | 'filtered', string>> = {
   waiting: 'Kararını bekleyen istek yok.',
-  mine: 'Henüz onaya bir şey sunmadın.',
+  mine: 'Henüz isteğin yok.',
   all: 'Henüz onaya sunulan bir şey yok.',
   filtered: 'Bu durumda istek yok.',
 };
@@ -70,7 +71,9 @@ function remaining(item: Pick<ApprovalItem, 'state' | 'deadline_at'>, now: Date)
 export function ApprovalList() {
   const router = useRouter();
   const { roles, teamSeat } = useConsole();
-  const viewer = { approver: isApprover(roles) };
+  // One who reads the sends (DK, ADMIN, /ROLLER/SKYNOTIFY-MAILS-READ) reads everyone's requests and decides none (S1b, hub ticket 23).
+  const approver = isApprover(roles);
+  const viewer = { approver, reader: !approver && hasRole(roles, ROLE.mailsRead) };
   const title = approvalsLabel(roles);
   const ownOnly = seesOwnRequestsOnly(roles);
   // One who only submits lands here (their home): a new send starts here, as in their menu.
@@ -84,8 +87,9 @@ export function ApprovalList() {
   const tab = approvalTabOf(view, viewer);
   const state = useApiLoad(
     (api, signal) => fetchApprovalPage(api, view, viewer, signal),
-    `${viewer.approver}:${view.state}:${view.mine}:${view.q ?? ''}:${view.page}`,
+    `${viewer.approver}:${viewer.reader}:${view.state}:${view.mine}:${view.q ?? ''}:${view.page}`,
   );
+  // What waits for the viewer: an approver's pending requests, anyone else's own returned ones (a reader's count goes on İsteklerim).
   const waiting = useApiLoad((api, signal) => waitingCount(api, viewer, signal), `waiting:${viewer.approver}`);
   const lastPage =
     state.status === 'success'
@@ -103,11 +107,11 @@ export function ApprovalList() {
   useLastPage(view.page, lastPage, (page) => router.replace(approvalListHref({ ...view, page }, viewer), { scroll: false }));
 
   const waitingTotal = waiting.status === 'success' ? waiting.data : null;
-  const tabs = approvalTabs(viewer).map((option) =>
-    option.value === 'waiting' && waitingTotal ? { ...option, count: waitingTotal } : option,
-  );
+  // One who reads the sends has no tab of what waits: their own returned requests are counted on İsteklerim.
+  const countedTab: ApprovalTab = viewer.reader ? 'mine' : 'waiting';
+  const tabs = approvalTabs(viewer).map((option) => (option.value === countedTab && waitingTotal ? { ...option, count: waitingTotal } : option));
   const filtered = tab === null && view.state !== 'all' ? view.state : null;
-  const empty = tab === 'all' && !viewer.approver ? EMPTY_TEXT.mine : EMPTY_TEXT[tab ?? 'filtered'];
+  const empty = tab === 'all' && !readsEveryone(viewer) ? EMPTY_TEXT.mine : EMPTY_TEXT[tab ?? 'filtered'];
 
   const columns: DataListColumn<ApprovalItem>[] = [
     {
@@ -124,7 +128,7 @@ export function ApprovalList() {
       interactive: true,
       cell: (item) => <Audience audience={approvalAudience(item)} className="text-sm" />,
     },
-    viewer.approver
+    readsEveryone(viewer) && tab !== 'mine'
       ? {
           id: 'submitter',
           width: '10rem',
@@ -148,7 +152,7 @@ export function ApprovalList() {
         const left = remaining(item, now);
         const hint = left ? deadlineHint(item.deadline_at, now) : null;
         return left ? (
-          <span className={`text-sm tabular-nums ${hint?.urgent ? 'text-warning' : 'text-secondary-foreground'}`}>{left}</span>
+          <span className={`text-sm tabular-nums ${hint?.urgent ? 'text-destructive' : 'text-secondary-foreground'}`}>{left}</span>
         ) : (
           <span className="text-faint-foreground">—</span>
         );
@@ -226,7 +230,17 @@ export function ApprovalList() {
             getRowId={(item) => item.id}
             rowHref={(item) => approvalHref(item.id)}
             rowLabel={(item) => approvalSubject(item)}
-            empty={{ title: view.q ? 'Bu aramaya uyan istek yok.' : empty }}
+            empty={{
+              title: view.q ? 'Bu aramaya uyan istek yok.' : empty,
+              // The first request starts here for one whose home this is.
+              children:
+                canCompose && !view.q && tab !== null ? (
+                  <NavButton variant="outline" href={composeHref()}>
+                    <Plus aria-hidden />
+                    {composeLabel}
+                  </NavButton>
+                ) : undefined,
+            }}
           />
           <DataListFooter>
             <span className="tabular-nums" aria-live="polite">
