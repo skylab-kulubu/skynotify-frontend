@@ -2,10 +2,12 @@
  * Kişi geçmişi (skymail-yeni-tasarim 13): every mail to one address, from
  * `GET /recipients/history` (skynotify-backend #151, skynotify:mails:read).
  * The API records each read, so the screen asks only when the operator
- * searches. A row opens to every fact of its mail, its send a press away and
- * its content in the window the send's page uses. The mock API answers as
- * skynotify-backend does.
+ * searches. A row is a link to its mail's page (Posta takibi, the rewrite),
+ * its send a link of its own. The box also takes a mail's id (a Message-ID
+ * or its queue row id), found by `GET /mail_queue/{itemId}` (B-1). The mock
+ * API answers as skynotify-backend does.
  */
+import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { E2E_API_URL } from "./fixtures/env";
@@ -55,34 +57,44 @@ test("a reader of the sends finds every mail to an address, newest first, each a
 
   // Any case: the address is compared whole and case-insensitively.
   await search(page, " AYSE@ornek.com ");
-  await expect(list(page).getByRole("columnheader")).toHaveText(["Ayrıntılar", "Posta", "Durum", "Tarih", "Açılma", "Tıklama"]);
+  await expect(list(page).getByRole("columnheader")).toHaveText(["Tarih", "Posta", "Durum", "Açılma", "Gönderim"]);
   // A header row and her two mails, newest first: the code, then the bulletin.
   await expect(list(page).getByRole("row")).toHaveCount(3);
   await expect(list(page).getByRole("row").nth(1)).toContainText("Giriş kodun");
   await expect(list(page).getByRole("row").nth(1)).toContainText("Sistem · işlem");
   await expect(list(page).getByRole("row").nth(2)).toContainText("SKY LAB Kasım bülteni");
   await expect(list(page).getByRole("row").nth(2)).toContainText("Toplu · duyuru");
+  // One line over the list: who, the address, how many mails, the last one.
   await expect(page.getByText("Ayşe Yılmaz", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 posta", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^son posta /)).toBeVisible();
   await expect(page.getByText("ece@ornek.com")).toHaveCount(0);
   expect(historyReads(skynotify)).toHaveLength(1);
 
-  // The bulletin's row opens to its facts and its send.
-  await list(page).getByRole("row", { name: /SKY LAB Kasım bülteni/ }).click();
-  await expect(page.getByText("GECEKODU üyeleri")).toBeVisible();
-  await page.getByRole("button", { name: "SKY LAB Kasım bülteni: gönderimi aç" }).click();
-  await expect(page).toHaveURL(`/mail-tasks/show/${listSend}`);
+  // The bulletin's row opens its mail's page.
+  await list(page).getByRole("link", { name: "SKY LAB Kasım bülteni: postanın takibi" }).click();
+  await expect(page).toHaveURL(`/mail-tasks/show/${listSend}/recipients/${listSend}-0`);
+  await expect(page.getByRole("heading", { name: "Ayşe Yılmaz", level: 1 })).toBeVisible();
 
   // Back: the same address, asked about again.
   await page.goBack();
   await expect(box(page)).toHaveValue("AYSE@ornek.com");
   await expect(list(page).getByRole("row")).toHaveCount(3);
   expect(historyReads(skynotify)).toHaveLength(2);
+
+  // Its send is a press away too, and back again keeps the search.
+  await page.getByRole("button", { name: "SKY LAB Kasım bülteni: gönderimi aç" }).click();
+  await expect(page).toHaveURL(`/mail-tasks/show/${listSend}`);
+  await page.goBack();
+  await expect(box(page)).toHaveValue("AYSE@ornek.com");
+  await expect(list(page).getByRole("row")).toHaveCount(3);
+  expect(historyReads(skynotify)).toHaveLength(3);
   // The way-back flag leaves the address once used: a reload asks nothing.
   await expect(page).toHaveURL("/people");
   await page.reload();
   await expect(box(page)).toHaveValue("");
   await expect(list(page)).toHaveCount(0);
-  expect(historyReads(skynotify)).toHaveLength(2);
+  expect(historyReads(skynotify)).toHaveLength(3);
 
   // From the menu: an empty box, nothing asked.
   await menu(page).getByRole("link", { name: "Özet" }).click();
@@ -91,7 +103,7 @@ test("a reader of the sends finds every mail to an address, newest first, each a
   await expect(page).toHaveURL("/people");
   await expect(box(page)).toHaveValue("");
   await expect(list(page)).toHaveCount(0);
-  expect(historyReads(skynotify)).toHaveLength(2);
+  expect(historyReads(skynotify)).toHaveLength(3);
 });
 
 test("the way-back flag gives nobody else the last search", async ({ page, skynotify, signIn }) => {
@@ -131,18 +143,59 @@ test("signing out forgets the tab's last search", async ({ page, skynotify, sign
   expect(await saved()).toBeNull();
 });
 
-test("a mail's content opens in the send page's window", async ({ page, skynotify, signIn }) => {
+test("a mail's content opens from its page, in the send page's window", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
   seed(skynotify);
 
   await page.goto("/people");
   await search(page, "ayse@ornek.com");
-  await list(page).getByRole("row", { name: /Giriş kodun/ }).click();
-  await page.getByRole("button", { name: "Giriş kodun: postayı gör" }).click();
+  await list(page).getByRole("link", { name: "Giriş kodun: postanın takibi" }).click();
+  await page.getByRole("button", { name: "Postayı gör" }).click();
   const dialog = page.getByRole("dialog", { name: "Gönderilen posta · Ayşe Yılmaz" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Düz metin" }).click();
   await expect(dialog.getByText("Kod 123456")).toBeVisible();
+});
+
+test("a mail's id opens its page straight away; an unknown one says so", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  const { codeSend } = seed(skynotify);
+  const row = `${codeSend}-0`;
+
+  await page.goto("/people");
+  await expect(page.getByText("Her arama kayda geçer.")).toBeVisible();
+  // A Message-ID as a mail client shows it.
+  await search(page, `<${row}@notify.example.test>`);
+  await expect(page).toHaveURL(`/mail-tasks/show/${codeSend}/recipients/${row}`);
+  await expect(page.getByRole("heading", { name: "Ayşe Yılmaz", level: 1 })).toBeVisible();
+  expect(historyReads(skynotify)).toHaveLength(0);
+
+  // The bare queue row id, and one no mail has.
+  await page.goto("/people");
+  await search(page, row);
+  await expect(page).toHaveURL(`/mail-tasks/show/${codeSend}/recipients/${row}`);
+  await page.goto("/people");
+  await search(page, "0f5b8a52-1c1d-4f7e-9d61-3a2b1c0d9e8f");
+  await expect(page.getByText("Bu kimlikte posta yok.")).toBeVisible();
+  await expect(page).toHaveURL("/people");
+
+  const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  expect(accessibility.violations.map((violation) => violation.id)).toEqual([]);
+});
+
+test("a backend without the id route says the id search is not there", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  const { codeSend } = seed(skynotify);
+  await page.route(`${E2E_API_URL}/mail_queue/**`, (route) =>
+    route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "server.not_found", message: "not found", params: { original_code: 404, original_message: "Cannot GET /v1/mail_queue/x" } }),
+    }),
+  );
+  await page.goto("/people");
+  await search(page, `${codeSend}-0`);
+  await expect(page.getByText("İleti kimliğiyle arama bu sunucuda yok; adresle ara.")).toBeVisible();
 });
 
 test("an address no mail went to says so", async ({ page, skynotify, signIn }) => {
@@ -171,6 +224,13 @@ test("the API's refusals: an address it does not take under the box, a missing r
 
   answer = { status: 403, code: "server.forbidden" };
   await search(page, "ece@ornek.com");
+  await expect(page.getByText("Kişi geçmişini görme yetkin yok.")).toBeVisible();
+
+  // A mail's id the API refuses: the same card.
+  await page.route(`${E2E_API_URL}/mail_queue/**`, (route) =>
+    route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ code: "server.forbidden", message: "forbidden" }) }),
+  );
+  await search(page, "0f5b8a52-1c1d-4f7e-9d61-3a2b1c0d9e8f");
   await expect(page.getByText("Kişi geçmişini görme yetkin yok.")).toBeVisible();
 });
 
