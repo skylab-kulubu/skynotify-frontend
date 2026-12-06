@@ -48,6 +48,7 @@ const SCREENS: readonly Screen[] = [
     main: "Alıcılar",
     before: ["Teslim"],
     after: "Ayrıntılar",
+    action: "Postayı gör",
     loaded: (page) => page.getByRole("table", { name: "Alıcılar" }).getByRole("link", { name: "Ali Can" }),
   },
   {
@@ -189,6 +190,22 @@ for (const theme of ["light", "dark"] as const) {
     await page.getByRole("searchbox", { name: "E-posta adresi" }).press("Enter");
     await expect(page.getByRole("table", { name: "Bu adrese giden postalar" }).getByRole("link").first()).toBeVisible();
     await check();
+  });
+}
+
+for (const width of [1024, 1280]) {
+  test(`at ${width}, beside the side column, a recipient's name keeps its width`, async ({ page, skynotify, signIn }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn("yk");
+    const ids = seedEkran(skynotify);
+    for (const send of [ids.trackedSend, ids.failedSend]) {
+      await page.goto(`/mail-tasks/show/${send}`);
+      const name = page.getByRole("table", { name: "Alıcılar" }).getByText("Ali Can", { exact: true });
+      await expect(name).toBeVisible();
+      await settled(page);
+      expect((await name.boundingBox())!.width).toBeGreaterThan(40);
+      expect(await sidewaysOverflow(page)).toEqual({ document: 0, elements: [], scrolling: [] });
+    }
   });
 }
 
