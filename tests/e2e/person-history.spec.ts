@@ -328,9 +328,9 @@ test("a send's recipient opens Kişi geçmişi searched, the address never in th
 const bounce = {
   id: "s1",
   address: "kayip@ornek.com",
-  reason: "bounce",
-  stream: "all",
-  source: "dsn",
+  reason: "bounce" as const,
+  stream: "all" as const,
+  source: "dsn" as const,
   reason_code: "5.1.1",
   count: 2,
   first_seen: "2026-11-20T09:00:00Z",
@@ -338,27 +338,20 @@ const bounce = {
   exempt_flagged_at: null,
 };
 
-async function mockSuppressions(page: Page) {
-  await page.route(`${E2E_API_URL}/suppressions**`, (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (path.endsWith("/suppressions/bounces")) {
-      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ days: 30, sent: 0, hard: 0, soft: 0, delay: 0, hard_rate: 0, reader: [] }) });
-    }
-    return route.fulfill({ status: 200, contentType: "application/json", headers: { "X-Total-Count": "1" }, body: JSON.stringify([bounce]) });
-  });
-}
-
 test("an Engellenen adresler row opens Kişi geçmişi for a reader of the sends only", async ({ page, skynotify, signIn }) => {
   seed(skynotify);
+  skynotify.setSuppressions({ rows: [bounce] });
   await signIn("bounceKeeper");
-  await mockSuppressions(page);
   await page.goto("/suppressions");
-  await expect(page.getByRole("button", { name: "kayip@ornek.com engelini kaldır" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "kayip@ornek.com: kişi geçmişi" })).toHaveCount(0);
+  await page.getByRole("button", { name: "kayip@ornek.com için işlemler" }).click();
+  await expect(page.getByRole("menuitem", { name: "Kaldır" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Kişi geçmişi" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   await signIn("bounceReader");
   await page.goto("/suppressions");
-  await page.getByRole("button", { name: "kayip@ornek.com: kişi geçmişi" }).click();
+  await page.getByRole("button", { name: "kayip@ornek.com için işlemler" }).click();
+  await page.getByRole("menuitem", { name: "Kişi geçmişi" }).click();
   await expect(page).toHaveURL("/people");
   await expect(box(page)).toHaveValue("kayip@ornek.com");
   await expect(page.getByText("Bu adrese giden posta yok.")).toBeVisible();

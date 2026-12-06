@@ -84,7 +84,7 @@ const SCREENS: { name: string; profile: Profile | null; path: (ids: Ids) => stri
     name: "Engellenen adresler",
     profile: "bounceKeeper",
     path: () => "/suppressions",
-    ready: (page) => page.getByRole("button", { name: "kayip@ornek.com engelini kaldır" }),
+    ready: (page) => page.getByRole("button", { name: "kayip@ornek.com için işlemler" }),
   },
 ];
 

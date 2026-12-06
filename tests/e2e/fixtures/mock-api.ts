@@ -268,6 +268,20 @@ export type TrackingFixture = {
   recipients: Array<Record<string, unknown> & { first_open_at: string | null; first_likely_human_open_at: string | null; last_clicked_at: string | null; automated_only: boolean; open_count: number; recipient_full_name: string }>;
 };
 
+/** One blocked address, as `GET /suppressions` gives it. */
+export type SuppressionFixture = {
+  id: string;
+  address: string;
+  reason: "bounce" | "unsubscribed";
+  stream: "all" | "duyuru";
+  source: "dsn" | "smtp" | "link";
+  reason_code?: string | null;
+  count: number;
+  first_seen: string;
+  last_seen: string;
+  exempt_flagged_at?: string | null;
+};
+
 /** Who asks a send route: what decides whether they read its tracked people. */
 type Viewer = { sub: string; can: (...roles: string[]) => boolean };
 
@@ -400,6 +414,11 @@ export class MockSkyNotify {
   private senderPaused = false;
   private readonly recipientDetails = new Map<string, Record<string, unknown>>();
   private teamAudiences: unknown[] | null = null;
+  /** Engellenen adresler (skynotify-backend registerSuppressionRoutes): what the suppression routes answer. */
+  private suppressionRows: SuppressionFixture[] = [];
+  private softBounceRows: Record<string, unknown>[] = [];
+  private reactivationRows: Record<string, unknown>[] = [];
+  private bounceSummary: Record<string, unknown> = { days: 30, sent: 0, hard: 0, soft: 0, delay: 0, hard_rate: 0, reader: [] };
   private clock = Date.parse("2026-09-23T06:00:00Z");
   private ids = 0;
 
@@ -586,6 +605,29 @@ export class MockSkyNotify {
   /** What a test says of one recipient's mail beyond its queue row (row ids are `${sendId}-${index}`): B-1's fields and events. */
   setRecipient(rowId: string, detail: Record<string, unknown>) {
     this.recipientDetails.set(rowId, detail);
+  }
+
+  /**
+   * Engellenen adresler: the blocked addresses (newest first as given), the
+   * addresses with repeated soft bounces, the reversed unsubscribes and the
+   * last 30 days' bounce summary, as skynotify-backend's suppression routes
+   * give them.
+   */
+  setSuppressions(input: {
+    rows?: SuppressionFixture[];
+    softBounces?: Record<string, unknown>[];
+    reactivations?: Record<string, unknown>[];
+    bounces?: Record<string, unknown>;
+  }) {
+    if (input.rows) this.suppressionRows = input.rows.map((row) => ({ ...row }));
+    if (input.softBounces) this.softBounceRows = input.softBounces;
+    if (input.reactivations) this.reactivationRows = input.reactivations;
+    if (input.bounces) this.bounceSummary = input.bounces;
+  }
+
+  /** The blocked addresses as they now stand (after a removal or a reversal). */
+  suppressionList(): readonly SuppressionFixture[] {
+    return this.suppressionRows;
   }
 
   /** Turns Ekip postası on: `GET /me/team_audiences` lists these Teams (TeamAudience rows); null turns it off again (404). */
@@ -1034,6 +1076,10 @@ export class MockSkyNotify {
     if (method === "GET" && path === "/mail_tasks/summary") {
       return can("skynotify:mails:read") ? this.sendSummary(query) : refuse(403, "server.forbidden");
     }
+    if (path === "/suppressions" || path.startsWith("/suppressions/")) {
+      const answer = this.suppressionRoute(method, path, body, query, profile, can);
+      if (answer) return answer;
+    }
     // Kişi geçmişi (skynotify-backend #151): every mail to one address, newest first.
     if (method === "GET" && path === "/recipients/history") {
       return can("skynotify:mails:read") ? this.recipientHistory(query) : refuse(403, "server.forbidden");
@@ -1349,6 +1395,63 @@ export class MockSkyNotify {
     if (send.cleared) return { access: this.sensitive(send) ? "not_kept" : "expired", expires_at: null };
     const expires_at = new Date(Date.parse(send.created_at) + CONTENT_RETENTION_DAYS * 86_400_000).toISOString();
     return { access: send.masked ? "masked" : "available", expires_at };
+  }
+
+  /**
+   * Engellenen adresler, as skynotify-backend main.go registerSuppressionRoutes
+   * gates it: the list for either write role or a reader of the sends (DK); the
+   * bounce rate and the soft bounces for manage or a reader; the reversals for
+   * reactivate or a reader; a bounce removed with manage alone, an unsubscribe
+   * reversed with reactivate alone and a reason of 10–500 characters.
+   */
+  private suppressionRoute(method: string, path: string, body: unknown, query: URLSearchParams, profile: Profile, can: (...roles: string[]) => boolean): Answer | null {
+    const MANAGE = "skynotify:suppressions:manage";
+    const REACTIVATE = "skynotify:unsubscribes:reactivate";
+    const READ = "skynotify:mails:read";
+    const search = (query.get("q") ?? "").trim().toLowerCase();
+    if (method === "GET" && path === "/suppressions") {
+      if (!can(MANAGE, REACTIVATE, READ)) return refuse(403, "server.forbidden");
+      const reason = query.get("reason");
+      const rows = this.suppressionRows.filter((row) => (!reason || row.reason === reason) && (!search || row.address.includes(search)));
+      return this.page(rows, query);
+    }
+    if (method === "GET" && path === "/suppressions/bounces") {
+      return can(MANAGE, READ) ? { status: 200, body: this.bounceSummary } : refuse(403, "server.forbidden");
+    }
+    if (method === "GET" && path === "/suppressions/soft-bounces") {
+      if (!can(MANAGE, READ)) return refuse(403, "server.forbidden");
+      return this.page(this.softBounceRows.filter((row) => !search || String(row.address).includes(search)), query);
+    }
+    if (method === "GET" && path === "/suppressions/reactivations") {
+      return can(REACTIVATE, READ) ? this.page(this.reactivationRows, query) : refuse(403, "server.forbidden");
+    }
+    const removeMatch = /^\/suppressions\/([^/]+)$/.exec(path);
+    if (method === "DELETE" && removeMatch) {
+      if (!can(MANAGE)) return refuse(403, "server.forbidden");
+      const row = this.suppressionRows.find((candidate) => candidate.id === decodeURIComponent(removeMatch[1]));
+      if (!row) return refuse(404, "server.not_found");
+      if (row.reason !== "bounce") return refuse(409, "suppression.use_reactivate");
+      this.suppressionRows = this.suppressionRows.filter((candidate) => candidate !== row);
+      return { status: 204 };
+    }
+    const reactivateMatch = /^\/suppressions\/([^/]+)\/reactivate$/.exec(path);
+    if (method === "POST" && reactivateMatch) {
+      if (!can(REACTIVATE)) return refuse(403, "server.forbidden");
+      // The reason is checked first, by characters: its length, then any address in it.
+      const reason = String((body as { reason?: unknown } | null)?.reason ?? "").trim();
+      if ([...reason].length < 10 || [...reason].length > 500) return refuse(400, "suppression.reason_required");
+      const row = this.suppressionRows.find((candidate) => candidate.id === decodeURIComponent(reactivateMatch[1]));
+      if (reason.includes("@") || (row && reason.toLowerCase().includes(row.address.toLowerCase()))) return refuse(400, "suppression.reason_has_address");
+      if (!row) return refuse(404, "server.not_found");
+      if (row.reason !== "unsubscribed") return refuse(409, "suppression.use_delete");
+      this.suppressionRows = this.suppressionRows.filter((candidate) => candidate !== row);
+      this.reactivationRows = [
+        { id: this.reactivationRows.length + 1, actor: "operator", actor_sub: personOf(profile).sub, reason, stream: "duyuru", source: "link", unsubscribed_at: row.first_seen, reactivated_at: this.now() },
+        ...this.reactivationRows,
+      ];
+      return { status: 204 };
+    }
+    return null;
   }
 
   /**
