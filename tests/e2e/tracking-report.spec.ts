@@ -92,22 +92,21 @@ test("a tracking reader sees the counts, the series as a table, the links and ev
   await expect(page.getByRole("navigation", { name: "Sayfa yolu" })).toContainText("Ekim bülteni");
   await expect(page.getByRole("navigation", { name: "Sayfa yolu" })).not.toContainText("Detay");
 
-  // The page opens on its recipients, each once, with whether they opened and clicked.
-  const figures = page.locator("[data-slot=figure]");
-  await expect(figures.filter({ hasText: "Ulaştı" })).toContainText("4 / 4");
-  await expect(figures.filter({ hasText: "Açan" })).toContainText("1");
-  await expect(figures.filter({ hasText: "Tıklayan" })).toContainText("1");
+  // The page opens on its recipients, each once, with whether they opened. The backend does not
+  // name the links yet (B-2): no Tıkladı column, rather than links by their place.
+  await expect(page.getByRole("region", { name: "Teslim" }).getByRole("listitem").filter({ hasText: "Ulaştı" })).toContainText("4 · %100");
   const recipients = page.getByRole("region", { name: "Alıcılar" }).getByRole("table", { name: "Alıcılar" });
-  await expect(recipients.getByRole("columnheader")).toHaveText(["Ayrıntılar", "Kişi", "Durum", "Açtı", "Tıkladı"]);
-  await expect(recipients.getByRole("row", { name: /Deneme Bir/ })).toContainText("1 bağlantı");
+  await expect(recipients.getByRole("columnheader")).toHaveText(["Kişi", "Durum", "Açtı"]);
+  await expect(recipients.getByRole("row", { name: /Deneme Bir/ })).toContainText("20 Eki 2026 14:00");
   await expect(recipients.getByRole("row", { name: /Deneme İki/ })).toContainText("Otomatik");
+  await expect(recipients).not.toContainText(/\d+\. bağlantı/);
   await page.getByRole("group", { name: "Gösterilen alıcılar" }).getByRole("button", { name: /^Açmayan/ }).click();
   await expect(page).toHaveURL(`/mail-tasks/show/${id}?status=not_opened`);
   await expect(recipients.getByRole("row")).toHaveCount(1 + 1);
   await expect(recipients.getByRole("row", { name: /Deneme Üç/ })).toBeVisible();
 
-  await page.getByRole("navigation", { name: "Gönderim bölümleri" }).getByRole("link", { name: "Açılma ve tıklama" }).click();
-  await expect(page).toHaveURL(`/mail-tasks/show/${id}?tab=takip`);
+  // The opens and clicks are on the same page; the old tab address leads there.
+  await page.goto(`/mail-tasks/show/${id}?tab=takip`);
   const section = page.getByRole("region", { name: "Açılma ve tıklama" });
   await expect(section.getByText(/^Açılma kesin değildir\. Apple Mail postayı kendisi yükleyebilir/)).toBeVisible();
   await expect(section.locator("[data-slot=figure]").filter({ hasText: "Takip edilmeyen" })).toContainText("Hesabı yok: 1");
@@ -146,7 +145,7 @@ test("someone who only reads sends, without the tracking role, sees every recipi
   await signIn("watcher");
   const id = trackedSend(skynotify);
   await page.goto(`/mail-tasks/show/${id}`);
-  await expect(page.getByRole("table", { name: "Alıcılar" }).getByRole("columnheader")).toHaveText(["Ayrıntılar", "Kişi", "Durum", "Açtı", "Tıkladı"]);
+  await expect(page.getByRole("table", { name: "Alıcılar" }).getByRole("columnheader")).toHaveText(["Kişi", "Durum", "Açtı"]);
 
   await page.goto(`/mail-tasks/show/${id}?tab=takip`);
   const section = page.getByRole("region", { name: "Açılma ve tıklama" });
@@ -177,8 +176,9 @@ test("a send that was not tracked has no section and asks for nothing of it", as
   await page.goto(`/mail-tasks/show/${id}`);
 
   await expect(page.getByRole("region", { name: "Alıcılar" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Açılma ve tıklama" })).toHaveCount(0);
-  await expect(page.locator("[data-slot=figure]")).toHaveText([/Ulaştı/, /Ulaşmayan/]);
+  await expect(page.getByRole("region", { name: "Teslim" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Açılma ve tıklama" })).toHaveCount(0);
+  await expect(page.getByRole("table", { name: "Alıcılar" }).getByRole("columnheader")).toHaveText(["Kişi", "Durum"]);
   // An old link to the tab lands on the recipients.
   await page.goto(`/mail-tasks/show/${id}?tab=takip`);
   await expect(page.getByRole("region", { name: "Alıcılar" })).toBeVisible();
