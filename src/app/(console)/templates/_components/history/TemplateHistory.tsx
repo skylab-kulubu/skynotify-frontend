@@ -13,7 +13,7 @@
  */
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { AlertTriangle, ChevronDown, MoreHorizontal } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronDown, MoreHorizontal } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -196,8 +196,16 @@ function History({ template }: { template: MailTemplate }) {
           </>
         }
         actions={
-          <NavButton variant="outline" size="sm" href={canWrite ? templateHref.edit(template.id) : templateHref.show(template.id)}>
-            {canWrite ? 'Düzenleyiciye dön' : 'Şablona dön'}
+          // On a phone the arrow alone, named, so the title keeps its room.
+          <NavButton
+            variant="outline"
+            size="sm"
+            href={canWrite ? templateHref.edit(template.id) : templateHref.show(template.id)}
+            aria-label={canWrite ? 'Düzenleyiciye dön' : 'Şablona dön'}
+            title={canWrite ? 'Düzenleyiciye dön' : 'Şablona dön'}
+          >
+            <ArrowLeft aria-hidden />
+            <span className="max-sm:hidden">{canWrite ? 'Düzenleyiciye dön' : 'Şablona dön'}</span>
           </NavButton>
         }
       />

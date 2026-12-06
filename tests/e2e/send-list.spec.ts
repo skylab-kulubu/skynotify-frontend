@@ -333,3 +333,19 @@ test("who may open the send form finds News on Kime, not in the list's header", 
     await expect(page.getByRole("button", { name: "Haberden gönder" })).toHaveCount(0);
   }
 });
+
+test("a send to a club group says the group is Harici in Kime, as the list screens do", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const bulletin = skynotify.addTemplate({ name: "Kasım bülteni", subject: "Bülten", mainMode: "html", htmlContent: "<p>Bülten</p>", plainText: "Bülten" });
+  const group = skynotify.addList({ name: "YK", source: "keycloak", groupPath: "/YK", recipients: [{ full_name: "Ece Ak", email: "ece@ornek.com" }] });
+  const list = skynotify.addList({ name: "GECEKODU üyeleri", recipients: [{ full_name: "Ali Can", email: "ali@ornek.com" }] });
+  skynotify.addSend({ templateId: bulletin.id, listId: group });
+  skynotify.addSend({ templateId: bulletin.id, listId: list });
+  await page.goto("/mail-tasks");
+  await expect(rows(page).filter({ hasText: "YK" }).getByText("Harici", { exact: true })).toBeVisible();
+  await expect(rows(page).filter({ hasText: "GECEKODU üyeleri" }).getByText("Harici", { exact: true })).toHaveCount(0);
+  // Its name still links to the group's list page, 24 px tall and wide even for a two-letter name.
+  const link = rows(page).filter({ hasText: "YK" }).getByRole("link", { name: "YK", exact: true });
+  const box = await link.boundingBox();
+  expect(box && box.width >= 24 && box.height >= 24).toBe(true);
+});
