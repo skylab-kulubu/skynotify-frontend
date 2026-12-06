@@ -14,13 +14,13 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { Plus } from 'lucide-react';
-import { ActiveFilters, AppShellFill, Button, DataList, DataListFooter, FilterPills, Pagination, StateCard, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
+import { ActiveFilters, AppShellFill, Button, DataList, DataListFooter, FilterPills, Pagination, SearchInput, StateCard, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Audience } from '@/components/sends/Audience';
 import { approvalsLabel, isApprover, seesOwnRequestsOnly } from '@/lib/access';
 import { useApiLoad } from '@/lib/api/react';
-import { knownPageCount } from '@/lib/list-view';
+import { MAX_LIST_SEARCH, knownPageCount } from '@/lib/list-view';
 import { formatClubTime } from '@/lib/format';
 import {
   APPROVAL_FILTER_LABEL,
@@ -48,6 +48,7 @@ import { TEAM_SEAT_SEND_LABEL } from '@/lib/chrome-breadcrumbs';
 import { sendAccess } from '@/lib/send-form/access';
 import { composeHref, formatCount } from '@/lib/sends';
 import { useLastPage } from '@/lib/ui/use-last-page';
+import { useAddressSearch } from '@/lib/ui/use-address-search';
 import { ApprovalStateBadge } from './ApprovalParts';
 import { SCROLL_BOX } from '@/components/tables/scroll-box';
 import { loadFailureArt } from '@/components/common/load-failure';
@@ -83,7 +84,7 @@ export function ApprovalList() {
   const tab = approvalTabOf(view, viewer);
   const state = useApiLoad(
     (api, signal) => fetchApprovalPage(api, view, viewer, signal),
-    `${viewer.approver}:${view.state}:${view.mine}:${view.page}`,
+    `${viewer.approver}:${view.state}:${view.mine}:${view.q ?? ''}:${view.page}`,
   );
   const waiting = useApiLoad((api, signal) => waitingCount(api, viewer, signal), `waiting:${viewer.approver}`);
   const lastPage =
@@ -95,6 +96,8 @@ export function ApprovalList() {
   function show(next: ApprovalListView) {
     router.push(approvalListHref(next, viewer), { scroll: false });
   }
+
+  const [typed, setTyped] = useAddressSearch(view.q ?? '', (q) => router.replace(approvalListHref({ ...view, q, page: 1 }, viewer), { scroll: false }));
 
   // A stale link past the end moves to the last page there is.
   useLastPage(view.page, lastPage, (page) => router.replace(approvalListHref({ ...view, page }, viewer), { scroll: false }));
@@ -179,7 +182,7 @@ export function ApprovalList() {
           value={tab ?? 'none'}
           options={tabs}
           onValueChange={(next) => {
-            if (next !== 'none') show(approvalTabView(next, viewer));
+            if (next !== 'none') show({ ...approvalTabView(next, viewer), q: view.q });
           }}
         />
         {filtered ? (
@@ -193,6 +196,15 @@ export function ApprovalList() {
             ]}
           />
         ) : null}
+        <SearchInput
+          value={typed}
+          onValueChange={setTyped}
+          maxLength={MAX_LIST_SEARCH}
+          placeholder="Şablon, liste ya da kişi ara"
+          aria-label="İstek ara"
+          autoComplete="off"
+          className="w-full sm:ml-auto sm:w-64"
+        />
       </div>
 
       {state.status === 'error' ? (
@@ -214,7 +226,7 @@ export function ApprovalList() {
             getRowId={(item) => item.id}
             rowHref={(item) => approvalHref(item.id)}
             rowLabel={(item) => approvalSubject(item)}
-            empty={{ title: empty }}
+            empty={{ title: view.q ? 'Bu aramaya uyan istek yok.' : empty }}
           />
           <DataListFooter>
             <span className="tabular-nums" aria-live="polite">

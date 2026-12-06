@@ -60,8 +60,8 @@ export function UserMenu({
 }: {
   name?: string | null;
   email?: string | null;
-  /** The account center, where the person edits their own profile and sign-in. */
-  accountUrl: string;
+  /** The account center, where the person edits their own profile and sign-in; null in the sandbox, which has none. */
+  accountUrl: string | null;
 }) {
   const name = rawName ? displayPersonName(rawName) : 'Kullanıcı';
   const { theme, setTheme } = useTheme();
@@ -93,9 +93,11 @@ export function UserMenu({
             </div>
           </div>
           <MenuSeparator />
-          <MenuLinkItem href={accountUrl} icon={UserRound}>
-            Hesap merkezi
-          </MenuLinkItem>
+          {accountUrl ? (
+            <MenuLinkItem href={accountUrl} icon={UserRound}>
+              Hesap merkezi
+            </MenuLinkItem>
+          ) : null}
           <MenuSub>
             <MenuSubTrigger icon={Palette}>Tema</MenuSubTrigger>
             <MenuSubContent>

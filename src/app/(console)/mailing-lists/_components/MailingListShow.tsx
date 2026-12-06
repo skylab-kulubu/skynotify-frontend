@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AlertTriangle, Archive, Lock, Pencil, Send, UserPlus } from 'lucide-react';
-import { AppShellFill, Button, DataListFooter, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { AppShellFill, Button, DataListFooter, Notice, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { DataTable } from '@/components/tables/DataTable';
@@ -22,6 +22,7 @@ import {
   listHref,
   listSource,
   removeRecipient,
+  restoreList,
   toListRow,
   type MailingList,
   type Recipient,
@@ -35,16 +36,58 @@ import { ListLoadFailure } from './ListLoadFailure';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { NavButton } from '@/components/common/NavButton';
 
-/** One list: what it is, who is on it, and — for an internal list — changing both. */
+/**
+ * One list: what it is, who is on it, and — for an internal list — changing
+ * both. An archived list opens too, read as it was (`lifecycle=all`): no
+ * send, no change, and Geri al for whoever may write lists.
+ */
 export function MailingListShow({ id }: { id: string }) {
-  const state = useApiLoad((api, signal) => fetchList(api, id, signal), id);
+  const state = useApiLoad((api, signal) => fetchList(api, id, signal, { archived: true }), id);
 
   if (state.status === 'loading') return <StateCard loading title="Liste yükleniyor" />;
   if (state.status === 'error') return <ListLoadFailure error={state.error} onRetry={() => void state.reload()} />;
-  return <ListDetail list={state.data} />;
+  return <ListDetail key={state.data.archived_at ?? 'current'} list={state.data} onRestored={() => void state.reload()} />;
 }
 
-function ListDetail({ list }: { list: MailingList }) {
+/** Says the list is archived, and lets a writer bring it back. */
+function ArchivedListNotice({ list, canRestore, onRestored }: { list: MailingList; canRestore: boolean; onRestored: () => void }) {
+  const api = useApi();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function restore() {
+    setBusy(true);
+    setError(null);
+    try {
+      await restoreList(api, list.id);
+      flashNotice(listHref.show(list.id), { tone: 'success', text: `“${list.name}” geri alındı; yeniden aktif.` });
+      onRestored();
+    } catch (reason) {
+      setError(`Geri alınamadı. ${apiErrorMessage(reason)}`);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Notice
+      tone="warning"
+      icon={Archive}
+      title={`Bu liste arşivlendi${list.archived_at ? ` · ${formatDateTime(list.archived_at)}` : ''}`}
+      action={
+        canRestore ? (
+          <Button variant="outline" size="sm" onClick={() => void restore()} disabled={busy}>
+            {busy ? 'Geri alınıyor…' : 'Geri al'}
+          </Button>
+        ) : undefined
+      }
+    >
+      Ona gönderilemez. Geri alınmadan değiştirilemez; alıcıları burada olduğu gibi okunur.
+      {error ? <span className="mt-1 block text-destructive">{error}</span> : null}
+    </Notice>
+  );
+}
+
+function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () => void }) {
   const router = useRouter();
   const { roles } = useConsole();
   const row = toListRow(list);
@@ -94,6 +137,8 @@ function ListDetail({ list }: { list: MailingList }) {
 
       {notice ? <OutcomeNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
 
+      {row.archivedAt ? <ArchivedListNotice list={list} canRestore={actions.restore} onRestored={onRestored} /> : null}
+
       {actions.readOnly ? (
         <p className="inline-flex items-center gap-2 text-sm text-subtle-foreground">
           <Lock className="h-4 w-4 shrink-0" aria-hidden />
@@ -101,7 +146,7 @@ function ListDetail({ list }: { list: MailingList }) {
         </p>
       ) : null}
 
-      <Recipients list={list} external={row.external} editable={actions.change} />
+      <Recipients list={list} external={row.external} archived={row.archivedAt !== null} editable={actions.change} />
 
       <ArchiveListDialog
         list={archiveOpen ? list : null}
@@ -115,7 +160,7 @@ function ListDetail({ list }: { list: MailingList }) {
   );
 }
 
-function Recipients({ list, external, editable }: { list: MailingList; external: boolean; editable: boolean }) {
+function Recipients({ list, external, archived, editable }: { list: MailingList; external: boolean; archived: boolean; editable: boolean }) {
   const api = useApi();
   const [page, setPage] = useState(1);
   // Said next to the table it changed, not at the top of a page scrolled past.
@@ -126,7 +171,7 @@ function Recipients({ list, external, editable }: { list: MailingList; external:
   const [removeError, setRemoveError] = useState<string | null>(null);
 
   const state = useApiLoad(
-    (client, signal) => fetchRecipientPage(client, { id: list.id, external }, page, signal),
+    (client, signal) => fetchRecipientPage(client, { id: list.id, external, archived }, page, signal),
     `${list.id}:${page}`,
   );
   const lastPage = state.status === 'success' ? pageCount(state.data.total, RECIPIENT_PAGE_SIZE) : null;

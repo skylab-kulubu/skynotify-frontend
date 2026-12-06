@@ -6,7 +6,7 @@
 // it with no slug, to type one in. Every step reads skynotify-backend: the
 // preview is the server's own rendering of club.news, the count is core's, a
 // test mail goes to the viewer's own address only, and the send is queued by
-// the server. Only skynotify:announcements:send sends; a Mail onayı path for
+// the server. Only a direct sender (mails:write and mails:send: ADMIN, YK) sends; a Mail onayı path for
 // news sends comes with a later backend version.
 
 import Link from 'next/link';

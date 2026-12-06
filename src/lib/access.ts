@@ -186,6 +186,17 @@ export function isApprover(roles: readonly string[]): boolean {
   return hasRole(roles, ROLE.mailsApprove);
 }
 
+/**
+ * Whether the viewer sends at once to everyone and controls every send: both
+ * `mails:write` and `mails:send`, which Keycloak maps together to ADMIN and
+ * YK only (e-skylab ADR-0067: YK sends directly). skynotify-backend
+ * handlers.DirectSender asks the same, and a person besides. The old
+ * `skynotify:announcements:send` left Keycloak's seed and opens nothing.
+ */
+export function isDirectSender(roles: readonly string[]): boolean {
+  return hasRole(roles, ROLE.mailsWrite) && hasRole(roles, ROLE.mailsSend);
+}
+
 /** Whether `roles` hold any one of `anyOf` (and `skynotify:access`); none asked for is only access. */
 export function hasAnyRole(roles: readonly string[], anyOf: readonly Role[]): boolean {
   return hasAccess(roles) && (anyOf.length === 0 || anyOf.some((role) => roles.includes(role)));
