@@ -17,12 +17,15 @@ import { ApiProvider, useApiLoad } from '@/lib/api/react';
 import type { PublicConfig } from '@/lib/runtime-config';
 import { signOutOfKeycloak } from '@/lib/auth/actions';
 import { fetchTeamAudiences, teamsOf } from '@/lib/send-form/teams';
+import type { Shell } from '@/lib/shell-apps';
 
 type Props = Readonly<{
   roles: readonly string[];
   user: ConsoleUser;
   config: PublicConfig;
   refreshRoles: RefreshRoles;
+  /** core's app launcher and photo, for the team seat's shell. */
+  shell: Shell;
   /** "Erişimin yok", rendered by the layout. */
   denied: ReactNode;
   children: ReactNode;
@@ -40,7 +43,7 @@ export function TeamSeatGate(props: Props) {
   );
 }
 
-function Seat({ roles, user, config, refreshRoles, denied, children }: Props) {
+function Seat({ roles, user, config, refreshRoles, shell, denied, children }: Props) {
   // Keyed by the person: a sign-in as someone else asks again.
   const [round, setRound] = useState(0);
   const answer = useApiLoad((api, signal) => fetchTeamAudiences(api, signal), `team-seat:${user.sub ?? ''}:${round}`);
@@ -71,7 +74,7 @@ function Seat({ roles, user, config, refreshRoles, denied, children }: Props) {
   const teams = teamsOf(answer.data);
   if (teams.length === 0) return <>{denied}</>;
   return (
-    <ConsoleShell roles={roles} user={user} config={config} refreshRoles={refreshRoles} teamSeat={teams}>
+    <ConsoleShell roles={roles} user={user} config={config} refreshRoles={refreshRoles} teamSeat={teams} shell={shell}>
       {children}
     </ConsoleShell>
   );

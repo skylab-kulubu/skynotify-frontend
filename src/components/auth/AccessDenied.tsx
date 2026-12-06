@@ -3,6 +3,7 @@ import { AuthScreen } from '@/components/auth/AuthScreen';
 import { signOutOfKeycloak } from '@/lib/auth/actions';
 import { displayPersonName } from '@/lib/chrome-role';
 import { clubConsoles } from '@/lib/club-consoles';
+import { clubConsoles as shellConsoles, SELF_APP, type ShellApp } from '@/lib/shell-apps';
 import type { ConsoleLink } from '@/lib/runtime-config';
 
 /**
@@ -14,12 +15,19 @@ import type { ConsoleLink } from '@/lib/runtime-config';
 export function AccessDenied({
   name,
   consoles,
+  apps = [],
 }: {
   name?: string | null;
   consoles: readonly ConsoleLink[];
+  /** The apps core says the person may open (shell-apps.ts); none: the configured consoles, as before. */
+  apps?: readonly ShellApp[];
 }) {
   const person = name ? displayPersonName(name) : null;
-  const others = clubConsoles(consoles).filter((app) => app.id !== 'mail');
+  // The other consoles are the ones the person may open, from core; without its answer, the configured ones.
+  const others =
+    apps.length > 0
+      ? shellConsoles(apps.filter((app) => app.id !== SELF_APP.id))
+      : clubConsoles(consoles).filter((app) => app.id !== 'mail');
   return (
     <AuthScreen
       top={<ForbiddenScene variant="B" />}
@@ -54,7 +62,7 @@ export function AccessDenied({
                   href={app.href}
                   className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring flex min-h-9 items-center gap-3 rounded-md px-2 py-2 text-sm transition-colors outline-hidden focus-visible:ring-2"
                 >
-                  <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+                  {Icon ? <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden /> : <span aria-hidden className="size-4 shrink-0" />}
                   {app.label}
                 </a>
               </li>

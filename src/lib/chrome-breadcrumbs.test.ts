@@ -147,6 +147,22 @@ describe("the trail in the shell header", () => {
     );
   });
 
+  // The send form opened on a News send is Haberden gönder in the trail, as its header says.
+  it("names the News send's form Haberden gönder", () => {
+    assert.deepEqual(
+      shellCrumbs("/mail-tasks/create", { newsSend: true }).map((c) => [c.label, c.href]),
+      [
+        ["Gönderimler", "/mail-tasks"],
+        ["Haberden gönder", "/mail-tasks/create"],
+      ],
+    );
+    assert.deepEqual(
+      shellCrumbs("/mail-tasks/create", { newsSend: true, ownRequests: true }).map((c) => [c.label, c.href]),
+      [["Haberden gönder", "/mail-tasks/create"]],
+    );
+    assert.deepEqual(shellCrumbs("/mail-tasks/create", { newsSend: true, teamSeat: true }).map((c) => c.label), ["Ekibime gönder"]);
+  });
+
   it("links nothing outside the address contract", () => {
     assert.deepEqual(trail("/nope/missing"), [["Missing", "/nope/missing"]]);
     assert.deepEqual(trail(`/mailing-lists/${ID}`), [

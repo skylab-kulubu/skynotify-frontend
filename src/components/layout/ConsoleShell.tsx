@@ -11,7 +11,7 @@
 import { AppShell, AppShellActions, Breadcrumbs, buttonVariants, cn } from '@skylab-kulubu/skylcn-ui';
 import { SquarePen } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
 import { ConsoleProvider, type ConsoleUser, type RefreshRoles } from './ConsoleContext';
 import { EnvironmentBadge, EnvironmentStrip } from './EnvironmentStrip';
@@ -20,12 +20,13 @@ import { RoleGate } from './RoleGate';
 import { SessionEndedDialog } from './SessionEndedDialog';
 import { Sidebar } from './Sidebar';
 import { UserMenu } from './UserMenu';
-import { composeAction, seesOwnRequestsOnly } from '@/lib/access';
+import { composeAction, hasRole, ROLE, seesOwnRequestsOnly } from '@/lib/access';
 import { ApiProvider } from '@/lib/api/react';
 import { shellCrumbs } from '@/lib/chrome-breadcrumbs';
 import { isSandbox } from '@/lib/environment';
 import type { PublicConfig } from '@/lib/runtime-config';
 import type { TeamAudience } from '@/lib/send-form/teams';
+import { NO_SHELL, type Shell } from '@/lib/shell-apps';
 
 type ConsoleShellProps = Readonly<{
   children: ReactNode;
@@ -36,13 +37,18 @@ type ConsoleShellProps = Readonly<{
   refreshRoles: RefreshRoles;
   /** A Leader without skynotify:access: their Teams (TeamSeatGate). */
   teamSeat?: readonly TeamAudience[] | null;
+  /** core's app launcher and the person's photo (shell-apps.ts); NO_SHELL: the plain brand and initials. */
+  shell?: Shell;
 }>;
 
 /** The breadcrumb row: a record's page ends the trail in the heading it shows (RecordTitle). */
 function ShellCrumbs({ teamSeat, roles }: { teamSeat: boolean; roles: readonly string[] }) {
   const pathname = usePathname() || '/';
   const recordTitle = useRecordTitleFor(pathname);
-  return <Breadcrumbs items={shellCrumbs(pathname, { teamSeat, ownRequests: seesOwnRequestsOnly(roles), recordTitle })} />;
+  // The News send's own form: with a record, or to one who may not compose (who gets Kime's Haber otherwise; SendForm).
+  const params = useSearchParams();
+  const newsSend = params.get('source') === 'news' && (Boolean(params.get('slug')) || !hasRole(roles, ROLE.templatesRead));
+  return <Breadcrumbs items={shellCrumbs(pathname, { teamSeat, ownRequests: seesOwnRequestsOnly(roles), recordTitle, newsSend })} />;
 }
 
 /**
@@ -65,10 +71,10 @@ function ComposeLink({ href, label, iconOnly = false }: { href: string; label: s
   );
 }
 
-export function ConsoleShell({ children, roles, user, config, refreshRoles, teamSeat = null }: ConsoleShellProps) {
+export function ConsoleShell({ children, roles, user, config, refreshRoles, teamSeat = null, shell = NO_SHELL }: ConsoleShellProps) {
   const sandbox = isSandbox(config.apiUrl);
   const compose = composeAction(roles, { teamSeat: teamSeat !== null });
-  const account = <UserMenu name={user.name} email={user.email} accountUrl={config.accountUrl} />;
+  const account = <UserMenu name={user.name} email={user.email} accountUrl={config.accountUrl} pictureUrl={shell.pictureUrl} />;
   return (
     <ConsoleProvider roles={roles} user={user} config={config} teamSeat={teamSeat} refreshRoles={refreshRoles}>
       <ApiProvider baseUrl={config.apiUrl}>
@@ -77,7 +83,7 @@ export function ConsoleShell({ children, roles, user, config, refreshRoles, team
           <AppShell
             // Keeps the collapsed choice people made before the move to skylcn-ui
             storageKey="skylab.mail.sidebar-collapsed"
-            sidebar={<Sidebar />}
+            sidebar={<Sidebar apps={shell.apps} />}
             header={<ShellCrumbs teamSeat={teamSeat !== null} roles={roles} />}
           >
             <AppShellActions
