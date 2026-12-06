@@ -92,12 +92,13 @@ test("on a phone one column: the decision, the preview, the details, the history
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test("an approver without lists:read sees the list as text, since its page would not open for them", async ({ page, skynotify, signIn }) => {
+// Who reads the sends reads the lists too (#188; ticket 01 opens their pages to mails:read): the name is a link.
+test("an approver who reads the sends opens the list from the request, without lists:read", async ({ page, skynotify, signIn }) => {
   await signIn("approver");
   const { id } = seed(skynotify);
   await page.goto(`/mail-approvals/show/${id}`);
   await expect(fact(page, "Kime")).toContainText("GECEKODU katılımcıları");
-  await expect(fact(page, "Kime").getByRole("link")).toHaveCount(0);
+  await expect(fact(page, "Kime").getByRole("link", { name: "GECEKODU katılımcıları" })).toHaveAttribute("href", /^\/mailing-lists\/show\//);
   await expect(fact(page, "Şablon").getByRole("link", { name: "Serbest Gönderim" })).toBeVisible();
 });
 

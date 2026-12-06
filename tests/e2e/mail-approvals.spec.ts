@@ -406,8 +406,9 @@ test("a request to one person reads as one, and approving it opens one send", as
 });
 
 // A team leader composes and submits for approval but does not read the
-// send list: their menu is a new send and their own requests, where the
-// home screen leads them (maket-07).
+// send list: their menu is their own requests, where the home screen leads
+// them (maket-07), and the templates they read; a new send is in the top bar
+// (hub spec skynotify-frontend-rewrite §6).
 test("one who may compose but not read the sends lands on their own requests, with a new send at hand", async ({ page, skynotify, signIn }) => {
   await signIn("member");
   submitted(skynotify);
@@ -415,9 +416,11 @@ test("one who may compose but not read the sends lands on their own requests, wi
   await page.goto("/");
   await expect(page).toHaveURL("/mail-approvals");
   await expect(page.getByText("Bu sayfayı görme yetkin yok")).toHaveCount(0);
-  await expect(menu(page).getByRole("link", { name: "Yeni gönderim" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Yeni gönderim" })).toBeVisible();
+  await expect(menu(page).getByRole("link", { name: "Yeni gönderim" })).toHaveCount(0);
   await expect(menu(page).getByRole("link", { name: "Onaya sunduklarım" })).toHaveAttribute("aria-current", "page");
-  for (const name of ["Özet", "Gönderimler", "Şablonlar"]) await expect(menu(page).getByRole("link", { name })).toHaveCount(0);
+  await expect(menu(page).getByRole("link", { name: "Şablonlar" })).toBeVisible();
+  for (const name of ["Özet", "Gönderimler"]) await expect(menu(page).getByRole("link", { name })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Onaya sunduklarım" })).toBeVisible();
   await expect(page.getByRole("link", { name: SUBMITTED.Subject }).first()).toBeVisible();
   await page.getByRole("button", { name: "Yeni gönderim" }).click();

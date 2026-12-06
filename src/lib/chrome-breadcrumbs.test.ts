@@ -129,6 +129,24 @@ describe("the trail in the shell header", () => {
     ]);
   });
 
+  // Posta takibi (hub spec skynotify-frontend-rewrite §8.3b): one recipient's mail under its send.
+  it("leads Posta takibi back through the send to Gönderimler, ending in the recipient's name", () => {
+    const path = `/mail-tasks/show/${ID}/recipients/42`;
+    assert.deepEqual(trail(path), [
+      ["Gönderimler", "/mail-tasks"],
+      ["Gönderim", `/mail-tasks/show/${ID}`],
+      ["Posta takibi", path],
+    ]);
+    assert.deepEqual(
+      shellCrumbs(path, { recordTitle: " Ayşe Yılmaz " }).map((c) => [c.label, c.href]),
+      [
+        ["Gönderimler", "/mail-tasks"],
+        ["Gönderim", `/mail-tasks/show/${ID}`],
+        ["Ayşe Yılmaz", path],
+      ],
+    );
+  });
+
   it("links nothing outside the address contract", () => {
     assert.deepEqual(trail("/nope/missing"), [["Missing", "/nope/missing"]]);
     assert.deepEqual(trail(`/mailing-lists/${ID}`), [
