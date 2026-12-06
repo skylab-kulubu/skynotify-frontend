@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { variableAction } from '@/lib/mail-render/go-template';
 import type { SampleValues } from '@/lib/mail-render/preview';
 import type { Blocker, EditableMode } from '@/lib/template-editor/editor-state';
@@ -78,19 +78,21 @@ export type MoreAction = Readonly<{
  * is nothing to offer.
  */
 export function MoreActions({ label, actions, disabled = false }: { label: string; actions: readonly MoreAction[]; disabled?: boolean }) {
-  if (actions.length === 0) return null;
+  // A phone's item is left out on a wider screen, not only hidden: the menu's keyboard focus would land on it.
+  const phone = usePhone();
+  const shown = actions.filter((action) => phone || !action.phoneOnly);
+  if (shown.length === 0) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<IconButton icon={MoreHorizontal} label={label} variant="outline" size="icon-sm" disabled={disabled} />} />
       <DropdownMenuContent align="end">
-        {actions.map((action) => (
+        {shown.map((action) => (
           <MenuItem
             key={action.key}
             icon={action.icon}
             destructive={action.destructive}
             disabled={action.disabled}
             title={action.title}
-            className={action.phoneOnly ? 'sm:hidden' : undefined}
             onClick={action.onSelect}
           >
             {action.label}
@@ -98,6 +100,21 @@ export function MoreActions({ label, actions, disabled = false }: { label: strin
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+const PHONE = '(max-width: 39.99rem)';
+
+/** Below Tailwind's sm: where the header keeps fewer buttons. */
+function usePhone(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const query = window.matchMedia(PHONE);
+      query.addEventListener('change', changed);
+      return () => query.removeEventListener('change', changed);
+    },
+    () => window.matchMedia(PHONE).matches,
+    () => false,
   );
 }
 
