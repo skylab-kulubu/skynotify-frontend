@@ -95,6 +95,9 @@ test("a prepared Forms source comes in once, as a card of the form's respondents
     now + 4 * 60_000,
   );
 
+  // The audience is settled: the form opens on İçerik with the respondents' card, and no way to change them.
+  await expect(notify.locator('[aria-current="step"]')).toHaveText(/İçerik/);
+  await expect(notify.getByRole("button", { name: "Değiştir", exact: true })).toHaveCount(0);
   const card = notify.getByRole("region", { name: "Forms kitlesi" });
   await expect(card).toContainText("Bahar kayıt formu");
   await expect(card).toContainText("12 yanıtlayan · 2 adsız");
@@ -103,8 +106,6 @@ test("a prepared Forms source comes in once, as a card of the form's respondents
   await expect(notify.getByText("Forms kaynağı doğrulandı.")).toBeVisible();
   await expect(notify.getByText("Kullanılabilir e-postası olmayan 1 yanıt atlandı.", { exact: false })).toBeVisible();
   await saidBack(forms, ["skyforms:mail:ready", "skyforms:mail:accepted"]);
-  // Kime has no other audience to pick while the respondents are fixed.
-  await expect(notify.getByRole("radiogroup", { name: "Kime gidecek" })).toHaveCount(0);
 });
 
 test("the legacy transfer brings the people themselves into Kişiler", async ({ context, skynotify, signIn }) => {
@@ -130,7 +131,10 @@ test("the legacy transfer brings the people themselves into Kişiler", async ({ 
   );
 
   await expect(notify.getByText(/Eski aktarım: “Atölye formu” formundan 2 kişi eklendi/)).toBeVisible();
-  await expect(notify.getByRole("radio", { name: /^Kişiler/ })).toBeChecked();
+  // The people are settled: İçerik first; Kime holds them, one by one.
+  await expect(notify.locator('[aria-current="step"]')).toHaveText(/İçerik/);
+  await notify.getByRole("button", { name: "Değiştir", exact: true }).click();
+  await expect(notify.getByRole("radio", { name: "Kişiler", exact: true })).toBeChecked();
   await expect(notify.getByLabel("1. kişinin e-posta adresi")).toHaveValue("ali@ornek.com");
   await expect(notify.getByLabel("2. kişinin e-posta adresi")).toHaveValue("ece@ornek.com");
   await saidBack(forms, ["skyforms:mail:ready", "skyforms:mail:accepted"]);
