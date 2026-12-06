@@ -15,6 +15,7 @@
 // the page live in the address, so coming back from a person's mail keeps them.
 
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Badge, Button, DataList, DataListFooter, FilterPills, Pagination, StateCard, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
 import type { ApiClient } from '@/lib/api/client';
@@ -33,6 +34,7 @@ import {
   type Send,
 } from '@/lib/sends';
 import { fetchTrackingRecipients, TRACKING_EXPIRED_TEXT, TRACKING_PAGE_SIZE, type TrackingRecipient } from '@/lib/tracking-report';
+import { rememberSendView } from '@/lib/recipient-mail';
 import { useLastPage } from '@/lib/ui/use-last-page';
 import { RecipientStatusBadge } from './StatusBadge';
 import {
@@ -80,6 +82,10 @@ const EMPTY_TEXT: Readonly<Record<DetailFilter, string>> = {
  * Tıklayan filter.
  */
 export function SendRecipients({ send, people, total, buttons }: { send: Send; people: boolean; total: number; buttons: ReadonlyMap<number, string> }) {
+  // Posta takibi's way back (its send link, "Gönderime dön") returns to this filter and page.
+  const view = readDetailView(useSearchParams());
+  const here = detailHref(send.id, view);
+  useEffect(() => rememberSendView(here), [here]);
   if (people && total <= JOINED_LIMIT) return <JoinedRecipients send={send} buttons={buttons} />;
   return <PagedRecipients send={send} people={people} buttons={buttons} />;
 }
