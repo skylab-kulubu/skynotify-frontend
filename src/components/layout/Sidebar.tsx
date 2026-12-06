@@ -12,14 +12,14 @@
 // read again when the viewer changes a request.
 
 import { usePathname } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { SidebarBrand, SidebarContent, SidebarFooter, SidebarItem, SidebarSection, useSidebar } from '@skylab-kulubu/skylcn-ui';
 import { Ban, ChevronRight, ClipboardCheck, FileText, Home, List, Send, UserSearch } from 'lucide-react';
 import { DeveloperCredit } from '@/components/auth/DeveloperCredit';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { activeNavHref, isApprover, navigationSections, visibleNavigation, type NavItem } from '@/lib/access';
 import { useApiLoad } from '@/lib/api/react';
-import { clubConsoles } from '@/lib/club-consoles';
+import { clubConsoles, launcherApps, SELF_APP, type ShellApp } from '@/lib/shell-apps';
 import { APPROVAL_LIST_PATH, pendingCount } from '@/lib/mail-approvals/approvals';
 import { onApprovalsChanged } from '@/lib/mail-approvals/changes';
 
@@ -69,9 +69,16 @@ function SidebarCredit() {
   );
 }
 
-export function Sidebar() {
+/**
+ * "SKY LAB / Notify" at the top: with the apps core says the person may open
+ * (shell-apps.ts) the club's app launcher, ⌃⌄ and a row per app, Notify
+ * ticked (hub notes/urun-gecisi-ve-profil-fotografi-2026-12-06.md). With
+ * Notify alone, or no answer from core, the plain brand.
+ */
+export function Sidebar({ apps = [] }: { apps?: readonly ShellApp[] }) {
   const pathname = usePathname() || '/';
-  const { roles, config, teamSeat } = useConsole();
+  const { roles, teamSeat } = useConsole();
+  const consoles = useMemo(() => clubConsoles(launcherApps(apps)), [apps]);
   const items = visibleNavigation(roles, { teamSeat: teamSeat !== null });
   const activeHref = activeNavHref(pathname, items);
   const pendingApprovals = usePendingApprovals(isApprover(roles));
@@ -93,7 +100,7 @@ export function Sidebar() {
 
   return (
     <>
-      <SidebarBrand eyebrow="SKY LAB" name="Notify" consoles={clubConsoles(config.consoles)} current="mail" />
+      <SidebarBrand eyebrow="SKY LAB" name="Notify" href="/" consoles={consoles.length > 1 ? consoles : undefined} current={SELF_APP.id} />
       <SidebarContent>
         <SidebarSection>{main.map(link)}</SidebarSection>
         {admin.length > 0 ? <SidebarSection label="Yönetim">{admin.map(link)}</SidebarSection> : null}

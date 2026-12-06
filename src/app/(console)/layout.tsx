@@ -7,6 +7,7 @@ import { ConsoleShell } from '@/components/layout/ConsoleShell';
 import { hasAccess } from '@/lib/access';
 import { refreshRoles } from '@/lib/auth/actions';
 import { publicConfig } from '@/lib/runtime-config';
+import { loadShell } from '@/lib/shell-apps-server';
 
 // Every render reads the session and the runtime environment.
 //
@@ -25,6 +26,8 @@ export default async function ConsoleLayout({ children }: Readonly<{ children: R
   if (!session || session.error) redirect('/login');
 
   const config = publicConfig();
+  // core's app launcher and photo (shell-apps.ts): the plain brand and initials whenever core does not answer.
+  const shell = await loadShell();
   const user = { name: session.user?.name, email: session.user?.email, sub: session.subject };
   if (!hasAccess(session.roles)) {
     // A Leader without skynotify:access gets the team seat (ekip-postasi 06); anyone else "Erişimin yok".
@@ -34,9 +37,10 @@ export default async function ConsoleLayout({ children }: Readonly<{ children: R
         user={user}
         config={config}
         refreshRoles={refreshRoles}
+        shell={shell}
         denied={
           <>
-            <AccessDenied name={session.user?.name} consoles={config.consoles} />
+            <AccessDenied name={session.user?.name} consoles={config.consoles} apps={shell.apps} />
             <AccessRecheck roles={session.roles} refreshRoles={refreshRoles} />
           </>
         }
@@ -47,7 +51,7 @@ export default async function ConsoleLayout({ children }: Readonly<{ children: R
   }
 
   return (
-    <ConsoleShell roles={session.roles} user={user} config={config} refreshRoles={refreshRoles}>
+    <ConsoleShell roles={session.roles} user={user} config={config} refreshRoles={refreshRoles} shell={shell}>
       {children}
     </ConsoleShell>
   );
