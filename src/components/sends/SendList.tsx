@@ -12,7 +12,6 @@
 // same list. As in Forms, the list keeps to the screen: its rows scroll
 // under the header and the paging stays at the foot (from md up).
 
-import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
@@ -49,7 +48,6 @@ import { listHref } from '@/lib/mailing-lists';
 import { sendAccess } from '@/lib/send-form/access';
 import { newsAccess, newsSendHref } from '@/lib/news-send';
 import {
-  audienceLabel,
   composeHref,
   dayLabel,
   DEFAULT_SEND_SORT,
@@ -59,7 +57,6 @@ import {
   KIND_TABS,
   MANUAL_TYPES,
   MAX_SEND_SEARCH,
-  peopleLabel,
   readSendListView,
   SEND_PAGE_SIZE,
   SEND_SORTS,
@@ -89,31 +86,10 @@ const SENDER_OPTIONS = [
   { value: 'mine', label: 'Benim gönderdiklerim' },
 ];
 
-/**
- * Kime with the list's name a link, for one who reads the lists (readsLists,
- * #248): the name alone sits over the row's own link, so the rest of the
- * cell still opens the send.
- */
-function ListAudience({ send }: { send: Send }) {
-  const audience = audienceLabel(send.audience);
-  if (!audience.listId) return <AudienceCell send={send} />;
-  return (
-    <span className="flex min-w-0 flex-col leading-tight">
-      <Link
-        href={listHref.show(audience.listId)}
-        className="relative z-10 flex min-h-6 min-w-6 max-w-full items-center self-start text-sm text-secondary-foreground underline-offset-4 hover:underline"
-      >
-        <span className="truncate">{audience.name}</span>
-      </Link>
-      <span className="text-2xs truncate text-subtle-foreground">{peopleLabel(send.recipient_counts)}</span>
-    </span>
-  );
-}
-
 /** The table, with Kime's list a link for one who reads the lists. */
 function columnsFor(linkLists: boolean): DataListColumn<Send>[] {
   if (!linkLists) return SEND_COLUMNS;
-  return SEND_COLUMNS.map((column) => (column.id === 'audience' ? { ...column, cell: (send: Send) => <ListAudience send={send} /> } : column));
+  return SEND_COLUMNS.map((column) => (column.id === 'audience' ? { ...column, cell: (send: Send) => <AudienceCell send={send} listHref={listHref.show} /> } : column));
 }
 
 /**
