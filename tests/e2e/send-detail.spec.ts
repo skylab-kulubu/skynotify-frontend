@@ -45,6 +45,9 @@ test("YK pauses, resumes and cancels a send, the cancel asked first, and opens i
   await confirm.getByRole("button", { name: "Gönderimi iptal et" }).click();
   await expect(page.getByText(/tarihinde iptal edildi\. Bekleyen 3 alıcı atlandı\./)).toBeVisible();
   await expect(toolbar(page).getByRole("button", { name: /Duraklat|Sürdür|İptal et/ })).toHaveCount(0);
+  // The rows are read again: the waiting ones were cancelled.
+  await expect(rows(page).filter({ hasText: "Deneme İki" })).toContainText("Ulaşmadı");
+  await expect(rows(page).filter({ hasText: "Sırada" })).toHaveCount(0);
   expect(fixture.controls).toEqual(["pause", "resume", "cancel"]);
 });
 

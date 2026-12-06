@@ -12,9 +12,9 @@ import { Facts, type Fact } from '@/components/common/Facts';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { readsLists } from '@/lib/access';
 import { useApiLoad, type Query } from '@/lib/api/react';
-import { listHref } from '@/lib/mailing-lists';
+import { fetchList, listHref } from '@/lib/mailing-lists';
 import { actorName, fetchSendEvents, type SendEvent } from '@/lib/send-events';
-import { purposeText, type StoredPurpose } from '@/lib/send-form/purpose';
+import { categoryTeam, purposeText, type StoredPurpose } from '@/lib/send-form/purpose';
 import { uncertainCount } from '@/lib/send-retry';
 import { audienceLabel, contentNote, formatCount, formatSendTime, sendFigures, templateLabel, type Send } from '@/lib/sends';
 import { sendTracked } from '@/lib/tracking-report';
@@ -65,8 +65,15 @@ function FactsBlock({ send, events }: { send: Send; events: Query<SendEvent[]> }
   const audience = audienceLabel(send.audience);
   const note = contentNote(send);
   const by = sender(events);
-  // The purpose and category the API gives with the send (absent from a backend before them).
-  const purpose = purposeText(send as Send & StoredPurpose, (team) => (team.toLowerCase() === send.mail_list_id?.toLowerCase() ? send.audience.name : null));
+  // The purpose and category the API gives with the send (absent from a backend before them). A team
+  // category names its group by id: the send's own group is named already, any other is read (lists).
+  const stored = send as Send & StoredPurpose;
+  const otherTeam = readsLists(roles) ? categoryTeam(stored.category, send.mail_list_id) : null;
+  const team = useApiLoad((api, signal) => (otherTeam ? fetchList(api, otherTeam, signal) : Promise.resolve(null)), `team:${otherTeam}`);
+  const teamName = team.status === 'success' && team.data ? team.data.name : null;
+  const purpose = purposeText(stored, (id) =>
+    id.toLowerCase() === send.mail_list_id?.toLowerCase() ? send.audience.name : id.toLowerCase() === otherTeam ? teamName : null,
+  );
   const items: Fact[] = [
     {
       label: 'Şablon',

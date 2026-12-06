@@ -99,13 +99,18 @@ function SendView({
   const buttons = mailButtonNames(report?.report?.clicks_by_link);
 
   const [mailOpen, setMailOpen] = useState(false);
+  const [mailProblem, setMailProblem] = useState<string | null>(null);
   const retry = useRetryFailed(send, onChanged, onNotice);
   const controls = useSendControls(send, onChanged);
   const actions: OverflowAction[] = [
     ...(contentOpens(send.content_access) && figures.total > 0
-      ? [{ key: 'mail', label: 'Postayı gör', icon: Eye, onSelect: () => setMailOpen(true) }]
+      ? [{ key: 'mail', label: 'Postayı gör', icon: Eye, onSelect: () => {
+            setMailProblem(null);
+            setMailOpen(true);
+          } }]
       : []),
-    ...(retry.action ? [retry.action] : []),
+    // While a pause, a resume or a cancel runs, the retry waits for its answer too.
+    ...(retry.action ? [{ ...retry.action, disabled: controls.busy }] : []),
     ...controls.actions,
   ];
 
@@ -132,9 +137,9 @@ function SendView({
           ) : undefined
         }
       />
-      {controls.problem ? (
+      {controls.problem || mailProblem ? (
         <p role="alert" className="text-xs text-destructive">
-          {controls.problem}
+          {controls.problem ?? mailProblem}
         </p>
       ) : null}
 
@@ -175,7 +180,16 @@ function SendView({
 
       {retry.dialog}
       {controls.dialog}
-      {mailOpen ? <FirstMailDialog send={send} onClose={() => setMailOpen(false)} /> : null}
+      {mailOpen ? (
+        <FirstMailDialog
+          send={send}
+          onClose={() => setMailOpen(false)}
+          onProblem={(problem) => {
+            setMailOpen(false);
+            setMailProblem(problem);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -218,10 +232,14 @@ function SendLine({ send }: { send: Send }) {
   );
 }
 
-/** The first recipient's mail: every recipient's is the same but for their name. */
-function FirstMailDialog({ send, onClose }: { send: Send; onClose: () => void }) {
+/** The first recipient's mail: every recipient's is the same but for their name. A first row that does not come is said, and the window does not open. */
+function FirstMailDialog({ send, onClose, onProblem }: { send: Send; onClose: () => void; onProblem: (problem: string) => void }) {
   const state = useApiLoad((api, signal) => fetchRecipientPage(api, send.id, { status: 'all', page: 1 }, signal), `${send.id}:first`);
   const row = state.status === 'success' ? state.data.items[0] : null;
+  const problem = state.status === 'error' ? `Posta açılamadı: ${state.error.message}` : state.status === 'success' && !row ? 'Bu gönderimde açılacak posta yok.' : null;
+  useEffect(() => {
+    if (problem) onProblem(problem);
+  }, [problem, onProblem]);
   if (!row) return null;
   return (
     <SentContentDialog sendId={send.id} rowId={row.id} recipient={mailRecipientLabel(row.recipient_full_name, row.recipient_email).name} onClose={onClose} />

@@ -146,7 +146,7 @@ function JoinedRecipients({ send, buttons }: { send: Send; buttons: ReadonlyMap<
       const byId = new Map(tracking.items.map((item) => [item.id, item]));
       return queue.items.map((row): RecipientItem => ({ row, tracking: byId.get(row.id) ?? null }));
     },
-    `${send.id}:joined:${send.retry_rounds ?? 0}`,
+    `${send.id}:joined:${send.retry_rounds ?? 0}:${send.cancelled_at ?? ''}`,
   );
   const router = useRouter();
   const view = readRecipientView(useSearchParams());
@@ -192,7 +192,7 @@ function PagedRecipients({ send }: { send: Send }) {
   const status = view.status === 'not_opened' ? 'all' : view.status;
   const state = useApiLoad(
     (api, signal) => fetchRecipientPage(api, send.id, { status, page: view.page }, signal),
-    `${send.id}:${status}:${view.page}:${send.retry_rounds ?? 0}`,
+    `${send.id}:${status}:${view.page}:${send.retry_rounds ?? 0}:${send.cancelled_at ?? ''}`,
   );
   const lastPage =
     state.status === 'success'

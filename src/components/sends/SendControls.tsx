@@ -45,7 +45,7 @@ const BUSY_LABEL: Readonly<Record<SendControl, string>> = {
 export function useSendControls(
   send: Send,
   onChanged: () => Promise<void>,
-): { actions: OverflowAction[]; dialog: ReactNode; problem: string | null } {
+): { actions: OverflowAction[]; dialog: ReactNode; problem: string | null; busy: boolean } {
   const api = useApi();
   const { roles, user } = useConsole();
   const [busy, setBusy] = useState<SendControl | null>(null);
@@ -91,5 +91,5 @@ export function useSendControls(
       />
     ) : null;
 
-  return { actions, dialog, problem };
+  return { actions, dialog, problem, busy: busy !== null };
 }
