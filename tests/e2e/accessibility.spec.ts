@@ -73,7 +73,7 @@ const SCREENS: { name: string; profile: Profile | null; path: (ids: Ids) => stri
     ready: (page) => page.getByRole("heading", { name: "Sürüm geçmişi", level: 1 }),
   },
   { name: "Listeler", profile: "sender", path: () => "/mailing-lists", ready: (page) => page.getByRole("main").getByText(LIST).first() },
-  { name: "Liste", profile: "sender", path: (ids) => `/mailing-lists/show/${ids.list}`, ready: (page) => page.getByRole("main").getByText("ayse@ornek.com").first() },
+  { name: "Liste", profile: "sender", path: (ids) => `/mailing-lists/show/${ids.list}`, ready: (page) => page.getByRole("main").getByText("ayse@ornek.com").filter({ visible: true }).first() },
   { name: "Gönderimler", profile: "sender", path: () => "/mail-tasks", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first() },
   { name: "Yeni gönderim", profile: "sender", path: () => "/mail-tasks/create", ready: (page) => page.getByRole("main").getByText(LIST).first() },
   { name: "Gönderim", profile: "sender", path: (ids) => `/mail-tasks/show/${ids.send}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }) },

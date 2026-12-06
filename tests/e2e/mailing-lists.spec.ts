@@ -38,7 +38,7 @@ test("a list writer makes a list, adds and removes a recipient, renames it, arch
   await expect(page.getByRole("row").filter({ hasText: "YK" })).toContainText("/YK");
   await axe(page);
 
-  await page.getByRole("link", { name: "Yeni liste" }).first().click();
+  await page.getByRole("main").getByRole("button", { name: "Yeni liste" }).first().click();
   await page.getByLabel("Liste adı").fill("Robotik takımı");
   await page.getByRole("button", { name: "Oluştur" }).click();
   await expect(page).toHaveURL(/\/mailing-lists\/show\//);
@@ -102,7 +102,7 @@ test("YK reads a list and starts a send to it with the list chosen, and changes 
   await signIn("yk");
   const { gecekodu } = seed(skynotify);
   await page.goto("/mailing-lists");
-  await expect(page.getByRole("link", { name: "Yeni liste" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Yeni liste" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /listesinin işlemleri/ })).toHaveCount(0);
   await page.getByRole("link", { name: "GECEKODU katılımcıları" }).click();
   await expect(page).toHaveURL(`/mailing-lists/show/${gecekodu}`);
@@ -110,7 +110,7 @@ test("YK reads a list and starts a send to it with the list chosen, and changes 
     await expect(main(page).getByRole("button", { name })).toHaveCount(0);
   }
   await axe(page);
-  await main(page).getByRole("link", { name: "Bu listeye gönder" }).click();
+  await main(page).getByRole("button", { name: "Bu listeye gönder" }).click();
   await expect(page).toHaveURL(`/mail-tasks/create?mail_list_id=${gecekodu}`);
   expect(skynotify.writes()).toHaveLength(0);
 });
@@ -135,6 +135,14 @@ test("on a phone the lists and a list keep the name, without sideways scrolling"
   for (const path of ["/mailing-lists", `/mailing-lists/show/${gecekodu}`]) {
     await page.goto(path);
     await expect(main(page).getByText("GECEKODU katılımcıları").first()).toBeVisible();
+    if (path !== "/mailing-lists") {
+      // The name keeps its room: on a phone the writer's actions fold into ⋯.
+      const box = await page.getByRole("heading", { level: 1 }).boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThan(150);
+      await page.getByRole("button", { name: "Listenin öteki işlemleri" }).click();
+      await expect(page.getByRole("menuitem")).toHaveText(["Bu listeye gönder", "Alıcı ekle", "Adı değiştir", "Arşivle"]);
+      await page.keyboard.press("Escape");
+    }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   }

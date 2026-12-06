@@ -95,7 +95,7 @@ test("superadmin's link preselects the list, and so does the list's own Yeni gö
 
   // A Keycloak group is sent to as its members, from its own page too.
   await page.goto(`/mailing-lists/show/${weblab}`);
-  await page.getByRole("button", { name: "Yeni gönderim" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Bu listeye gönder" }).click();
   await expect(page).toHaveURL(`/mail-tasks/create?mail_list_id=${weblab}`);
   await changeAudience(page);
   await expect(listRadio(page, "WEBLAB")).toBeChecked();

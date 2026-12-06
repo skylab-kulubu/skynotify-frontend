@@ -122,15 +122,21 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
     actions.compose || actions.change || actions.restore ? (
       <div className="flex items-center gap-2">
         {actions.restore ? <RestoreListButton list={list} onRestored={onRestored} /> : null}
+        {/* A writer's phone keeps the name: Bu listeye gönder and Alıcı ekle fold into ⋯ there. */}
         {actions.compose ? (
-          <NavButton variant={actions.change ? 'outline' : 'primary'} size="sm" href={composeHref(list.id)}>
+          <NavButton
+            variant={actions.change ? 'outline' : 'primary'}
+            size="sm"
+            href={composeHref(list.id)}
+            className={actions.change ? 'hidden sm:inline-flex' : undefined}
+          >
             <Send className="h-4 w-4" aria-hidden />
             Bu listeye gönder
           </NavButton>
         ) : null}
         {actions.change ? (
           <>
-            <Button variant="primary" size="sm" onClick={() => setAdding(true)}>
+            <Button variant="primary" size="sm" className="hidden sm:inline-flex" onClick={() => setAdding(true)}>
               <UserPlus className="h-4 w-4" aria-hidden />
               Alıcı ekle
             </Button>
@@ -139,6 +145,14 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
                 render={<IconButton icon={MoreHorizontal} label="Listenin öteki işlemleri" variant="outline" size="icon-sm" />}
               />
               <DropdownMenuContent align="end">
+                {actions.compose ? (
+                  <MenuLinkItem icon={Send} className="sm:hidden" render={<Link href={composeHref(list.id)} />}>
+                    Bu listeye gönder
+                  </MenuLinkItem>
+                ) : null}
+                <MenuItem icon={UserPlus} className="sm:hidden" onClick={() => setAdding(true)}>
+                  Alıcı ekle
+                </MenuItem>
                 <MenuLinkItem icon={Pencil} render={<Link href={listHref.edit(list.id)} />}>
                   Adı değiştir
                 </MenuLinkItem>
