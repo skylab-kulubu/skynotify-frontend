@@ -1,54 +1,43 @@
 'use client';
 
-import { ChevronRight } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { variableAction } from '@/lib/mail-render/go-template';
 import type { SampleValues } from '@/lib/mail-render/preview';
 import type { Blocker, EditableMode } from '@/lib/template-editor/editor-state';
 import type { MissingVariable, VersionProblem } from '@/lib/template-editor/refusals';
 import { AUTHORING_MODE_LABEL } from '@/lib/templates';
 import { variableLabel, type VariableLabel } from '@/lib/variable-labels';
-import { Button, Input, Notice } from '@skylab-kulubu/skylcn-ui';
+import { MoreHorizontal, type LucideIcon } from 'lucide-react';
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, IconButton, Input, MenuItem, Notice } from '@skylab-kulubu/skylcn-ui';
 
 /**
- * A panel that stays closed until asked for: its title and a few words of
- * where it stands on one line. `attention` opens it — a refusal it explains,
- * a warning in it — and the operator closes it again when done.
+ * A part of the template under one of the editor's tabs: its title and a few
+ * words of where it stands, then what it holds. Always open: the tab is the
+ * way to it, so nothing here waits behind another click.
  */
-export function Disclosure({
+export function Panel({
   title,
   summary,
-  attention = false,
   headingId,
   children,
 }: {
   title: string;
   /** Where it stands, beside the title: a count, the setting. */
   summary?: ReactNode;
-  attention?: boolean;
   /** The id a surrounding region is labelled by. */
   headingId?: string;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(attention);
-  useEffect(() => {
-    if (attention) setOpen(true);
-  }, [attention]);
   return (
-    <details
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-      className="group rounded-lg border border-border bg-card"
-    >
-      <summary className="focus-visible:ring-ring flex cursor-pointer list-none items-center gap-2 rounded-lg px-4 py-2.5 outline-hidden select-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+    <div className="rounded-lg border border-border bg-card">
+      <div className="flex min-w-0 items-baseline gap-2 border-b border-border-subtle px-4 py-2.5">
         <h2 id={headingId} className="text-sm font-medium">
           {title}
         </h2>
         {summary ? <span className="min-w-0 truncate text-xs text-subtle-foreground">{summary}</span> : null}
-      </summary>
-      <div className="space-y-3 border-t border-border-subtle px-4 py-3">{children}</div>
-    </details>
+      </div>
+      <div className="space-y-3 px-4 py-3">{children}</div>
+    </div>
   );
 }
 
@@ -67,6 +56,65 @@ export function RenderWarnings({ warnings, when }: { warnings: readonly string[]
         ))}
       </ul>
     </Notice>
+  );
+}
+
+export type MoreAction = Readonly<{
+  key: string;
+  label: string;
+  icon?: LucideIcon;
+  destructive?: boolean;
+  disabled?: boolean;
+  /** Why it is disabled now. */
+  title?: string;
+  /** Only on a phone, where the header keeps fewer buttons. */
+  phoneOnly?: boolean;
+  onSelect: () => void;
+}>;
+
+/**
+ * The page's secondary actions behind "⋯", always folded (spec §8.10): the
+ * header keeps only Yayımla and Taslağı kaydet as buttons. Nothing when there
+ * is nothing to offer.
+ */
+export function MoreActions({ label, actions, disabled = false }: { label: string; actions: readonly MoreAction[]; disabled?: boolean }) {
+  // A phone's item is left out on a wider screen, not only hidden: the menu's keyboard focus would land on it.
+  const phone = usePhone();
+  const shown = actions.filter((action) => phone || !action.phoneOnly);
+  if (shown.length === 0) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<IconButton icon={MoreHorizontal} label={label} variant="outline" size="icon-sm" disabled={disabled} />} />
+      <DropdownMenuContent align="end">
+        {shown.map((action) => (
+          <MenuItem
+            key={action.key}
+            icon={action.icon}
+            destructive={action.destructive}
+            disabled={action.disabled}
+            title={action.title}
+            onClick={action.onSelect}
+          >
+            {action.label}
+          </MenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const PHONE = '(max-width: 39.99rem)';
+
+/** Below Tailwind's sm: where the header keeps fewer buttons. */
+function usePhone(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const query = window.matchMedia(PHONE);
+      query.addEventListener('change', changed);
+      return () => query.removeEventListener('change', changed);
+    },
+    () => window.matchMedia(PHONE).matches,
+    () => false,
   );
 }
 

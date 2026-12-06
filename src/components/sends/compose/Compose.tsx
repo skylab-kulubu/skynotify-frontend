@@ -92,6 +92,7 @@ import { ReviewPart } from './ReviewPart';
 import { personEntry, type PersonEntry } from './PeopleEditor';
 import { SendPreview } from './SendPreview';
 import { WithPreview } from './PreviewPane';
+import { FormAudienceCard } from './FormAudienceCard';
 import { useSending } from './use-sending';
 import { useSubmitting } from './use-submitting';
 import { VariableFields } from './VariableFields';
@@ -636,7 +637,12 @@ export function Compose({
             /* Not a <form>: the Visual editor holds forms of its own (a link's address), and forms do not nest. */
             <section aria-label="İçerik" className="min-w-0 space-y-6">
               {stepHeading}
-              <AudienceRow line={line} onChange={audience === 'form' ? null : () => goTo(AUDIENCE_STEP)} disabled={busy} />
+              {/* A Forms audience is fixed: its card stands where Kime's line would, with no way to change it (spec §8.4). */}
+              {audience === 'form' && formSource ? (
+                <FormAudienceCard source={formSource} />
+              ) : (
+                <AudienceRow line={line} onChange={audience === 'form' ? null : () => goTo(AUDIENCE_STEP)} disabled={busy} />
+              )}
               {teamSeat ? (
                 free ? null : <Notice tone="warning">{contentProblems?.template ?? 'Serbest duyuru şu an hazırlanamıyor: çerçevesi Notify\'da yok.'}</Notice>
               ) : (

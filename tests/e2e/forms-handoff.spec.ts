@@ -40,7 +40,7 @@ async function mockEverywhere(context: BrowserContext, skynotify: MockSkyNotify)
 async function formsPage(context: BrowserContext, payload: (binding: Payload) => Payload, expires: number) {
   const binding = { nonce: NONCE, formId: FORM_ID, expires };
   const target = `${E2E_BASE_URL}/mail-tasks/create?source=forms&forms_handoff=${NONCE}&form_id=${FORM_ID}&expires=${expires}`;
-  const html = `<!doctype html><html lang="tr"><body><button id="open">Yanıtlayanlara mail gönder</button><script>
+  const html = `<!doctype html><html lang="tr"><head><meta charset="utf-8"></head><body><button id="open">Yanıtlayanlara mail gönder</button><script>
     window.said = [];
     const payload = ${JSON.stringify(payload(binding))};
     let notify = null;
@@ -51,7 +51,7 @@ async function formsPage(context: BrowserContext, payload: (binding: Payload) =>
       if (event.data.type === 'skyforms:mail:ready') notify.postMessage(payload, ${JSON.stringify(E2E_BASE_URL)});
     });
   </script></body></html>`;
-  await context.route(`${FORMS_ORIGIN}/**`, (route) => route.fulfill({ contentType: "text/html", body: html }));
+  await context.route(`${FORMS_ORIGIN}/**`, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: html }));
   const forms = await context.newPage();
   await forms.goto(`${FORMS_ORIGIN}/admin/forms/${FORM_ID}/responses`);
   const popup = forms.waitForEvent("popup");
@@ -95,6 +95,9 @@ test("a prepared Forms source comes in once, as a card of the form's respondents
     now + 4 * 60_000,
   );
 
+  // The audience is settled: the form opens on İçerik with the respondents' card, and no way to change them.
+  await expect(notify.locator('[aria-current="step"]')).toHaveText(/İçerik/);
+  await expect(notify.getByRole("button", { name: "Değiştir", exact: true })).toHaveCount(0);
   const card = notify.getByRole("region", { name: "Forms kitlesi" });
   await expect(card).toContainText("Bahar kayıt formu");
   await expect(card).toContainText("12 yanıtlayan · 2 adsız");
@@ -103,8 +106,6 @@ test("a prepared Forms source comes in once, as a card of the form's respondents
   await expect(notify.getByText("Forms kaynağı doğrulandı.")).toBeVisible();
   await expect(notify.getByText("Kullanılabilir e-postası olmayan 1 yanıt atlandı.", { exact: false })).toBeVisible();
   await saidBack(forms, ["skyforms:mail:ready", "skyforms:mail:accepted"]);
-  // Kime has no other audience to pick while the respondents are fixed.
-  await expect(notify.getByRole("radiogroup", { name: "Kime gidecek" })).toHaveCount(0);
 });
 
 test("the legacy transfer brings the people themselves into Kişiler", async ({ context, skynotify, signIn }) => {
@@ -130,7 +131,10 @@ test("the legacy transfer brings the people themselves into Kişiler", async ({ 
   );
 
   await expect(notify.getByText(/Eski aktarım: “Atölye formu” formundan 2 kişi eklendi/)).toBeVisible();
-  await expect(notify.getByRole("radio", { name: /^Kişiler/ })).toBeChecked();
+  // The people are settled: İçerik first; Kime holds them, one by one.
+  await expect(notify.locator('[aria-current="step"]')).toHaveText(/İçerik/);
+  await notify.getByRole("button", { name: "Değiştir", exact: true }).click();
+  await expect(notify.getByRole("radio", { name: "Kişiler", exact: true })).toBeChecked();
   await expect(notify.getByLabel("1. kişinin e-posta adresi")).toHaveValue("ali@ornek.com");
   await expect(notify.getByLabel("2. kişinin e-posta adresi")).toHaveValue("ece@ornek.com");
   await saidBack(forms, ["skyforms:mail:ready", "skyforms:mail:accepted"]);
@@ -155,6 +159,27 @@ test("a source the API does not vouch for sends the sender back to Forms", async
   await expect(notify.getByText(/Forms kaynağı doğrulanamadı\..*Forms'tan yeniden hazırla\./)).toBeVisible();
   expect(asked).toBe(1);
   await saidBack(forms, ["skyforms:mail:ready"]);
+});
+
+// Same-origin COOP would cut the Forms window off at the first response (next.config.ts): a handoff's way in lets its opener stay.
+test("a handoff's way in keeps the window that opened it, signed in or not; every other page stays same-origin", async ({ page, request, skynotify, signIn }) => {
+  await signIn("sender");
+  seed(skynotify);
+  const handoff = `/mail-tasks/create?source=forms&forms_handoff=${NONCE}&form_id=${FORM_ID}&expires=${Date.now() + 60_000}`;
+  const coop = (response: { headers(): Record<string, string> }) => response.headers()["cross-origin-opener-policy"];
+  expect(coop(await page.request.get(handoff))).toBe("unsafe-none");
+  expect(coop(await page.request.get("/mail-tasks/create"))).toBe("same-origin");
+  expect(coop(await page.request.get("/mail-tasks"))).toBe("same-origin");
+
+  // Without a session: the redirect to sign-in, the sign-in page and Keycloak's way back keep it too.
+  const redirect = await request.get(handoff, { maxRedirects: 0 });
+  expect([302, 303, 307]).toContain(redirect.status());
+  expect(coop(redirect) ?? "unsafe-none").toBe("unsafe-none");
+  const login = new URL(redirect.headers().location, E2E_BASE_URL);
+  expect(login.pathname).toBe("/login");
+  expect(coop(await request.get(`${login.pathname}${login.search}`, { maxRedirects: 0 }))).toBe("unsafe-none");
+  expect(coop(await request.get("/api/auth/callback/keycloak", { maxRedirects: 0 }))).toBe("unsafe-none");
+  expect(coop(await request.get("/login", { maxRedirects: 0 }))).toBe("same-origin");
 });
 
 test("a handshake out of time is refused before anything is asked", async ({ page, skynotify, signIn }) => {

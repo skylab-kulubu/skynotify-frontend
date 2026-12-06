@@ -22,7 +22,8 @@ test("a writer archives a template from its editor and can bring it back", async
 
   await page.goto(`/templates/edit/${id}`);
   await expect(page.getByRole("heading", { name: "Etkinlik iptali" })).toBeVisible();
-  await page.getByRole("button", { name: "Arşivle", exact: true }).click();
+  await page.getByRole("button", { name: "Şablonun öteki işlemleri" }).click();
+  await page.getByRole("menuitem", { name: "Arşivle" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Şablonu arşivle" });
   await expect(dialog).toContainText("“Etkinlik iptali” arşivlenecek");
@@ -54,5 +55,7 @@ test("a System template's editor offers no Arşivle", async ({ page, skynotify, 
   await page.goto(`/templates/edit/${id}`);
   await expect(page.getByRole("heading", { name: "Doğrulama kodu" })).toBeVisible();
   await expect(page.getByText("Sistem", { exact: true })).toBeVisible();
+  // Nothing else to offer on a published version: no ⋯ at all.
+  await expect(page.getByRole("button", { name: "Şablonun öteki işlemleri" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Arşivle" })).toHaveCount(0);
 });
