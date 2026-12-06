@@ -17,7 +17,6 @@ import {
   AppShellFill,
   Button,
   DataList,
-  DataListActions,
   DataListFooter,
   Pagination,
   SearchInput,
@@ -95,16 +94,16 @@ function columns(onLeave: () => void): DataListColumn<HistoryItem>[] {
     { id: 'opened', width: '9.5rem', from: 'md', header: 'Açılma', cell: (item) => <Quiet>{openedText(item.tracking)}</Quiet> },
     {
       id: 'send',
-      width: '7rem',
+      width: '8rem',
       from: 'md',
       header: 'Gönderim',
       align: 'end',
+      // Lifted above the row's own link, and always in sight: a phone has no hover.
+      interactive: true,
       cell: (item) => (
-        <DataListActions>
-          <NavButton variant="ghost" size="xs" href={sendHref(item.task_id)} onClick={onLeave} aria-label={`${subjectText(item)}: gönderimi aç`}>
-            Gönderim
-          </NavButton>
-        </DataListActions>
+        <NavButton variant="ghost" size="xs" href={sendHref(item.task_id)} onClick={onLeave} aria-label={`${subjectText(item)}: gönderimi aç`}>
+          Gönderimi aç
+        </NavButton>
       ),
     },
   ];
