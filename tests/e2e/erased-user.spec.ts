@@ -207,12 +207,15 @@ test("an erased operator's versions and draft read as Silinmiş kullanıcı, nev
   await namesNoTrace(page);
 
   await page.goto(`/templates/history/${id}`);
-  const version = (seq: number) => page.getByRole("listitem", { name: `Sürüm #${seq}`, exact: true });
+  const version = (seq: number) =>
+    page
+      .locator('[data-slot="data-list-row"]')
+      .filter({ has: page.getByRole("checkbox", { name: `Karşılaştırmak için seç: sürüm #${seq}`, exact: true }) });
   await expect(version(3)).toContainText("Süren taslak");
   await expect(version(3)).toContainText("Silinmiş kullanıcı");
   await expect(version(2)).toContainText("Gönderilen");
   await expect(version(2)).toContainText("Silinmiş kullanıcı");
   await expect(version(1)).toContainText("Depodan");
-  await expect(page.getByRole("list", { name: "Sürümler" })).not.toContainText(/\bsen\b/);
+  await expect(page.getByRole("table", { name: "Sürümler" })).not.toContainText(/\bsen\b/);
   await namesNoTrace(page);
 });

@@ -313,3 +313,23 @@ test("the Filtreler panel opens from the keyboard, Esc closes it and the focus r
   await expect(page.getByRole("dialog", { name: "Filtreler" })).toBeHidden();
   await expect(filtersButton(page)).toBeFocused();
 });
+
+test("one who prepares a News send but reads no templates finds Haberden gönder in the header, and no send form", async ({ page, skynotify, signIn }) => {
+  await signIn("newsPreparer");
+  seed(skynotify);
+  await page.goto("/mail-tasks");
+  await expect(rows(page)).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Yeni gönderim" })).toHaveCount(0);
+  await page.getByRole("main").getByRole("button", { name: "Haberden gönder" }).click();
+  await expect(page).toHaveURL(/\/mail-tasks\/create\?source=news/);
+});
+
+test("who may open the send form finds News on Kime, not in the list's header", async ({ page, skynotify, signIn }) => {
+  for (const profile of ["sender", "yk"] as const) {
+    await signIn(profile);
+    seed(skynotify);
+    await page.goto("/mail-tasks");
+    await expect(page.getByRole("main").getByRole("button", { name: "Yeni gönderim" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Haberden gönder" })).toHaveCount(0);
+  }
+});
