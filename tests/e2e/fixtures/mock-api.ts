@@ -993,13 +993,13 @@ export class MockSkyNotify {
     if (method === "GET" && contentMatch) {
       return can("skynotify:mails:read") ? this.sentContent(contentMatch[1], contentMatch[2]) : refuse(403, "server.forbidden");
     }
-    // Posta takibi (the rewrite; PROPOSED backend contract, hub ticket 21 / B-1): one recipient's mail and everything
-    // that happened to it, oldest first. skynotify-backend does not serve it yet.
+    // Posta takibi (the rewrite; skynotify-backend #194, hub ticket 21 / B-1): one recipient's mail and everything
+    // that happened to it, oldest first. An event carries only its own kind's fields.
     const recipientMatch = /^\/mail_tasks\/([^/]+)\/queue\/([^/]+)$/.exec(path);
     if (method === "GET" && recipientMatch) {
       return can("skynotify:mails:read") ? this.recipientMail(recipientMatch[1], recipientMatch[2], can("skynotify:audit:read")) : refuse(403, "server.forbidden");
     }
-    // Finding a mail by its queue id (PROPOSED, hub ticket 21 / B-1; Kişi geçmişi pulls it out of a Message-ID): its send.
+    // Finding a mail by its queue id (skynotify-backend #194, hub ticket 21 / B-1; Kişi geçmişi pulls it out of a Message-ID): its send.
     const queueItemMatch = /^\/mail_queue\/([^/]+)$/.exec(path);
     if (method === "GET" && queueItemMatch) {
       if (!can("skynotify:mails:read")) return refuse(403, "server.forbidden");
@@ -1298,7 +1298,7 @@ export class MockSkyNotify {
   }
 
   /**
-   * `GET /mail_tasks/:id/queue/:rowId` (PROPOSED, hub ticket 21 / B-1): one recipient's mail, its facts and its
+   * `GET /mail_tasks/:id/queue/:rowId` (skynotify-backend #194, hub ticket 21 / B-1): one recipient's mail, its facts and its
    * events oldest first, `sent_at` among them; setRecipient overrides any of it. Its `content_viewed` events go to
    * skynotify:audit:read alone, as the backend gives them.
    */
@@ -1320,9 +1320,11 @@ export class MockSkyNotify {
         status: recipient.status,
         failure_class: null,
         error: null,
+        last_failure: null,
         attempts: recipient.status === "pending" ? 0 : 1,
         next_attempt_at: null,
         manual_retries: 0,
+        skipped: false,
         queued_at: send.created_at,
         sent_at: recipient.status === "sent" ? send.created_at : null,
         undelivered: false,
@@ -1332,6 +1334,7 @@ export class MockSkyNotify {
         tracking_expired: false,
         content: content.access,
         content_expires_at: content.expires_at,
+        attachments: [],
         events: [{ kind: "queued", at: send.created_at }, ...(recipient.status === "sent" ? [{ kind: "sent", at: send.created_at }] : [])],
         ...this.recipientDetails.get(rowId),
       },
