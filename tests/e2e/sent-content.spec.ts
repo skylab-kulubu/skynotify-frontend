@@ -242,11 +242,12 @@ test("the template editor's switch records who opens a template's content, after
   const toggles = () => skynotify.requests.filter((request) => request.method === "PUT" && request.path === `/templates/${welcomeId}/content-sensitive`);
 
   await page.goto(`/templates/edit/${welcomeId}`);
+  const tab = page.getByRole("tab", { name: /^Gönderilen içerik/ });
+  await expect(tab).not.toContainText("hassas");
+  await tab.click();
   const panel = page.getByRole("region", { name: "Gönderilen içerik" });
   const toggle = panel.getByRole("switch", { name: /İçeriği açanları kaydet/ });
   await expect(panel).toContainText("Ayarlanmadı");
-  // Closed until asked for.
-  await panel.locator("summary").click();
   await expect(toggle).not.toBeChecked();
   await expect(panel).toContainText("Bu ayar hiç değiştirilmedi.");
 
@@ -262,6 +263,7 @@ test("the template editor's switch records who opens a template's content, after
   await toggle.click();
   await page.getByRole("dialog", { name: "İçeriği açanlar kaydedilsin mi?" }).getByRole("button", { name: "Kaydı aç", exact: true }).click();
   await expect(toggle).toBeChecked();
+  await expect(tab).toContainText("hassas");
   expect(toggles().map((request) => request.body)).toEqual([{ content_sensitive: true }]);
 
   await toggle.click();
@@ -289,9 +291,10 @@ test("the template editor's switch records who opens a template's content, after
     plainText: "{{.link}}",
   });
   await page.goto(`/templates/edit/${resetId}`);
+  await expect(tab).toContainText("hassas");
+  await tab.click();
   const locked = page.getByRole("region", { name: "Gönderilen içerik" });
   await expect(locked).toContainText("Açanlar kaydedilir");
-  await locked.locator("summary").click();
   const lockedToggle = locked.getByRole("switch", { name: /İçeriği açanları kaydet/ });
   await expect(lockedToggle).toBeChecked();
   await expect(lockedToggle).toBeDisabled();
@@ -314,8 +317,8 @@ test("a reader sees the content switch and its changes on the read-only page, an
   ]);
 
   await page.goto(`/templates/show/${id}`);
+  await page.getByRole("tab", { name: /^Gönderilen içerik/ }).click();
   const panel = page.getByRole("region", { name: "Gönderilen içerik" });
-  await panel.locator("summary").click();
   await expect(panel.getByRole("switch", { name: /İçeriği açanları kaydet/ })).toBeDisabled();
   await expect(panel.getByRole("list", { name: "Değişiklikler" }).getByRole("listitem")).toHaveText([/^Mehmet Kaya: Ayarlanmadı → Kaydedilir · /]);
   expect(skynotify.requests.filter((request) => request.method === "PUT")).toEqual([]);
