@@ -40,7 +40,7 @@ async function mockEverywhere(context: BrowserContext, skynotify: MockSkyNotify)
 async function formsPage(context: BrowserContext, payload: (binding: Payload) => Payload, expires: number) {
   const binding = { nonce: NONCE, formId: FORM_ID, expires };
   const target = `${E2E_BASE_URL}/mail-tasks/create?source=forms&forms_handoff=${NONCE}&form_id=${FORM_ID}&expires=${expires}`;
-  const html = `<!doctype html><html lang="tr"><body><button id="open">Yanıtlayanlara mail gönder</button><script>
+  const html = `<!doctype html><html lang="tr"><head><meta charset="utf-8"></head><body><button id="open">Yanıtlayanlara mail gönder</button><script>
     window.said = [];
     const payload = ${JSON.stringify(payload(binding))};
     let notify = null;
@@ -51,7 +51,7 @@ async function formsPage(context: BrowserContext, payload: (binding: Payload) =>
       if (event.data.type === 'skyforms:mail:ready') notify.postMessage(payload, ${JSON.stringify(E2E_BASE_URL)});
     });
   </script></body></html>`;
-  await context.route(`${FORMS_ORIGIN}/**`, (route) => route.fulfill({ contentType: "text/html", body: html }));
+  await context.route(`${FORMS_ORIGIN}/**`, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: html }));
   const forms = await context.newPage();
   await forms.goto(`${FORMS_ORIGIN}/admin/forms/${FORM_ID}/responses`);
   const popup = forms.waitForEvent("popup");
