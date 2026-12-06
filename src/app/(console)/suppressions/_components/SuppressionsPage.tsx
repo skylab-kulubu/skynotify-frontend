@@ -16,7 +16,6 @@ import {
   AppShellFill,
   Button,
   DataList,
-  DataListActions,
   DataListFooter,
   DropdownMenu,
   DropdownMenuContent,
@@ -118,7 +117,8 @@ type RowMenuAction = Readonly<{ key: string; label: string; onSelect: () => void
 function RowMenu({ address, actions }: { address: string; actions: readonly RowMenuAction[] }) {
   if (actions.length === 0) return null;
   return (
-    <DataListActions>
+    // Always in sight, not on hover: a phone has none.
+    <span className="flex justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger render={<IconButton icon={MoreHorizontal} label={`${address} için işlemler`} variant="ghost" size="icon-sm" />} />
         <DropdownMenuContent align="end">
@@ -129,7 +129,7 @@ function RowMenu({ address, actions }: { address: string; actions: readonly RowM
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-    </DataListActions>
+    </span>
   );
 }
 
