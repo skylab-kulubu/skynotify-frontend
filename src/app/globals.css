@@ -45,6 +45,18 @@
 @import '@skylab-kulubu/skylcn-ui/sources/tabs-nav.css';
 @import '@skylab-kulubu/skylcn-ui/sources/task-page.css';
 @import '@skylab-kulubu/skylcn-ui/sources/tooltip.css';
+/* Yeniden yazım prototipi */
+@import '@skylab-kulubu/skylcn-ui/sources/list.css';
+@import '@skylab-kulubu/skylcn-ui/sources/section.css';
+@import '@skylab-kulubu/skylcn-ui/sources/trend-badge.css';
+@import '@skylab-kulubu/skylcn-ui/sources/sparkline.css';
+@import '@skylab-kulubu/skylcn-ui/sources/relative-time.css';
+@import '@skylab-kulubu/skylcn-ui/sources/overflow-actions.css';
+@import '@skylab-kulubu/skylcn-ui/sources/proportion-bar.css';
+@import '@skylab-kulubu/skylcn-ui/sources/bar-list.css';
+@import '@skylab-kulubu/skylcn-ui/sources/popover.css';
+@import '@skylab-kulubu/skylcn-ui/sources/drawer.css';
+@import '@skylab-kulubu/skylcn-ui/sources/tabs.css';
 
 @layer base {
   body {

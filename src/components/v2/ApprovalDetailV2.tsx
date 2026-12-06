@@ -1,0 +1,768 @@
+'use client';
+
+// One request for approval (ticket 20), where the approval mails link
+// (`/mail-approvals/show/:id`, `#preview` for its preview). Top down: what it
+// is about, to whom and who asked; what the viewer can do with it now —
+// decide it, as an approver, or answer it, as its requester
+// (mail-approvals/actions.ts); the mail as it would go out, rendered by the
+// server and shown only in a sandboxed frame, in both mail themes; then the
+// details (audience, people, deadline, template, purpose, fields) and what
+// happened to it. A request to several people lists them, and once approved
+// links each to their own send (ticket 22). An erased person is Silinmiş
+// kullanıcı, in their place and with their send (ticket 27).
+
+import Link from 'next/link';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { SearchX } from 'lucide-react';
+import { Button, Notice, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { useCan, useConsole } from '@/components/layout/ConsoleContext';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { MailFrame, SchemeToggle } from '@/components/mail-preview/MailPreview';
+import type { MailScheme } from '@/components/mail-preview/preview-document';
+import { Audience } from '@/components/sends/Audience';
+import { SectionTitle } from '@/components/sends/SectionTitle';
+import { VariableFields } from '@/components/sends/compose/VariableFields';
+import { ROLE } from '@/lib/access';
+import { useApi, useApiLoad } from '@/lib/api/react';
+import { approvalViewer, viewerActions, type ViewerActions } from '@/lib/mail-approvals/actions';
+import { formatClubTime } from '@/lib/format';
+import { fetchTemplate } from '@/lib/templates';
+import { fetchTrackingMode } from '@/lib/send-form/tracking';
+import { approvalPurposeText, categoryTeam, ownEventText, statementText } from '@/lib/send-form/purpose';
+import { fetchList } from '@/lib/mailing-lists';
+import { TEAM_PURPOSE_TEXT, droppedTeamIds, namedTeams } from '@/lib/send-form/teams';
+import { fetchTeamNames, teamNamesOf } from '@/lib/mail-approvals/team-names';
+import {
+  APPROVAL_LIST_PATH,
+  approvalAudience,
+  approvalHref,
+  approvalResultFacts,
+  approvalSubject,
+  copyApprovalHref,
+  deadlineHint,
+  eventActorName,
+  fetchApproval,
+  approvalTracking,
+  approvalTrackingAudience,
+  notificationNote,
+  previewFailureNote,
+  previewNote,
+  RECIPIENTS_ANCHOR,
+  resubmitHref,
+  submitterName,
+  type MailApproval,
+} from '@/lib/mail-approvals/approvals';
+import { approvalsChanged } from '@/lib/mail-approvals/changes';
+import { DECISIONS, decisionBody, type Decision } from '@/lib/mail-approvals/decisions';
+import {
+  approvalFields,
+  editedVariables,
+  fetchPinnedSource,
+  inputFromVariables,
+  valueText,
+  valuesBeforeEdit,
+  type PinnedSource,
+} from '@/lib/mail-approvals/edit';
+import { approvalRefusal } from '@/lib/mail-approvals/refusals';
+import { useFlashNotice, type NoticeData } from '@/lib/notice';
+import { recipientLabel } from '@/lib/people';
+import { fieldWarnings, type FieldInput, type VariableField } from '@/lib/send-form/fields';
+import { formatCount, sendHref } from '@/lib/sends';
+import { ApprovalStateBadge, Deadline, SendsLink, Submitter } from '@/components/mail-approvals/ApprovalParts';
+import { ApprovalHistory } from '@/components/mail-approvals/ApprovalHistory';
+import { DecisionDialog } from '@/components/mail-approvals/DecisionDialog';
+import { EditComparison } from '@/components/mail-approvals/EditComparison';
+import { OutcomeNotice } from '@/components/common/OutcomeNotice';
+import { NavButton } from '@/components/common/NavButton';
+import { loadFailureArt } from '@/components/common/load-failure';
+
+/** How many of a request's people the header and the facts name before "+N kişi"; all of them are listed below. */
+const PEOPLE_NAMED = 3;
+
+export function ApprovalDetailV2({ id }: { id: string }) {
+  const approval = useApiLoad((api, signal) => fetchApproval(api, id, signal), id);
+  // The send form leaves one here when it submits.
+  const [notice, setNotice] = useFlashNotice(approvalHref(id));
+
+  if (approval.status === 'loading') return <StateCard loading title="İstek yükleniyor" />;
+  if (approval.status === 'error') {
+    return approval.error.status === 404 ? (
+      <StateCard icon={SearchX} title="İstek bulunamadı" description="Bu adreste bir istek yok ya da görme yetkin yok.">
+        <Link href={APPROVAL_LIST_PATH} className="text-skylab-300 text-sm hover:underline">
+          Onaylara dön
+        </Link>
+      </StateCard>
+    ) : (
+      <StateCard {...loadFailureArt(approval.error)} tone="danger" title="İstek yüklenemedi" description={approval.error.message}>
+        <Button variant="outline" onClick={() => void approval.reload()}>
+          Tekrar dene
+        </Button>
+      </StateCard>
+    );
+  }
+  return <ApprovalView approval={approval.data} reload={approval.reload} notice={notice} setNotice={setNotice} />;
+}
+
+type Editing = Readonly<{ initial: FieldInput; current: FieldInput; inexact: string[] }>;
+
+function ApprovalView({
+  approval,
+  reload,
+  notice,
+  setNotice,
+}: {
+  approval: MailApproval;
+  reload: () => Promise<void>;
+  notice: NoticeData | null;
+  setNotice: (notice: NoticeData | null) => void;
+}) {
+  const api = useApi();
+  const { roles, user } = useConsole();
+  const canReadTemplates = useCan(ROLE.templatesRead);
+  const viewer = approvalViewer(roles, user);
+  const now = new Date();
+  const actions = viewerActions(approval, viewer, now);
+
+  // The version the request is pinned to: its fields, and the mail side by side.
+  const pinned = useApiLoad(
+    (client, signal) => (canReadTemplates ? fetchPinnedSource(client, approval.template, signal) : Promise.resolve(null)),
+    `${canReadTemplates}:${approval.template.id}:${approval.template.version_id}`,
+  );
+  const pinnedSource: PinnedSource = !canReadTemplates
+    ? { status: 'noRole' }
+    : pinned.status === 'loading'
+      ? { status: 'loading' }
+      : pinned.status === 'success' && pinned.data
+        ? { status: 'ready', source: pinned.data }
+        : { status: 'unreadable' };
+  const source = pinnedSource.status === 'ready' ? pinnedSource.source : null;
+  const fields = useMemo(() => approvalFields(source, approval.body_variables, approval.template.key), [source, approval]);
+  // "Takip: Kapalı" only where tracking could be on: a request to a list or to people of a trackable template, read when it is needed.
+  const asksTemplate = canReadTemplates && approval.tracking === false && approvalTrackingAudience(approval.audience.kind) !== null;
+  const trackingTemplate = useApiLoad(
+    (client, signal) => (asksTemplate ? fetchTemplate(client, approval.template.id, signal) : Promise.resolve(null)),
+    `tracking:${asksTemplate}:${approval.template.id}`,
+  );
+  // While SkyNotify tracks every send, a waiting request is tracked once approved, whatever it asked.
+  const canReadSummary = useCan(ROLE.mailsRead);
+  const trackingMode = useApiLoad(
+    (client, signal) => fetchTrackingMode(client, { canReadSummary, signal }),
+    `tracking-mode:${canReadSummary}`,
+  );
+
+  // A team category names its group by id; the request's own group is named already, any other is read (skynotify:lists:read).
+  const groupId = approval.audience.source === 'keycloak' ? approval.audience.mail_list_id?.toLowerCase() : null;
+  const canReadLists = useCan(ROLE.listsRead);
+  const otherTeam = canReadLists ? categoryTeam(approval.category, groupId) : null;
+  const team = useApiLoad(
+    (client, signal) => (otherTeam ? fetchList(client, otherTeam, signal) : Promise.resolve(null)),
+    `team:${otherTeam}`,
+  );
+  // Unread (no role, gone, an error): the id stays.
+  const teamName = team.status === 'success' && team.data ? team.data.name : null;
+
+  // A Team request (ekip-postasi 05): its Teams, and the ones an approval took out, by name.
+  const teamIds = useMemo(() => approval.team_ids ?? [], [approval.team_ids]);
+  const dropped = useMemo(() => droppedTeamIds(approval.history), [approval.history]);
+  const firstTeam = teamIds.length > 0 ? approval.audience.mail_list_id : null;
+  const teamNames = useApiLoad(
+    (client, signal) =>
+      fetchTeamNames(client, [...teamIds, ...dropped], { known: firstTeam ? { [firstTeam]: approval.audience.name } : {}, canReadLists }, signal),
+    `team-names:${canReadLists}:${teamIds.join(',')}:${dropped.join(',')}:${approval.audience.name ?? ''}`,
+  );
+  const nameOfTeam = teamNamesOf(teamNames.status === 'success' ? teamNames.data : null);
+
+  const [started, setEditing] = useState<Editing | null>(null);
+  // An edit shows only while the request can still be edited: one that moved on under it (reloaded after a refusal) drops it.
+  const editing = started && actions.actions.includes('edit') ? started : null;
+  const [tried, setTried] = useState(false);
+  const [decision, setDecision] = useState<Decision | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const recipient = approval.preview_recipient;
+  const edit = editing ? editedVariables(fields, approval.body_variables, editing.initial, editing.current) : null;
+
+  // The approval mails link to #preview; the page draws it once the request has
+  // loaded, then takes the reader — and the focus, for a keyboard or a screen reader — there.
+  useEffect(() => {
+    const toPreview = () => {
+      if (window.location.hash !== '#preview') return;
+      const preview = document.getElementById('preview');
+      preview?.scrollIntoView();
+      preview?.focus({ preventScroll: true });
+    };
+    toPreview();
+    window.addEventListener('hashchange', toPreview);
+    return () => window.removeEventListener('hashchange', toPreview);
+  }, []);
+
+  function startEditing() {
+    const { input, inexact } = inputFromVariables(fields, approval.body_variables);
+    setEditing({ initial: input, current: input, inexact });
+    setTried(false);
+    setNotice(null);
+  }
+
+  function ask(next: Decision) {
+    setNotice(null);
+    if (DECISIONS[next].withEdit) {
+      setTried(true);
+      if (!edit?.ok || edit.changed.length === 0) return;
+    }
+    setDecision(next);
+  }
+
+  async function decide(chosen: Decision, text: string) {
+    setBusy(true);
+    const body = decisionBody(chosen, text, edit?.ok ? edit.variables : null);
+    try {
+      const answer = await api.post<MailApproval>(`/mail_approvals/${encodeURIComponent(approval.id)}/${DECISIONS[chosen].path}`, body);
+      approvalsChanged();
+      await reload();
+      setEditing(null);
+      const problem = notificationNote(answer.notification);
+      const done = DECISIONS[chosen].done;
+      setNotice({ tone: problem ? 'warning' : 'success', text: problem ? `${done} ${problem}` : done });
+    } catch (error) {
+      const refusal = approvalRefusal(error, chosen);
+      if (refusal.reload) await reload();
+      setNotice({ tone: 'error', text: refusal.text });
+    } finally {
+      setDecision(null);
+      setBusy(false);
+    }
+  }
+
+  const audience = approvalAudience(approval, PEOPLE_NAMED);
+  const tracking = approvalTracking(approval, trackingTemplate.status === 'success' ? trackingTemplate.data : null, {
+    always: trackingMode.status === 'success' && trackingMode.data.available && trackingMode.data.always,
+  });
+  // The approver reads the purpose, category and statement as submitted; a list or group request is a duyuru.
+  // A Team request's purpose is fixed: duyuru, each Team with its own category.
+  const purpose =
+    teamIds.length > 0
+      ? TEAM_PURPOSE_TEXT
+      : approvalPurposeText(
+          { ...approval, audienceKind: approval.audience.kind },
+          {
+            available: trackingMode.status === 'success' && trackingMode.data.purpose,
+            team: (id) => (id.toLowerCase() === groupId ? approval.audience.name : id.toLowerCase() === otherTeam ? teamName : null),
+          },
+        );
+  const statement = statementText(approval);
+  const ownEvent = ownEventText(approval);
+  const warnings = editing && edit?.ok ? fieldWarnings(fields.filter((field) => edit.changed.includes(field.name)), editing.current) : {};
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={approval.preview?.subject.trim() || approvalSubject(approval)}
+        badge={<ApprovalStateBadge state={actions.state} />}
+        description={headerLine(approval, audience)}
+      />
+
+      {notice ? <OutcomeNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-6">
+      <section aria-label="Karar" className="space-y-3 rounded-lg border border-border bg-card p-3">
+        {editing ? (
+          <EditPanel
+            fields={fields}
+            editing={editing}
+            onInput={(current) => setEditing({ ...editing, current })}
+            problems={tried && edit && !edit.ok ? edit.problems : null}
+            warnings={warnings}
+            unchanged={tried && edit?.ok === true && edit.changed.length === 0}
+            busy={busy}
+            onCancel={() => setEditing(null)}
+            onReturn={() => ask('return')}
+            onSend={() => ask('approveEdited')}
+          />
+        ) : (
+          <DecisionPanel
+            approval={approval}
+            actions={actions}
+            fields={fields}
+            pinned={pinnedSource}
+            recipient={recipient}
+            busy={busy}
+            onDecide={ask}
+            onEdit={startEditing}
+          />
+        )}
+      </section>
+
+      <Result approval={approval} />
+
+
+      <section aria-labelledby="details-title" className="space-y-4">
+        <SectionTitle id="details-title">Ayrıntılar</SectionTitle>
+        <dl className="divide-y divide-border-subtle rounded-lg border border-border-subtle text-xs">
+          <Fact term="Kime">
+            <Audience audience={audience} />
+          </Fact>
+          {teamIds.length > 0 ? (
+            <Fact term="Ekipler">
+              <span className="block whitespace-normal">{namedTeams(teamIds, nameOfTeam)}</span>
+              {dropped.length > 0 ? (
+                <span className="text-2xs block whitespace-normal text-subtle-foreground">Onayda çıkarılan: {namedTeams(dropped, nameOfTeam)}</span>
+              ) : null}
+            </Fact>
+          ) : null}
+          <Fact term="Kişi sayısı">
+            <span className="tabular-nums">{approval.recipient_count === null ? 'Bilinmiyor' : formatCount(approval.recipient_count)}</span>
+          </Fact>
+          <Fact term="İsteyen">
+            <Submitter submitter={approval.submitter} />
+          </Fact>
+          <Fact term="Sunuldu">
+            <span className="tabular-nums">{formatClubTime(approval.submitted_at)}</span>
+          </Fact>
+          <Fact term="Son tarih">
+            <Deadline item={approval} now={now} inline />
+          </Fact>
+          <Fact term="Şablon">
+            <span className="block truncate">{approval.template.name}</span>
+            {approval.template.republished ? (
+              <span className="text-2xs block whitespace-normal text-warning">Sunulduktan sonra yeni sürümü yayımlandı</span>
+            ) : null}
+          </Fact>
+          {purpose ? (
+            <Fact term="Amaç">
+              <span className="block whitespace-normal">{purpose}</span>
+              {statement ? <span className="text-2xs block whitespace-normal text-subtle-foreground">Beyan: {statement}</span> : null}
+              {ownEvent ? <span className="text-2xs block whitespace-normal text-subtle-foreground">Beyan: {ownEvent}</span> : null}
+            </Fact>
+          ) : null}
+          {tracking ? <Fact term="Takip">{tracking}</Fact> : null}
+        </dl>
+
+        <Recipients approval={approval} />
+
+        <div className="space-y-2">
+          <h3 id="variables-title" className="text-xs font-medium text-muted-foreground">
+            Alanlar
+          </h3>
+          <Variables approval={approval} fields={fields} />
+        </div>
+      </section>
+
+      <section aria-labelledby="history-title">
+        <SectionTitle id="history-title">Geçmiş</SectionTitle>
+        <ApprovalHistory approval={approval} fields={fields} teamName={nameOfTeam} />
+      </section>
+
+        </div>
+        <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
+          <PreviewSection approval={approval} />
+        </div>
+      </div>
+
+      <DecisionDialog
+        key={decision ?? 'none'}
+        decision={decision}
+        approval={approval}
+        edited={edit?.ok ? edit.variables : null}
+        fields={fields}
+        pinned={pinnedSource}
+        recipient={recipient}
+        busy={busy}
+        onCancel={() => setDecision(null)}
+        onConfirm={(chosen, text) => void decide(chosen, text)}
+      />
+    </div>
+  );
+}
+
+function Fact({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="grid min-w-0 gap-1 px-3.5 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
+      <dt className="text-xs text-muted-foreground">{term}</dt>
+      <dd className="min-w-0 text-sm text-secondary-foreground">{children}</dd>
+    </div>
+  );
+}
+
+/** The header's one line: to whom and how many, and who asked. */
+function headerLine(approval: MailApproval, audience: ReturnType<typeof approvalAudience>): string {
+  const more = audience.more ? ` +${formatCount(audience.more)} ${audience.kind === 'team' ? 'ekip' : 'kişi'}` : '';
+  const count = approval.recipient_count === null ? '' : ` (${formatCount(approval.recipient_count)} kişi)`;
+  return `Kime: ${audience.name}${more}${count} · İsteyen: ${submitterName(approval.submitter)}`;
+}
+
+/**
+ * How the approved request's sends went, in numbers only (hub ticket
+ * ekip-postasi 09): what its submitter sees without the send screens. Nothing
+ * when the backend gives no result (not approved, or an older backend).
+ */
+function Result({ approval }: { approval: MailApproval }) {
+  const facts = approvalResultFacts(approval.result);
+  if (!facts) return null;
+  return (
+    <section aria-labelledby="result-title">
+      <SectionTitle id="result-title">Sonuç</SectionTitle>
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {facts.map((fact) => (
+          <div key={fact.term} className="min-w-0 rounded-md border border-border-subtle bg-card px-3.5 py-3">
+            <dt className="text-2xs text-subtle-foreground">{fact.term}</dt>
+            <dd className="mt-1 text-sm text-secondary-foreground tabular-nums">{fact.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/** The panel's heading and what it says, above its buttons. */
+function Lead({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <h2 className="text-sm font-medium text-foreground">{title}</h2>
+      {children ? <div className="space-y-1 text-sm text-muted-foreground">{children}</div> : null}
+    </div>
+  );
+}
+
+/** How long is left, and until when: undecided by then, it is not sent. */
+function DeadlineLine({ approval }: { approval: MailApproval }) {
+  const hint = deadlineHint(approval.deadline_at);
+  return (
+    <p>
+      {hint && !hint.passed ? `${hint.text} · ` : ''}son tarih {formatClubTime(approval.deadline_at)}
+    </p>
+  );
+}
+
+/** What the viewer can do with the request now, or where it stands when there is nothing. */
+function DecisionPanel({
+  approval,
+  actions,
+  fields,
+  pinned,
+  recipient,
+  busy,
+  onDecide,
+  onEdit,
+}: {
+  approval: MailApproval;
+  actions: ViewerActions;
+  fields: readonly VariableField[];
+  pinned: PinnedSource;
+  recipient: Readonly<{ full_name: string; email: string }>;
+  busy: boolean;
+  onDecide: (decision: Decision) => void;
+  onEdit: () => void;
+}) {
+  const can = (action: ViewerActions['actions'][number]) => actions.actions.includes(action);
+  const decision = [...(approval.history ?? [])].sort((a, b) => a.seq - b.seq).findLast((event) => event.kind === 'rejected' || event.kind === 'declined');
+  const republished = (
+    <Notice tone="warning">
+      “{approval.template.name}” şablonunun yeni sürümü yayımlandı; bu istek olduğu gibi gönderilemez.{' '}
+      {can('decline') ? 'Kabul etme ve yeni sürümle yeniden sun.' : 'Reddet; isteyen yeni sürümle yeniden sunabilir.'}
+    </Notice>
+  );
+
+  if (can('approve') || can('reject')) {
+    return (
+      <>
+        <Lead title={actions.mine ? 'Kararını bekliyor (senin isteğin)' : 'Kararını bekliyor'}>
+          <DeadlineLine approval={approval} />
+        </Lead>
+        {actions.republished ? republished : null}
+        <div className="flex flex-wrap gap-2">
+          {can('approve') ? (
+            <Button variant="primary" onClick={() => onDecide('approve')} disabled={busy}>
+              Onayla ve gönder…
+            </Button>
+          ) : null}
+          {can('edit') ? (
+            <Button variant="outline" onClick={onEdit} disabled={busy || pinned.status === 'loading'}>
+              Düzenle
+            </Button>
+          ) : null}
+          <Button variant="destructive" onClick={() => onDecide('reject')} disabled={busy}>
+            Reddet…
+          </Button>
+        </div>
+      </>
+    );
+  }
+
+  if (can('accept') || can('decline')) {
+    const before = valuesBeforeEdit(approval);
+    return (
+      <>
+        <Lead title={`${before?.editor ? eventActorName({ actor: before.editor }) : 'Onaycı'} düzenleyip sana geri gönderdi`}>
+          {before?.note ? <p className="text-secondary-foreground">Onaycının notu: “{before.note}”</p> : null}
+          <p>Kabul edersen düzenlenmiş hâli gönderilir.</p>
+          <DeadlineLine approval={approval} />
+        </Lead>
+        {actions.republished ? republished : null}
+        <EditComparison
+          before={before?.before ?? approval.body_variables}
+          after={approval.body_variables}
+          fields={fields}
+          pinned={pinned}
+          recipient={recipient}
+          labels={['Senin sunduğun', 'Onaycının düzenlemesi']}
+        />
+        <div className="flex flex-wrap gap-2">
+          {can('accept') ? (
+            <Button variant="primary" onClick={() => onDecide('accept')} disabled={busy}>
+              Kabul et ve gönder…
+            </Button>
+          ) : null}
+          <Button variant="destructive" onClick={() => onDecide('decline')} disabled={busy}>
+            Kabul etme…
+          </Button>
+        </div>
+      </>
+    );
+  }
+
+  if (can('resubmit')) {
+    return (
+      <>
+        <Lead title={actions.state === 'rejected' ? 'İsteğin reddedildi' : 'Onaycının düzenlemesini kabul etmedin'}>
+          {decision?.kind === 'rejected' ? (
+            <p className="text-secondary-foreground">
+              {eventActorName(decision)}: “{decision.note}”
+            </p>
+          ) : null}
+          <p>Gönderilmedi. Düzenleyip yeniden sunabilirsin.</p>
+        </Lead>
+        <div>
+          <NavButton variant="primary" href={resubmitHref(approval.id)}>Düzenleyip yeniden sun</NavButton>
+        </div>
+      </>
+    );
+  }
+
+  if (can('copy')) {
+    return (
+      <>
+        <Lead title="Süresi doldu">
+          <p>7 gün içinde karar verilmedi; gönderilmedi.</p>
+        </Lead>
+        <div>
+          <NavButton variant="outline" href={copyApprovalHref(approval.id)}>
+            Aynı değerlerle yeni gönderim
+          </NavButton>
+        </div>
+      </>
+    );
+  }
+
+  switch (actions.state) {
+    case 'pending':
+      return (
+        <Lead title="Onaycıların kararı bekleniyor">
+          <p>Bir onaycı onaylayınca gönderilir.</p>
+          <DeadlineLine approval={approval} />
+        </Lead>
+      );
+    case 'returned':
+      return (
+        <Lead title="İsteyenin kararı bekleniyor">
+          <p>Düzenleme isteyene geri gönderildi; kabul ederse gönderilir.</p>
+          <DeadlineLine approval={approval} />
+        </Lead>
+      );
+    case 'approved': {
+      const sends = approval.task_ids;
+      return (
+        <>
+          <Lead title="Onaylandı ve gönderildi">
+            {sends.length > 1 ? <p>Her kişiye ayrı bir gönderim açıldı: {formatCount(sends.length)} gönderim.</p> : null}
+          </Lead>
+          <SendsLink item={approval} />
+        </>
+      );
+    }
+    case 'rejected':
+      return (
+        <Lead title="Reddedildi">
+          {decision?.note ? (
+            <p className="text-secondary-foreground">
+              {eventActorName(decision)}: “{decision.note}”
+            </p>
+          ) : null}
+          <p>Gönderilmedi; isteyen düzenleyip yeniden sunabilir.</p>
+        </Lead>
+      );
+    case 'declined':
+      return (
+        <Lead title="İsteyen düzenlemeyi kabul etmedi">
+          <p>Gönderilmedi; isteyen düzenleyip yeniden sunabilir.</p>
+        </Lead>
+      );
+    default:
+      return (
+        <Lead title="Süresi doldu">
+          <p>7 gün içinde karar verilmedi; gönderilmedi.</p>
+        </Lead>
+      );
+  }
+}
+
+/** The approver's edit: the send form's variable fields, then send it or return it. */
+function EditPanel({
+  fields,
+  editing,
+  onInput,
+  problems,
+  warnings,
+  unchanged,
+  busy,
+  onCancel,
+  onReturn,
+  onSend,
+}: {
+  fields: readonly VariableField[];
+  editing: Editing;
+  onInput: (current: FieldInput) => void;
+  problems: Readonly<Record<string, string>> | null;
+  warnings: Readonly<Record<string, string>>;
+  unchanged: boolean;
+  busy: boolean;
+  onCancel: () => void;
+  onReturn: () => void;
+  onSend: () => void;
+}) {
+  const { current } = editing;
+  const inexact = fields.filter((field) => editing.inexact.includes(field.name));
+  return (
+    <>
+      <Lead title="Alanları düzenle">
+        <p>Değiştirmediğin alan olduğu gibi kalır.</p>
+      </Lead>
+      {inexact.length > 0 ? (
+        <Notice tone="warning">
+          {inexact.map((field) => field.label).join(', ')} görsel düzenleyiciye birebir aktarılamadı: değiştirmezsen olduğu gibi gider.
+        </Notice>
+      ) : null}
+      {fields.length === 0 ? (
+        <p className="text-xs text-subtle-foreground">Bu istekte düzenlenecek alan yok.</p>
+      ) : (
+        <VariableFields
+          fields={fields}
+          input={current}
+          onValue={(name, value) => onInput({ ...current, values: { ...current.values, [name]: value } })}
+          onRich={(name, source) => onInput({ ...current, rich: { ...current.rich, [name]: source } })}
+          problems={problems}
+          warnings={warnings}
+        />
+      )}
+      {unchanged ? <Notice tone="danger">Hiçbir alanı değiştirmedin: olduğu gibi göndermek için “Onayla ve gönder”i kullan.</Notice> : null}
+      {problems ? <Notice tone="danger">Düzenleme gönderilemez: işaretli yerleri düzelt.</Notice> : null}
+      <div className="flex flex-wrap justify-between gap-2 border-t border-border-subtle pt-4">
+        <Button variant="outline" onClick={onCancel} disabled={busy}>
+          Vazgeç
+        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={onReturn} disabled={busy}>
+            İsteyene geri gönder…
+          </Button>
+          <Button variant="primary" onClick={onSend} disabled={busy}>
+            Düzenlemeyle gönder…
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Everyone a request to several people goes to, in the order submitted; once
+ * approved, each with a link to their own send for someone who reads sends.
+ * One person is named in the facts above, a list by its name.
+ */
+function Recipients({ approval }: { approval: MailApproval }) {
+  const canSeeSends = useCan(ROLE.mailsRead);
+  const people = approval.recipients;
+  if (approval.audience.kind === 'form' || people.length < 2) return null;
+  const sends = approval.task_ids;
+  return (
+    <section id={RECIPIENTS_ANCHOR} aria-labelledby="recipients-title" className="scroll-mt-20 md:scroll-mt-4">
+      <SectionTitle id="recipients-title">Kişiler ({formatCount(people.length)})</SectionTitle>
+      <ol className="max-h-80 divide-y divide-border-subtle overflow-y-auto rounded-lg border border-border-subtle">
+        {people.map((person, index) => {
+          const send = sends[index];
+          const { name, address } = recipientLabel(person.full_name, person.email);
+          return (
+            <li key={`${index}:${person.email}`} className="flex items-center gap-3 px-3.5 py-2 text-sm">
+              <span className="text-2xs w-6 shrink-0 text-right text-faint-foreground tabular-nums" aria-hidden>
+                {index + 1}.
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-3">
+                <span className="truncate text-secondary-foreground">{name}</span>
+                {address ? <span className="text-2xs truncate text-subtle-foreground">{address}</span> : null}
+              </span>
+              {send && canSeeSends ? (
+                <Link
+                  href={sendHref(send)}
+                  aria-label={`${name}: gönderimi gör`}
+                  className="text-skylab-300 shrink-0 text-xs hover:underline"
+                >
+                  Gönderimi gör
+                </Link>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/** The mail as it would go out, rendered by the server, in either mail theme; never in the page itself. */
+function PreviewSection({ approval }: { approval: MailApproval }) {
+  const [scheme, setScheme] = useState<MailScheme>('light');
+  const preview = approval.preview;
+  return (
+    // Scrolled to from the mail's #preview link: clear of the phone's sticky top bar.
+    <section id="preview" tabIndex={-1} aria-labelledby="preview-title" className="scroll-mt-20 space-y-3 outline-none md:scroll-mt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="preview-title" className="text-sm font-medium text-foreground">
+          Önizleme
+        </h2>
+        <SchemeToggle value={scheme} onChange={setScheme} />
+      </div>
+      {preview ? (
+        <>
+          <p className="text-xs text-subtle-foreground">{previewNote(approval)}</p>
+          <p className="text-sm break-words text-secondary-foreground">
+            <span className="text-2xs mr-2 font-medium tracking-[0.14em] text-subtle-foreground uppercase">Konu</span>
+            {preview.subject.trim() === '' ? <span className="text-subtle-foreground">—</span> : preview.subject}
+          </p>
+          <MailFrame title="İsteğin önizlemesi" html={preview.html} scheme={scheme} className="h-[60vh] max-h-[640px] min-h-[420px]" />
+        </>
+      ) : (
+        <Notice tone="warning">{previewFailureNote(approval)}</Notice>
+      )}
+    </section>
+  );
+}
+
+/** The request's values, each by its field's name; a body as its words (the preview shows it as mail). */
+function Variables({ approval, fields }: { approval: MailApproval; fields: readonly VariableField[] }) {
+  const variables = approval.body_variables ?? {};
+  // approvalFields gives a field for every value the request carries.
+  if (fields.length === 0) return <p className="text-xs text-subtle-foreground">Bu istekte alan yok.</p>;
+  return (
+    <dl className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
+      {fields.map((field) => {
+        const text = valueText(variables[field.name], field.kind);
+        return (
+          <div key={field.name} className="grid gap-1 px-3.5 py-2.5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-4">
+            <dt className="text-xs text-muted-foreground">{field.label}</dt>
+            <dd className="max-h-48 overflow-y-auto text-sm break-words whitespace-pre-line text-secondary-foreground">
+              {text === null || text === '' ? <span className="text-faint-foreground">boş</span> : text}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}

@@ -53,6 +53,14 @@ export const ROLES = {
   bounceKeeper: ["skynotify:access", "skynotify:suppressions:manage"],
   /** Keeps Engellenen adresler and reads the sends: an address a press from Kişi geçmişi. */
   bounceReader: ["skynotify:access", "skynotify:mails:read", "skynotify:suppressions:manage"],
+  /** YK as Keycloak maps it (e-skylab-keycloak SKYNOTIFY_PRIVILEGED_ROLE_DEFINITIONS, /ROLLER writes): every role but audit:read. */
+  yk: [
+    "skynotify:access", "skynotify:templates:read", "skynotify:templates:write", "skynotify:lists:read", "skynotify:lists:write",
+    "skynotify:mails:read", "skynotify:mails:write", "skynotify:mails:send", "skynotify:mails:approve", "skynotify:system-mails:read",
+    "skynotify:suppressions:manage", "skynotify:unsubscribes:reactivate",
+  ],
+  /** A team's LIDERLER or KOORDINATORLER (the seed's access + templates:read): composes, every send goes for approval. */
+  leader: ["skynotify:access", "skynotify:templates:read"],
   /** Decides sends submitted for approval; reads templates and sends, sends nothing itself. */
   approver: ["skynotify:access", "skynotify:templates:read", "skynotify:mails:read", "skynotify:mails:approve"],
 } as const;

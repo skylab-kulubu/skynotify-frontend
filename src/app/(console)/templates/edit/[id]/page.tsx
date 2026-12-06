@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { TemplateEditor } from '../../_components/editor/TemplateEditor';
+import { TemplateEditorV2 as TemplateEditor } from '../../_components/editor/TemplateEditorV2';
 
 export const metadata: Metadata = { title: 'Şablonu düzenle' };
 
