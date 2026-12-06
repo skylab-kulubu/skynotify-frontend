@@ -10,7 +10,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { encode } from "next-auth/jwt";
 import { E2E_API_URL, E2E_AUTH_SECRET, E2E_BASE_URL } from "./fixtures/env";
-import { SESSION_COOKIE, VIEWER } from "./fixtures/session";
+import { SESSION_COOKIE, VIEWER, accessToken as profileToken, type Profile } from "./fixtures/session";
 
 const SLUG = "bahar-kayitlari";
 const SEND_ID = "b1c2d3e4-0000-4000-8000-0000000000e7";
@@ -47,8 +47,8 @@ async function newsBackend(page: Page) {
   return posted;
 }
 
-/** A session with roles no profile has. */
-async function signInWith(page: Page, roles: readonly string[]) {
+/** A session with roles no profile has; the mock API knows the profiles' tokens only, so its requests go on as `api`'s. */
+async function signInWith(page: Page, roles: readonly string[], api: Profile) {
   const base64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const accessToken = `${base64url({ alg: "none", typ: "JWT" })}.${base64url({ sub: VIEWER.sub, resource_access: { skynotify: { roles } } })}.`;
   const value = await encode({
@@ -57,6 +57,7 @@ async function signInWith(page: Page, roles: readonly string[]) {
     token: { accessToken, refreshToken: "not-a-refresh-token", expiresAt: Date.now() + 24 * 3600_000, roles: [...roles], subject: VIEWER.sub, user: { name: VIEWER.name, email: VIEWER.email } },
   });
   await page.context().addCookies([{ name: SESSION_COOKIE, value, url: E2E_BASE_URL, httpOnly: true, sameSite: "Lax" }]);
+  await page.route(`${E2E_API_URL}/**`, (route) => route.fallback({ headers: { ...route.request().headers(), authorization: `Bearer ${profileToken(api)}` } }));
 }
 
 const step = (page: Page) => page.locator('[aria-current="step"]');
@@ -149,7 +150,7 @@ test("one who may only prepare a News send previews, counts and tests it, and ha
 // /ROLLER/SKYNOTIFY-MAILS-WRITE without TEMPLATES-READ: the News form itself asks for the record (one who may compose gets Kime on Haber instead).
 test("with no record in the address, Haber asks for its address and Devam opens it", async ({ page, skynotify }) => {
   void skynotify;
-  await signInWith(page, ["skynotify:access", "skynotify:mails:write"]);
+  await signInWith(page, ["skynotify:access", "skynotify:mails:write"], "sender");
   await newsBackend(page);
   await page.goto("/mail-tasks/create?source=news");
 
