@@ -8,7 +8,7 @@
 import type { ApiClient } from "./api/client";
 import { ApiError } from "./api/errors";
 import { pageRange } from "./list-view";
-import { formatCount, formatSendTime, type RecipientStatus } from "./sends";
+import { formatSendTime, type RecipientStatus } from "./sends";
 
 export const HISTORY_PATH = "/people";
 export const HISTORY_PAGE_SIZE = 25;
@@ -140,75 +140,6 @@ export function openedText(tracking: HistoryTracking | null | undefined): string
   if (!tracking?.tracked) return "—";
   if (tracking.first_likely_human_open_at) return formatSendTime(tracking.first_likely_human_open_at);
   return tracking.first_open_at ? "Otomatik" : "Görülmedi";
-}
-
-/** The click cell: how many, or a dash for none or an untracked mail. */
-export function clickedText(tracking: HistoryTracking | null | undefined): string {
-  return tracking?.tracked && tracking.clicks ? formatCount(tracking.clicks) : "—";
-}
-
-const SKIP_REASON: ReadonlyArray<readonly [RegExp, string]> = [
-  [/^suppressed:/, "Engellenen adres"],
-  [/^preference: opted_out/, "Duyuruları almak istemiyor"],
-  [/^preference: inactive/, "Hesap etkin değil"],
-  [/^preference: unavailable/, "İletişim tercihi okunamadı"],
-  [/^preference:/, "İletişim tercihi"],
-  [/^reserved_domain:/, "Ayrılmış alan adı"],
-  [/^cancelled/, "Gönderim iptal edildi"],
-  [/^unsubscribe_missing/, "Çıkış bağlantısı yok"],
-];
-
-/**
- * Why a mail did not go, in a few words (a suppressed address with the
- * bounce's codes); null when its error is the relay's own reply.
- */
-export function failureReason(error: string | null | undefined): string | null {
-  const text = error?.trim();
-  if (!text) return null;
-  const reason = SKIP_REASON.find(([pattern]) => pattern.test(text))?.[1] ?? null;
-  const codes = /^suppressed:\s*(.+)$/.exec(text)?.[1]?.trim();
-  return reason && codes ? `${reason} · ${codes}` : reason;
-}
-
-const TRACKING_SKIP: Readonly<Record<string, string>> = {
-  not_allowed: "İzin yok",
-  not_requested: "Takip istenmedi",
-  not_delivered: "Posta gitmedi",
-  tracking_closed: "Takip sonradan kapandı",
-};
-
-/**
- * Every fact of one mail, in the order its panel lists them: the send, the
- * times, the delivery, the openings and clicks. Only what the row has.
- */
-export function historyFacts(item: HistoryItem): Array<readonly [string, string]> {
-  const facts: Array<readonly [string, string]> = [];
-  const send = item.send ?? null;
-  const kind = sendKindLabel(send);
-  facts.push(["Gönderim", kind ? `${sendName(send)} · ${kind}` : sendName(send)]);
-  if (send?.mail_list_name?.trim()) facts.push(["Liste", send.mail_list_name.trim()]);
-  if (send?.template_key?.trim()) facts.push(["Şablon kimliği", send.template_key.trim()]);
-  if (send?.category?.trim()) facts.push(["Kategori", send.category.trim()]);
-  if (item.queued_at) facts.push(["Sıraya alındı", formatSendTime(item.queued_at)]);
-  if (item.sent_at) facts.push(["Gönderildi", formatSendTime(item.sent_at)]);
-  if ((item.attempts ?? 0) > 1) facts.push(["Deneme", formatCount(item.attempts ?? 0)]);
-  const reason = failureReason(item.error);
-  if (item.skipped || reason) facts.push(["Neden", reason ?? "Gönderilmedi"]);
-  if (item.undelivered) facts.push(["Not", "Gönderildi, ama adres yok diye geri döndü."]);
-  if (item.suppressed_but_sent) facts.push(["Not", "Hesap postası: engellenen adrese yine de gitti."]);
-  const tracking = item.tracking;
-  if (tracking?.tracked) {
-    facts.push(["Açılma", tracking.first_likely_human_open_at ? formatSendTime(tracking.first_likely_human_open_at) : tracking.first_open_at ? "Yalnız otomatik açılma" : "Açılma görülmedi"]);
-    if (tracking.opens) facts.push(["Açılma sayısı", formatCount(tracking.opens)]);
-    if (tracking.clicks) {
-      const last = tracking.last_clicked_at ? ` · son: ${formatSendTime(tracking.last_clicked_at)}` : "";
-      facts.push(["Tıklama", `${formatCount(tracking.clicks)}${last}`]);
-    }
-  } else if (tracking) {
-    facts.push(["Takip", tracking.skip_reason ? (TRACKING_SKIP[tracking.skip_reason] ?? "Takip edilmedi") : "Takip edilmedi"]);
-  }
-  if (item.content === "deleted") facts.push(["İçerik", "Silindi"]);
-  return facts;
 }
 
 /** Who the address belongs to as the newest mail named them; the address itself when none did. */

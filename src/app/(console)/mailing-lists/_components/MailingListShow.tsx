@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { AlertTriangle, Archive, Lock, MoreHorizontal, Pencil, RotateCcw, Send, UserPlus } from 'lucide-react';
 import {
   AppShellFill,
@@ -42,6 +42,7 @@ import {
   toListRow,
   type MailingList,
   type Recipient,
+  listSource,
 } from '@/lib/mailing-lists';
 import { AddRecipientModal } from './AddRecipientModal';
 import { ArchiveListDialog, archivedNotice } from './ArchiveListDialog';
@@ -51,6 +52,7 @@ import { composeHref } from '@/lib/sends';
 import { ListLoadFailure } from './ListLoadFailure';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { NavButton } from '@/components/common/NavButton';
+import { usePhone } from '@/lib/ui/use-phone';
 
 /**
  * One list: what it is, who is on it, and — for an internal list — changing
@@ -65,20 +67,6 @@ export function MailingListShow({ id }: { id: string }) {
   return <ListDetail key={state.data.archived_at ?? 'current'} list={state.data} onRestored={() => void state.reload()} />;
 }
 
-const PHONE = '(max-width: 39.99rem)';
-
-/** Below Tailwind's sm: where the header folds a writer's buttons into ⋯. */
-function usePhone(): boolean {
-  return useSyncExternalStore(
-    (changed) => {
-      const query = window.matchMedia(PHONE);
-      query.addEventListener('change', changed);
-      return () => query.removeEventListener('change', changed);
-    },
-    () => window.matchMedia(PHONE).matches,
-    () => false,
-  );
-}
 
 /** Says the list is archived: no send to it, nothing on it changes until it is restored. */
 function ArchivedListNotice({ list }: { list: MailingList }) {
@@ -194,7 +182,7 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
         meta={
           <>
             <Badge tone={row.external ? 'brand' : 'neutral'} size="xs">
-              {row.external ? 'Kulüp grubu' : 'İç liste'}
+              {listSource(row)}
             </Badge>
             {row.groupPath ? <span className="font-mono text-xs break-all text-muted-foreground">{row.groupPath}</span> : null}
             {row.createdAt ? <span className="text-xs text-muted-foreground">Oluşturuldu {formatDateTime(row.createdAt)}</span> : null}

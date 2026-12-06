@@ -18,7 +18,6 @@ import {
   approvalAudience,
   approvalHref,
   approvalListHref,
-  approvalPreviewHref,
   approvalResultFacts,
   approvalSubject,
   approvalTabOf,
@@ -54,9 +53,8 @@ const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 
 describe("where a request lives", () => {
-  it("is the address the approval mails link to, with #preview for its preview", () => {
+  it("is the address the approval mails link to", () => {
     assert.equal(approvalHref(ID), `/mail-approvals/show/${ID}`);
-    assert.equal(approvalPreviewHref(ID), `/mail-approvals/show/${ID}#preview`);
     assert.equal(resubmitHref(ID), `/mail-approvals/edit/${ID}`);
     assert.equal(copyApprovalHref(ID), `/mail-tasks/create?from_approval=${ID}`);
   });

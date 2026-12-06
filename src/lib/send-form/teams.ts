@@ -155,12 +155,6 @@ export const TEAM_APPROVAL_NOTE = "Ekip postası onaya sunulur: bir onaycı onay
 /** The request's Teams in words, by id: a name the viewer's Teams or lists give, else none. */
 export type TeamNames = (id: string) => string | null;
 
-/** Names from the viewer's own Teams. */
-export function teamNamesFrom(teams: readonly TeamAudience[]): TeamNames {
-  const names = new Map(teams.map((team) => [team.id.toLowerCase(), teamName(team)]));
-  return (id) => names.get(id.toLowerCase()) ?? null;
-}
-
 /** free.basic as `GET /templates/by-key/free.basic` gives it: the only template the team seat sends. Null when it is not there. */
 export async function fetchFreeTemplate(api: ApiClient, signal?: AbortSignal): Promise<MailTemplate | null> {
   try {

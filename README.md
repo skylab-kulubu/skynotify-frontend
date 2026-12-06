@@ -156,7 +156,7 @@ flowchart LR
 |---|---|
 | Çatı | Next.js 16.4 (App Router, `output: "standalone"`), React 19 |
 | Dil | TypeScript 5.9 |
-| Görünüm | Tailwind CSS 4, kulübün tasarım sistemi `@skylab-kulubu/skylcn-ui` ^0.3.0 (npm) ([ADR 0055](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0055-skylcn-ui-is-the-shared-design-system.md)), lucide-react, Recharts |
+| Görünüm | Tailwind CSS 4, kulübün tasarım sistemi `@skylab-kulubu/skylcn-ui` ^0.3.0 (npm) ([ADR 0055](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0055-skylcn-ui-is-the-shared-design-system.md)), lucide-react |
 | Kimlik | Auth.js v5 (`next-auth` 5.0.0-beta.32), Keycloak public istemcisi, PKCE + `state` |
 | Şablon editörü | Monaco 0.55.1 (panelden sunulur, CDN yok), Tiptap 3 (görsel düzenleyici), `@babel/standalone` + React Email (JSX render, sandbox'lı iframe ve worker) |
 | Posta şablonları | React Email (`@react-email/components`, `@react-email/render`) |
@@ -231,14 +231,17 @@ Her sayfa `skynotify:access` ister; tablo ondan sonrakini yazar
 
 | Yol | Sayfa | Gereken rol |
 |---|---|---|
-| `/` | Özet | yalnız `access`; özet `mails:read` ile, yoksa gönderim yolu |
+| `/` | Özet | yalnız `access`; sayılar ve dikkat isteyenler `mails:read` ile, yoksa gönderim yolu (Onaya sunduklarım) |
 | `/mail-tasks/create` | Yeni gönderim | yalnız `access`; şablon seçmek `templates:read` ister, yetkisi olmayanın gönderimi onaya gider |
-| `/mail-tasks`, `/mail-tasks/show/{id}` | Gönderimler | `mails:read` |
-| `/mail-approvals` (+ `show`, `edit`) | Onaylar | yalnız `access`; API her kişiye görebileceğini listeler |
+| `/mail-tasks`, `/mail-tasks/show/{id}` | Gönderimler, gönderim ayrıntısı | `mails:read` |
+| `/mail-tasks/show/{id}/recipients/{satır}` | Posta takibi (bir alıcıya giden tek ileti) | `mails:read` |
+| `/mail-approvals` (+ `show`, `edit`) | Onaylar | yalnız `access`; onaycı herkesinkini karara bağlar, `mails:read` herkesinkini salt okur, öteki herkes kendi isteklerini görür |
 | `/people` | Kişi geçmişi | `mails:read` |
-| `/templates` (+ `create`, `edit`, `show`, `history`) | Şablonlar | `templates:read` (menüde `templates:write`) |
-| `/mailing-lists` (+ `create`, `edit`, `show`) | Listeler | `lists:read` |
-| `/suppressions` | Engellenen adresler | `suppressions:manage` ya da `unsubscribes:reactivate` |
+| `/templates` (+ `create`, `edit`, `show`, `history`) | Şablonlar | `templates:read` ya da `mails:read` (yazmak `templates:write`) |
+| `/mailing-lists` (+ `create`, `edit`, `show`) | Listeler | `lists:read` ya da `mails:read` (yazmak `lists:write`) |
+| `/suppressions` | Engellenen adresler | `suppressions:manage`, `unsubscribes:reactivate` ya da `mails:read` (salt okur) |
+
+Açabildiğin her bölüm menüdedir; yetkin olmayan eylemin düğmesi görünmez.
 
 ## API
 
@@ -469,8 +472,8 @@ Spec ve biletler SKY LAB ops deposunda (`.scratch/skynotify-frontend-rewrite/`).
 - **Ekran görüntüleri:** `EKRAN_DIR=/yol yarn playwright test tests/e2e/ekran --workers=1`
   (CI'da atlanır), eski|yeni birleştirme `node tests/e2e/ekran/yanyana.cjs <eski> <yeni> <çıktı>`.
 - Taklit API'ye (`tests/e2e/fixtures/mock-api.ts`) yalnız ekleme yapılır;
-  `GET /mail_tasks/{id}/queue/{satır}` (Posta takibi) önerilen arka uç
-  sözleşmesidir, arka uçta henüz yok.
+  Posta takibinin `GET /mail_tasks/{id}/queue/{satır}` ve `GET /mail_queue/{satır}`
+  uçları skynotify-backend B-1'deki sözleşmeyle aynıdır.
 
 ## Katkı
 

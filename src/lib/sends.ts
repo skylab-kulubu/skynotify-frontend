@@ -424,14 +424,6 @@ export async function fetchSendCount(
   return page.total;
 }
 
-/** "9 / 10": recipients the mail reached, of all the send's recipients. */
-export function reachedLabel(counts: SendRecipientCounts): string {
-  const { total } = recipientSummary(counts);
-  if (total === 0) return "—";
-  const reached = Math.max(0, counts.sent - (counts.undelivered ?? 0));
-  return `${formatCount(reached)} / ${formatCount(total)}`;
-}
-
 /** "10 kişi", "1 kişi"; empty for a send with no one queued yet. */
 export function peopleLabel(counts: RecipientCounts): string {
   const { total } = recipientSummary(counts);
@@ -501,25 +493,6 @@ export function recipientNotReached(row: Pick<RecipientRow, "status" | "undelive
 /** A recipient's status as the page shows it: one sent to an address that does not exist did not reach them. */
 export function recipientShownStatus(row: Pick<RecipientRow, "status" | "undelivered">): RecipientStatus {
   return row.undelivered ? "failed" : recipientStatus(row.status);
-}
-
-/**
- * Tümü, Açmayan when `notOpened` is known, Ulaşmayan, each with its count,
- * plus the queue status an older link asks for.
- */
-export function recipientFilters(
-  counts: SendRecipientCounts,
-  current: RecipientFilter,
-  notOpened: number | null = null,
-): Array<{ value: RecipientFilter; label: string; count: number }> {
-  const total = counts.pending + counts.processing + counts.sent + counts.failed;
-  const filters: Array<{ value: RecipientFilter; label: string; count: number }> = [{ value: "all", label: "Tümü", count: total }];
-  if (notOpened !== null) filters.push({ value: "not_opened", label: "Açmayan", count: notOpened });
-  filters.push({ value: "failed", label: "Ulaşmayan", count: notOpened !== null ? counts.failed + (counts.undelivered ?? 0) : counts.failed });
-  if (current === "pending" || current === "processing" || current === "sent") {
-    filters.push({ value: current, label: RECIPIENT_SHOWN_LABEL[current], count: counts[current] });
-  }
-  return filters;
 }
 
 /** The four figures over a send: who it reached, who opened and clicked (a tracked send), who it did not reach. */
@@ -647,48 +620,10 @@ export async function fetchSenderPaused(api: ApiClient, signal?: AbortSignal): P
 // ---------------------------------------------------------------------------
 // The home screen
 
-export type HomeTile = Readonly<{
-  key: "pending" | "sentToday" | "failed";
-  label: string;
-  value: number;
-  /** What the number counts: a mail goes to one recipient, a send to its whole audience. */
-  unit: "posta" | "gönderim";
-  href: string | null;
-}>;
-
-/**
- * The stat row. Each tile counts something different, so each carries its
- * unit: pending and sent-today count mails (queue rows, one per recipient),
- * failed counts sends — the same number as the failed list's total. Sent
- * today counts every mail, automatic ones too: the summary does not split
- * the day by kind yet (only by stream, which is not the send list's kind).
- */
-export function homeTiles(summary: SendSummary): HomeTile[] {
-  const { pending, processing } = summary.queue_counts;
-  const today = summary.daily_sent.at(-1);
-  return [
-    { key: "pending", label: "Sırada bekleyen", value: pending + processing, unit: "posta", href: null },
-    { key: "sentToday", label: "Bugün gönderilen", value: today?.sent ?? 0, unit: "posta", href: null },
-    { key: "failed", label: "Sorunlu gönderim", value: summary.send_counts.failed, unit: "gönderim", href: sendListHref({ status: "failed" }) },
-  ];
-}
-
-export type DailyPoint = Readonly<{ date: string; label: string; sent: number }>;
-
-export function dailySeries(days: SendSummary["daily_sent"]): DailyPoint[] {
-  return days.map((day) => ({ date: day.date, label: dayLabel(day.date), sent: day.sent }));
-}
 
 // A calendar day is formatted in UTC from its UTC midnight, so the process's
 // zone never moves it to a neighbouring day.
 const DAY_LABEL = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", day: "numeric", month: "short" });
-const DAY_TITLE = new Intl.DateTimeFormat("tr-TR", {
-  timeZone: "UTC",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  weekday: "long",
-});
 
 function calendarDay(date: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
@@ -696,16 +631,10 @@ function calendarDay(date: string): Date | null {
   return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
 }
 
-/** "23 Eyl" for the chart's axis, from the `YYYY-MM-DD` the API sent. */
+/** "23 Eyl", from the `YYYY-MM-DD` an address or the API holds. */
 export function dayLabel(date: string): string {
   const day = calendarDay(date);
   return day ? DAY_LABEL.format(day) : date;
-}
-
-/** "23 Eylül 2026 Çarşamba" for the chart's tooltip and its table. */
-export function dayTitle(date: string): string {
-  const day = calendarDay(date);
-  return day ? DAY_TITLE.format(day) : date;
 }
 
 // ---------------------------------------------------------------------------
@@ -767,11 +696,6 @@ export function formatCount(value: number): string {
   return COUNT.format(value);
 }
 
-/** "Alıcı yok", "1 alıcı", "1.532 alıcı". */
-export function recipientsLabel(total: number): string {
-  return total === 0 ? "Alıcı yok" : `${formatCount(total)} alıcı`;
-}
-
 /** A send's recipients in total, and the statuses among them that occur. */
 export function recipientSummary(counts: RecipientCounts): { total: number; parts: string[] } {
   const waiting = counts.pending + counts.processing;
@@ -783,15 +707,6 @@ export function recipientSummary(counts: RecipientCounts): { total: number; part
   if (waiting) parts.push(`${formatCount(waiting)} bekliyor`);
   if (cancelled) parts.push(`${formatCount(cancelled)} iptal edildi`);
   return { total: waiting + counts.sent + counts.failed, parts };
-}
-
-/** "2 ulaşmadı", "3 bastırıldı", "1 hesap postası bastırılmış adrese gitti": only what happened. */
-export function deliveryNotes(counts: SendRecipientCounts): string[] {
-  const notes: string[] = [];
-  if (counts.undelivered) notes.push(`${formatCount(counts.undelivered)} ulaşmadı`);
-  if (counts.suppressed) notes.push(`${formatCount(counts.suppressed)} bastırıldı`);
-  if (counts.suppressed_but_sent) notes.push(`${formatCount(counts.suppressed_but_sent)} hesap postası bastırılmış adrese gitti`);
-  return notes;
 }
 
 const QUEUE_GRACE_MS = 60_000;

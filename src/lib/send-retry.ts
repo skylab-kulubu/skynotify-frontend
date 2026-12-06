@@ -213,8 +213,3 @@ export function rowRetryBadges(row: Pick<RecipientRow, "failure_class" | "manual
   return badges;
 }
 
-/** A failed row's reason for its panel; null for a row without one. */
-export function failureClassLabel(value: string | null | undefined): string | null {
-  const failure = asFailureClass(value);
-  return failure ? FAILURE_CLASS_LABEL[failure] : null;
-}

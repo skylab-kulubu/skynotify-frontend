@@ -191,9 +191,6 @@ export const APPROVAL_LIST_PATH = "/mail-approvals";
 /** A request: where the approval mails link. */
 export const approvalHref = (id: string) => `${APPROVAL_LIST_PATH}/show/${encodeURIComponent(id)}`;
 
-/** A request's preview (`PreviewUrl` in the approval mail). */
-export const approvalPreviewHref = (id: string) => `${approvalHref(id)}#preview`;
-
 /** Where a request's page lists its people, each with their send once approved. */
 export const RECIPIENTS_ANCHOR = "recipients";
 
