@@ -358,6 +358,40 @@ export function setContentSensitive(api: ApiClient, templateId: string, sensitiv
   return api.put<MailTemplate>(`/templates/${templateId}/content-sensitive`, { content_sensitive: sensitive });
 }
 
+/** One change of a template's content_sensitive (`handlers.ContentSensitiveEvent`): who, when, before and after. */
+export type ContentSensitiveEvent = {
+  id: string;
+  /** An operator in the panel, or the Template seed; as their token carried them. */
+  actor: VersionAuthor;
+  /** Null is "left to the kind of send". */
+  old_value: boolean | null;
+  new_value: boolean | null;
+  created_at: string;
+};
+
+/**
+ * The changes of whether a template's sends are sensitive, newest first
+ * (`GET …/content-sensitive/events`, archived templates included): the
+ * `limit` newest and how many there are.
+ */
+export async function fetchContentSensitiveEvents(
+  api: ApiClient,
+  templateId: string,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<{ events: ContentSensitiveEvent[]; total: number }> {
+  const page = await api.getPage<ContentSensitiveEvent>(`/templates/${templateId}/content-sensitive/events`, {
+    query: { _start: 0, _end: limit },
+    signal,
+  });
+  return { events: page.items, total: page.total ?? page.items.length };
+}
+
+/** A content_sensitive value as the switch says it. */
+export function contentSensitiveLabel(value: boolean | null): string {
+  return value === true ? "Kaydedilir" : value === false ? "Kaydedilmez" : "Ayarlanmadı";
+}
+
 /** Whether who opens the template's sends' content in the panel is recorded (the switch on), in the editor's words. */
 export function contentVisibility(template: Pick<MailTemplate, "content_sensitive" | "content_sensitive_locked">): {
   recorded: boolean;
