@@ -446,17 +446,25 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
     <div className="space-y-6">
       <PageHeader title={TITLE} />
       <Stepper steps={STEPS} current={step} className="max-w-xl" />
-      <WithPreview form={form} preview={<NewsPreview state={preview} />} />
+      <WithPreview form={form} preview={<NewsPreview state={preview} showError={step !== NEWS_STEP} />} />
     </div>
   );
 }
 
-function NewsPreview({ state }: { state: ReturnType<typeof useApiLoad<RenderedNewsMail>> }) {
+/** The mail as the server renders it. Its error is the Haber step's to say, with Tekrar dene; past that step, here. */
+function NewsPreview({ state, showError }: { state: ReturnType<typeof useApiLoad<RenderedNewsMail>>; showError: boolean }) {
   const [scheme, setScheme] = useState<MailScheme>('light');
   const [width, setWidth] = useState('desktop');
-  // An error is said in the form, beside its Tekrar dene; the frame stays empty.
   return (
     <section aria-label="Haber postasının önizlemesi" className="min-w-0 space-y-2">
+      {showError && state.status === 'error' ? (
+        <Notice tone="danger">
+          {state.error.message}{' '}
+          <Button variant="outline" size="sm" onClick={() => void state.reload()}>
+            Tekrar dene
+          </Button>
+        </Notice>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl aria-label="Önizleme genişliği" options={WIDTH_OPTIONS} value={width} onValueChange={setWidth} />
         <SchemeToggle value={scheme} onChange={setScheme} />
