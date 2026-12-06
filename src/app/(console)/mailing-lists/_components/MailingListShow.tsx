@@ -276,7 +276,8 @@ function Recipients({
       ? [
           {
             id: 'actions',
-            width: 'auto',
+            // A fixed track: every row is its own grid, so an auto track would shift the header off the cells.
+            width: '7.5rem',
             label: 'İşlemler',
             align: 'end' as const,
             interactive: true,
