@@ -21,8 +21,9 @@ function describe(author: DraftAuthor): string {
 /**
  * Who has an unpublished draft of the template. One author is named on the
  * row, with when they wrote it. Several are counted ("2 taslak"), and their
- * names and times open on a tap, or a click or Enter, in the row itself, so a
- * phone reads them too; a pointer also gets them on hover.
+ * names and times open on a click or Enter, in the row itself; a pointer also
+ * gets them on hover. A phone, where the Durum column is gone, reads the count
+ * under the name.
  */
 export function DraftIndicator({ drafts }: { drafts: DraftsInProgress }) {
   const [open, setOpen] = useState(false);

@@ -18,8 +18,8 @@ import { DraftIndicator } from './DraftIndicator';
 
 /**
  * The name, and the Sistem and Arşivli tags beside it; under it the Template
- * key, and the template's Notification type when it has one. On a phone,
- * where the Durum column is gone, how it stands comes under the name.
+ * key, and the template's Notification type when it has one. Where the
+ * Konu, Güncellendi and Durum columns are gone, what they say comes under it.
  */
 export function TemplateName({
   row,
@@ -45,9 +45,15 @@ export function TemplateName({
           </span>
         </p>
       ) : null}
-      <p className="text-2xs truncate text-subtle-foreground sm:hidden">
-        {row.archivedAt ? `Arşivlendi: ${formatClubTime(row.archivedAt)}` : row.published ? 'Yayında' : 'Yayımlanmamış'}
-        {row.drafts ? ` · ${draftLine(row.drafts)}` : ''}
+      {/* Below md the Konu column is gone, below lg Güncellendi, below sm Durum: what they say comes under the name. */}
+      <p className="truncate text-xs text-secondary-foreground md:hidden">{row.subject}</p>
+      <p className="text-2xs truncate text-subtle-foreground lg:hidden">
+        <span className="sm:hidden">
+          {row.archivedAt ? `Arşivlendi: ${formatClubTime(row.archivedAt)}` : row.published ? 'Yayında' : 'Yayımlanmamış'}
+          {row.drafts ? ` · ${draftLine(row.drafts)}` : ''}
+          {' · '}
+        </span>
+        güncellendi {formatClubTime(row.updatedAt)}
       </p>
     </div>
   );
