@@ -1348,7 +1348,6 @@ export class MockSkyNotify {
   }
 
   /**
-<<<<<<< HEAD
    * Engellenen adresler, as skynotify-backend main.go registerSuppressionRoutes
    * gates it: the list for either write role or a reader of the sends (DK); the
    * bounce rate and the soft bounces for manage or a reader; the reversals for
@@ -1406,10 +1405,7 @@ export class MockSkyNotify {
   }
 
   /**
-   * `GET /mail_tasks/:id/queue/:rowId` (PROPOSED, hub ticket 21 / B-1): one recipient's mail, its facts and its
-=======
    * `GET /mail_tasks/:id/queue/:rowId` (skynotify-backend #194, hub ticket 21 / B-1): one recipient's mail, its facts and its
->>>>>>> origin/rewrite-2026-12
    * events oldest first, `sent_at` among them; setRecipient overrides any of it. Its `content_viewed` events go to
    * skynotify:audit:read alone, as the backend gives them.
    */
