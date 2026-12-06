@@ -21,8 +21,9 @@ function describe(author: DraftAuthor): string {
 /**
  * Who has an unpublished draft of the template. One author is named on the
  * row, with when they wrote it. Several are counted ("2 taslak"), and their
- * names and times open on a tap, or a click or Enter, in the row itself, so a
- * phone reads them too; a pointer also gets them on hover.
+ * names and times open on a click or Enter, in the row itself; a pointer also
+ * gets them on hover. A phone, where the Durum column is gone, reads the count
+ * under the name.
  */
 export function DraftIndicator({ drafts }: { drafts: DraftsInProgress }) {
   const [open, setOpen] = useState(false);
@@ -30,17 +31,14 @@ export function DraftIndicator({ drafts }: { drafts: DraftsInProgress }) {
 
   if (drafts.authors.length === 1) {
     const [author] = drafts.authors;
+    // One line: "taslak: sen · 23 Eyl 2026 09:23", the full line in the tooltip.
     return (
-      <div className="min-w-0 text-xs">
-        <span className="inline-flex max-w-full items-center gap-1.5 text-warning">
-          <PenLine className="h-3 w-3 shrink-0" aria-hidden />
-          <span className="truncate">
-            {`Taslak: ${author.name}`}
-          </span>
-          {author.mine ? <MineMark /> : null}
+      <span title={`Yayımlanmamış taslak: ${describe(author)}`} className="flex min-w-0 items-center gap-1.5 text-xs text-warning">
+        <PenLine className="h-3 w-3 shrink-0" aria-hidden />
+        <span className="truncate">
+          taslak: {author.mine ? 'sen' : author.name} · {formatClubTime(author.writtenAt)}
         </span>
-        <span className="text-2xs block pl-[1.125rem] text-subtle-foreground">{formatClubTime(author.writtenAt)}</span>
-      </div>
+      </span>
     );
   }
 
