@@ -297,14 +297,14 @@ export function SendList() {
                 </PanelField>
               ) : null}
               <PanelField label="Tarih">
-              <DateRangePicker
-                size="sm"
-                aria-label="Tarih aralığı"
-                placeholder="Her tarih"
-                value={pickedRange ?? (view.from || view.to ? { from: dateOf(view.from), to: dateOf(view.to) } : undefined)}
-                onValueChange={pickRange}
-                presets={defaultDatePresets('tr')}
-              />
+                <DateRangePicker
+                  size="sm"
+                  aria-label="Tarih aralığı"
+                  placeholder="Her tarih"
+                  value={pickedRange ?? (view.from || view.to ? { from: dateOf(view.from), to: dateOf(view.to) } : undefined)}
+                  onValueChange={pickRange}
+                  presets={defaultDatePresets('tr')}
+                />
               </PanelField>
               {showsSender ? (
                 <PanelField label="Gönderen">
@@ -312,13 +312,13 @@ export function SendList() {
                 </PanelField>
               ) : null}
               <PanelField label="Sıralama">
-              <Select
-                size="sm"
-                aria-label="Sıralama"
-                value={sortValue(view.sort)}
-                options={SEND_SORTS.map(({ value, label }) => ({ value, label }))}
-                onValueChange={(value) => show({ sort: SEND_SORTS.find((option) => option.value === value)?.sort ?? DEFAULT_SEND_SORT })}
-              />
+                <Select
+                  size="sm"
+                  aria-label="Sıralama"
+                  value={sortValue(view.sort)}
+                  options={SEND_SORTS.map(({ value, label }) => ({ value, label }))}
+                  onValueChange={(value) => show({ sort: SEND_SORTS.find((option) => option.value === value)?.sort ?? DEFAULT_SEND_SORT })}
+                />
               </PanelField>
             </PopoverContent>
           </Popover>

@@ -224,8 +224,9 @@ test("YK presses the list in Kime to its page, and Kime's person to the send", a
   await expect(page.getByRole("heading", { name: "GECEKODU üyeleri", level: 1 })).toBeVisible();
 
   await page.goBack();
-  // The person's name in Kime is not a link of its own: pressing it opens the send, as the rest of the row does.
-  await rows(page).filter({ hasText: "ayse@ornek.com" }).getByText("Ayşe Yılmaz", { exact: true }).click();
+  // The person's name in Kime is not a link of its own: a press there lands on the row's link, which opens the send
+  // (force: Playwright sees the row's link over the text, as a real pointer does).
+  await rows(page).filter({ hasText: "ayse@ornek.com" }).getByText("Ayşe Yılmaz", { exact: true }).click({ force: true });
   await expect(page).toHaveURL(/\/mail-tasks\/show\//);
 });
 
@@ -237,11 +238,12 @@ test("DK reads the list and every filter and has nothing to send from it", async
   await expect(page.getByText("Süzgece uyan gönderim yok.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Yeni gönderim" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Haberden gönder" })).toHaveCount(0);
-  await expect(page.getByRole("main").getByRole("link", { name: "GECEKODU üyeleri" })).toHaveCount(0);
 
   await page.getByRole("group", { name: "Durum" }).getByRole("button", { name: "Tümü" }).click();
   await expect(page).toHaveURL("/mail-tasks");
   await expect(rows(page)).toHaveCount(3);
+  // DK reads the lists, but a list's page does not open for DK until the gate follows the reading roles: no link.
+  await expect(rows(page).filter({ hasText: "GECEKODU üyeleri" }).getByRole("link", { name: "GECEKODU üyeleri" })).toHaveCount(0);
 });
 
 test("YK sends from the header, and an empty list offers the first send", async ({ page, skynotify, signIn }) => {
