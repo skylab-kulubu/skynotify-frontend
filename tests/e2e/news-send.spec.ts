@@ -26,7 +26,8 @@ const SOURCE = { ref: "inscribed:news:1", slug: SLUG, version: 3, kind: "haber" 
 /** skynotify-backend's /news_sends routes, as the form reads them; what it posted, kept. */
 async function newsBackend(page: Page) {
   const posted: { path: string; body: unknown }[] = [];
-  await page.route(`${E2E_API_URL}/news_sends/**`, async (route) => {
+  // POST /news_sends itself has no trailing segment: a glob on news_sends/** would miss it.
+  await page.route((url) => url.href.startsWith(`${E2E_API_URL}/news_sends`), async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^.*\/news_sends/, "");
     if (route.request().method() === "GET" && path === "/availability") return route.fulfill({ json: { available: true, read_more: "home" } });
     const body = route.request().postDataJSON();
