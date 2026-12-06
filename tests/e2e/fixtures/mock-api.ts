@@ -1251,8 +1251,11 @@ export class MockSkyNotify {
     if (days === null) return refuse(400, "validation.error", { days: "must be a whole number from 1 to 90" });
     if (recent === null) return refuse(400, "validation.error", { recent: "must be a whole number from 1 to 20" });
 
-    const sends = [...this.sends.values()];
-    const rows = sends.flatMap((send) => send.recipients);
+    // kind narrows send_counts, daily_sent and recent_sends, as the list's kind does; queue_counts stays the whole queue's.
+    const kinds = (query.get("kind") ?? "").split(",").map((kind) => kind.trim()).filter(Boolean);
+    const all = [...this.sends.values()];
+    const sends = all.filter((send) => kinds.length === 0 || kinds.includes(sendKind(send)));
+    const rows = all.flatMap((send) => send.recipients);
     const rowsIn = (status: QueueStatus) => rows.filter((row) => row.status === status).length;
     const views = sends.map((send) => this.readSend(send.id, false).body as { status: "failed" | "sending" | "sent" });
     const sendsIn = (status: "failed" | "sending" | "sent") => views.filter((view) => view.status === status).length;
@@ -1273,7 +1276,7 @@ export class MockSkyNotify {
         sender_paused: this.senderPaused,
         send_counts: { failed: sendsIn("failed"), sending: sendsIn("sending"), sent: sendsIn("sent") },
         daily_sent: daily,
-        recent_sends: [...this.sends.keys()].reverse().slice(0, recent).map((id) => this.readSend(id, false).body),
+        recent_sends: sends.map((send) => send.id).reverse().slice(0, recent).map((id) => this.readSend(id, false).body),
       },
     };
   }

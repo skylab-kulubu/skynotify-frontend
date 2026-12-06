@@ -1,0 +1,235 @@
+/**
+ * Özet (hub spec skynotify-frontend-rewrite §8.1, ticket 02): four small
+ * figures against what they compare with, Dikkat isteyenler (requests for
+ * the approver's decision, requests returned to the viewer, sends with a
+ * problem, sends still going; three of each at most) and the last sends.
+ * Each role's way through it: YK, ADMIN (no decisions), DK (reads only),
+ * the Leader (sent on to their requests) and one with nothing to read (the lock).
+ */
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import type { MockSkyNotify } from "./fixtures/mock-api";
+import { APPROVER, MEMBER, VIEWER } from "./fixtures/session";
+
+const figures = (page: Page) => page.getByRole("region", { name: "Sayılar" });
+const attention = (page: Page) => page.getByRole("region", { name: "Dikkat isteyenler" });
+/** Dikkat isteyenler's rows, each a link named by what it is ("Sorunlu: Etkinlik hatırlatması"). */
+const waiting = (page: Page) => attention(page).locator("[data-attention-row]");
+const recent = (page: Page) => page.getByRole("table", { name: "Son gönderimler" });
+const figure = (page: Page, label: string) => figures(page).locator("dl", { has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }) });
+
+const PEOPLE = [
+  { full_name: "Ali Can", email: "ali@ornek.com" },
+  { full_name: "Zeynep Kaya", email: "zeynep@ornek.com" },
+];
+
+/** A send of each kind: one that went, one with a recipient who failed, one still queued; a request waiting for a decision and one returned to the viewer. */
+function seed(skynotify: MockSkyNotify) {
+  const bulletin = skynotify.addTemplate({ name: "Kasım bülteni", subject: "Bülten", mainMode: "html", htmlContent: "<p>Bülten</p>", plainText: "Bülten" });
+  const reminder = skynotify.addTemplate({ name: "Etkinlik hatırlatması", subject: "Yarın", mainMode: "html", htmlContent: "<p>Yarın</p>", plainText: "Yarın" });
+  const invite = skynotify.addTemplate({ name: "Atölye daveti", subject: "Atölye", mainMode: "html", htmlContent: "<p>Atölye</p>", plainText: "Atölye" });
+  const list = skynotify.addList({ name: "GECEKODU üyeleri", recipients: PEOPLE });
+  const sent = skynotify.addSend({ templateId: bulletin.id, listId: list });
+  const failed = skynotify.addSend({ templateId: reminder.id, recipients: [{ full_name: "Ece Ak", email: "ece@ornek.com" }], status: "failed" });
+  const sending = skynotify.addSend({ templateId: invite.id, listId: list, status: "pending" });
+  const pending = skynotify.addApproval({ templateId: bulletin.id, listId: list, variables: {}, submitter: MEMBER, deadlineIn: 5 * 3600_000 });
+  const returned = skynotify.addApproval({
+    templateId: invite.id,
+    recipients: PEOPLE,
+    variables: {},
+    submitter: VIEWER,
+    state: "returned",
+    decided: [{ kind: "returned", actor: APPROVER, note: "Tarihi ekle." }],
+  });
+  return { sent, failed, sending, pending, returned };
+}
+
+test("YK sees the four figures, what waits for them and the last sends, each a press from its page", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const ids = seed(skynotify);
+
+  const asked = page.waitForRequest((request) => new URL(request.url()).pathname.endsWith("/mail_tasks/summary"));
+  await page.goto("/");
+  const summary = new URL((await asked).url()).searchParams;
+  expect(summary.get("days")).toBe("30");
+  expect(summary.get("recent")).toBe("8");
+  expect(summary.get("kind")).toBe("bulk,single");
+
+  await expect(page.getByRole("heading", { name: "Özet", level: 1 })).toBeVisible();
+  await expect(figure(page, "Bugün gönderilen")).toContainText("dün");
+  await expect(figure(page, "Son 7 gün")).toContainText("önceki 7 gün");
+  // The queued send's two recipients wait.
+  await expect(figure(page, "Sırada")).toContainText("2");
+  await expect(figure(page, "Sorunlu gönderim")).toContainText("1");
+  await expect(figure(page, "Sorunlu gönderim")).toContainText("son 30 gün");
+
+  const rows = waiting(page);
+  await expect(rows).toHaveCount(4);
+  await expect(attention(page).getByRole("link")).toHaveText([
+    "Kararını bekliyor: Kasım bülteni",
+    "Sana geri gönderildi: Atölye daveti",
+    "Sorunlu: Etkinlik hatırlatması",
+    "Sürüyor: Atölye daveti",
+  ]);
+  await expect(rows.nth(0)).toContainText("Kararını bekliyor");
+  await expect(rows.nth(0)).toContainText("Kasım bülteni");
+  await expect(rows.nth(0)).toContainText("saat kaldı");
+  await expect(rows.nth(1)).toContainText("Sana geri gönderildi");
+  await expect(rows.nth(1)).toContainText("Atölye daveti");
+  await expect(rows.nth(2)).toContainText("Sorunlu");
+  await expect(rows.nth(2)).toContainText("1 ulaşmadı");
+  await expect(rows.nth(3)).toContainText("Sürüyor");
+
+  // The last sends, in the send list's own table; a row opens its send.
+  await expect(recent(page).getByRole("row")).toHaveCount(4);
+  await expect(recent(page).getByRole("columnheader")).toHaveText(["Gönderim", "Kime", "Durum", "Teslim", "Tarih"]);
+  await recent(page).getByRole("link", { name: "Kasım bülteni" }).click();
+  await expect(page).toHaveURL(`/mail-tasks/show/${ids.sent}`);
+
+  await page.goBack();
+  await attention(page).getByRole("link", { name: "Kararını bekliyor: Kasım bülteni" }).click();
+  await expect(page).toHaveURL(`/mail-approvals/show/${ids.pending}`);
+
+  await page.goBack();
+  await attention(page).getByRole("link", { name: "Sorunlu: Etkinlik hatırlatması" }).click();
+  await expect(page).toHaveURL(`/mail-tasks/show/${ids.failed}`);
+
+  // The failed figure leads to Sorunlu over the summary's days.
+  await page.goBack();
+  await figure(page, "Sorunlu gönderim").getByRole("link", { name: "Sorunlu gönderim: 1" }).click();
+  await expect(page).toHaveURL(/\/mail-tasks\?status=failed&from=\d{4}-\d{2}-\d{2}$/);
+
+  await page.goBack();
+  await page.getByRole("link", { name: "Tümü", exact: true }).click();
+  await expect(page).toHaveURL("/mail-tasks");
+});
+
+test("more than three of a kind leaves the rest to the whole list", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const reminder = skynotify.addTemplate({ name: "Etkinlik hatırlatması", subject: "Yarın", mainMode: "html", htmlContent: "<p>Yarın</p>", plainText: "Yarın" });
+  for (const name of ["Ali", "Ece", "Can", "Naz", "Oğuz"]) {
+    skynotify.addSend({ templateId: reminder.id, recipients: [{ full_name: name, email: `${name.toLowerCase()}@ornek.com` }], status: "failed" });
+  }
+
+  await page.goto("/");
+  await expect(attention(page).getByRole("link", { name: /^Sorunlu: / })).toHaveCount(3);
+  await expect(figure(page, "Sorunlu gönderim")).toContainText("5");
+  await attention(page).getByRole("link", { name: "5 sorunlu gönderimin tümü" }).click();
+  await expect(page).toHaveURL(/\/mail-tasks\?status=failed&from=/);
+});
+
+test("ADMIN decides no request: no row waits for their decision, the rest is YK's", async ({ page, skynotify, signIn }) => {
+  await signIn("adminGroup");
+  seed(skynotify);
+  const asked: URL[] = [];
+  page.on("request", (request) => asked.push(new URL(request.url())));
+
+  await page.goto("/");
+  await expect(waiting(page)).toHaveCount(3);
+  await expect(attention(page)).not.toContainText("Kararını bekliyor");
+  await expect(attention(page)).toContainText("Sana geri gönderildi");
+  await expect(attention(page)).toContainText("Sorunlu");
+  expect(asked.filter((url) => url.pathname.endsWith("/mail_approvals") && url.searchParams.get("state") === "pending")).toHaveLength(0);
+});
+
+test("DK reads the figures and the lists and has no button to press", async ({ page, skynotify, signIn }) => {
+  await signIn("dk");
+  seed(skynotify);
+
+  await page.goto("/");
+  await expect(figure(page, "Sorunlu gönderim")).toContainText("1");
+  await expect(attention(page)).toContainText("Sorunlu");
+  await expect(attention(page)).not.toContainText("Kararını bekliyor");
+  await expect(recent(page).getByRole("row")).toHaveCount(4);
+  await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
+});
+
+test("a new install shows zeros, nothing waiting, and the first send to one who may make it", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  void skynotify;
+
+  await page.goto("/");
+  await expect(figure(page, "Bugün gönderilen")).toContainText("0");
+  await expect(figure(page, "Sorunlu gönderim")).toContainText("0");
+  await expect(figure(page, "Sorunlu gönderim").getByRole("link")).toHaveCount(0);
+  await expect(attention(page).getByText("Bekleyen iş yok.")).toBeVisible();
+  await expect(page.getByText("Henüz gönderim yok.")).toBeVisible();
+  await page.getByRole("main").getByRole("button", { name: "Yeni gönderim" }).click();
+  await expect(page).toHaveURL("/mail-tasks/create");
+});
+
+test("DK on a new install has no first send to make", async ({ page, skynotify, signIn }) => {
+  await signIn("dk");
+  void skynotify;
+
+  await page.goto("/");
+  await expect(page.getByText("Henüz gönderim yok.")).toBeVisible();
+  await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
+});
+
+test("a summary that does not come says so with Tekrar dene, and comes on the second try", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  seed(skynotify);
+  let refuse = true;
+  await page.route(
+    (url) => url.pathname.endsWith("/mail_tasks/summary"),
+    (route) => (refuse ? route.fulfill({ status: 500, contentType: "application/json", body: '{"code":"server.internal"}' }) : route.fallback()),
+  );
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Özet yüklenemedi" })).toBeVisible();
+  refuse = false;
+  await page.getByRole("button", { name: "Tekrar dene" }).click();
+  await expect(figure(page, "Sırada")).toContainText("2");
+});
+
+test("a list of what waits that does not load says so in its own row; the rest stays", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  seed(skynotify);
+  let refuse = true;
+  await page.route(
+    (url) => url.pathname.endsWith("/mail_approvals") && url.searchParams.get("state") === "returned",
+    (route) => (refuse ? route.fulfill({ status: 500, contentType: "application/json", body: '{"code":"server.internal"}' }) : route.fallback()),
+  );
+
+  await page.goto("/");
+  await expect(attention(page).getByText("Sana geri gönderilen istekler okunamadı.")).toBeVisible();
+  await expect(attention(page)).toContainText("Kararını bekliyor");
+  await expect(attention(page)).toContainText("Sorunlu");
+  await expect(recent(page).getByRole("row")).toHaveCount(4);
+
+  refuse = false;
+  await attention(page).getByRole("button", { name: "Tekrar dene" }).click();
+  await expect(attention(page)).toContainText("Sana geri gönderildi");
+  await expect(attention(page).getByText("Sana geri gönderilen istekler okunamadı.")).toHaveCount(0);
+});
+
+test("a Leader and the team seat go on to their own requests; one with nothing to read meets the lock", async ({ page, skynotify, signIn }) => {
+  await signIn("leader");
+  await page.goto("/");
+  await expect(page).toHaveURL("/mail-approvals");
+  await expect(page.getByRole("heading", { name: "Onaya sunduklarım", level: 1 })).toBeVisible();
+
+  // The team seat (a Leader without skynotify:access) goes the same way.
+  await signIn("teamSeat");
+  skynotify.setTeamAudiences([{ id: "7a1c2e3f-0000-4000-8000-000000000001", path: "/EKIPLER/ALGOLAB", code: "ALGOLAB", display_name: { tr: "AlgoLab" }, parent_id: null, depth: 0, category: "team:7a1c2e3f-0000-4000-8000-000000000001:duyuru", recipient_count: 42 }]);
+  await page.goto("/");
+  await expect(page).toHaveURL("/mail-approvals");
+
+  await signIn("bounceKeeper");
+  await page.goto("/");
+  await expect(page.getByText("Gönderim yetkin yok")).toBeVisible();
+  await expect(figures(page)).toHaveCount(0);
+});
+
+test("Özet passes axe", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  seed(skynotify);
+  await page.goto("/");
+  await expect(waiting(page)).toHaveCount(4);
+  await expect(recent(page).getByRole("row")).toHaveCount(4);
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+  const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
+});
