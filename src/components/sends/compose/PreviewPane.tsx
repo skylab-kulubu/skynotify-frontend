@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { Eye } from 'lucide-react';
-import { Button, Drawer, DrawerBody, DrawerContent, DrawerHeader, DrawerTitle } from '@skylab-kulubu/skylcn-ui';
+import { Button, Drawer, DrawerBody, DrawerContent, DrawerTitle } from '@skylab-kulubu/skylcn-ui';
 
 /**
  * The send form's two columns (hub spec skynotify-frontend-rewrite §8.4): the
@@ -21,10 +21,9 @@ export function WithPreview({ form, preview }: { form: ReactNode; preview: React
               <Eye aria-hidden />
               Önizle
             </Button>
-            <DrawerContent aria-label="Önizleme">
-              <DrawerHeader>
-                <DrawerTitle>Önizleme</DrawerTitle>
-              </DrawerHeader>
+            <DrawerContent>
+              {/* The preview carries its own heading; the title only names the drawer. */}
+              <DrawerTitle className="sr-only">Önizleme</DrawerTitle>
               <DrawerBody className="overflow-y-auto p-4">{open ? preview : null}</DrawerBody>
             </DrawerContent>
           </Drawer>
