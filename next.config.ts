@@ -59,6 +59,15 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // The send form receives Forms' respondents from the Forms window
+        // that opened it (src/lib/forms-handoff.ts, postMessage to
+        // window.opener). Under same-origin the browser cuts that link for a
+        // cross-origin opener, so the form alone keeps it; the last matching
+        // header wins.
+        source: "/mail-tasks/create",
+        headers: [{ key: "Cross-Origin-Opener-Policy", value: "unsafe-none" }],
+      },
+      {
         // Its scripts are named by a hash of their content.
         source: "/render-sandbox/:file((?:frame|worker)\\.[0-9a-f]{16}\\.js)",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
