@@ -13,8 +13,22 @@
  */
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { AlertTriangle, ChevronDown } from 'lucide-react';
-import { Badge, Button, DataList, DataListFooter, FilterPills, Pagination, StateCard, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
+import { AlertTriangle, ChevronDown, MoreHorizontal } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  DataList,
+  DataListFooter,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  FilterPills,
+  IconButton,
+  MenuItem,
+  Pagination,
+  StateCard,
+  type DataListColumn,
+} from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ROW_ACTION_CLASS } from '@/components/tables/RowActions';
@@ -159,16 +173,24 @@ function History({ template }: { template: MailTemplate }) {
         />
       ),
     },
-    { id: 'state', width: '9rem', from: 'sm', header: 'Durum', cell: (row) => <VersionStateBadge badge={versionBadge(row.version, standing)} /> },
-    { id: 'author', width: '11rem', from: 'md', header: 'Yazan', cell: (row) => <AuthorText version={row.version} viewerSub={viewerSub} /> },
+    { id: 'state', width: '8.5rem', from: 'sm', header: 'Durum', cell: (row) => <VersionStateBadge badge={versionBadge(row.version, standing)} /> },
+    { id: 'author', width: '9rem', from: 'md', header: 'Yazan', cell: (row) => <AuthorText version={row.version} viewerSub={viewerSub} /> },
     {
       id: 'when',
-      width: '10rem',
+      width: '13rem',
       from: 'lg',
       header: 'Tarih',
       cell: (row) => <span className="text-xs text-muted-foreground tabular-nums">{versionWhen(row.version)}</span>,
     },
-    { id: 'actions', width: 'auto', label: 'İşlemler', align: 'end', interactive: true, cell: (row) => <VersionActions {...item(row.version)} /> },
+    // A fixed track: every row is its own grid, so an auto track would shift the columns row by row.
+    {
+      id: 'actions',
+      width: { base: '2.5rem', md: '15rem' },
+      label: 'İşlemler',
+      align: 'end',
+      interactive: true,
+      cell: (row) => <VersionActions {...item(row.version)} />,
+    },
   ];
 
   return (
@@ -377,24 +399,41 @@ function VersionCell({
   );
 }
 
-/** The row's actions: compare it with the version sent (or the one sent with what came before), restore it as a draft. */
+/**
+ * The row's actions: compare it with the version sent (or the one sent with
+ * what came before), restore it as a draft. Buttons from md up; a ⋯ menu on
+ * a phone, where the column is narrow.
+ */
 function VersionActions({ version, standing, comparison, onCompare, onRestore }: ItemProps) {
   const badge = versionBadge(version, standing);
   const compareLabel = badge.state === 'sent' ? 'Öncekiyle karşılaştır' : 'Gönderilenle karşılaştır';
   if (!comparison && !onRestore) return null;
   return (
-    <div className="flex flex-wrap justify-end gap-1">
-      {comparison ? (
-        <Button variant="ghost" size="sm" onClick={() => onCompare(comparison)} aria-label={`${compareLabel}: sürüm #${version.seq}`}>
-          {compareLabel}
-        </Button>
-      ) : null}
-      {onRestore ? (
-        <Button variant="ghost" size="sm" onClick={onRestore} aria-label={`Geri getir: sürüm #${version.seq}`}>
-          Geri getir
-        </Button>
-      ) : null}
-    </div>
+    <>
+      <div className="hidden flex-wrap justify-end gap-1 md:flex">
+        {comparison ? (
+          <Button variant="ghost" size="sm" onClick={() => onCompare(comparison)} aria-label={`${compareLabel}: sürüm #${version.seq}`}>
+            {compareLabel}
+          </Button>
+        ) : null}
+        {onRestore ? (
+          <Button variant="ghost" size="sm" onClick={onRestore} aria-label={`Geri getir: sürüm #${version.seq}`}>
+            Geri getir
+          </Button>
+        ) : null}
+      </div>
+      <div className="md:hidden">
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<IconButton icon={MoreHorizontal} label={`Sürüm #${version.seq} işlemleri`} variant="ghost" size="icon-sm" tooltip={false} />}
+          />
+          <DropdownMenuContent align="end">
+            {comparison ? <MenuItem onClick={() => onCompare(comparison)}>{compareLabel}</MenuItem> : null}
+            {onRestore ? <MenuItem onClick={onRestore}>Geri getir</MenuItem> : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </>
   );
 }
 
