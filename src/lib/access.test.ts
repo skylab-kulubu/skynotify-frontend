@@ -196,8 +196,15 @@ describe("the top bar's Yeni gönderim", () => {
     assert.deepEqual(composeAction([ROLE.access, ROLE.templatesRead, ROLE.templatesWrite]), send);
   });
 
-  it("is not offered to DK, a reader of the sends, an approver alone, or one who writes News sends only", () => {
-    for (const roles of [PEOPLE.dk, PEOPLE.mailsReader, PEOPLE.approverOnly, PEOPLE.newsWriter, PEOPLE.bounceKeeper, PEOPLE.accessOnly]) {
+  // /ROLLER/SKYNOTIFY-MAILS-WRITE without TEMPLATES-READ prepares News sends and composes nothing (spec §6).
+  it("is Haberden gönder to one who may prepare a News send and not compose one", () => {
+    const news = { href: "/mail-tasks/create?source=news", label: "Haberden gönder" };
+    assert.deepEqual(composeAction([...PEOPLE.newsWriter]), news);
+    assert.deepEqual(composeAction([ROLE.access, ROLE.mailsWrite, ROLE.mailsRead]), news);
+  });
+
+  it("is not offered to DK, a reader of the sends, an approver alone, or one who keeps the blocked addresses", () => {
+    for (const roles of [PEOPLE.dk, PEOPLE.mailsReader, PEOPLE.approverOnly, PEOPLE.bounceKeeper, PEOPLE.accessOnly]) {
       assert.equal(composeAction([...roles]), null, roles.join(" "));
     }
     assert.equal(composeAction([ROLE.templatesRead]), null);

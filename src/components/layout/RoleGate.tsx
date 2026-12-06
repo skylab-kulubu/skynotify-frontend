@@ -49,6 +49,7 @@ export function RoleGate({ role, children }: { role?: Role | readonly Role[]; ch
     return (
       <ForbiddenScenePage
         as="div"
+        variant="B"
         code={null}
         href="/"
         title="Bu sayfayı görme yetkin yok"

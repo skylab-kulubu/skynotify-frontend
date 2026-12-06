@@ -182,6 +182,18 @@ test("an approver who holds nothing else has Onaylar alone, and the home screen 
   await expect(page).toHaveURL("/mail-approvals");
 });
 
+// /ROLLER/SKYNOTIFY-MAILS-WRITE without TEMPLATES-READ: prepares News sends, composes nothing (spec §6).
+test("one who may prepare a News send and not compose one finds Haberden gönder at the top right", async ({ page, skynotify }) => {
+  void skynotify;
+  await signInWith(page, ["skynotify:access", "skynotify:mails:write"]);
+  await page.goto("/mail-approvals");
+
+  await expect(compose(page)).toHaveCount(0);
+  await compose(page, "Haberden gönder").click();
+  await expect(page).toHaveURL("/mail-tasks/create?source=news");
+  await expect(page.getByText(DENIED)).toHaveCount(0);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

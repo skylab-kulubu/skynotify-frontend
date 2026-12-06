@@ -145,19 +145,30 @@ export function visibleNavigation(roles: readonly string[], { teamSeat = false }
   return items.map((item) => (item.href === "/mail-approvals" ? { ...item, label: approvalsLabel(roles) } : item));
 }
 
+/** The top bar's name for the News send, for one who may prepare it and not compose a send. */
+export const NEWS_SEND_LABEL = "Haberden gönder";
+
 /** The team seat's name for the send form: their Teams are all it sends to. */
 export const TEAM_SEAT_COMPOSE_LABEL = "Ekibime gönder";
+
+/** The News send's form without a record (news-send.ts newsSendHref("")): the record's address is typed there. */
+const NEWS_SEND_START = "/mail-tasks/create?source=news";
 
 /**
  * The top bar's button to the send form: for one who may compose a send
  * (`templates:read`, send-form/access.ts sendAccess) and for the team seat,
- * whose form sends to their Teams ("Ekibime gönder"). Null for anyone else:
- * DK, a reader of the sends alone, an approver alone.
+ * whose form sends to their Teams ("Ekibime gönder"). One who may prepare a
+ * News send (`mails:write`) but not compose one gets "Haberden gönder"
+ * instead (/ROLLER/SKYNOTIFY-MAILS-WRITE without TEMPLATES-READ; spec §6).
+ * Null for anyone else: DK, a reader of the sends alone, an approver alone.
  */
 export function composeAction(roles: readonly string[], { teamSeat = false }: { teamSeat?: boolean } = {}): Readonly<{ href: string; label: string }> | null {
   const compose = NAVIGATION.find((item) => item.topBar);
   if (!compose) return null;
-  if (hasAccess(roles)) return hasAnyRole(roles, sectionRoles(compose)) ? { href: compose.href, label: compose.label } : null;
+  if (hasAccess(roles)) {
+    if (hasAnyRole(roles, sectionRoles(compose))) return { href: compose.href, label: compose.label };
+    return hasRole(roles, ROLE.mailsWrite) ? { href: NEWS_SEND_START, label: NEWS_SEND_LABEL } : null;
+  }
   return teamSeat ? { href: compose.href, label: TEAM_SEAT_COMPOSE_LABEL } : null;
 }
 
