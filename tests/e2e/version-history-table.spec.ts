@@ -36,7 +36,7 @@ async function axe(page: Page) {
   expect(result.violations, JSON.stringify(result.violations, null, 2)).toEqual([]);
 }
 
-for (const profile of ["writer", "reader"] as const) {
+for (const profile of ["writer", "reader", "dk"] as const) {
   test(`the history reads as a table for a ${profile}, with the refused seed in one line`, async ({ page, skynotify, signIn }) => {
     await signIn(profile);
     const id = announcement(skynotify);
