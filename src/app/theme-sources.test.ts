@@ -38,7 +38,8 @@ function importedNames(): Set<string> {
   const names = new Set<string>();
   for (const file of files(SRC)) {
     const text = readFileSync(file, "utf8");
-    for (const [, list] of text.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*['"]@skylab-kulubu\/skylcn-ui['"]/g)) {
+    // `import type { … }` brings types only: no component, no source file.
+    for (const [, list] of text.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]@skylab-kulubu\/skylcn-ui['"]/g)) {
       for (const name of list.split(",")) {
         const trimmed = name.trim();
         if (trimmed && !trimmed.startsWith("type ")) names.add(trimmed.split(" as ")[0].trim());

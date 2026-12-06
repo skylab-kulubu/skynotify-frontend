@@ -2,7 +2,7 @@
 // the one list the menu uses. Unlike the copy, a crumb says whether its
 // address is a page, so a segment without one is shown as text, not a link
 // to a 404.
-import { NAVIGATION, OWN_REQUESTS_LABEL, TEAM_SEAT_COMPOSE_LABEL } from '@/lib/access';
+import { NAVIGATION, NEWS_SEND_LABEL, OWN_REQUESTS_LABEL, TEAM_SEAT_COMPOSE_LABEL } from '@/lib/access';
 
 export const CHROME_CRUMB_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
   NAVIGATION.map((item) => [item.href, item.label]),
@@ -79,8 +79,19 @@ export function shellCrumbs(
     teamSeat = false,
     ownRequests = teamSeat,
     recordTitle,
-  }: { teamSeat?: boolean; ownRequests?: boolean; recordTitle?: string } = {},
+    newsSend = false,
+  }: {
+    teamSeat?: boolean;
+    ownRequests?: boolean;
+    recordTitle?: string;
+    /** The send form opened on a News send (`?source=news`): it is "Haberden gönder". */
+    newsSend?: boolean;
+  } = {},
 ): { href: string; label: string }[] {
+  if (newsSend && !teamSeat && pathname === TEAM_SEAT_SEND_PATH) {
+    const news = { href: TEAM_SEAT_SEND_PATH, label: NEWS_SEND_LABEL };
+    return ownRequests ? [news] : [{ href: '/mail-tasks', label: CHROME_CRUMB_LABELS['/mail-tasks'] }, news];
+  }
   // A Leader without skynotify:access (ekip-postasi 06): the send form is "Ekibime gönder".
   if (teamSeat && pathname === TEAM_SEAT_SEND_PATH) return [{ href: TEAM_SEAT_SEND_PATH, label: TEAM_SEAT_SEND_LABEL }];
   if (ownRequests && pathname === TEAM_SEAT_SEND_PATH) return [{ href: TEAM_SEAT_SEND_PATH, label: CHROME_CRUMB_LABELS[TEAM_SEAT_SEND_PATH] }];
