@@ -11,7 +11,7 @@ import type { Page } from "@playwright/test";
 import { encode } from "next-auth/jwt";
 import { expect, test } from "./fixtures";
 import { E2E_API_URL, E2E_AUTH_SECRET, E2E_BASE_URL } from "./fixtures/env";
-import { SESSION_COOKIE, VIEWER } from "./fixtures/session";
+import { SESSION_COOKIE, VIEWER, accessToken as profileToken, type Profile } from "./fixtures/session";
 import { TEAMS } from "./ekran/veri";
 
 const menu = (page: Page) => page.getByRole("complementary", { name: "Gezinme" });
@@ -36,8 +36,13 @@ async function axe(page: Page) {
   expect(result.violations, JSON.stringify(result.violations, null, 2)).toEqual([]);
 }
 
-/** A session with roles no profile has (an approver who holds nothing else, as /ROLLER/SKYNOTIFY-MAILS-APPROVE alone gives). */
-async function signInWith(page: Page, roles: readonly string[]) {
+/**
+ * A session with roles no profile has (an approver who holds nothing else, as
+ * /ROLLER/SKYNOTIFY-MAILS-APPROVE alone gives). The mock API knows the
+ * profiles' tokens only: its requests go on as `api`'s, whose roles cover
+ * what the page reads.
+ */
+async function signInWith(page: Page, roles: readonly string[], api: Profile) {
   const base64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const accessToken = `${base64url({ alg: "none", typ: "JWT" })}.${base64url({ sub: VIEWER.sub, resource_access: { skynotify: { roles } } })}.`;
   const value = await encode({
@@ -53,6 +58,9 @@ async function signInWith(page: Page, roles: readonly string[]) {
     },
   });
   await page.context().addCookies([{ name: SESSION_COOKIE, value, url: E2E_BASE_URL, httpOnly: true, sameSite: "Lax" }]);
+  await page.route(`${E2E_API_URL}/**`, (route) =>
+    route.fallback({ headers: { ...route.request().headers(), authorization: `Bearer ${profileToken(api)}` } }),
+  );
 }
 
 test("YK has every section and Yeni gönderim at the top right, which opens the send form", async ({ page, skynotify, signIn }) => {
@@ -172,7 +180,7 @@ test("one with no Notify role and no Team gets Erişimin yok and the other conso
 
 test("an approver who holds nothing else has Onaylar alone, and the home screen leads there", async ({ page, skynotify }) => {
   void skynotify;
-  await signInWith(page, ["skynotify:access", "skynotify:mails:approve"]);
+  await signInWith(page, ["skynotify:access", "skynotify:mails:approve"], "approver");
   await page.goto("/");
 
   expect(await menuLinks(page)).toEqual(["Onaylar"]);
@@ -185,7 +193,7 @@ test("an approver who holds nothing else has Onaylar alone, and the home screen 
 // /ROLLER/SKYNOTIFY-MAILS-WRITE without TEMPLATES-READ: prepares News sends, composes nothing (spec §6).
 test("one who may prepare a News send and not compose one finds Haberden gönder at the top right", async ({ page, skynotify }) => {
   void skynotify;
-  await signInWith(page, ["skynotify:access", "skynotify:mails:write"]);
+  await signInWith(page, ["skynotify:access", "skynotify:mails:write"], "sender");
   await page.route(`${E2E_API_URL}/news_sends/availability`, (route) => route.fulfill({ json: { available: true, read_more: "home" } }));
   await page.goto("/mail-approvals");
 
