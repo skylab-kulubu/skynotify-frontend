@@ -166,6 +166,31 @@ test("DK reads every view and is offered Kişi geçmişi alone", async ({ page, 
   expect(skynotify.requests.filter((request) => request.method !== "GET")).toEqual([]);
 });
 
+test("one who reverses unsubscribes only (reactivate) reverses one, removes nothing, reads no bounce rate", async ({ page, skynotify, signIn }) => {
+  await signIn("reactivateOnly");
+  seed(skynotify);
+  await page.goto("/suppressions");
+
+  await expect(list(page).getByText("cikan@ornek.com")).toBeVisible();
+  // The bounce rate and the soft bounces are manage's (or a reader's): neither is asked for.
+  await expect(page.getByRole("region", { name: "Son 30 gün" })).toHaveCount(0);
+  await expect(views(page).getByRole("button", { name: "Tekrarlayan yumuşak ret" })).toHaveCount(0);
+  await expect(views(page).getByRole("button", { name: "Geri alınanlar" })).toBeVisible();
+  expect(skynotify.requests.filter((request) => request.path === "/suppressions/bounces" || request.path === "/suppressions/soft-bounces")).toEqual([]);
+  // A bounce is manage's: nothing to offer on its row.
+  await expect(menuOf(page, "kayip@ornek.com")).toHaveCount(0);
+
+  const menu = await rowMenu(page, "cikan@ornek.com");
+  await expect(menu.getByRole("menuitem")).toHaveText(["Çıkışı geri al"]);
+  await menu.getByRole("menuitem", { name: "Çıkışı geri al" }).click();
+  const back = page.getByRole("dialog", { name: "Çıkışı geri al" });
+  await back.getByRole("textbox", { name: "Gerekçe" }).fill("Kişi e-postayla geri almak istedi.");
+  await back.getByRole("button", { name: "Geri al" }).click();
+  await expect(page.getByText("cikan@ornek.com yeniden duyuru alacak.")).toBeVisible();
+  await views(page).getByRole("button", { name: "Geri alınanlar" }).click();
+  await expect(page.getByRole("table", { name: "Geri alınanlar" }).getByText("Kişi e-postayla geri almak istedi.")).toBeVisible();
+});
+
 test("an empty list says so", async ({ page, skynotify, signIn }) => {
   await signIn("yk");
   skynotify.setSuppressions({ rows: [] });
