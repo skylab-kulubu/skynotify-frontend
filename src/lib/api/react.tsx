@@ -101,4 +101,3 @@ export function useApiQuery<T>(path: string, query?: RequestOptions['query']): Q
     `${path}?${queryKey}`,
   );
 }
-

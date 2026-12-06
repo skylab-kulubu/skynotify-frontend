@@ -125,7 +125,7 @@ describe("a paused sender", () => {
   });
 });
 
-describe("the daily chart", () => {
+describe("a calendar day's label", () => {
   it("shows an unreadable date as it came", () => {
     assert.equal(dayLabel("dün"), "dün");
   });

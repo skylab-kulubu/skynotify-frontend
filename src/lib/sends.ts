@@ -620,7 +620,6 @@ export async function fetchSenderPaused(api: ApiClient, signal?: AbortSignal): P
 // ---------------------------------------------------------------------------
 // The home screen
 
-
 // A calendar day is formatted in UTC from its UTC midnight, so the process's
 // zone never moves it to a neighbouring day.
 const DAY_LABEL = new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", day: "numeric", month: "short" });

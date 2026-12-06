@@ -461,8 +461,8 @@ Spec ve biletler SKY LAB ops deposunda (`.scratch/skynotify-frontend-rewrite/`).
   arada ilerlediyse push reddedilir: dal yeniden `origin/rewrite-2026-12`'den
   açılıp merge tekrarlanır. Dalda koruma kuralı yok (ileri sarma bu yüzden
   geçer); bilet PR'ları yine yalnız yeşil `checks` ile birleştirilir.
-- Geçişte `checks.yml`'deki `rewrite-2026-12` satırı da main'e gelir; eski
-  bileşenlerle birlikte temizlik biletinde silinir.
+- Geçişte `checks.yml`'deki `rewrite-2026-12` satırı da main'e gelir; geçiş PR'ı (bilet 18)
+  birleşince ayrı küçük bir PR'la silinir.
 - **Geçiş:** bütün biletler girince eski bileşenler silinir, ardından
   `cutover/rewrite-2026-12-into-main` → `main` tek squash PR'ı açılır.
 - **Ortak parçalar** `src/components/common/`: `FigureStrip` (sayı şeridi),

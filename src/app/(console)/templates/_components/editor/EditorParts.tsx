@@ -104,7 +104,6 @@ export function MoreActions({ label, actions, disabled = false }: { label: strin
   );
 }
 
-
 /** A note beside the editor: a stale draft, someone else's draft, what the preview shows. */
 export function EditorNote({ tone = 'info', children }: { tone?: 'info' | 'warning'; children: ReactNode }) {
   return <Notice tone={tone}>{children}</Notice>;

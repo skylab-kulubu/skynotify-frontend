@@ -212,4 +212,3 @@ export function rowRetryBadges(row: Pick<RecipientRow, "failure_class" | "manual
   if ((row.manual_retries ?? 0) > 0) badges.push({ key: "retries", label: `Yeniden denendi (${formatCount(row.manual_retries ?? 0)})`, tone: "neutral" });
   return badges;
 }
-

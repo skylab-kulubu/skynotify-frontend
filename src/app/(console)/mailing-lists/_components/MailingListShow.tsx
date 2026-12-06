@@ -67,7 +67,6 @@ export function MailingListShow({ id }: { id: string }) {
   return <ListDetail key={state.data.archived_at ?? 'current'} list={state.data} onRestored={() => void state.reload()} />;
 }
 
-
 /** Says the list is archived: no send to it, nothing on it changes until it is restored. */
 function ArchivedListNotice({ list }: { list: MailingList }) {
   return (
