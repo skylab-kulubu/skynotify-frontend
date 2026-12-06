@@ -997,7 +997,7 @@ export class MockSkyNotify {
     // that happened to it, oldest first. skynotify-backend does not serve it yet.
     const recipientMatch = /^\/mail_tasks\/([^/]+)\/queue\/([^/]+)$/.exec(path);
     if (method === "GET" && recipientMatch) {
-      return can("skynotify:mails:read") ? this.recipientMail(recipientMatch[1], recipientMatch[2]) : refuse(403, "server.forbidden");
+      return can("skynotify:mails:read") ? this.recipientMail(recipientMatch[1], recipientMatch[2], can("skynotify:audit:read")) : refuse(403, "server.forbidden");
     }
     // Finding a mail by its queue id (PROPOSED, hub ticket 21 / B-1; Kişi geçmişi pulls it out of a Message-ID): its send.
     const queueItemMatch = /^\/mail_queue\/([^/]+)$/.exec(path);
@@ -1299,15 +1299,16 @@ export class MockSkyNotify {
 
   /**
    * `GET /mail_tasks/:id/queue/:rowId` (PROPOSED, hub ticket 21 / B-1): one recipient's mail, its facts and its
-   * events oldest first, `sent_at` among them; setRecipient overrides any of it.
+   * events oldest first, `sent_at` among them; setRecipient overrides any of it. Its `content_viewed` events go to
+   * skynotify:audit:read alone, as the backend gives them.
    */
-  private recipientMail(sendId: string, rowId: string): Answer {
+  private recipientMail(sendId: string, rowId: string, auditor = false): Answer {
     const send = this.sends.get(sendId);
     if (!send) return refuse(404, "server.not_found");
     const recipient = rowId.startsWith(`${sendId}-`) ? send.recipients[Number(rowId.slice(sendId.length + 1))] : undefined;
     if (!recipient) return refuse(404, "server.not_found");
     const content = this.contentAccess(send);
-    return {
+    const answer: Answer = {
       status: 200,
       body: {
         id: rowId,
@@ -1335,6 +1336,9 @@ export class MockSkyNotify {
         ...this.recipientDetails.get(rowId),
       },
     };
+    const body = answer.body as { events: { kind: string }[] };
+    if (!auditor) body.events = body.events.filter((event) => event.kind !== "content_viewed");
+    return answer;
   }
 
   /** `GET /mail_tasks/:id/queue/:rowId/content`: the template filled in for the recipient, as the mailer renders it. */
