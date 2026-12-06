@@ -67,15 +67,25 @@ type Screen = Readonly<{
   themes?: readonly Theme[];
 }>;
 
+const BOTH: readonly Theme[] = ["light", "dark"];
+
 const SCREENS: readonly Screen[] = [
   // --- B: gönderim, posta takibi, kişi geçmişi, engellenen adresler ---
-  { name: "Gönderim", profiles: ["sender"], path: (ids) => `/mail-tasks/show/${ids.send}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }) },
-  { name: "Kişi geçmişi", profiles: ["watcher"], path: () => "/people", ready: (page) => page.getByRole("searchbox", { name: "E-posta adresi" }) },
+  { name: "Gönderim", profiles: ["sender", "dk"], path: (ids) => `/mail-tasks/show/${ids.send}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }), themes: BOTH },
+  {
+    name: "Posta takibi",
+    profiles: ["sender", "dk"],
+    path: (ids) => `/mail-tasks/show/${ids.send}/recipients/${ids.send}-0`,
+    ready: (page) => page.getByRole("heading", { name: "Ayşe Yılmaz", level: 1 }),
+    themes: BOTH,
+  },
+  { name: "Kişi geçmişi", profiles: ["watcher", "dk"], path: () => "/people", ready: (page) => page.getByRole("searchbox", { name: "E-posta adresi" }), themes: BOTH },
   {
     name: "Engellenen adresler",
-    profiles: ["bounceKeeper"],
+    profiles: ["bounceKeeper", "dk"],
     path: () => "/suppressions",
     ready: (page) => page.getByRole("button", { name: "kayip@ornek.com için işlemler" }),
+    themes: BOTH,
   },
   // --- B sonu ---
 
