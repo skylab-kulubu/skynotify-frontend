@@ -17,12 +17,14 @@ describe("isSandbox", () => {
 });
 
 describe("defaultLinks", () => {
-  it("leads a sandbox console to the sandbox account center and consoles", () => {
+  it("leads a sandbox console to the sandbox consoles and to no account center", () => {
+    // The sandbox has no account center (sandbox-my. does not resolve); the menu leaves it out
     assert.deepEqual(defaultLinks("https://sandbox-api.yildizskylab.com/api/skynotify/v1"), {
       admin: "https://sandbox-admin.yildizskylab.com",
       forms: "https://sandbox-forms.yildizskylab.com/admin",
-      account: "https://sandbox-my.yildizskylab.com",
+      account: null,
     });
+    assert.equal(defaultLinks("http://localhost:3000/sandbox-api/api/skynotify/v1").account, null);
   });
 
   it("leads production to production", () => {

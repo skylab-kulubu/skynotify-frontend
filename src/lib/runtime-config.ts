@@ -16,8 +16,8 @@ export type PublicConfig = Readonly<{
   apiUrl: string;
   /** The other club consoles, for the club switcher. */
   consoles: readonly ConsoleLink[];
-  /** The account center, where a person edits their own profile and sign-in (the user menu links it). */
-  accountUrl: string;
+  /** The account center, where a person edits their own profile and sign-in (the user menu links it); null where there is none (the sandbox). */
+  accountUrl: string | null;
 }>;
 
 /** Variables the server cannot start a sign-in or call the API without. */
