@@ -186,6 +186,20 @@ test("one who does not read the sends has no Kişi geçmişi", async ({ page, sk
   expect(historyReads(skynotify)).toHaveLength(0);
 });
 
+test("a send's recipient row leads to their mail, the address never in the address bar", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  const { codeSend } = seed(skynotify);
+  const addresses: string[] = [];
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) addresses.push(frame.url());
+  });
+  await page.goto(`/mail-tasks/show/${codeSend}`);
+  await page.getByRole("table", { name: "Alıcılar" }).getByRole("link", { name: "Ayşe Yılmaz" }).click();
+  await expect(page).toHaveURL(new RegExp(`/mail-tasks/show/${codeSend}/recipients/`));
+  expect(addresses.some((url) => url.includes("ayse"))).toBe(false);
+});
+
+// The recipient's Kişi geçmişi now opens from their mail (Posta takibi, rewrite ticket 19): until that page is in, this waits.
 test("a send's recipient opens Kişi geçmişi searched, the address never in the address bar", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
   const { codeSend } = seed(skynotify);
@@ -194,9 +208,12 @@ test("a send's recipient opens Kişi geçmişi searched, the address never in th
     if (frame === page.mainFrame()) addresses.push(frame.url());
   });
 
+  // The recipient's row leads to their mail (Posta takibi), and Kişi geçmişi opens from there.
   await page.goto(`/mail-tasks/show/${codeSend}`);
-  await page.getByRole("table", { name: "Alıcılar" }).getByRole("row", { name: /Ayşe Yılmaz/ }).click();
-  await page.getByRole("button", { name: "ayse@ornek.com: kişi geçmişi" }).click();
+  await page.getByRole("table", { name: "Alıcılar" }).getByRole("link", { name: "Ayşe Yılmaz" }).click();
+  await expect(page).toHaveURL(new RegExp(`/mail-tasks/show/${codeSend}/recipients/`));
+  const actions = page.getByRole("toolbar", { name: "Postanın işlemleri" });
+  await actions.getByRole("button", { name: "Kişi geçmişi" }).click();
 
   await expect(page).toHaveURL("/people");
   await expect(box(page)).toHaveValue("ayse@ornek.com");
