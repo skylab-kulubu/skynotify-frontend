@@ -125,7 +125,7 @@ function Show({ template, version, restorable }: { template: MailTemplate; versi
   const repo = useRepoSample(template.key);
   const samples = useSample(undefined, stored.html, stored.subject, repo, template.id);
   const source = stored.sources[active];
-  const [standing, setStanding] = useState<RequiredStanding>({ count: 0, attention: false });
+  const [standing, setStanding] = useState<RequiredStanding>({ count: 0, attention: null });
   const recorded = contentVisibility(template)?.recorded ?? false;
 
   return (

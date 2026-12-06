@@ -2,9 +2,10 @@ name: Checks
 
 # Every check the repo has. The image is built by release.yml; nothing here publishes or needs a
 # secret. The scope job picks one of three modes:
-# - full: pushes to main, a manual run (gh workflow run checks.yml --ref <branch>), pull requests
-#   into production, rewrite or rewrite-2026-12 whose tree main has not tested, and pull requests into main
-#   labelled full-ci.
+# - full: pushes to main and to rewrite-2026-12 (a squash there is checked as it landed), a manual
+#   run (gh workflow run checks.yml --ref <branch>), pull requests into production, rewrite or
+#   rewrite-2026-12 whose tree main has not tested, and pull requests into main labelled full-ci.
+#   release.yml and the tested mode read only main's push runs.
 # - fast: pull requests into main. verify and e2e run unless only documentation changed
 #   (docs/, examples/, *.md, LICENSE).
 # - tested: pull requests into production (the release squash) whose tree a push to main has
@@ -14,7 +15,7 @@ on:
   pull_request:
     branches: [main, production, rewrite, rewrite-2026-12]
   push:
-    branches: [main]
+    branches: [main, rewrite-2026-12]
   workflow_dispatch:
 
 permissions:

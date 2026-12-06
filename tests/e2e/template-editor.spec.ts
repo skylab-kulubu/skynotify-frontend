@@ -100,17 +100,14 @@ test("a writer finds the editor under İçerik, the variables and the sent conte
   await axe(page);
 });
 
-test("a body saved in the old mail frame is said once in the editor, and a body in today's frame is not", async ({ page, skynotify, signIn }) => {
+// The note waits for ticket 20 (the frame marks its links; old-frame.ts FRAME_MARKS_LINKS): until then
+// publishing again writes the same frame, so nothing is said. Ticket 20 turns this into the note's test.
+test("a body in the old mail frame says nothing until the frame marks its links", async ({ page, skynotify, signIn }) => {
   await signIn("writer");
-  const framed = (mark: string) =>
-    `<!DOCTYPE html><html><body><table ${mark}class="email-bg"><tr><td><p>Bülten</p><a href="https://yildizskylab.com/kvkk-metni.pdf">KVKK</a></td></tr></table></body></html>`;
-  const old = bulletin(skynotify, { name: "Eski bülten", html: framed(""), htmlContent: framed("") });
-  const fresh = bulletin(skynotify, { name: "Yeni bülten", html: framed('data-skynotify-frame="2" '), htmlContent: framed('data-skynotify-frame="2" ') });
-
+  const framed = `<!DOCTYPE html><html><body><table class="email-bg"><tr><td><p>Bülten</p><a href="https://yildizskylab.com/kvkk-metni.pdf">KVKK</a></td></tr></table></body></html>`;
+  const old = bulletin(skynotify, { name: "Eski bülten", html: framed, htmlContent: framed });
   await page.goto(`/templates/edit/${old}`);
-  await expect(page.getByText("Bu şablon eski çerçeveyle kaydedildi. Düğme istatistiği için yeniden yayımla.")).toBeVisible();
-  await page.goto(`/templates/edit/${fresh}`);
-  await expect(page.getByRole("heading", { name: "Yeni bülten" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Eski bülten" })).toBeVisible();
   await expect(page.getByText("eski çerçeveyle")).toHaveCount(0);
 });
 
@@ -169,4 +166,20 @@ test("a writer creates a template from the RadioCard of its first source", async
   await expect(page.getByRole("status").filter({ hasText: "“Duyuru” oluşturuldu ve ilk sürümü yayımlandı." })).toBeVisible();
   await expect(page.getByRole("tab", { name: /HTML/ })).toContainText("Gönderilen");
   expect(skynotify.writes().filter((write) => write.method === "POST" && write.path === "/templates")).toHaveLength(1);
+});
+
+// Ticket 01 opens /templates to mails:read (the page gate asks templates:read today); remove fixme when it lands.
+test.fixme("DK reads the template on the read-only page, with nothing to write", async ({ page, skynotify, signIn }) => {
+  await signIn("dk");
+  const id = bulletin(skynotify, { contentSensitive: true });
+  await page.goto(`/templates/show/${id}`);
+  await expect(page.getByRole("heading", { name: "Eylül bülteni" })).toBeVisible();
+  for (const name of ["Yayımla", "Taslağı kaydet", "Şablonun öteki işlemleri", "Geri al"]) {
+    await expect(page.getByRole("main").getByRole("button", { name })).toHaveCount(0);
+  }
+  await page.getByRole("tab", { name: /^Değişkenler/ }).click();
+  await expect(page.getByRole("region", { name: "Zorunlu değişkenler" }).getByRole("button")).toHaveCount(0);
+  await page.getByRole("tab", { name: /^Gönderilen içerik/ }).click();
+  await expect(page.getByRole("switch", { name: /İçeriği açanları kaydet/ })).toBeDisabled();
+  expect(skynotify.writes()).toHaveLength(0);
 });

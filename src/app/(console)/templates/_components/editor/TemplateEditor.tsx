@@ -170,7 +170,7 @@ function Editor({
   const [labels, setLabels] = useState(() => template.variable_labels ?? []);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [tab, setTab] = useState<EditorTab>('content');
-  const [standing, setStanding] = useState<RequiredStanding>({ count: 0, attention: false });
+  const [standing, setStanding] = useState<RequiredStanding>({ count: 0, attention: null });
   const [recorded, setRecorded] = useState(false);
 
   const dirty = isDirty(editing, stored);

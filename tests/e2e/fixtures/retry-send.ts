@@ -9,7 +9,9 @@
  * backend does: one round, `manual_retries + 1`, the error kept in
  * `last_failure`; past its window (`windowPassed`) nothing goes back and the
  * retry is refused. `retryable_uncertain` (#166) unless a test turns it off.
- * Every person here is made up.
+ * With `waiting()` some rows still wait to go out, and `POST …/pause`,
+ * `…/resume` and `…/cancel` answer as the task controls do (each records
+ * its name in `controls`). Every person here is made up.
  */
 import type { Page, Route } from "@playwright/test";
 import { E2E_API_URL } from "./env";
@@ -71,6 +73,21 @@ export class RetrySend {
   saysRetryableUncertain = true;
   /** Each retry's body. */
   retries: unknown[] = [];
+  /** Who the send is recorded as sent by. */
+  sentBy = personOf("sender").sub;
+  cancelled = false;
+  /** Whether the viewer may open its content (`content_access`); absent unless a test says. */
+  contentAccess: string | undefined = undefined;
+  /** Each pause, resume and cancel, in order. */
+  controls: string[] = [];
+
+  /** Three of the sent rows still wait to go out: the send is sending, and may be paused or cancelled. */
+  waiting() {
+    for (const item of this.rows.slice(1, 4)) {
+      item.status = "pending";
+      item.attempts = 0;
+    }
+  }
 
   async attach(page: Page) {
     await page.route(`${E2E_API_URL}/mail_tasks/${RETRY_SEND_ID}**`, (route) => this.handle(route));
@@ -101,7 +118,7 @@ export class RetrySend {
     return {
       id: RETRY_SEND_ID,
       created_at: "2026-12-02T09:00:00Z",
-      sent_by: personOf("sender").sub,
+      sent_by: this.sentBy,
       template_id: "7a000000-0000-4000-8000-000000000001",
       template_name: "Aralık bülteni",
       template_key: null,
@@ -109,12 +126,13 @@ export class RetrySend {
       mail_list_name: "GECEKODU üyeleri",
       audience: { kind: "mailing_list", mail_list_id: "1f000000-0000-4000-8000-000000000001", name: "GECEKODU üyeleri", source: "internal", recipient_full_name: null, recipient_email: null },
       status: count("failed") > 0 ? "failed" : count("pending") > 0 ? "sending" : "sent",
-      recipient_counts: { pending: count("pending"), processing: 0, sent: count("sent"), failed: count("failed"), suppressed: failures.suppressed },
+      recipient_counts: { pending: count("pending"), processing: 0, sent: count("sent"), failed: count("failed"), suppressed: failures.suppressed, ...(this.cancelled ? { cancelled: failures.cancelled } : {}) },
       kind: "bulk",
       tracking: false,
+      ...(this.contentAccess ? { content_access: this.contentAccess } : {}),
       paused_at: this.paused ? "2026-12-02T09:10:00Z" : null,
       paused_reason: this.paused ? "operator" : null,
-      cancelled_at: null,
+      cancelled_at: this.cancelled ? "2026-12-02T09:30:00Z" : null,
       failures,
       uncertain: failures.uncertain,
       retryable: this.rows.filter((item) => this.retryable(item)).length,
@@ -189,6 +207,21 @@ export class RetrySend {
       return json(200, this.queue(url.searchParams), { "X-Total-Count": String(total) });
     }
     if (method === "GET" && rest === "/events") return json(200, this.events);
+    if (method === "POST" && (rest === "/pause" || rest === "/resume" || rest === "/cancel")) {
+      const control = rest.slice(1);
+      this.controls.push(control);
+      if (control === "pause") this.paused = true;
+      if (control === "resume") this.paused = false;
+      if (control === "cancel") {
+        this.cancelled = true;
+        for (const item of this.rows) {
+          if (item.status !== "pending") continue;
+          item.status = "failed";
+          item.failure_class = "cancelled";
+        }
+      }
+      return json(200, this.send());
+    }
     if (method === "POST" && rest === "/retry-failed") {
       let body: { include_uncertain?: boolean } | null = null;
       try {
