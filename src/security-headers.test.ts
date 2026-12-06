@@ -16,10 +16,18 @@ const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path
 describe("the configured headers", async () => {
   const rules = (await config("phase-production-server").headers?.()) ?? [];
   // As Next.js applies them: every matching rule in order, a later one replacing an earlier key.
-  const headersOf = (path: string) => {
+  const headersOf = (address: string) => {
+    const url = new URL(address, "http://notify.test");
     const headers = new Map<string, string>();
-    for (const { source, headers: list } of rules) {
-      if (!pathToRegexp(source, [], { strict: true }).test(path)) continue;
+    for (const { source, headers: list, has = [] } of rules) {
+      if (!pathToRegexp(source, [], { strict: true }).test(url.pathname)) continue;
+      // Only the query conditions this config uses: the key present, its value matching when one is given.
+      const met = has.every((condition) => {
+        if (condition.type !== "query") return false;
+        const value = url.searchParams.get(condition.key);
+        return value !== null && (condition.value === undefined || new RegExp(`^(?:${condition.value})$`).test(value));
+      });
+      if (!met) continue;
       for (const { key, value } of list) headers.set(key.toLowerCase(), value);
     }
     return headers;
@@ -50,13 +58,28 @@ describe("the configured headers", async () => {
   }
 
   // Forms opens the send form and hands it the respondents by postMessage (forms-handoff.ts): same-origin would cut that window off.
-  it("lets the send form keep the Forms window that opened it, and secures it otherwise", () => {
-    const headers = headersOf("/mail-tasks/create");
-    assert.equal(headers.get("cross-origin-opener-policy"), "unsafe-none");
-    assert.equal(headers.get("x-frame-options"), "DENY");
-    assert.equal(headers.get("referrer-policy"), "same-origin");
-    for (const path of ["/mail-tasks/create/x", "/mail-tasks/createx", "/mail-approvals/edit/1"]) {
-      assert.equal(headersOf(path).get("cross-origin-opener-policy"), "same-origin", path);
+  it("lets a Forms handoff keep the window that opened it, on its whole way in, and secures it otherwise", () => {
+    const handoff = "source=forms&form_id=f&forms_handoff=n&expires=1";
+    for (const address of [
+      `/mail-tasks/create?${handoff}`,
+      `/login?callbackUrl=${encodeURIComponent(`/mail-tasks/create?${handoff}`)}`,
+      "/api/auth/callback/keycloak?code=x&state=y",
+    ]) {
+      const headers = headersOf(address);
+      assert.equal(headers.get("cross-origin-opener-policy"), "unsafe-none", address);
+      assert.equal(headers.get("x-frame-options"), "DENY", address);
+      assert.equal(headers.get("referrer-policy"), "same-origin", address);
+    }
+    for (const address of [
+      "/mail-tasks/create",
+      "/mail-tasks/create?mail_list_id=1",
+      "/mail-tasks/create/x?forms_handoff=n",
+      "/mail-tasks/createx?forms_handoff=n",
+      "/mail-approvals/edit/1",
+      "/login",
+      "/login?callbackUrl=%2Fmail-tasks",
+    ]) {
+      assert.equal(headersOf(address).get("cross-origin-opener-policy"), "same-origin", address);
     }
   });
 

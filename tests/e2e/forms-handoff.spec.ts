@@ -157,14 +157,25 @@ test("a source the API does not vouch for sends the sender back to Forms", async
   await saidBack(forms, ["skyforms:mail:ready"]);
 });
 
-// Same-origin COOP would cut the Forms window off (next.config.ts): the form alone lets its opener stay.
-test("the send form keeps the window that opened it; every other page stays same-origin", async ({ page, skynotify, signIn }) => {
+// Same-origin COOP would cut the Forms window off at the first response (next.config.ts): a handoff's way in lets its opener stay.
+test("a handoff's way in keeps the window that opened it, signed in or not; every other page stays same-origin", async ({ page, request, skynotify, signIn }) => {
   await signIn("sender");
   seed(skynotify);
-  const form = await page.request.get("/mail-tasks/create?source=forms");
-  expect(form.headers()["cross-origin-opener-policy"]).toBe("unsafe-none");
-  const list = await page.request.get("/mail-tasks");
-  expect(list.headers()["cross-origin-opener-policy"]).toBe("same-origin");
+  const handoff = `/mail-tasks/create?source=forms&forms_handoff=${NONCE}&form_id=${FORM_ID}&expires=${Date.now() + 60_000}`;
+  const coop = (response: { headers(): Record<string, string> }) => response.headers()["cross-origin-opener-policy"];
+  expect(coop(await page.request.get(handoff))).toBe("unsafe-none");
+  expect(coop(await page.request.get("/mail-tasks/create"))).toBe("same-origin");
+  expect(coop(await page.request.get("/mail-tasks"))).toBe("same-origin");
+
+  // Without a session: the redirect to sign-in, the sign-in page and Keycloak's way back keep it too.
+  const redirect = await request.get(handoff, { maxRedirects: 0 });
+  expect([302, 303, 307]).toContain(redirect.status());
+  expect(coop(redirect) ?? "unsafe-none").toBe("unsafe-none");
+  const login = new URL(redirect.headers().location, E2E_BASE_URL);
+  expect(login.pathname).toBe("/login");
+  expect(coop(await request.get(`${login.pathname}${login.search}`, { maxRedirects: 0 }))).toBe("unsafe-none");
+  expect(coop(await request.get("/api/auth/callback/keycloak", { maxRedirects: 0 }))).toBe("unsafe-none");
+  expect(coop(await request.get("/login", { maxRedirects: 0 }))).toBe("same-origin");
 });
 
 test("a handshake out of time is refused before anything is asked", async ({ page, skynotify, signIn }) => {
