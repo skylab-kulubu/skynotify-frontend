@@ -91,7 +91,7 @@ test("YK mails a News record step by step: the record, the audience with its cou
   // Biçim ve konu.
   await expect(step(page)).toHaveText(/Biçim ve konu/);
   await page.getByRole("radio", { name: "Özet + bağlantı", exact: true }).click();
-  await page.getByLabel("Konu").fill("Bahar kayıtları başladı");
+  await page.getByLabel("Konu", { exact: true }).fill("Bahar kayıtları başladı");
   await page.getByLabel("Önizleme metni").fill("Son gün cuma.");
   await next(page);
 
@@ -116,7 +116,7 @@ test("YK mails a News record step by step: the record, the audience with its cou
 
   // Back and forth keeps every value.
   await page.getByRole("button", { name: "Geri", exact: true }).click();
-  await expect(page.getByLabel("Konu")).toHaveValue("Bahar kayıtları başladı");
+  await expect(page.getByLabel("Konu", { exact: true })).toHaveValue("Bahar kayıtları başladı");
   await next(page);
 
   await send.click();
@@ -145,7 +145,7 @@ test("one who may only prepare a News send previews, counts and tests it, and ha
   await next(page);
   const review = page.getByRole("region", { name: "Gözden geçir" });
   await expect(review.getByRole("button", { name: "Kendime deneme gönder" })).toBeVisible();
-  await expect(review.getByText("Haberi doğrudan gönderme yetkin yok.", { exact: false })).toBeVisible();
+  await expect(review.getByText("Haberi gönderme yetkin yok", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "Haberden gönder" })).toHaveCount(0);
 });
 
