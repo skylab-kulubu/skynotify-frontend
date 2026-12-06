@@ -9,8 +9,15 @@
 const FRAME_SIGNS = ['class="email-bg', 'kvkk-metni.pdf'] as const;
 const FRAME_MARK = 'data-skynotify-frame';
 
-export function inOldFrame(html: string | null | undefined): boolean {
-  if (!html) return false;
+/**
+ * Whether today's frame marks its links (emails/theme.tsx, ticket 20). Until
+ * it does, publishing again writes the same unmarked frame, so the note would
+ * ask for something that changes nothing: it stays off. Ticket 20 turns it on.
+ */
+export const FRAME_MARKS_LINKS = false;
+
+export function inOldFrame(html: string | null | undefined, frameMarksLinks: boolean = FRAME_MARKS_LINKS): boolean {
+  if (!frameMarksLinks || !html) return false;
   if (html.includes(FRAME_MARK)) return false;
   return FRAME_SIGNS.every((sign) => html.includes(sign));
 }

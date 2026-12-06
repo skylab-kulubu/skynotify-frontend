@@ -51,20 +51,30 @@ type Outcome =
 
 type Working = Readonly<{ name: string; action: 'mark' | 'release' }>;
 
+/** Why the Değişkenler tab wants a look: a variable the body dropped, one a refusal named, or a list that could not be read again. */
+export type RequiredAttention = 'dropped' | 'refused' | 'unread' | null;
+
 /** What the editor's Değişkenler tab says of the panel. */
-export type RequiredStanding = Readonly<{ count: number; attention: boolean }>;
+export type RequiredStanding = Readonly<{ count: number; attention: RequiredAttention }>;
+
+const ATTENTION_TEXT: Readonly<Record<Exclude<RequiredAttention, null>, string>> = {
+  dropped: 'biri gövdede yok',
+  refused: 'biri reddedildi',
+  unread: 'liste güncel olmayabilir',
+};
 
 /**
  * The Değişkenler tab's count of required variables; warning-toned when one
  * wants the operator, so a dropped variable is seen from the İçerik tab too.
  */
 export function RequiredCount({ standing }: { standing: RequiredStanding }) {
-  if (standing.count === 0) return null;
+  const { count, attention } = standing;
+  if (count === 0 && attention === null) return null;
   return (
-    <Badge tone={standing.attention ? 'warning' : 'neutral'} size="xs">
-      {standing.attention ? <AlertTriangle className="h-3 w-3" aria-hidden /> : null}
-      {standing.count}
-      <span className="sr-only">{standing.attention ? ' zorunlu, biri gövdede yok' : ' zorunlu'}</span>
+    <Badge tone={attention ? 'warning' : 'neutral'} size="xs">
+      {attention ? <AlertTriangle className="h-3 w-3" aria-hidden /> : null}
+      {count}
+      <span className="sr-only">{attention ? ` zorunlu, ${ATTENTION_TEXT[attention]}` : ' zorunlu'}</span>
     </Badge>
   );
 }
@@ -127,10 +137,16 @@ export function RequiredVariablesPanel({
   const body = editing ? editorBody(editing.state) : null;
   const panel = sets ? requiredPanel({ sets, body, problem, canWrite: editing !== undefined }) : null;
   const count = panel?.rows.length ?? 0;
-  const needsLook = panel?.rows.some((row) => row.state !== 'kept') ?? false;
+  const attention: RequiredAttention = panel?.rows.some((row) => row.state === 'refused')
+    ? 'refused'
+    : panel?.rows.some((row) => row.state === 'dropped')
+      ? 'dropped'
+      : unread !== null
+        ? 'unread'
+        : null;
   useEffect(() => {
-    onStanding?.({ count, attention: needsLook });
-  }, [count, needsLook, onStanding]);
+    onStanding?.({ count, attention });
+  }, [count, attention, onStanding]);
 
   if (!sets || !panel) return null;
   // Nothing is marked or released while the editor writes, or the panel is waiting on the API.
