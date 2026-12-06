@@ -395,7 +395,8 @@ function figuresOf(summary: BounceSummary): StripFigure[] {
       key: 'reader',
       label: 'Rapor okuyucu',
       value: readers.length === 0 ? 'Kapalı' : broken.length > 0 ? 'Hata' : live.length === 0 ? 'Deneme' : 'Çalışıyor',
-      note: [mailboxes, lastRead ? `son okuma ${shortTime(lastRead)}` : null].filter(Boolean).join(' · ') || undefined,
+      // The last read first: a narrow strip cuts the line's end.
+      note: [lastRead ? `son okuma ${shortTime(lastRead)}` : null, mailboxes].filter(Boolean).join(' · ') || undefined,
       tone: broken.length > 0 ? 'bad' : undefined,
     },
   ];
