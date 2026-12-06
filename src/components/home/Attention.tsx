@@ -144,7 +144,7 @@ function Row({ href, label, icon, lead, title, subtitle, trailing }: { href: str
           {/* On a phone the lead goes above the title, which keeps the row's width. */}
           <p className="flex min-w-0 flex-col text-sm font-medium text-secondary-foreground transition-colors group-hover/row:text-foreground-strong sm:flex-row sm:items-baseline sm:gap-2">
             <span className="text-2xs shrink-0 font-normal text-subtle-foreground">{lead}</span>
-            <span className="truncate">{title}</span>
+            <span className="max-sm:line-clamp-2 sm:truncate">{title}</span>
           </p>
           <p className="text-3xs mt-0.5 truncate text-subtle-foreground">{subtitle}</p>
         </div>
