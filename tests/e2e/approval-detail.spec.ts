@@ -9,7 +9,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, preview as frame, test } from "./fixtures";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { MEMBER } from "./fixtures/session";
 
@@ -27,6 +27,7 @@ function seed(skynotify: MockSkyNotify) {
     mainMode: "html",
     htmlContent: "<p>{{.Subject}}</p><p>Merhaba {{.FullName}}</p>",
     plainText: "{{.Subject}}",
+    operatorRequired: ["Subject"],
   });
   const listId = skynotify.addList({ name: "GECEKODU katılımcıları", recipients: [{ full_name: "Ali Can", email: "ali@ornek.com" }] });
   const id = skynotify.addApproval({ templateId: free.id, listId, variables: { Subject: "GECEKODU başvuruları açıldı" }, submitter: MEMBER, deadlineIn: 5 * 3600_000 });
@@ -40,7 +41,7 @@ async function box(region: ReturnType<typeof decision>) {
 }
 
 test("from lg up the preview stands beside the decision, the details under the decision", async ({ page, skynotify, signIn }) => {
-  await signIn("approver");
+  await signIn("yk");
   const { id, free, listId } = seed(skynotify);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/mail-approvals/show/${id}`);
@@ -56,10 +57,27 @@ test("from lg up the preview stands beside the decision, the details under the d
   expect(below.y).toBeGreaterThan(left.y + left.height - 1);
   expect(Math.abs(below.x - left.x)).toBeLessThan(2);
 
-  // The approver reads lists through the sends (no lists:read): the list and the template are links all the same.
+  // YK reads the lists and the templates, and the panel opens their pages for YK: both names are links.
   await expect(fact(page, "Kime").getByRole("link", { name: "GECEKODU katılımcıları" })).toHaveAttribute("href", `/mailing-lists/show/${listId}`);
   await expect(fact(page, "Şablon").getByRole("link", { name: "Serbest Gönderim" })).toHaveAttribute("href", `/templates/show/${free.id}`);
   await expect(fact(page, "İsteyen")).toContainText(MEMBER.name);
+});
+
+test("while the approver edits, the preview beside the fields is the edit", async ({ page, skynotify, signIn }) => {
+  await signIn("approver");
+  const { id } = seed(skynotify);
+  await page.goto(`/mail-approvals/show/${id}`);
+  await expect(frame(page, "İsteğin önizlemesi")).toContainText("GECEKODU başvuruları açıldı");
+
+  await decision(page).getByRole("button", { name: "Düzenle" }).click();
+  await page.getByLabel("Konu").fill("GECEKODU 2026 başvuruları açıldı");
+  await expect(preview(page)).toContainText("Düzenlemenin önizlemesi");
+  await expect(frame(page, "Düzenlemenin önizlemesi")).toContainText("GECEKODU 2026 başvuruları açıldı");
+
+  // An empty required field leaves the request's own preview, saying why.
+  await page.getByLabel("Konu").fill("");
+  await expect(preview(page)).toContainText("Alanlar düzelince önizleme düzenlemeyi gösterir.");
+  await expect(frame(page, "İsteğin önizlemesi")).toContainText("GECEKODU başvuruları açıldı");
 });
 
 test("on a phone one column: the decision, the preview, the details, the history", async ({ page, skynotify, signIn }) => {
@@ -72,6 +90,15 @@ test("on a phone one column: the decision, the preview, the details, the history
   const order = [await box(decision(page)), await box(preview(page)), await box(details(page)), await box(history(page))];
   for (let i = 1; i < order.length; i++) expect(order[i].y).toBeGreaterThan(order[i - 1].y);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("an approver without lists:read sees the list as text, since its page would not open for them", async ({ page, skynotify, signIn }) => {
+  await signIn("approver");
+  const { id } = seed(skynotify);
+  await page.goto(`/mail-approvals/show/${id}`);
+  await expect(fact(page, "Kime")).toContainText("GECEKODU katılımcıları");
+  await expect(fact(page, "Kime").getByRole("link")).toHaveCount(0);
+  await expect(fact(page, "Şablon").getByRole("link", { name: "Serbest Gönderim" })).toBeVisible();
 });
 
 test("a member reads their own pending request and has nothing to decide on it", async ({ page, skynotify, signIn }) => {

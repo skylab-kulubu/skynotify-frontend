@@ -17,12 +17,12 @@ import { SearchX } from 'lucide-react';
 import { Badge, Button, Notice, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useCan, useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { MailFrame, SchemeToggle } from '@/components/mail-preview/MailPreview';
+import { MailFrame, SchemeToggle, SubjectPreview } from '@/components/mail-preview/MailPreview';
 import type { MailScheme } from '@/components/mail-preview/preview-document';
 import { Audience } from '@/components/sends/Audience';
 import { SectionTitle } from '@/components/sends/SectionTitle';
 import { VariableFields } from '@/components/sends/compose/VariableFields';
-import { readsLists, readsTemplates, ROLE } from '@/lib/access';
+import { hasAnyRole, readsLists, readsTemplates, requiredRolesFor, ROLE } from '@/lib/access';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { approvalViewer, viewerActions, type ViewerActions } from '@/lib/mail-approvals/actions';
 import { formatClubTime } from '@/lib/format';
@@ -303,7 +303,10 @@ function ApprovalView({
       </div>
 
       <div className="min-w-0 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
-        <PreviewSection approval={approval} />
+        <PreviewSection
+          approval={approval}
+          edited={editing && source ? (edit?.ok ? { source, variables: edit.variables, recipient } : 'invalid') : null}
+        />
       </div>
 
       <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-2">
@@ -312,7 +315,7 @@ function ApprovalView({
         <Facts
           className="rounded-lg border border-border-subtle px-3.5 py-3"
           items={[
-            { label: 'Kime', value: <DetailAudience audience={audience} linkLists={readsLists(roles)} /> },
+            { label: 'Kime', value: <DetailAudience audience={audience} linkLists={opens(roles, readsLists, listHref.show(audience.listId ?? '-'))} /> },
             ...(teamIds.length > 0
               ? [
                   {
@@ -336,7 +339,7 @@ function ApprovalView({
               label: 'Şablon',
               value: (
                 <>
-                  {readsTemplates(roles) ? (
+                  {opens(roles, readsTemplates, templateHref.show(approval.template.id)) ? (
                     <Link href={templateHref.show(approval.template.id)} className="hover:text-skylab-300 block truncate underline-offset-4 hover:underline">
                       {approval.template.name}
                     </Link>
@@ -398,6 +401,16 @@ function ApprovalView({
       />
     </div>
   );
+}
+
+/**
+ * Whether a name links to its page: the viewer reads it (readsLists,
+ * readsTemplates; #248) and the panel's gate opens that page for them. Until
+ * the gate follows the reading roles (hub ticket 01) a link that would land
+ * on "yetkin yok" is not offered.
+ */
+function opens(roles: readonly string[], reads: (roles: readonly string[]) => boolean, href: string): boolean {
+  return reads(roles) && hasAnyRole(roles, requiredRolesFor(href));
 }
 
 /**
@@ -544,6 +557,7 @@ function DecisionPanel({
           pinned={pinned}
           recipient={recipient}
           labels={['Senin sunduğun', 'Onaycının düzenlemesi']}
+          stacked
         />
         <div className="flex flex-wrap gap-2">
           {can('accept') ? (
@@ -755,9 +769,44 @@ function Recipients({ approval }: { approval: MailApproval }) {
 }
 
 /** The mail as it would go out, rendered by the server, in either mail theme; never in the page itself. */
-function PreviewSection({ approval }: { approval: MailApproval }) {
+/**
+ * While the approver edits, the preview is the edit: the pinned version
+ * filled with the fields as they stand (the send form's preview does the
+ * same), until a field is not valid, when the request's own preview stays
+ * with a line saying so.
+ */
+type EditedPreview = Readonly<{
+  source: Extract<PinnedSource, { status: 'ready' }>['source'];
+  variables: Readonly<Record<string, unknown>>;
+  recipient: Readonly<{ full_name: string; email: string }>;
+}>;
+
+function PreviewSection({ approval, edited }: { approval: MailApproval; edited: EditedPreview | 'invalid' | null }) {
   const [scheme, setScheme] = useState<MailScheme>('light');
   const preview = approval.preview;
+  if (edited && edited !== 'invalid') {
+    const sample = { ...edited.variables, FullName: edited.recipient.full_name, Email: edited.recipient.email };
+    return (
+      <section id="preview" tabIndex={-1} aria-labelledby="preview-title" className="scroll-mt-20 space-y-3 outline-none md:scroll-mt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="preview-title" className="text-sm font-medium text-foreground">
+            Önizleme
+          </h2>
+          <SchemeToggle value={scheme} onChange={setScheme} />
+        </div>
+        <p className="text-xs text-subtle-foreground">Düzenlemenin önizlemesi, {recipientLabel(edited.recipient.full_name, edited.recipient.email).name} için.</p>
+        <SubjectPreview subject={edited.source.subject} sample={sample} labels={edited.source.variable_labels} />
+        <MailFrame
+          title="Düzenlemenin önizlemesi"
+          html={edited.source.html_content}
+          sample={sample}
+          labels={edited.source.variable_labels}
+          scheme={scheme}
+          className="h-[60vh] max-h-[640px] min-h-[420px]"
+        />
+      </section>
+    );
+  }
   return (
     // Scrolled to from the mail's #preview link: clear of the phone's sticky top bar.
     <section id="preview" tabIndex={-1} aria-labelledby="preview-title" className="scroll-mt-20 space-y-3 outline-none md:scroll-mt-4">
@@ -770,6 +819,7 @@ function PreviewSection({ approval }: { approval: MailApproval }) {
       {preview ? (
         <>
           <p className="text-xs text-subtle-foreground">{previewNote(approval)}</p>
+          {edited === 'invalid' ? <p className="text-xs text-warning">Alanlar düzelince önizleme düzenlemeyi gösterir.</p> : null}
           <p className="text-sm break-words text-secondary-foreground">
             <span className="text-2xs mr-2 font-medium tracking-[0.14em] text-subtle-foreground uppercase">Konu</span>
             {preview.subject.trim() === '' ? <span className="text-subtle-foreground">—</span> : preview.subject}
