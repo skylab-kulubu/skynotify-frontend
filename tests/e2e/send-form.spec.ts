@@ -387,7 +387,7 @@ test("the statement a send needs stays in view; its category and tracking wait u
   await statement.check();
 
   await page.getByText("Diğer seçenekler").click();
-  await page.getByRole("radio", { name: "Haber", exact: true }).click();
+  await page.getByRole("button", { name: "Haber", exact: true }).click();
   await page.getByLabel("Açılma ve tıklama takibi").check();
   await expect(review(page)).toContainText(/Kategori\s*Kulüp geneli · Haber/);
   await expect(review(page)).toContainText("Takip edilir");

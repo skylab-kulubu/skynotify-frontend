@@ -30,7 +30,7 @@ export function WithPreview({ form, preview }: { form: ReactNode; preview: React
         </div>
         {form}
       </div>
-      <aside aria-label="Önizleme" className="hidden min-w-0 xl:sticky xl:top-4 xl:block xl:self-start">
+      <aside className="hidden min-w-0 xl:sticky xl:top-4 xl:block xl:self-start">
         {preview}
       </aside>
     </div>

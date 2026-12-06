@@ -27,14 +27,11 @@ export function FormAudienceCard({ source }: { source: FormSource }) {
         {unnamed > 0 ? <span className="text-muted-foreground"> · {formatCount(unnamed)} adsız</span> : null}
       </p>
       <p className="text-xs text-subtle-foreground">Hazırlandı: {formatSendTime(source.prepared_at)}</p>
-      <p className="text-xs text-muted-foreground">
-        Yeni yanıtlar bu gönderime girmez.{' '}
-        {href ? (
-          <a href={href} target="_blank" rel="noopener noreferrer" className="text-skylab-300 hover:underline">
-            Forms&apos;ta yeniden hazırla
-          </a>
-        ) : null}
-      </p>
+      {href ? (
+        <a href={href} target="_blank" rel="noopener noreferrer" className="text-skylab-300 inline-block text-xs hover:underline">
+          Forms&apos;ta yeniden hazırla
+        </a>
+      ) : null}
     </section>
   );
 }
