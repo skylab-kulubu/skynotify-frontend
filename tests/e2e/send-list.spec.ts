@@ -122,10 +122,19 @@ async function nextPage(page: Page, act: () => Promise<void>): Promise<URLSearch
   return new URL((await asked).url()).searchParams;
 }
 
+const filtersPanel = (page: Page) => page.getByRole("dialog", { name: "Filtreler" });
+
+/** Closes the Filtreler panel and waits until it is gone (it fades out). */
+async function closeFilters(page: Page) {
+  if (await filtersPanel(page).isVisible()) await closeFilters(page);
+  await expect(filtersPanel(page)).toBeHidden();
+}
+
 /** Picks an option in the Filtreler panel, opening it first when it is closed. */
 async function choose(page: Page, select: string, option: string) {
+  if (!(await filtersPanel(page).isVisible())) await filtersButton(page).click();
+  await expect(filtersPanel(page)).toBeVisible();
   const box = page.getByRole("combobox", { name: select });
-  if (!(await box.isVisible())) await filtersButton(page).click();
   await box.click();
   await page.getByRole("option", { name: option, exact: true }).click();
 }
@@ -149,7 +158,7 @@ test("the type, whose sends and the order narrow the list, live in the address a
   expect(mine.get("kind")).toBe("single");
   expect(mine.get("sent_by")).toBeTruthy();
   // Each filter that is on is a chip under the tool row, and the button counts them.
-  await page.keyboard.press("Escape");
+  await closeFilters(page);
   await expect(chip(page, "Tür: Tek kişiye")).toBeVisible();
   await expect(chip(page, "Benim gönderdiklerim")).toBeVisible();
   await expect(filtersButton(page)).toHaveAccessibleName("Filtreler (2)");
@@ -159,7 +168,7 @@ test("the type, whose sends and the order narrow the list, live in the address a
   await expect(page).toHaveURL("/mail-tasks?kind=single");
   await choose(page, "Gönderen", "Benim gönderdiklerim");
   await expect(page).toHaveURL("/mail-tasks?kind=single&mine=1");
-  await page.keyboard.press("Escape");
+  await closeFilters(page);
   await page.getByRole("button", { name: "Temizle" }).click();
   await expect(page).toHaveURL("/mail-tasks");
   await expect(rows(page)).toHaveCount(4);
@@ -169,7 +178,7 @@ test("the type, whose sends and the order narrow the list, live in the address a
   await expect(rows(page).nth(1)).toContainText("Kasım bülteni");
   expect(oldest.get("_order")).toBe("asc");
   expect(oldest.get("_sort")).toBeNull();
-  await page.keyboard.press("Escape");
+  await closeFilters(page);
   await expect(chip(page, "Sıra: Eski önce")).toBeVisible();
 
   // The date column's header asks for the order too: pressed on oldest first, it goes back to newest first.
@@ -197,7 +206,7 @@ test("a date range from the address narrows the list and asks for the days", asy
   await expect(chip(page, "Tarih: 15 Kas – 22 Kas")).toBeVisible();
   await filtersButton(page).click();
   await expect(page.getByRole("button", { name: /Tarih aralığı/ })).toContainText("15");
-  await page.keyboard.press("Escape");
+  await closeFilters(page);
 
   // The chip takes the range off.
   await chip(page, "Tarih: 15 Kas – 22 Kas").click();

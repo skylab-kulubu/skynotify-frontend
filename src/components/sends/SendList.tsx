@@ -101,9 +101,9 @@ function ListAudience({ send }: { send: Send }) {
     <span className="flex min-w-0 flex-col leading-tight">
       <Link
         href={listHref.show(audience.listId)}
-        className="relative z-10 self-start truncate text-sm text-secondary-foreground underline-offset-4 hover:underline"
+        className="relative z-10 flex min-h-6 max-w-full items-center self-start text-sm text-secondary-foreground underline-offset-4 hover:underline"
       >
-        {audience.name}
+        <span className="truncate">{audience.name}</span>
       </Link>
       <span className="text-2xs truncate text-subtle-foreground">{peopleLabel(send.recipient_counts)}</span>
     </span>
