@@ -117,8 +117,7 @@ test("YK reads a list and starts a send to it with the list chosen, and changes 
   expect(skynotify.writes()).toHaveLength(0);
 });
 
-// Ticket 01 opens /mailing-lists to mails:read (the page gate asks lists:read today); remove fixme when it lands.
-test.fixme("DK reads the lists and a list, with nothing to write or send", async ({ page, skynotify, signIn }) => {
+test("DK reads the lists and a list, with nothing to write or send", async ({ page, skynotify, signIn }) => {
   await signIn("dk");
   seed(skynotify);
   await page.goto("/mailing-lists");
