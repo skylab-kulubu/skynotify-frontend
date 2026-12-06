@@ -10,7 +10,7 @@
 // straight away (B-1, GET /mail_queue/{itemId}). As in Forms, the list keeps to
 // the screen: its rows scroll, the paging stays at the foot (from md up).
 
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Lock } from 'lucide-react';
 import {
@@ -54,8 +54,8 @@ import {
   type HistoryItem,
   type HistoryPage,
 } from '@/lib/recipient-history';
-import { formatCount, recipientMailHref, sendHref } from '@/lib/sends';
-import { mailIdOf } from './mail-id';
+import { formatCount, recipientMailHref, SEND_LIST_PATH, sendHref } from '@/lib/sends';
+import { mailIdOf, type MailId } from './mail-id';
 
 function Quiet({ children }: { children: string }) {
   return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
@@ -98,7 +98,7 @@ function columns(onLeave: () => void): DataListColumn<HistoryItem>[] {
       from: 'md',
       header: 'Gönderim',
       align: 'end',
-      // Lifted above the row's own link, and always in sight: a phone has no hover.
+      // Lifted above the row's own link and shown, not on hover. A phone leaves the column out: its send is a press away on the mail's page.
       interactive: true,
       cell: (item) => (
         <NavButton variant="ghost" size="xs" href={sendHref(item.task_id)} onClick={onLeave} aria-label={`${subjectText(item)}: gönderimi aç`}>
@@ -136,10 +136,10 @@ export function PersonHistory() {
   }, [back, sub, router]);
 
   /** Before a mail's page or a send opens: the entry left behind becomes the way back. */
-  const leaveForMail = () => {
+  const leaveForMail = useCallback(() => {
     leaving.current = true;
     window.history.replaceState(null, '', RETURN_HREF);
-  };
+  }, []);
 
   const state = useApiLoad(
     (api, signal) => (search ? fetchHistoryPage(api, search.email, search.page, signal) : Promise.resolve(null)),
@@ -150,18 +150,36 @@ export function PersonHistory() {
   const [finding, setFinding] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
 
-  /** A mail's id: its page, found by the id (B-1); said under the box when there is none. */
-  const findMail = async (rowId: string) => {
+  /** An address searched: its mails, page 1, kept as the tab's last search. */
+  const searchAddress = (raw: string) => {
+    const found = addressProblem(raw);
+    setProblem(found);
+    if (found) return;
+    const email = normalizeAddress(raw);
+    rememberSearch(sub, email);
+    setEdited(false);
+    setSearch({ email, page: 1 });
+  };
+
+  /**
+   * A mail's id: its page, found by the id (B-1); said under the box when
+   * there is none. One that could be an address as well is searched as one
+   * when no mail has it.
+   */
+  const findMail = async (id: MailId, raw: string) => {
     setFinding(true);
     try {
-      const found = await api.get<{ id: string; task_id: string }>(`/mail_queue/${encodeURIComponent(rowId)}`);
+      const found = await api.get<{ id: string; task_id: string }>(`/mail_queue/${encodeURIComponent(id.rowId)}`);
       router.push(recipientMailHref(found.task_id, found.id));
     } catch (error) {
       setFinding(false);
+      const status = error instanceof ApiError ? error.status : 0;
       // A backend before B-1 has no such route (Fiber's own "Cannot GET …"): it finds no mail by its id at all.
-      if (error instanceof ApiError && error.status === 404 && /^Cannot [A-Z]+ /.test(String(error.params?.original_message ?? ''))) setProblem('İleti kimliğiyle arama bu sunucuda yok; adresle ara.');
-      else if (error instanceof ApiError && (error.status === 404 || error.status === 400)) setProblem('Bu kimlikte posta yok.');
-      else if (error instanceof ApiError && error.status === 403) setRefused(historyFailure(error).text);
+      const noRoute = status === 404 && error instanceof ApiError && /^Cannot [A-Z]+ /.test(String(error.params?.original_message ?? ''));
+      if ((status === 404 || status === 400) && id.alsoAddress) searchAddress(raw);
+      else if (noRoute) setProblem('İleti kimliğiyle arama bu sunucuda yok; adresle ara.');
+      else if (status === 404 || status === 400) setProblem('Bu kimlikte posta yok.');
+      else if (status === 403) setRefused(historyFailure(error).text);
       else setProblem(`Posta aranamadı: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
@@ -169,20 +187,14 @@ export function PersonHistory() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setRefused(null);
-    const rowId = mailIdOf(typed);
-    if (rowId) {
+    const id = mailIdOf(typed);
+    if (id) {
       setProblem(null);
       setSearch(null);
-      void findMail(rowId);
+      void findMail(id, typed);
       return;
     }
-    const found = addressProblem(typed);
-    setProblem(found);
-    if (found) return;
-    const email = normalizeAddress(typed);
-    rememberSearch(sub, email);
-    setEdited(false);
-    setSearch({ email, page: 1 });
+    searchAddress(typed);
   };
 
   const type = (next: string) => {
@@ -275,11 +287,12 @@ function History({
   const lastPage = total !== null ? pageCount(total, HISTORY_PAGE_SIZE) : 1;
   const first = (page - 1) * HISTORY_PAGE_SIZE + 1;
   const name = personName(items, email);
+  const listColumns = useMemo(() => columns(onLeave), [onLeave]);
 
   // A row's own link (rowHref) opens in this tab: the entry left behind becomes the way back, as the send's button does.
   const leaveByRow = (event: MouseEvent<HTMLDivElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if ((event.target as Element).closest('a[href^="/mail-tasks/show/"]')) onLeave();
+    if ((event.target as Element).closest(`a[href^="${SEND_LIST_PATH}/show/"]`)) onLeave();
   };
 
   return (
@@ -306,7 +319,7 @@ function History({
         aria-label="Bu adrese giden postalar"
         rows={items}
         loading={data === null}
-        columns={columns(onLeave)}
+        columns={listColumns}
         getRowId={(item) => item.id}
         rowHref={(item) => recipientMailHref(item.task_id, item.id)}
         rowLabel={(item) => `${subjectText(item)}: postanın takibi`}

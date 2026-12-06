@@ -187,6 +187,45 @@ test("a mail's id opens its page straight away; an unknown one says so", async (
   expect(accessibility.violations, JSON.stringify(accessibility.violations.map((violation) => [violation.id, violation.nodes.map((node) => node.target)]))).toEqual([]);
 });
 
+for (const profile of ["yk", "dk"] as const) {
+  test(`${profile} searches, opens a mail's page from its row and comes back to the same search`, async ({ page, skynotify, signIn }) => {
+    await signIn(profile);
+    const { codeSend } = seed(skynotify);
+    await page.goto("/people");
+    await search(page, "ayse@ornek.com");
+    await expect(list(page).getByRole("row")).toHaveCount(3);
+    const accessibility = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .exclude('button[aria-label="Aramayı temizle"]')
+      .analyze();
+    expect(accessibility.violations, JSON.stringify(accessibility.violations.map((violation) => [violation.id, violation.nodes.map((node) => node.target)]))).toEqual([]);
+
+    await list(page).getByRole("link", { name: "Giriş kodun: postanın takibi" }).click();
+    await expect(page).toHaveURL(`/mail-tasks/show/${codeSend}/recipients/${codeSend}-0`);
+    await page.goBack();
+    await expect(box(page)).toHaveValue("ayse@ornek.com");
+    await expect(list(page).getByRole("row")).toHaveCount(3);
+  });
+}
+
+test("a Leader has no Kişi geçmişi", async ({ page, skynotify, signIn }) => {
+  await signIn("leader");
+  seed(skynotify);
+  await page.goto("/people");
+  await expect(page.getByText("Bu sayfayı görme yetkin yok")).toBeVisible();
+  await expect(menu(page).getByRole("link", { name: "Kişi geçmişi" })).toHaveCount(0);
+  expect(historyReads(skynotify)).toHaveLength(0);
+});
+
+test("an address that reads like a mail's id is searched as an address when no mail has the id", async ({ page, skynotify, signIn }) => {
+  await signIn("watcher");
+  seed(skynotify);
+  await page.goto("/people");
+  await search(page, "0f5b8a52-1c1d-4f7e-9d61-3a2b1c0d9e8f@ornek.com");
+  await expect(page.getByText("Bu adrese giden posta yok.")).toBeVisible();
+  expect(historyReads(skynotify)).toHaveLength(1);
+});
+
 test("a backend without the id route says the id search is not there", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
   const { codeSend } = seed(skynotify);
