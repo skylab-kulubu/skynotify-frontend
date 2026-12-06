@@ -1,12 +1,29 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { AlertTriangle, Archive, Lock, Pencil, Send, UserPlus } from 'lucide-react';
-import { AppShellFill, Button, DataListFooter, Notice, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { useState, useSyncExternalStore } from 'react';
+import { AlertTriangle, Archive, Lock, MoreHorizontal, Pencil, RotateCcw, Send, UserPlus } from 'lucide-react';
+import {
+  AppShellFill,
+  Badge,
+  Button,
+  DataList,
+  DataListFooter,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  IconButton,
+  MenuItem,
+  MenuLinkItem,
+  Notice,
+  Pagination,
+  SearchInput,
+  StateCard,
+  type DataListColumn,
+} from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { DataTable } from '@/components/tables/DataTable';
 import { PanelDialog } from '@/components/common/PanelDialog';
 import { DangerActions } from '@/components/common/PanelDialog';
 import { apiErrorMessage } from '@/lib/api/errors';
@@ -20,7 +37,6 @@ import {
   fetchRecipientPage,
   listActions,
   listHref,
-  listSource,
   removeRecipient,
   restoreList,
   toListRow,
@@ -49,8 +65,32 @@ export function MailingListShow({ id }: { id: string }) {
   return <ListDetail key={state.data.archived_at ?? 'current'} list={state.data} onRestored={() => void state.reload()} />;
 }
 
-/** Says the list is archived, and lets a writer bring it back. */
-function ArchivedListNotice({ list, canRestore, onRestored }: { list: MailingList; canRestore: boolean; onRestored: () => void }) {
+const PHONE = '(max-width: 39.99rem)';
+
+/** Below Tailwind's sm: where the header folds a writer's buttons into ⋯. */
+function usePhone(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const query = window.matchMedia(PHONE);
+      query.addEventListener('change', changed);
+      return () => query.removeEventListener('change', changed);
+    },
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  );
+}
+
+/** Says the list is archived: no send to it, nothing on it changes until it is restored. */
+function ArchivedListNotice({ list }: { list: MailingList }) {
+  return (
+    <Notice tone="warning" icon={Archive} title={`Bu liste arşivlendi${list.archived_at ? ` · ${formatDateTime(list.archived_at)}` : ''}`}>
+      Ona gönderilemez; geri alınana kadar değiştirilemez.
+    </Notice>
+  );
+}
+
+/** A writer brings an archived list back. */
+function RestoreListButton({ list, onRestored }: { list: MailingList; onRestored: () => void }) {
   const api = useApi();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,21 +109,17 @@ function ArchivedListNotice({ list, canRestore, onRestored }: { list: MailingLis
   }
 
   return (
-    <Notice
-      tone="warning"
-      icon={Archive}
-      title={`Bu liste arşivlendi${list.archived_at ? ` · ${formatDateTime(list.archived_at)}` : ''}`}
-      action={
-        canRestore ? (
-          <Button variant="outline" size="sm" onClick={() => void restore()} disabled={busy}>
-            {busy ? 'Geri alınıyor…' : 'Geri al'}
-          </Button>
-        ) : undefined
-      }
-    >
-      Ona gönderilemez. Geri alınmadan değiştirilemez; alıcıları burada olduğu gibi okunur.
-      {error ? <span className="mt-1 block text-destructive">{error}</span> : null}
-    </Notice>
+    <div className="flex flex-col items-end gap-1">
+      <Button variant="primary" size="sm" onClick={() => void restore()} disabled={busy}>
+        <RotateCcw className="h-4 w-4" aria-hidden />
+        {busy ? 'Geri alınıyor…' : 'Geri al'}
+      </Button>
+      {error ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -95,49 +131,81 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
 
   const [notice, setNotice] = useFlashNotice(listHref.show(list.id));
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const phone = usePhone();
 
-  // One line under the name: the club group and its path, or when the list was made.
-  const about = row.external
-    ? [listSource(row), row.groupPath].filter(Boolean).join(' · ')
-    : row.createdAt
-      ? `Elle oluşturuldu · ${formatDateTime(row.createdAt)}`
-      : 'Elle oluşturuldu';
-
-  const buttons =
-    actions.compose || actions.change ? (
-      <div className="flex flex-wrap gap-2">
+  const header =
+    actions.compose || actions.change || actions.restore ? (
+      <div className="flex items-center gap-2">
+        {actions.restore ? <RestoreListButton list={list} onRestored={onRestored} /> : null}
+        {/* A writer's phone keeps the name: Bu listeye gönder and Alıcı ekle fold into ⋯ there. */}
         {actions.compose ? (
-          <NavButton variant="primary" href={composeHref(list.id)}>
+          <NavButton
+            variant={actions.change ? 'outline' : 'primary'}
+            size="sm"
+            href={composeHref(list.id)}
+            className={actions.change ? 'hidden sm:inline-flex' : undefined}
+          >
             <Send className="h-4 w-4" aria-hidden />
-            Yeni gönderim
+            {/* A phone keeps the icon, so the list's name keeps its room. */}
+            <span className="max-sm:sr-only">Bu listeye gönder</span>
           </NavButton>
         ) : null}
         {actions.change ? (
           <>
-            <NavButton variant="outline" href={listHref.edit(list.id)}>
-              <Pencil className="h-4 w-4" aria-hidden />
-              Düzenle
-            </NavButton>
-            <Button variant="outline" onClick={() => setArchiveOpen(true)}>
-              <Archive className="h-4 w-4" aria-hidden />
-              Arşivle
+            <Button variant="primary" size="sm" className="hidden sm:inline-flex" onClick={() => setAdding(true)}>
+              <UserPlus className="h-4 w-4" aria-hidden />
+              Alıcı ekle
             </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<IconButton icon={MoreHorizontal} label="Listenin öteki işlemleri" variant="outline" size="icon-sm" />}
+              />
+              <DropdownMenuContent align="end">
+                {/* Only on a phone, and left out elsewhere rather than hidden: the menu's keyboard focus would land on them. */}
+                {phone && actions.compose ? (
+                  <MenuLinkItem icon={Send} render={<Link href={composeHref(list.id)} />}>
+                    Bu listeye gönder
+                  </MenuLinkItem>
+                ) : null}
+                {phone ? (
+                  <MenuItem icon={UserPlus} onClick={() => setAdding(true)}>
+                    Alıcı ekle
+                  </MenuItem>
+                ) : null}
+                <MenuLinkItem icon={Pencil} render={<Link href={listHref.edit(list.id)} />}>
+                  Adı değiştir
+                </MenuLinkItem>
+                <MenuItem icon={Archive} destructive onClick={() => setArchiveOpen(true)}>
+                  Arşivle
+                </MenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </>
         ) : null}
       </div>
-    ) : null;
+    ) : undefined;
 
   // As in Forms, the recipients keep to the screen: their rows scroll, the paging stays at the foot.
   return (
-    <AppShellFill className="gap-6">
-      {/* The buttons sit on their own row under the title, so a phone keeps the list's name. */}
-      <PageHeader title={list.name} description={<span className="break-all">{about}</span>}>
-        {buttons}
-      </PageHeader>
+    <AppShellFill className="gap-4">
+      <PageHeader
+        title={list.name}
+        meta={
+          <>
+            <Badge tone={row.external ? 'brand' : 'neutral'} size="xs">
+              {row.external ? 'Kulüp grubu' : 'İç liste'}
+            </Badge>
+            {row.groupPath ? <span className="font-mono text-xs break-all text-muted-foreground">{row.groupPath}</span> : null}
+            {row.createdAt ? <span className="text-xs text-muted-foreground">Oluşturuldu {formatDateTime(row.createdAt)}</span> : null}
+          </>
+        }
+        actions={header}
+      />
 
       {notice ? <OutcomeNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
 
-      {row.archivedAt ? <ArchivedListNotice list={list} canRestore={actions.restore} onRestored={onRestored} /> : null}
+      {row.archivedAt ? <ArchivedListNotice list={list} /> : null}
 
       {actions.readOnly ? (
         <p className="inline-flex items-center gap-2 text-sm text-subtle-foreground">
@@ -146,7 +214,14 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
         </p>
       ) : null}
 
-      <Recipients list={list} external={row.external} archived={row.archivedAt !== null} editable={actions.change} />
+      <Recipients
+        list={list}
+        external={row.external}
+        archived={row.archivedAt !== null}
+        editable={actions.change}
+        adding={adding}
+        onAdding={setAdding}
+      />
 
       <ArchiveListDialog
         list={archiveOpen ? list : null}
@@ -160,12 +235,28 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
   );
 }
 
-function Recipients({ list, external, archived, editable }: { list: MailingList; external: boolean; archived: boolean; editable: boolean }) {
+function Recipients({
+  list,
+  external,
+  archived,
+  editable,
+  adding,
+  onAdding,
+}: {
+  list: MailingList;
+  external: boolean;
+  archived: boolean;
+  editable: boolean;
+  /** Alıcı ekle, opened from the header. */
+  adding: boolean;
+  onAdding: (open: boolean) => void;
+}) {
   const api = useApi();
   const [page, setPage] = useState(1);
+  // Looks through the page shown: the API pages the recipients and searches none.
+  const [query, setQuery] = useState('');
   // Said next to the table it changed, not at the top of a page scrolled past.
   const [notice, setNotice] = useState<NoticeData | null>(null);
-  const [adding, setAdding] = useState(false);
   const [toRemove, setToRemove] = useState<Recipient | null>(null);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
@@ -194,16 +285,37 @@ function Recipients({ list, external, archived, editable }: { list: MailingList;
     }
   }
 
-  // Name, address and the one action: never more than the reader needs to find a person.
-  const columns = [
-    { key: 'full_name', header: 'Ad soyad', render: (value: string) => <span className="text-foreground">{value}</span> },
-    { key: 'email', header: 'E-posta', render: (value: string) => <span className="break-all">{value}</span> },
+  // Name, address, when added, and the one action: never more than the reader needs to find a person.
+  const columns: readonly DataListColumn<Recipient>[] = [
+    {
+      id: 'full_name',
+      width: 'minmax(0,1fr)',
+      header: 'Ad soyad',
+      cell: (recipient) => (
+        <span className="flex min-w-0 flex-col leading-tight">
+          <span className="truncate text-sm text-foreground">{recipient.full_name}</span>
+          <span className="text-2xs truncate text-subtle-foreground sm:hidden">{recipient.email}</span>
+        </span>
+      ),
+    },
+    { id: 'email', width: 'minmax(0,1.2fr)', from: 'sm', header: 'E-posta', cell: (recipient) => <span className="text-sm break-all text-secondary-foreground">{recipient.email}</span> },
+    {
+      id: 'created_at',
+      width: '10rem',
+      from: 'md',
+      header: 'Eklendi',
+      cell: (recipient) => <span className="text-xs text-muted-foreground tabular-nums">{formatDateTime(recipient.created_at)}</span>,
+    },
     ...(editable
       ? [
           {
-            key: 'actions',
-            header: '',
-            render: (_: unknown, recipient: Recipient) => (
+            id: 'actions',
+            // A fixed track: every row is its own grid, so an auto track would shift the header off the cells.
+            width: '7.5rem',
+            label: 'İşlemler',
+            align: 'end' as const,
+            interactive: true,
+            cell: (recipient: Recipient) => (
               <Button
                 variant="ghost"
                 size="xs"
@@ -214,7 +326,7 @@ function Recipients({ list, external, archived, editable }: { list: MailingList;
                 aria-label={`${recipient.full_name} alıcısını listeden çıkar`}
                 className="hover:text-destructive"
               >
-                Çıkar
+                Listeden çıkar
               </Button>
             ),
           },
@@ -222,28 +334,39 @@ function Recipients({ list, external, archived, editable }: { list: MailingList;
       : []),
   ];
 
+  const needle = query.trim().toLocaleLowerCase('tr-TR');
+  const shown =
+    state.status === 'success'
+      ? state.data.recipients.filter(
+          (recipient) =>
+            needle === '' ||
+            recipient.full_name.toLocaleLowerCase('tr-TR').includes(needle) ||
+            recipient.email.toLocaleLowerCase('tr-TR').includes(needle),
+        )
+      : [];
+  const emptyTitle =
+    needle !== '' ? 'Bu sayfada aramaya uyan alıcı yok.' : external ? 'Bu grupta e-posta adresi olan üye yok.' : 'Bu listede henüz alıcı yok.';
+
   return (
     <section aria-labelledby="recipients-heading" className="flex flex-col gap-3 md:min-h-0 md:flex-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="recipients-heading" className="text-base font-medium text-foreground">
+        <h2 id="recipients-heading" className="text-sm font-medium text-foreground">
           Alıcılar
-          {state.status === 'success' ? (
-            <span className="ml-2 text-sm font-normal text-subtle-foreground tabular-nums">{state.data.total}</span>
-          ) : null}
+          {state.status === 'success' ? <span className="ml-2 font-normal text-subtle-foreground tabular-nums">{state.data.total}</span> : null}
         </h2>
-        {editable ? (
-          <Button variant="primary" onClick={() => setAdding(true)}>
-            <UserPlus className="h-4 w-4" aria-hidden />
-            Alıcı ekle
-          </Button>
-        ) : null}
+        <SearchInput
+          value={query}
+          onValueChange={setQuery}
+          placeholder="Bu sayfada ad ya da e-posta ara"
+          aria-label="Alıcı ara"
+          autoComplete="off"
+          className="w-full sm:w-64"
+        />
       </div>
 
       {notice ? <OutcomeNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
 
-      {state.status === 'loading' ? (
-        <StateCard loading title="Alıcılar yükleniyor" />
-      ) : state.status === 'error' ? (
+      {state.status === 'error' ? (
         <StateCard icon={AlertTriangle} tone="danger" title="Alıcılar yüklenemedi" description={state.error.message}>
           <Button variant="outline" onClick={() => void state.reload()}>
             Tekrar dene
@@ -251,12 +374,23 @@ function Recipients({ list, external, archived, editable }: { list: MailingList;
         </StateCard>
       ) : (
         <>
-          <DataTable
+          <DataList
             fill
-            label="Alıcılar"
-            data={state.data.recipients}
+            aria-label="Alıcılar"
             columns={columns}
-            emptyText={external ? 'Bu grupta e-posta adresi olan üye yok.' : 'Bu listede henüz alıcı yok.'}
+            rows={shown}
+            loading={state.status === 'loading'}
+            getRowId={(recipient) => recipient.id}
+            empty={{
+              title: emptyTitle,
+              children:
+                editable && needle === '' ? (
+                  <Button variant="primary" onClick={() => onAdding(true)}>
+                    <UserPlus className="h-4 w-4" aria-hidden />
+                    Alıcı ekle
+                  </Button>
+                ) : undefined,
+            }}
           />
           {(lastPage ?? 1) > 1 ? (
             <DataListFooter className="justify-end">
@@ -269,14 +403,14 @@ function Recipients({ list, external, archived, editable }: { list: MailingList;
       <AddRecipientModal
         isOpen={adding}
         listId={list.id}
-        onClose={() => setAdding(false)}
+        onClose={() => onAdding(false)}
         onAdded={async (recipient) => {
           // The API answers 201 whether the address was added or already on
           // the list, and orders recipients by when the recipient record was
           // first created, so the row may be on any page: refresh this one
           // (and the total) and say only what is sure.
           await state.reload();
-          setAdding(false);
+          onAdding(false);
           setNotice({ tone: 'success', text: `${recipient.full_name} (${recipient.email}) listede.` });
         }}
       />

@@ -93,7 +93,7 @@ const SCREENS: readonly Screen[] = [
     ready: (page) => page.getByRole("heading", { name: "Sürüm geçmişi", level: 1 }),
   },
   { name: "Listeler", profiles: ["sender"], path: () => "/mailing-lists", ready: (page) => page.getByRole("main").getByText(LIST).first() },
-  { name: "Liste", profiles: ["sender"], path: (ids) => `/mailing-lists/show/${ids.list}`, ready: (page) => page.getByRole("main").getByText("ayse@ornek.com").first() },
+  { name: "Liste", profiles: ["sender"], path: (ids) => `/mailing-lists/show/${ids.list}`, ready: (page) => page.getByRole("main").getByText("ayse@ornek.com").filter({ visible: true }).first() },
   { name: "Gönderimler", profiles: ["sender"], path: () => "/mail-tasks", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first() },
   { name: "Yeni gönderim", profiles: ["sender"], path: () => "/mail-tasks/create", ready: (page) => page.getByRole("main").getByText(LIST).first() },
   { name: "Onaylar", profiles: ["approver"], path: () => "/mail-approvals", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first() },
