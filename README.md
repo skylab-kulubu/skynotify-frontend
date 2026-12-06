@@ -141,8 +141,8 @@ flowchart LR
 - Sayfalar tarayıcıdan doğrudan Notify API'sine gider; tek HTTP istemcisi
   [`src/lib/api/client.ts`](src/lib/api/client.ts). Next.js sunucusu yalnız oturumu
   tutar (Keycloak'la konuşur), API'yi çağırmaz.
-- Kulüp değiştirici diğer konsollara (admin, Forms yönetimi) ve Hesap merkezine
-  bağlantı verir.
+- Kulüp değiştirici diğer konsollara (admin, Forms yönetimi) bağlantı verir; kullanıcı
+  menüsü Hesap merkezine (sandbox'ta hesap merkezi yok, öğe görünmez).
 - Platformdaki bütün depolar ve sahipleri: [e-skylab `docs/repositories.md`](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/repositories.md),
   mimari: [`docs/architecture.md`](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/architecture.md).
 
