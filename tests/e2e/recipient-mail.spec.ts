@@ -282,9 +282,16 @@ test.describe("Posta takibi", () => {
     expect(eventsTop).toBeLessThan(deliveryTop);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
-    // The actions that do not fit go under "⋯": Kişi geçmişi is there.
-    await page.getByRole("toolbar", { name: "Postanın işlemleri" }).getByRole("button", { name: "Diğer eylemler" }).click();
-    await page.getByRole("menuitem", { name: "Kişi geçmişi" }).click();
+    // An action that does not fit goes under "⋯" (how many fit depends on the font's width): Kişi geçmişi is a press or two away.
+    const actions = page.getByRole("toolbar", { name: "Postanın işlemleri" });
+    const button = actions.getByRole("button", { name: "Kişi geçmişi" });
+    const more = actions.getByRole("button", { name: "Diğer eylemler" });
+    await expect(button.or(more).first()).toBeVisible();
+    if (await button.isVisible()) await button.click();
+    else {
+      await more.click();
+      await page.getByRole("menuitem", { name: "Kişi geçmişi" }).click();
+    }
     await expect(page).toHaveURL("/people");
   });
 });
