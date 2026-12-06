@@ -20,15 +20,18 @@ const compose = (page: Page, name = "Yeni gönderim") => page.getByRole("link", 
 const ALL = ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi", "Şablonlar", "Listeler", "Engellenen adresler"];
 const DENIED = "Bu sayfayı görme yetkin yok";
 
-/** The menu's links by name, in order: the badge's hidden count left out. */
+/** The menu's sections by name, in order: its links within Notify (not the credit), the badge's count left out. */
 async function menuLinks(page: Page): Promise<string[]> {
-  const links = menu(page).getByRole("link");
+  const links = menu(page).locator('a[href^="/"]');
   await expect(links.first()).toBeVisible();
-  return (await links.allInnerTexts()).map((text) => text.split("\n")[0].trim()).filter((text) => text && text !== "Notify");
+  return (await links.allInnerTexts()).map((text) => text.split("\n")[0].trim()).filter(Boolean);
 }
 
 async function axe(page: Page) {
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+  // Colours are judged once the entrance animations have settled; a scene's drawing moves for ever and is not waited for.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((animation) => animation.playState !== "running" || animation.effect?.getComputedTiming().endTime === Infinity),
+  );
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(result.violations, JSON.stringify(result.violations, null, 2)).toEqual([]);
 }
