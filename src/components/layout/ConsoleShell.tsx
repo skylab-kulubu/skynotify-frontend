@@ -56,7 +56,7 @@ function ComposeLink({ href, label, iconOnly = false }: { href: string; label: s
     <Link
       href={href}
       aria-label={iconOnly ? label : undefined}
-      title={iconOnly ? label : undefined}
+      title={label}
       className={cn(buttonVariants({ variant: 'primary', size: iconOnly ? 'icon-sm' : 'sm' }), 'shrink-0')}
     >
       <SquarePen aria-hidden />

@@ -116,10 +116,19 @@ const SCREENS: readonly Screen[] = [
   { name: "Yeni gönderim", profiles: ["sender", "yk"], path: () => "/mail-tasks/create", ready: (page) => page.getByRole("main").getByText(LIST).first(), themes: ["light", "dark"] },
   { name: "Yeni gönderim (lider)", profiles: ["leader"], path: () => "/mail-tasks/create", ready: (page) => page.getByRole("region", { name: "Kime" }), themes: ["light", "dark"] },
   {
+    // Who prepares News but composes nothing lands on the News form itself.
     name: "Haberden gönder",
-    profiles: ["yk", "mailsWriteOnly"],
+    profiles: ["mailsWriteOnly"],
     path: () => "/mail-tasks/create?source=news",
     ready: (page) => page.getByRole("heading", { name: "Haberden gönder", level: 1 }),
+    themes: ["light", "dark"],
+  },
+  {
+    // Who also composes (YK) lands on the send form with Haber picked on Kime.
+    name: "Haberden gönder (gönderim formunda)",
+    profiles: ["yk"],
+    path: () => "/mail-tasks/create?source=news",
+    ready: (page) => page.getByRole("region", { name: "Kime" }).getByLabel("Haberin adresi"),
     themes: ["light", "dark"],
   },
   { name: "Onaylar", profiles: ["approver", "yk", "dk"], path: () => "/mail-approvals", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
