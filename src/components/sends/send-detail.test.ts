@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clickedButtonsText, detailFilters, mailButtonNames, showsReasons, shownRange } from "./send-detail";
+import { clickedButtonsText, detailFilters, detailHref, keptBy, mailButtonNames, openCounts, readDetailView, showsReasons, shownRange } from "./send-detail";
 
 const NEWS = "https://yildizskylab.com/haber/eylul-bulteni";
 const EVENT = "https://yildizskylab.com/etkinlik/gecekodu";
@@ -16,16 +16,27 @@ describe("a send's recipient filters", () => {
     ]);
   });
 
-  it("add Açmayan where the opens are joined in, and Ulaşmayan counts the returned mail there", () => {
+  it("add the open filters where the opens are joined in, counted, and Ulaşmayan counts the returned mail there", () => {
+    const opens = { opened: 6, notOpened: 4, automatedOnly: 2, clicked: 3 };
     assert.deepEqual(
-      detailFilters(counts, "all", 4).map((filter) => [filter.value, filter.label, filter.count]),
+      detailFilters(counts, "all", { opens }).map((filter) => [filter.value, filter.label, filter.count]),
       [
         ["all", "Tümü", 15],
         ["failed", "Ulaşmayan", 4],
         ["pending", "Sırada", 2],
+        ["opened", "Açılma görüldü", 6],
         ["not_opened", "Açmayan", 4],
+        ["automated_only", "Yalnız otomatik", 2],
       ],
     );
+    assert.deepEqual(detailFilters(counts, "all", { opens, buttons: true }).at(-1), { value: "clicked", label: "Tıklayan", count: 3 });
+  });
+
+  it("offer the open filters uncounted on a send the API filters, Tıklayan only for a mail with buttons", () => {
+    const filters = detailFilters(counts, "all", { byServer: true });
+    assert.deepEqual(filters.slice(3).map((filter) => [filter.value, filter.count]), [["opened", undefined], ["not_opened", undefined], ["automated_only", undefined]]);
+    assert.equal(detailFilters(counts, "all", { byServer: true, buttons: true }).at(-1)?.value, "clicked");
+    assert.equal(detailFilters(counts, "all", { buttons: true }).length, 3);
   });
 
   it("keep an older link's Gönderiliyor or Ulaştı while it is asked for", () => {
@@ -93,5 +104,55 @@ describe("the recipients' footer", () => {
     assert.equal(shownRange(30, 2, 5, 25), "30 kişiden 26–30");
     assert.equal(shownRange(null, 1, 5, 25), "");
     assert.equal(shownRange(3, 1, 0, 25), "");
+  });
+});
+
+describe("a send's address", () => {
+  const id = "a1b2c3d4-0000-4000-8000-000000000001";
+
+  it("keeps the open filters beside the queue's, and an unknown one reads as Tümü", () => {
+    assert.deepEqual(readDetailView(new URLSearchParams("status=clicked&page=2")), { status: "clicked", page: 2 });
+    assert.deepEqual(readDetailView(new URLSearchParams("status=not_opened")), { status: "not_opened", page: 1 });
+    assert.deepEqual(readDetailView(new URLSearchParams("status=failed")), { status: "failed", page: 1 });
+    assert.deepEqual(readDetailView(new URLSearchParams("status=bilinmeyen")), { status: "all", page: 1 });
+    assert.equal(detailHref(id, { status: "opened", page: 2 }), `/mail-tasks/show/${id}?status=opened&page=2`);
+    assert.equal(detailHref(id, { status: "failed", page: 1 }), `/mail-tasks/show/${id}?status=failed`);
+    assert.equal(detailHref(id, { status: "all", page: 1 }), `/mail-tasks/show/${id}`);
+  });
+});
+
+describe("a joined list's filters", () => {
+  const sent = { mail_queue_status: "sent", valid: true };
+  const tracking = (over: Record<string, unknown> = {}) => ({
+    tracked: true,
+    first_open_at: null,
+    first_likely_human_open_at: null,
+    automated_only: false,
+    clicked_links: [] as { link_id: number }[],
+    ...over,
+  });
+  const items = [
+    { row: { status: sent }, tracking: tracking({ first_open_at: "x", first_likely_human_open_at: "x", clicked_links: [{ link_id: 2 }] }) },
+    { row: { status: sent }, tracking: tracking({ first_open_at: "x", automated_only: true }) },
+    { row: { status: sent }, tracking: tracking({ clicked_links: [{ link_id: 1 }] }) },
+    { row: { status: sent }, tracking: tracking() },
+    { row: { status: sent }, tracking: tracking({ tracked: false }) },
+    { row: { status: { mail_queue_status: "failed", valid: true } }, tracking: null },
+  ];
+  const buttons = new Map([[2, "Haberi oku"]]);
+
+  it("count who opened, who did not, who only showed automatic opens and who pressed one of the mail's buttons", () => {
+    assert.deepEqual(openCounts(items, buttons), { opened: 2, notOpened: 2, automatedOnly: 1, clicked: 1 });
+  });
+
+  it("count no click on a link that is not the mail's button (the frame's, or one before B-2)", () => {
+    assert.equal(keptBy("clicked", items[2], buttons), false);
+    assert.equal(openCounts(items, new Map()).clicked, 0);
+  });
+
+  it("keep the queue's filters as they were", () => {
+    assert.equal(items.filter((item) => keptBy("failed", item, buttons)).length, 1);
+    assert.equal(items.filter((item) => keptBy("sent", item, buttons)).length, 5);
+    assert.equal(items.filter((item) => keptBy("all", item, buttons)).length, 6);
   });
 });

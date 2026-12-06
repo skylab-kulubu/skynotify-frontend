@@ -43,9 +43,9 @@ import { SendStatusBadge } from './StatusBadge';
 import { SentContentDialog } from './SentContentDialog';
 import { SendControlBadge, SendControlNotice, useSendControls } from './SendControls';
 import { useRetryFailed } from './RetryFailed';
-import { TrackingSection } from './TrackingReport';
+import { TrackingBlock } from '@/components/send/tracking/TrackingBlock';
 import { DeliveryBlock, SendAsideRest } from './SendAside';
-import { JOINED_LIMIT, SendRecipients } from './SendRecipients';
+import { SendRecipients } from './SendRecipients';
 import { mailButtonNames, SECTION_ID } from './send-detail';
 
 export function SendDetail({ id }: { id: string }) {
@@ -95,7 +95,6 @@ function SendView({
   const report = summary.status === 'success' && summary.data?.tracking_requested ? summary.data : null;
   const people = report ? trackingPeopleView(roles, user.sub, send, report) : 'none';
   const figures = sendFigures(send.recipient_counts);
-  const joined = people === 'people' && figures.total <= JOINED_LIMIT;
   const buttons = mailButtonNames(report?.report?.clicks_by_link);
 
   const [mailOpen, setMailOpen] = useState(false);
@@ -146,10 +145,11 @@ function SendView({
       {notice ? <OutcomeNotice notice={notice} onDismiss={onDismiss} /> : null}
       <SendControlNotice send={send} />
 
-      {/* On a phone: Teslim, the recipients, then the rest of the column. */}
+      {/* On a phone: Teslim and the opens, the recipients, then the rest of the column. */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
-        <div className="lg:col-start-2 lg:row-start-1">
+        <div className="space-y-6 lg:col-start-2 lg:row-start-1">
           <DeliveryBlock send={send} />
+          {tracked ? <TrackingBlock summary={summary} /> : null}
         </div>
         <Section
           aria-label="Alıcılar"
@@ -164,18 +164,12 @@ function SendView({
           {figures.total === 0 ? (
             <StateCard icon={Inbox} title="Alıcı yok" description={noRecipientsNote(send.created_at)} />
           ) : (
-            <SendRecipients send={send} joined={joined} buttons={buttons} />
+            <SendRecipients send={send} people={people === 'people'} total={figures.total} buttons={buttons} />
           )}
         </Section>
         <div className="lg:col-start-2 lg:row-start-2">
           <SendAsideRest send={send} />
         </div>
-        {/* Until ticket 05 puts the opens and clicks in the right column, the old section stands under the page. */}
-        {tracked ? (
-          <div id={SECTION_ID.tracking} className="min-w-0 lg:col-span-2 lg:row-start-3">
-            <TrackingSection send={send} summary={summary} />
-          </div>
-        ) : null}
       </div>
 
       {retry.dialog}
