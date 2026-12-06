@@ -968,6 +968,51 @@ export class MockSkyNotify {
     }
     const listMatch = /^\/mailing_lists\/([^/]+)(\/recipients)?$/.exec(path);
     if (method === "GET" && listMatch) return this.listOrRecipients(listMatch[1], Boolean(listMatch[2]), query);
+    // Writing lists (skynotify-backend lists handlers): lists:write, internal and current lists only.
+    if (method === "POST" && path === "/mailing_lists") {
+      if (!can("skynotify:lists:write")) return refuse(403, "server.forbidden");
+      const name = String(asFields(body).name ?? "").trim();
+      if (name === "") return refuse(400, "validation.error", { name: "required" });
+      return { status: 201, body: this.listOut(this.addList({ name })) };
+    }
+    const listWriteMatch = /^\/mailing_lists\/([^/]+)(?:\/recipients(?:\/([^/]+))?)?$/.exec(path);
+    if (listWriteMatch && ["PATCH", "DELETE", "POST"].includes(method)) {
+      if (!can("skynotify:lists:write")) return refuse(403, "server.forbidden");
+      const list = this.lists.get(listWriteMatch[1]);
+      const isRecipients = path.includes("/recipients");
+      // Archiving again and removing a recipient answer 204 whatever the list's state, as the API does.
+      if (method === "DELETE" && (isRecipients || list?.archived_at)) {
+        if (list && isRecipients && list.source === "internal") {
+          list.recipients = list.recipients.filter((recipient) => recipient.id !== listWriteMatch[2]);
+        }
+        return { status: 204, body: null };
+      }
+      // A club group is not a row the API writes: it is not found.
+      if (!list || list.archived_at !== null || list.source !== "internal") return refuse(404, "server.not_found");
+      if (method === "PATCH" && !isRecipients) {
+        list.name = String(asFields(body).name ?? "").trim();
+        list.updated_at = this.now();
+        return { status: 200, body: this.listOut(list.id) };
+      }
+      if (method === "DELETE" && !isRecipients) {
+        list.archived_at = this.now();
+        return { status: 204, body: null };
+      }
+      if (method === "POST" && isRecipients && !listWriteMatch[2]) {
+        const fields = asFields(body);
+        const email = String(fields.email ?? "").trim();
+        const existing = list.recipients.find((recipient) => recipient.email === email);
+        if (existing) {
+          // Already on the list: the API answers 201 and keeps the name it was sent.
+          existing.full_name = String(fields.full_name ?? "").trim() || existing.full_name;
+          return { status: 201, body: existing };
+        }
+        const at = this.now();
+        const recipient = { id: this.nextId("5e1d7c00"), created_at: at, updated_at: at, full_name: String(fields.full_name ?? "").trim(), email };
+        list.recipients.push(recipient);
+        return { status: 201, body: recipient };
+      }
+    }
     if (method === "POST" && path === "/mail_tasks") {
       return can("skynotify:mails:write") ? this.openListSend(asFields(body)) : refuse(403, "server.forbidden");
     }
@@ -1212,6 +1257,11 @@ export class MockSkyNotify {
       body: [...internal.slice(start, end), ...groups].map(shown),
       headers: { "X-Total-Count": String(internal.length + groups.length) },
     };
+  }
+
+  /** A list as the API answers it: without its recipients. */
+  private listOut(id: string) {
+    return { ...this.lists.get(id)!, recipients: undefined };
   }
 
   private listOrRecipients(id: string, recipients: boolean, query: URLSearchParams): Answer {
