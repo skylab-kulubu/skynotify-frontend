@@ -14,22 +14,22 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { SearchX } from 'lucide-react';
-import { Button, Notice, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { Badge, Button, Notice, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useCan, useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { MailFrame, SchemeToggle } from '@/components/mail-preview/MailPreview';
+import { MailFrame, SchemeToggle, SubjectPreview } from '@/components/mail-preview/MailPreview';
 import type { MailScheme } from '@/components/mail-preview/preview-document';
 import { Audience } from '@/components/sends/Audience';
 import { SectionTitle } from '@/components/sends/SectionTitle';
 import { VariableFields } from '@/components/sends/compose/VariableFields';
-import { ROLE } from '@/lib/access';
+import { hasAnyRole, readsLists, readsTemplates, requiredRolesFor, ROLE } from '@/lib/access';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { approvalViewer, viewerActions, type ViewerActions } from '@/lib/mail-approvals/actions';
 import { formatClubTime } from '@/lib/format';
-import { fetchTemplate } from '@/lib/templates';
+import { fetchTemplate, templateHref } from '@/lib/templates';
 import { fetchTrackingMode } from '@/lib/send-form/tracking';
 import { approvalPurposeText, categoryTeam, ownEventText, statementText } from '@/lib/send-form/purpose';
-import { fetchList } from '@/lib/mailing-lists';
+import { fetchList, listHref } from '@/lib/mailing-lists';
 import { TEAM_PURPOSE_TEXT, droppedTeamIds, namedTeams } from '@/lib/send-form/teams';
 import { fetchTeamNames, teamNamesOf } from '@/lib/mail-approvals/team-names';
 import {
@@ -42,6 +42,7 @@ import {
   deadlineHint,
   eventActorName,
   fetchApproval,
+  isWaiting,
   approvalTracking,
   approvalTrackingAudience,
   notificationNote,
@@ -50,6 +51,7 @@ import {
   RECIPIENTS_ANCHOR,
   resubmitHref,
   submitterName,
+  type ApprovalState,
   type MailApproval,
 } from '@/lib/mail-approvals/approvals';
 import { approvalsChanged } from '@/lib/mail-approvals/changes';
@@ -73,6 +75,7 @@ import { ApprovalHistory } from './ApprovalHistory';
 import { DecisionDialog } from './DecisionDialog';
 import { EditComparison } from './EditComparison';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
+import { Facts } from '@/components/common/Facts';
 import { NavButton } from '@/components/common/NavButton';
 import { loadFailureArt } from '@/components/common/load-failure';
 
@@ -258,11 +261,16 @@ function ApprovalView({
       <PageHeader
         title={approval.preview?.subject.trim() || approvalSubject(approval)}
         badge={<ApprovalStateBadge state={actions.state} />}
-        description={headerLine(approval, audience)}
+        description={headerLine(approval, audience, actions.state, now)}
       />
 
       {notice ? <OutcomeNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
 
+      {/* From lg up two columns: the decision, the details and the history on the left, the preview kept in view on the
+          right. Below lg one column in the order a phone reads it: the decision, the preview, the details, the history.
+          The second row takes what the preview leaves over, so no gap opens under the decision. */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+      <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
       <section aria-label="Karar" className="space-y-4 rounded-lg border border-border bg-card p-4">
         {editing ? (
           <EditPanel
@@ -292,50 +300,75 @@ function ApprovalView({
       </section>
 
       <Result approval={approval} />
+      </div>
 
-      <PreviewSection approval={approval} />
+      <div className="min-w-0 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+        <PreviewSection
+          approval={approval}
+          edited={editing && source ? (edit?.ok ? { source, variables: edit.variables, recipient } : 'invalid') : null}
+        />
+      </div>
 
+      <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-2">
       <section aria-labelledby="details-title" className="space-y-4">
         <SectionTitle id="details-title">Ayrıntılar</SectionTitle>
-        <dl className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
-          <Fact term="Kime">
-            <Audience audience={audience} />
-          </Fact>
-          {teamIds.length > 0 ? (
-            <Fact term="Ekipler">
-              <span className="block whitespace-normal">{namedTeams(teamIds, nameOfTeam)}</span>
-              {dropped.length > 0 ? (
-                <span className="text-2xs block whitespace-normal text-subtle-foreground">Onayda çıkarılan: {namedTeams(dropped, nameOfTeam)}</span>
-              ) : null}
-            </Fact>
-          ) : null}
-          <Fact term="Kişi sayısı">
-            <span className="tabular-nums">{approval.recipient_count === null ? 'Bilinmiyor' : formatCount(approval.recipient_count)}</span>
-          </Fact>
-          <Fact term="İsteyen">
-            <Submitter submitter={approval.submitter} />
-          </Fact>
-          <Fact term="Sunuldu">
-            <span className="tabular-nums">{formatClubTime(approval.submitted_at)}</span>
-          </Fact>
-          <Fact term="Son tarih">
-            <Deadline item={approval} now={now} inline />
-          </Fact>
-          <Fact term="Şablon">
-            <span className="block truncate">{approval.template.name}</span>
-            {approval.template.republished ? (
-              <span className="text-2xs block whitespace-normal text-warning">Sunulduktan sonra yeni sürümü yayımlandı</span>
-            ) : null}
-          </Fact>
-          {purpose ? (
-            <Fact term="Amaç">
-              <span className="block whitespace-normal">{purpose}</span>
-              {statement ? <span className="text-2xs block whitespace-normal text-subtle-foreground">Beyan: {statement}</span> : null}
-              {ownEvent ? <span className="text-2xs block whitespace-normal text-subtle-foreground">Beyan: {ownEvent}</span> : null}
-            </Fact>
-          ) : null}
-          {tracking ? <Fact term="Takip">{tracking}</Fact> : null}
-        </dl>
+        <Facts
+          className="rounded-lg border border-border-subtle px-3.5 py-3"
+          items={[
+            { label: 'Kime', value: <DetailAudience audience={audience} linkLists={opens(roles, readsLists, listHref.show(audience.listId ?? '-'))} /> },
+            ...(teamIds.length > 0
+              ? [
+                  {
+                    label: 'Ekipler',
+                    value: (
+                      <>
+                        <span className="block whitespace-normal">{namedTeams(teamIds, nameOfTeam)}</span>
+                        {dropped.length > 0 ? (
+                          <span className="text-2xs block whitespace-normal text-subtle-foreground">Onayda çıkarılan: {namedTeams(dropped, nameOfTeam)}</span>
+                        ) : null}
+                      </>
+                    ),
+                  },
+                ]
+              : []),
+            { label: 'Kişi sayısı', value: approval.recipient_count === null ? 'Bilinmiyor' : formatCount(approval.recipient_count) },
+            { label: 'İsteyen', value: <Submitter submitter={approval.submitter} /> },
+            { label: 'Sunuldu', value: formatClubTime(approval.submitted_at) },
+            { label: 'Son tarih', value: <Deadline item={approval} now={now} inline /> },
+            {
+              label: 'Şablon',
+              value: (
+                <>
+                  {opens(roles, readsTemplates, templateHref.show(approval.template.id)) ? (
+                    <Link href={templateHref.show(approval.template.id)} className="hover:text-skylab-300 block truncate underline-offset-4 hover:underline">
+                      {approval.template.name}
+                    </Link>
+                  ) : (
+                    <span className="block truncate">{approval.template.name}</span>
+                  )}
+                  {approval.template.republished ? (
+                    <span className="text-2xs block whitespace-normal text-warning">Sunulduktan sonra yeni sürümü yayımlandı</span>
+                  ) : null}
+                </>
+              ),
+            },
+            ...(purpose
+              ? [
+                  {
+                    label: 'Amaç',
+                    value: (
+                      <>
+                        <span className="block whitespace-normal">{purpose}</span>
+                        {statement ? <span className="text-2xs block whitespace-normal text-subtle-foreground">Beyan: {statement}</span> : null}
+                        {ownEvent ? <span className="text-2xs block whitespace-normal text-subtle-foreground">Beyan: {ownEvent}</span> : null}
+                      </>
+                    ),
+                  },
+                ]
+              : []),
+            ...(tracking ? [{ label: 'Takip', value: tracking }] : []),
+          ]}
+        />
 
         <Recipients approval={approval} />
 
@@ -351,6 +384,8 @@ function ApprovalView({
         <SectionTitle id="history-title">Geçmiş</SectionTitle>
         <ApprovalHistory approval={approval} fields={fields} teamName={nameOfTeam} />
       </section>
+      </div>
+      </div>
 
       <DecisionDialog
         key={decision ?? 'none'}
@@ -368,20 +403,43 @@ function ApprovalView({
   );
 }
 
-function Fact({ term, children }: { term: string; children: ReactNode }) {
+/**
+ * Whether a name links to its page: the viewer reads it (readsLists,
+ * readsTemplates; #248) and the panel's gate opens that page for them. Until
+ * the gate follows the reading roles (hub ticket 01) a link that would land
+ * on "yetkin yok" is not offered.
+ */
+function opens(roles: readonly string[], reads: (roles: readonly string[]) => boolean, href: string): boolean {
+  return reads(roles) && hasAnyRole(roles, requiredRolesFor(href));
+}
+
+/**
+ * Kime in the details: the request's audience as the list shows it, with a
+ * list or group a link for one who reads the lists (readsLists, #248: DK too,
+ * who has no lists:read). The shared Audience links by lists:read alone.
+ */
+function DetailAudience({ audience, linkLists }: { audience: ReturnType<typeof approvalAudience>; linkLists: boolean }) {
+  if (!audience.listId || !linkLists) return <Audience audience={audience} />;
   return (
-    <div className="grid min-w-0 gap-1 px-3.5 py-2.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
-      <dt className="text-xs text-muted-foreground">{term}</dt>
-      <dd className="min-w-0 text-sm text-secondary-foreground">{children}</dd>
-    </div>
+    <span className="flex min-w-0 flex-col">
+      <span className="flex min-w-0 items-center gap-1.5">
+        <Link href={listHref.show(audience.listId)} className="hover:text-skylab-300 truncate underline-offset-4 hover:underline">
+          {audience.name}
+        </Link>
+        {audience.kind === 'group' ? <Badge tone="warning" size="xs">Harici</Badge> : null}
+      </span>
+      {audience.detail ? <span className="text-2xs truncate text-subtle-foreground">{audience.detail}</span> : null}
+    </span>
   );
 }
 
-/** The header's one line: to whom and how many, and who asked. */
-function headerLine(approval: MailApproval, audience: ReturnType<typeof approvalAudience>): string {
+/** The header's one line: to whom and how many, who asked, and how long is left while it waits. */
+function headerLine(approval: MailApproval, audience: ReturnType<typeof approvalAudience>, state: ApprovalState, now: Date): string {
   const more = audience.more ? ` +${formatCount(audience.more)} ${audience.kind === 'team' ? 'ekip' : 'kişi'}` : '';
   const count = approval.recipient_count === null ? '' : ` (${formatCount(approval.recipient_count)} kişi)`;
-  return `Kime: ${audience.name}${more}${count} · İsteyen: ${submitterName(approval.submitter)}`;
+  const hint = isWaiting(state) ? deadlineHint(approval.deadline_at, now) : null;
+  const left = hint && !hint.passed ? ` · ${hint.text}` : '';
+  return `Kime: ${audience.name}${more}${count} · İsteyen: ${submitterName(approval.submitter)}${left}`;
 }
 
 /**
@@ -499,6 +557,7 @@ function DecisionPanel({
           pinned={pinned}
           recipient={recipient}
           labels={['Senin sunduğun', 'Onaycının düzenlemesi']}
+          stacked
         />
         <div className="flex flex-wrap gap-2">
           {can('accept') ? (
@@ -710,9 +769,44 @@ function Recipients({ approval }: { approval: MailApproval }) {
 }
 
 /** The mail as it would go out, rendered by the server, in either mail theme; never in the page itself. */
-function PreviewSection({ approval }: { approval: MailApproval }) {
+/**
+ * While the approver edits, the preview is the edit: the pinned version
+ * filled with the fields as they stand (the send form's preview does the
+ * same), until a field is not valid, when the request's own preview stays
+ * with a line saying so.
+ */
+type EditedPreview = Readonly<{
+  source: Extract<PinnedSource, { status: 'ready' }>['source'];
+  variables: Readonly<Record<string, unknown>>;
+  recipient: Readonly<{ full_name: string; email: string }>;
+}>;
+
+function PreviewSection({ approval, edited }: { approval: MailApproval; edited: EditedPreview | 'invalid' | null }) {
   const [scheme, setScheme] = useState<MailScheme>('light');
   const preview = approval.preview;
+  if (edited && edited !== 'invalid') {
+    const sample = { ...edited.variables, FullName: edited.recipient.full_name, Email: edited.recipient.email };
+    return (
+      <section id="preview" tabIndex={-1} aria-labelledby="preview-title" className="scroll-mt-20 space-y-3 outline-none md:scroll-mt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="preview-title" className="text-sm font-medium text-foreground">
+            Önizleme
+          </h2>
+          <SchemeToggle value={scheme} onChange={setScheme} />
+        </div>
+        <p className="text-xs text-subtle-foreground">Düzenlemenin önizlemesi, {recipientLabel(edited.recipient.full_name, edited.recipient.email).name} için.</p>
+        <SubjectPreview subject={edited.source.subject} sample={sample} labels={edited.source.variable_labels} />
+        <MailFrame
+          title="Düzenlemenin önizlemesi"
+          html={edited.source.html_content}
+          sample={sample}
+          labels={edited.source.variable_labels}
+          scheme={scheme}
+          className="h-[60vh] max-h-[640px] min-h-[420px]"
+        />
+      </section>
+    );
+  }
   return (
     // Scrolled to from the mail's #preview link: clear of the phone's sticky top bar.
     <section id="preview" tabIndex={-1} aria-labelledby="preview-title" className="scroll-mt-20 space-y-3 outline-none md:scroll-mt-4">
@@ -725,6 +819,7 @@ function PreviewSection({ approval }: { approval: MailApproval }) {
       {preview ? (
         <>
           <p className="text-xs text-subtle-foreground">{previewNote(approval)}</p>
+          {edited === 'invalid' ? <p className="text-xs text-warning">Alanlar düzelince önizleme düzenlemeyi gösterir.</p> : null}
           <p className="text-sm break-words text-secondary-foreground">
             <span className="text-2xs mr-2 font-medium tracking-[0.14em] text-subtle-foreground uppercase">Konu</span>
             {preview.subject.trim() === '' ? <span className="text-subtle-foreground">—</span> : preview.subject}
