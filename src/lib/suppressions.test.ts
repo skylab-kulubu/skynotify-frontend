@@ -8,6 +8,7 @@ import {
   exemptNote,
   fetchBounceSummary,
   fetchReactivationPage,
+  fetchSoftBouncePage,
   fetchSuppressionPage,
   reactivate,
   reactivateRefusal,
@@ -21,6 +22,7 @@ import {
   rowDetail,
   sectionParts,
   shortTime,
+  softBounceReason,
   sourceLabel,
   type Suppression,
 } from "./suppressions";
@@ -223,10 +225,32 @@ describe("what each viewer may do on the list", () => {
     }
   });
 
-  it("shows the bounce rate to manage, the reversals to reactivate, and an action column to either", () => {
-    assert.deepEqual(sectionParts(ROLES[0]), { bounceRate: false, reactivations: false, actions: false });
-    assert.deepEqual(sectionParts(ROLES[1]), { bounceRate: true, reactivations: false, actions: true });
-    assert.deepEqual(sectionParts(ROLES[2]), { bounceRate: false, reactivations: true, actions: true });
-    assert.deepEqual(sectionParts(ROLES[3]), { bounceRate: true, reactivations: true, actions: true });
+  it("shows the bounce rate and the soft bounces to manage, the reversals to reactivate, and an action column to either", () => {
+    assert.deepEqual(sectionParts(ROLES[0]), { bounceRate: false, softBounces: false, reactivations: false, actions: false });
+    assert.deepEqual(sectionParts(ROLES[1]), { bounceRate: true, softBounces: true, reactivations: false, actions: true });
+    assert.deepEqual(sectionParts(ROLES[2]), { bounceRate: false, softBounces: false, reactivations: true, actions: true });
+    assert.deepEqual(sectionParts(ROLES[3]), { bounceRate: true, softBounces: true, reactivations: true, actions: true });
+  });
+});
+
+describe("the repeated soft bounces", () => {
+  it("are read by the role that removes a bounce, and by no other", () => {
+    assert.equal(sectionParts({ canManage: true, canReactivate: false }).softBounces, true);
+    assert.equal(sectionParts({ canManage: false, canReactivate: true }).softBounces, false);
+  });
+
+  it("say why the last one came back, with its code", () => {
+    assert.equal(softBounceReason({ last_code: "5.2.2" }), "Posta kutusu dolu · 5.2.2");
+    assert.equal(softBounceReason({ last_code: "5.7.1" }), "Alıcının sunucusu reddetti · 5.7.1");
+    assert.equal(softBounceReason({ last_code: "4.4.7" }), "4.4.7");
+    assert.equal(softBounceReason({ last_code: "" }), "—");
+  });
+
+  it("ask the API for a page, with the search only when there is one", async () => {
+    const { api, calls } = scriptedClient(json(200, [], { "X-Total-Count": "0" }), json(200, [], { "X-Total-Count": "0" }));
+    await fetchSoftBouncePage(api, { page: 2, q: " ali " });
+    await fetchSoftBouncePage(api, { page: 1 });
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/suppressions/soft-bounces?q=ali&_start=50&_end=100`);
+    assert.equal(calls[1].url, `${TEST_BASE_URL}/suppressions/soft-bounces?_start=0&_end=50`);
   });
 });

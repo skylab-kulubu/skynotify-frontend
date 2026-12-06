@@ -9,7 +9,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { TEST_BASE_URL, json, scriptedClient, type RecordedCall } from "./api/testing";
 import {
+  contentSensitiveLabel,
   contentVisibility,
+  fetchContentSensitiveEvents,
   setContentSensitive,
   TEMPLATE_PAGE_SIZE,
   archiveTemplate,
@@ -301,12 +303,14 @@ describe("what a row allows", () => {
     assert.deepEqual(allowed(templateActions(system, READER)), ["systemNote"]);
   });
 
-  // Every read of an archived template answers 404, so it does not open.
-  it("lets a writer only restore an archived template", () => {
+  // An archived template opens read-only (lifecycle=all), for a writer too: nothing on it is written until it is restored.
+  it("lets a writer only read and restore an archived template", () => {
     const actions = templateActions(archived, WRITER);
 
-    assert.equal(actions.href, null);
+    assert.equal(actions.href, `/templates/show/${archived.id}`);
     assert.deepEqual(allowed(actions), ["restore"]);
+    assert.equal(templateActions(archived, READER).href, `/templates/show/${archived.id}`);
+    assert.deepEqual(allowed(templateActions(archived, READER)), []);
   });
 
   it("restores an archived System template like any other", () => {
@@ -445,6 +449,11 @@ describe("reading a template and a version", () => {
     await fetchVersion(api, TEMPLATE_ID, DRAFT);
     assert.deepEqual(calls.map(pathOf), [`/templates/${TEMPLATE_ID}`, `/templates/${TEMPLATE_ID}/versions/${DRAFT}`]);
   });
+  it("asks for an archived template too only when told to", async () => {
+    const { api, calls } = scriptedClient(json(200, { id: TEMPLATE_ID }));
+    await fetchTemplate(api, TEMPLATE_ID, undefined, { archived: true });
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/templates/${TEMPLATE_ID}?lifecycle=all`);
+  });
 });
 
 describe("creating a template", () => {
@@ -564,5 +573,20 @@ describe("whether a template's sends record who opens their content", () => {
       const visibility = contentVisibility(template);
       assert.doesNotMatch(`${visibility?.summary} ${visibility?.text}`, /mask|gizl|göster/i);
     }
+  });
+});
+
+describe("the changes of the content switch", () => {
+  it("name each value as the switch does", () => {
+    assert.equal(contentSensitiveLabel(true), "Kaydedilir");
+    assert.equal(contentSensitiveLabel(false), "Kaydedilmez");
+    assert.equal(contentSensitiveLabel(null), "Ayarlanmadı");
+  });
+
+  it("ask for the newest ones and read how many there are", async () => {
+    const { api, calls } = scriptedClient(json(200, [], { "X-Total-Count": "7" }));
+    const answer = await fetchContentSensitiveEvents(api, "t1", 5);
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/templates/t1/content-sensitive/events?_start=0&_end=5`);
+    assert.deepEqual(answer, { events: [], total: 7 });
   });
 });
