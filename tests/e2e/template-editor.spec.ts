@@ -168,8 +168,7 @@ test("a writer creates a template from the RadioCard of its first source", async
   expect(skynotify.writes().filter((write) => write.method === "POST" && write.path === "/templates")).toHaveLength(1);
 });
 
-// Ticket 01 opens /templates to mails:read (the page gate asks templates:read today); remove fixme when it lands.
-test.fixme("DK reads the template on the read-only page, with nothing to write", async ({ page, skynotify, signIn }) => {
+test("DK reads the template on the read-only page, with nothing to write", async ({ page, skynotify, signIn }) => {
   await signIn("dk");
   const id = bulletin(skynotify, { contentSensitive: true });
   await page.goto(`/templates/show/${id}`);

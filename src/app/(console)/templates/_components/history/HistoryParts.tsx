@@ -67,8 +67,8 @@ export function HistoryLinks({
 
 /**
  * A Template seed refused for this template because of an operator's change
- * (ADR-0047): when, which rule held, what forcing it would mean and what the
- * operator can do. Nothing when no seed is refused.
+ * (ADR-0047), in one line; which rule held, what forcing it would mean and
+ * what the operator can do open under it. Nothing when no seed is refused.
  */
 export function SeedRefusalNotice({ template }: { template: Pick<MailTemplate, 'key' | 'seed_refusal'> }) {
   const text = seedRefusalText(template.seed_refusal, template.key);
@@ -76,24 +76,29 @@ export function SeedRefusalNotice({ template }: { template: Pick<MailTemplate, '
   return (
     <section aria-labelledby="seed-refusal-title">
       <Notice tone="warning">
-        <h2 id="seed-refusal-title" className="font-medium text-warning">
+        <h2 id="seed-refusal-title" className="sr-only">
           Depodaki sürüm uygulanmadı
         </h2>
-        <p className="mt-1">{text.headline}</p>
-        {text.reasons.length > 0 ? (
-          <ul className="mt-2 list-disc space-y-1 pl-4">
-            {text.reasons.map((reason) => (
-              <li key={reason}>{reason}</li>
+        <details className="group">
+          <summary className="cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+            <span>{text.headline}</span>{' '}
+            <span className="text-xs font-medium underline-offset-2 group-open:hidden hover:underline">Ayrıntı</span>
+          </summary>
+          {text.reasons.length > 0 ? (
+            <ul className="mt-2 list-disc space-y-1 pl-4">
+              {text.reasons.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          ) : null}
+          <p className="mt-2">{text.forcing}</p>
+          <h3 className="mt-2 font-medium">Ne yapabilirsin?</h3>
+          <ul className="mt-1 list-disc space-y-1 pl-4">
+            {text.whatToDo.map((step) => (
+              <li key={step}>{step}</li>
             ))}
           </ul>
-        ) : null}
-        <p className="mt-2">{text.forcing}</p>
-        <h3 className="mt-3 font-medium">Ne yapabilirsin?</h3>
-        <ul className="mt-1 list-disc space-y-1 pl-4">
-          {text.whatToDo.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ul>
+        </details>
       </Notice>
     </section>
   );
