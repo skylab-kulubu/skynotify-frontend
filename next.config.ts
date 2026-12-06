@@ -17,6 +17,9 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 
+/** For the Forms handoff's way in: the window that opened it stays its opener (see headers()). */
+const OPENER_KEPT = [{ key: "Cross-Origin-Opener-Policy", value: "unsafe-none" }];
+
 const nextConfig: NextConfig = {
   // The image runs `node server.js` from the standalone output; every setting
   // that differs between sandbox and production is read from the process
@@ -57,6 +60,28 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "no-referrer" },
         ],
+      },
+      // Forms' "Yanıtlayanlara mail gönder" opens the send form in a window of
+      // its own and hands it the respondents by postMessage to window.opener
+      // (src/lib/forms-handoff.ts). Under same-origin the browser cuts a
+      // cross-origin opener off at the first such response, for good, so the
+      // handoff's way in keeps it: the form itself, and on the way to it
+      // without a session, the sign-in page and Keycloak's way back. Only when
+      // the address is a Forms handoff; the last matching header wins.
+      {
+        source: "/mail-tasks/create",
+        has: [{ type: "query", key: "forms_handoff" }],
+        headers: OPENER_KEPT,
+      },
+      {
+        source: "/login",
+        has: [{ type: "query", key: "callbackUrl", value: ".*forms_handoff.*" }],
+        headers: OPENER_KEPT,
+      },
+      {
+        // A redirect only (Auth.js): back to the address sign-in started from.
+        source: "/api/auth/callback/:path*",
+        headers: OPENER_KEPT,
       },
       {
         // Its scripts are named by a hash of their content.
