@@ -263,7 +263,7 @@ test("more than 100 people are pointed to a mailing list", async ({ page, skynot
   freeBasic(skynotify);
 
   await page.goto("/mail-tasks/create");
-  await page.getByRole("button", { name: "Kişiler", exact: true }).click();
+  await page.getByRole("radio", { name: "Kişiler", exact: true }).click();
   await expect(page.getByText("Onaya en çok 100 kişi sunulur.")).toBeVisible();
   await page.getByRole("button", { name: "Toplu ekle" }).click();
   await page.getByLabel("Kişileri yapıştır").fill(Array.from({ length: 101 }, (_, index) => `kisi${index + 1}@ornek.com`).join("\n"));
@@ -353,7 +353,7 @@ test("resubmitting a request to several people, and starting a new one from it, 
   await decision(page).getByRole("button", { name: "Düzenleyip yeniden sun" }).click();
   await expect(page.getByText(/^Kime:\s*Kişiler\s*3 kişi$/)).toBeVisible();
   await changeAudience(page);
-  await expect(page.getByRole("button", { name: "Kişiler", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radio", { name: "Kişiler", exact: true })).toBeChecked();
   for (const [index, person] of PARTICIPANTS.entries()) {
     await expect(page.getByLabel(`${index + 1}. kişinin adı soyadı`)).toHaveValue(person.full_name);
     await expect(page.getByLabel(`${index + 1}. kişinin e-posta adresi`)).toHaveValue(person.email);
