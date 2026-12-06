@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Archive, FileWarning } from 'lucide-react';
 import { FormField } from '@/components/common/FormField';
-import { Badge, Button, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { Badge, Button, StateCard, Tab, Tabs, TabsList, TabsPanel } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { RoleGate } from '@/components/layout/RoleGate';
@@ -59,10 +59,11 @@ import {
   type StaleConflict,
   type TemplateVersion,
 } from '@/lib/templates';
-import { EditorNote, RefusalNotice, type Refusal } from './EditorParts';
+import { EditorNote, MoreActions, RefusalNotice, type Refusal } from './EditorParts';
 import { DiscardDialog, MainSourceDialog, PublishDialog, StaleComparison } from './EditorDialogs';
 import { PreviewPane, useSample } from './PreviewPane';
-import { RequiredVariablesPanel } from './RequiredVariablesPanel';
+import { RequiredCount, RequiredVariablesPanel, type RequiredStanding } from './RequiredVariablesPanel';
+import { inOldFrame } from './old-frame';
 import { ContentVisibilityPanel } from './ContentVisibilityPanel';
 import { VariableLabelsPanel } from './VariableLabelsPanel';
 import { SourcePanel, SourceTabs } from './SourcePane';
@@ -123,6 +124,9 @@ function EditorLoader({ id, startVisual }: { id: string; startVisual: boolean })
   );
 }
 
+/** The editor's tabs: the content, its variables, who opens what it sends. */
+type EditorTab = 'content' | 'variables' | 'visibility';
+
 type Busy = 'save' | 'publish' | 'discard' | 'main' | null;
 
 type Dialog =
@@ -165,6 +169,9 @@ function Editor({
   // The variables' labels, as the API last answered: writing one answers with the template.
   const [labels, setLabels] = useState(() => template.variable_labels ?? []);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [tab, setTab] = useState<EditorTab>('content');
+  const [standing, setStanding] = useState<RequiredStanding>({ count: 0, attention: false });
+  const [recorded, setRecorded] = useState(false);
 
   const dirty = isDirty(editing, stored);
   const main = editing.mainMode;
@@ -213,6 +220,7 @@ function Editor({
   const stale = stored.draftId !== null && stored.baseVersionId !== template.published_version_id;
   const others = (template.drafts ?? []).filter((draft) => !writtenBy(draft.author, viewerSub));
   const canPublish = stored.draftId !== null && !dirty && busy === null;
+  const oldFrame = useMemo(() => inOldFrame(stored.html), [stored.html]);
 
   const setSource = (mode: EditableMode, value: string) =>
     setEditing((previous) => ({ ...previous, sources: { ...previous.sources, [mode]: value } }));
@@ -318,6 +326,24 @@ function Editor({
   const activeLabel = AUTHORING_MODE_LABEL[active];
   const kept = (mode: EditableMode) => EDITABLE_MODES.filter((other) => other !== mode && editing.sources[other] !== undefined);
 
+  const secondary = [
+    ...(dirty ? [{ key: 'revert', label: 'Değişiklikleri geri al', onSelect: () => setEditing(contentOf(stored)) }] : []),
+    ...(stored.draftId ? [{ key: 'discard', label: 'Taslağı at', destructive: true, onSelect: () => setDialog({ kind: 'discard' }) }] : []),
+    // A System template is sent by a service by its key: no one archives it (its Sistem badge says which it is).
+    ...(template.system
+      ? []
+      : [
+          {
+            key: 'archive',
+            label: 'Arşivle',
+            icon: Archive,
+            disabled: dirty || busy !== null,
+            title: dirty ? 'Arşivlemeden önce değişiklikleri kaydet ya da geri al.' : undefined,
+            onSelect: () => setArchiving(true),
+          },
+        ]),
+  ];
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -328,57 +354,32 @@ function Editor({
             {template.key ? <span className="font-mono text-xs break-all text-muted-foreground">{template.key}</span> : null}
             {/* A real navigation: beforeunload is the editor's only guard for unsaved changes. */}
             <HistoryLinks template={template} fullNavigation />
+            <span className="text-xs text-muted-foreground">
+              {stored.draftId ? `Taslak #${stored.seq} · ${formatClubTime(stored.savedAt)}` : `Gönderilen sürüm #${stored.seq}`}
+              {dirty ? <span className="text-warning"> · kaydedilmedi</span> : null}
+            </span>
           </>
         }
         actions={
-          // A System template is sent by a service by its key: no one archives it (its Sistem badge says which it is).
-          template.system ? null : (
+          <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              onClick={() => setArchiving(true)}
-              disabled={dirty || busy !== null}
-              title={dirty ? 'Arşivlemeden önce değişiklikleri kaydet ya da geri al.' : undefined}
+              size="sm"
+              onClick={() => setDialog({ kind: 'publish' })}
+              disabled={!canPublish}
+              title={dirty ? 'Yayımlamadan önce kaydet.' : stored.draftId ? undefined : 'Yayımlanacak bir taslak yok.'}
             >
-              <Archive className="h-4 w-4" aria-hidden />
-              Arşivle
+              Yayımla
             </Button>
-          )
+            <Button variant="primary" size="sm" onClick={() => void save()} disabled={!dirty || busy !== null}>
+              {busy === 'save' ? 'Kaydediliyor…' : 'Taslağı kaydet'}
+            </Button>
+            <MoreActions label="Şablonun öteki işlemleri" actions={secondary} disabled={busy !== null} />
+          </div>
         }
       />
 
       {notice ? <OutcomeNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
-
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-          {stored.draftId
-            ? `Taslağını düzenliyorsun: #${stored.seq}, ${formatClubTime(stored.savedAt)}.`
-            : `Gönderilen sürümü görüyorsun: #${stored.seq}. Kaydettiğinde taslağın olur.`}
-          {dirty ? <span className="text-warning"> Kaydedilmemiş değişiklikler var.</span> : null}
-        </p>
-        <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
-          {dirty ? (
-            <Button variant="outline" onClick={() => setEditing(contentOf(stored))} disabled={busy !== null}>
-              Değişiklikleri geri al
-            </Button>
-          ) : null}
-          {stored.draftId ? (
-            <Button variant="destructive" onClick={() => setDialog({ kind: 'discard' })} disabled={busy !== null}>
-              Taslağı at
-            </Button>
-          ) : null}
-          <Button
-            variant="primary"
-            onClick={() => setDialog({ kind: 'publish' })}
-            disabled={!canPublish}
-            title={dirty ? 'Yayımlamadan önce kaydet.' : stored.draftId ? undefined : 'Yayımlanacak bir taslak yok.'}
-          >
-            Yayımla
-          </Button>
-          <Button variant="primary" onClick={() => void save()} disabled={!dirty || busy !== null}>
-            {busy === 'save' ? 'Kaydediliyor…' : 'Taslağı kaydet'}
-          </Button>
-        </div>
-      </div>
 
       {stale ? (
         <EditorNote tone="warning">
@@ -392,6 +393,7 @@ function Editor({
           Senin kaydettiğin onlarınkini değiştirmez.
         </EditorNote>
       ) : null}
+      {oldFrame ? <EditorNote>Bu şablon eski çerçeveyle kaydedildi. Düğme istatistiği için yeniden yayımla.</EditorNote> : null}
       {refusal ? <RefusalNotice refusal={refusal} onRevert={{ can: changed, revert }} labels={labels} /> : null}
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -409,96 +411,120 @@ function Editor({
         />
       </div>
 
-      {/* Closed until asked for, side by side on a wide screen: each opens itself when it has something to say. */}
-      <div className="grid items-start gap-3 lg:grid-cols-2">
-        <RequiredVariablesPanel template={template} editing={{ state, refusal, writing: busy !== null }} labels={labels} />
-        <ContentVisibilityPanel template={template} />
-        <VariableLabelsPanel templateId={template.id} names={samples.names} labels={labels} onLabels={setLabels} />
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-2">
-        <section aria-label="Kaynak" className="min-w-0">
-          <SourceTabs
-            idPrefix="source"
-            active={active}
-            main={main}
-            present={(mode) => editing.sources[mode] !== undefined}
-            changed={changed}
-            onSelect={setActive}
-          />
-          <SourcePanel
-            idPrefix="source"
-            mode={active}
-            source={editing.sources[active]}
-            onChange={(value) => setSource(active, value)}
-            variables={variables}
-            labels={labels}
-            toolbar={
-              active !== main || changed(active) ? (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="min-w-0 flex-1 text-xs text-subtle-foreground">
-                    {active !== main
-                      ? `Bu kaynak gönderilmiyor; gönderilen kaynak ${AUTHORING_MODE_LABEL[main]}.`
-                      : null}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {changed(active) ? (
-                      <Button variant="outline" onClick={() => revert(active)} disabled={busy !== null}>
-                        Bu kaynaktaki değişiklikleri geri al
+      <Tabs value={tab} onValueChange={(value) => setTab(value as EditorTab)}>
+        <TabsList aria-label="Şablonun bölümleri">
+          <Tab value="content">İçerik</Tab>
+          <Tab value="variables">
+            Değişkenler
+            <RequiredCount standing={standing} />
+          </Tab>
+          <Tab value="visibility">
+            Gönderilen içerik
+            {recorded ? <Badge tone="brand" size="xs">hassas</Badge> : null}
+          </Tab>
+        </TabsList>
+        {/* Kept mounted: the editor, the panels and what they were told stay as they are while another tab is open. */}
+        <TabsPanel value="content" keepMounted>
+          <div className="grid gap-6 xl:grid-cols-2">
+            <section aria-label="Kaynak" className="min-w-0">
+              <SourceTabs
+                idPrefix="source"
+                active={active}
+                main={main}
+                present={(mode) => editing.sources[mode] !== undefined}
+                changed={changed}
+                onSelect={setActive}
+              />
+              <SourcePanel
+                idPrefix="source"
+                mode={active}
+                source={editing.sources[active]}
+                onChange={(value) => setSource(active, value)}
+                variables={variables}
+                labels={labels}
+                toolbar={
+                  active !== main || changed(active) ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="min-w-0 flex-1 text-xs text-subtle-foreground">
+                        {active !== main ? `Bu kaynak gönderilmiyor; gönderilen kaynak ${AUTHORING_MODE_LABEL[main]}.` : null}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {changed(active) ? (
+                          <Button variant="outline" size="sm" onClick={() => revert(active)} disabled={busy !== null}>
+                            Bu kaynaktaki değişiklikleri geri al
+                          </Button>
+                        ) : null}
+                        {active !== main ? (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => setDialog({ kind: 'main', mode: active, refusal: null })}
+                            disabled={busy !== null}
+                          >
+                            Gönderilen kaynak yap
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : null
+                }
+                empty={
+                  <div className="rounded-lg border border-dashed border-border-strong px-4 py-8 text-center">
+                    <p className="text-sm text-secondary-foreground">Bu şablonun {activeLabel} kaynağı yok.</p>
+                    <p className="mx-auto mt-1 max-w-md text-xs text-subtle-foreground">
+                      {active === 'html'
+                        ? 'Gönderilen kaynağın HTML’inden başlar. Öteki kaynaklar değişmez.'
+                        : active === 'visual'
+                          ? 'Boş başlar; öteki kaynaklardan dönüştürülmez.'
+                          : 'Kulübün posta bileşenleriyle hazır bir başlangıçtan başlar. Öteki kaynaklar değişmez.'}
+                    </p>
+                    <div className="mt-4 flex justify-center">
+                      <Button variant="primary" onClick={() => added && setEditing(added)} disabled={!added || busy !== null}>
+                        {activeLabel} kaynağı ekle
                       </Button>
-                    ) : null}
-                    {active !== main ? (
-                      <Button
-                        variant="primary"
-                        onClick={() => setDialog({ kind: 'main', mode: active, refusal: null })}
-                        disabled={busy !== null}
-                      >
-                        Gönderilen kaynak yap
-                      </Button>
+                    </div>
+                    {!added ? (
+                      <p className="mt-2 text-xs text-warning">Gönderilen kaynağın önizlemesi oluşmadan HTML kaynağı eklenemez.</p>
                     ) : null}
                   </div>
-                </div>
-              ) : null
-            }
-            empty={
-              <div className="rounded-lg border border-dashed border-border-strong px-4 py-8 text-center">
-                <p className="text-sm text-secondary-foreground">Bu şablonun {activeLabel} kaynağı yok.</p>
-                <p className="mx-auto mt-1 max-w-md text-xs text-subtle-foreground">
-                  {active === 'html'
-                    ? 'Gönderilen kaynağın HTML’inden başlar. Öteki kaynaklar değişmez.'
-                    : active === 'visual'
-                      ? 'Boş başlar; öteki kaynaklardan dönüştürülmez.'
-                      : 'Kulübün posta bileşenleriyle hazır bir başlangıçtan başlar. Öteki kaynaklar değişmez.'}
-                </p>
-                <div className="mt-4 flex justify-center">
-                  <Button variant="primary" onClick={() => added && setEditing(added)} disabled={!added || busy !== null}>
-                    {activeLabel} kaynağı ekle
-                  </Button>
-                </div>
-                {!added ? (
-                  <p className="mt-2 text-xs text-warning">Gönderilen kaynağın önizlemesi oluşmadan HTML kaynağı eklenemez.</p>
-                ) : null}
-              </div>
-            }
-          />
-        </section>
+                }
+              />
+            </section>
 
-        <PreviewPane
-          html={previewHtml}
-          pending={shown !== null && !current}
-          failure={failure}
-          failureKept={failure !== null && untouchedMain}
-          note={
-            shown !== null && shown !== main
-              ? `${AUTHORING_MODE_LABEL[shown]} kaynağının önizlemesi. Gönderilen kaynak ${AUTHORING_MODE_LABEL[main]}.`
-              : undefined
-          }
-          subject={editing.subject}
-          samples={samples}
-          labels={labels}
-          warnings={previewWarnings}
-        />
-      </div>
+            <PreviewPane
+              html={previewHtml}
+              pending={shown !== null && !current}
+              failure={failure}
+              failureKept={failure !== null && untouchedMain}
+              note={
+                shown !== null && shown !== main
+                  ? `${AUTHORING_MODE_LABEL[shown]} kaynağının önizlemesi. Gönderilen kaynak ${AUTHORING_MODE_LABEL[main]}.`
+                  : undefined
+              }
+              subject={editing.subject}
+              samples={samples}
+              labels={labels}
+              warnings={previewWarnings}
+            />
+          </div>
+        </TabsPanel>
+        <TabsPanel value="variables" keepMounted>
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            <RequiredVariablesPanel
+              template={template}
+              editing={{ state, refusal, writing: busy !== null }}
+              labels={labels}
+              onStanding={setStanding}
+            />
+            <VariableLabelsPanel templateId={template.id} names={samples.names} labels={labels} onLabels={setLabels} />
+          </div>
+        </TabsPanel>
+        <TabsPanel value="visibility" keepMounted>
+          <div className="max-w-3xl">
+            <ContentVisibilityPanel template={template} onRecorded={setRecorded} />
+          </div>
+        </TabsPanel>
+      </Tabs>
 
       <ArchiveTemplateDialog
         template={archiving ? { id: template.id, name: template.name } : null}
