@@ -394,6 +394,8 @@ export class MockSkyNotify {
   private readonly approvalRefusals = new Map<string, Answer>();
   private notificationProblem: string | null = null;
   private senderPaused = false;
+  private readonly recipientDetails = new Map<string, Record<string, unknown>>();
+  private teamAudiences: unknown[] | null = null;
   private clock = Date.parse("2026-09-23T06:00:00Z");
   private ids = 0;
 
@@ -575,6 +577,16 @@ export class MockSkyNotify {
   /** The send's history, as `GET /mail_tasks/:id/events` gives it, or the answer the route gives instead (a 403). */
   setEvents(id: string, events: unknown[] | Answer) {
     this.sends.get(id)!.events = events;
+  }
+
+  /** What a test says of one recipient's mail beyond its queue row (row ids are `${sendId}-${index}`): B-1's fields and events. */
+  setRecipient(rowId: string, detail: Record<string, unknown>) {
+    this.recipientDetails.set(rowId, detail);
+  }
+
+  /** Turns Ekip postası on: `GET /me/team_audiences` lists these Teams (TeamAudience rows); null turns it off again (404). */
+  setTeamAudiences(teams: unknown[] | null) {
+    this.teamAudiences = teams;
   }
 
   /** The requests for who opened a send's content. */
@@ -873,8 +885,10 @@ export class MockSkyNotify {
       return this.approvalRoute(method, path, body, query, personOf(profile), can);
     }
 
-    // Ekip postası (skynotify-backend #128): off unless a test turns it on, as SKYNOTIFY_TEAM_SEND is.
-    if (method === "GET" && path === "/me/team_audiences") return refuse(404, "team_mail.off");
+    // Ekip postası (skynotify-backend #128): off unless a test turns it on (setTeamAudiences), as SKYNOTIFY_TEAM_SEND is.
+    if (method === "GET" && path === "/me/team_audiences") {
+      return this.teamAudiences ? { status: 200, body: { teams: this.teamAudiences } } : refuse(404, "team_mail.off");
+    }
 
     const templateMatch = /^\/templates\/([^/]+)$/.exec(path);
     const requiredMatch = /^\/templates\/([^/]+)\/required-variables(?:\/([^/]+))?$/.exec(path);
@@ -937,6 +951,8 @@ export class MockSkyNotify {
         .filter((send) => from === null || Date.parse(send.created_at) >= from)
         .filter((send) => to === null || Date.parse(send.created_at) <= to)
         .filter((send) => sentBy === null || send.sent_by === sentBy)
+        // status: the send's own (sent, sending, failed), as readSend works it out.
+        .filter((send) => !query.get("status") || (this.readSend(send.id, false).body as { status?: string }).status === query.get("status"))
         .filter(
           (send) =>
             !search ||
@@ -966,6 +982,20 @@ export class MockSkyNotify {
     const contentMatch = /^\/mail_tasks\/([^/]+)\/queue\/([^/]+)\/content$/.exec(path);
     if (method === "GET" && contentMatch) {
       return can("skynotify:mails:read") ? this.sentContent(contentMatch[1], contentMatch[2]) : refuse(403, "server.forbidden");
+    }
+    // Posta takibi (the rewrite; PROPOSED backend contract, hub ticket 21 / B-1): one recipient's mail and everything
+    // that happened to it, oldest first. skynotify-backend does not serve it yet.
+    const recipientMatch = /^\/mail_tasks\/([^/]+)\/queue\/([^/]+)$/.exec(path);
+    if (method === "GET" && recipientMatch) {
+      return can("skynotify:mails:read") ? this.recipientMail(recipientMatch[1], recipientMatch[2]) : refuse(403, "server.forbidden");
+    }
+    // Finding a mail by its queue id (PROPOSED, hub ticket 21 / B-1; Kişi geçmişi pulls it out of a Message-ID): its send.
+    const queueItemMatch = /^\/mail_queue\/([^/]+)$/.exec(path);
+    if (method === "GET" && queueItemMatch) {
+      if (!can("skynotify:mails:read")) return refuse(403, "server.forbidden");
+      const rowId = queueItemMatch[1];
+      const send = [...this.sends.values()].find((candidate) => rowId.startsWith(`${candidate.id}-`) && candidate.recipients[Number(rowId.slice(candidate.id.length + 1))]);
+      return send ? { status: 200, body: { id: rowId, task_id: send.id } } : refuse(404, "server.not_found");
     }
     // Who opened a sensitive send's content (skynotify-backend #135): skynotify:audit:read alone, newest first, paged.
     const viewsMatch = /^\/mail_tasks\/([^/]+)\/content-views$/.exec(path);
@@ -1252,6 +1282,46 @@ export class MockSkyNotify {
     if (send.cleared) return { access: this.sensitive(send) ? "not_kept" : "expired", expires_at: null };
     const expires_at = new Date(Date.parse(send.created_at) + CONTENT_RETENTION_DAYS * 86_400_000).toISOString();
     return { access: send.masked ? "masked" : "available", expires_at };
+  }
+
+  /**
+   * `GET /mail_tasks/:id/queue/:rowId` (PROPOSED, hub ticket 21 / B-1): one recipient's mail, its facts and its
+   * events oldest first, `sent_at` among them; setRecipient overrides any of it.
+   */
+  private recipientMail(sendId: string, rowId: string): Answer {
+    const send = this.sends.get(sendId);
+    if (!send) return refuse(404, "server.not_found");
+    const recipient = rowId.startsWith(`${sendId}-`) ? send.recipients[Number(rowId.slice(sendId.length + 1))] : undefined;
+    if (!recipient) return refuse(404, "server.not_found");
+    const content = this.contentAccess(send);
+    return {
+      status: 200,
+      body: {
+        id: rowId,
+        task_id: send.id,
+        message_id: `<${rowId}@notify.example.test>`,
+        recipient_full_name: recipient.full_name,
+        recipient_email: recipient.email,
+        recipient_sub: null,
+        status: recipient.status,
+        failure_class: null,
+        error: null,
+        attempts: recipient.status === "pending" ? 0 : 1,
+        next_attempt_at: null,
+        manual_retries: 0,
+        queued_at: send.created_at,
+        sent_at: recipient.status === "sent" ? send.created_at : null,
+        undelivered: false,
+        suppressed_but_sent: false,
+        tracked: send.tracking !== undefined,
+        tracking_skip_reason: null,
+        tracking_expired: false,
+        content: content.access,
+        content_expires_at: content.expires_at,
+        events: [{ kind: "queued", at: send.created_at }, ...(recipient.status === "sent" ? [{ kind: "sent", at: send.created_at }] : [])],
+        ...this.recipientDetails.get(rowId),
+      },
+    };
   }
 
   /** `GET /mail_tasks/:id/queue/:rowId/content`: the template filled in for the recipient, as the mailer renders it. */

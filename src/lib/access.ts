@@ -187,6 +187,30 @@ export function isApprover(roles: readonly string[]): boolean {
 }
 
 /**
+ * Reading helpers for the rewrite's screens (skynotify-frontend #248, hub
+ * spec skynotify-frontend-rewrite §7): who reads the sends (`mails:read`, DK
+ * among them) also reads what they are made of and whom they skip, and
+ * changes none of it (skynotify-backend #188, e-skylab ADR-0077). A screen
+ * uses these to make a list's or a template's name a link; its write buttons
+ * still go by the write roles.
+ */
+
+/** Whether the viewer reads the templates: with `templates:read`, or as one who reads the sends (DK). Reading opens no send form. */
+export function readsTemplates(roles: readonly string[]): boolean {
+  return hasRole(roles, ROLE.templatesRead) || hasRole(roles, ROLE.mailsRead);
+}
+
+/** Whether the viewer reads the mailing lists and their recipients: with `lists:read`, or as one who reads the sends (DK). */
+export function readsLists(roles: readonly string[]): boolean {
+  return hasRole(roles, ROLE.listsRead) || hasRole(roles, ROLE.mailsRead);
+}
+
+/** Whether the viewer reads Engellenen adresler: either of its write roles (`GET /suppressions` takes both), or as one who reads the sends (DK). */
+export function readsSuppressions(roles: readonly string[]): boolean {
+  return hasRole(roles, ROLE.suppressionsManage) || hasRole(roles, ROLE.unsubscribesReactivate) || hasRole(roles, ROLE.mailsRead);
+}
+
+/**
  * Whether the viewer sends at once to everyone and controls every send: both
  * `mails:write` and `mails:send`, which Keycloak maps together to ADMIN and
  * YK only (e-skylab ADR-0067: YK sends directly). skynotify-backend

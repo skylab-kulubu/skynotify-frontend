@@ -481,6 +481,11 @@ export function sendHref(id: string, view: Partial<RecipientView> & { tab?: Send
   return search ? `${path}?${search}` : path;
 }
 
+/** Posta takibi (the rewrite, hub spec §8.3b): one recipient's mail, under its send's page. */
+export function recipientMailHref(sendId: string, rowId: string): string {
+  return `${SEND_LIST_PATH}/show/${sendId}/recipients/${encodeURIComponent(rowId)}`;
+}
+
 /** The recipients an address asks for: a filter and a page. */
 export function readRecipientView(params: URLSearchParams): RecipientView {
   const raw = params.get("status")?.trim().toLowerCase();

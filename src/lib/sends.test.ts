@@ -45,6 +45,7 @@ import {
   SEND_PAGE_SIZE,
   SENDER_PAUSED_TEXT,
   senderPaused,
+  recipientMailHref,
   sendHref,
   sendListHref,
   templateLabel,
@@ -404,6 +405,11 @@ describe("a send's address", () => {
     assert.equal(sendHref(SEND_ID, { status: "failed" }), `/mail-tasks/show/${SEND_ID}?status=failed`);
     assert.equal(sendHref(SEND_ID, { status: "sent", page: 2 }), `/mail-tasks/show/${SEND_ID}?status=sent&page=2`);
     assert.equal(sendHref(SEND_ID, { status: "not_opened" }), `/mail-tasks/show/${SEND_ID}?status=not_opened`);
+  });
+
+  it("opens one recipient's mail (Posta takibi) under the send, its row id escaped", () => {
+    assert.equal(recipientMailHref(SEND_ID, `${SEND_ID}-0`), `/mail-tasks/show/${SEND_ID}/recipients/${SEND_ID}-0`);
+    assert.equal(recipientMailHref(SEND_ID, "a/b c"), `/mail-tasks/show/${SEND_ID}/recipients/a%2Fb%20c`);
   });
 
   it("names the tab in the address, Alıcılar by leaving it out", () => {

@@ -15,6 +15,9 @@ import {
   homeView,
   isApprover,
   navigationSections,
+  readsLists,
+  readsSuppressions,
+  readsTemplates,
   requiredRolesFor,
   sectionLabel,
   seesOwnRequestsOnly,
@@ -268,5 +271,38 @@ describe("the team seat", () => {
   it("opens only those pages", () => {
     for (const path of ["/", "/mail-tasks/create", "/mail-approvals", "/mail-approvals/show/1", "/mail-approvals/edit/1"]) assert.ok(teamSeatAllows(path), path);
     for (const path of ["/templates", "/mail-tasks", "/mail-tasks/show/1", "/mailing-lists", "/suppressions"]) assert.ok(!teamSeatAllows(path), path);
+  });
+});
+
+// The rewrite's reading helpers (#248): a list's or a template's name is a link for one who reads it.
+describe("who reads what a send is made of", () => {
+  const dk = [ROLE.access, ROLE.mailsRead, "skynotify:system-mails:read", ROLE.auditRead];
+
+  it("lets one who reads the sends (DK) read the templates, the lists and the blocked addresses", () => {
+    assert.equal(readsTemplates(dk), true);
+    assert.equal(readsLists(dk), true);
+    assert.equal(readsSuppressions(dk), true);
+  });
+
+  it("lets each reading role read its own part only", () => {
+    assert.equal(readsTemplates([ROLE.access, ROLE.templatesRead]), true);
+    assert.equal(readsLists([ROLE.access, ROLE.templatesRead]), false);
+    assert.equal(readsLists([ROLE.access, ROLE.listsRead]), true);
+    assert.equal(readsTemplates([ROLE.access, ROLE.listsRead]), false);
+    assert.equal(readsSuppressions([ROLE.access, ROLE.suppressionsManage]), true);
+    assert.equal(readsSuppressions([ROLE.access, ROLE.unsubscribesReactivate]), true);
+    assert.equal(readsSuppressions([ROLE.access, ROLE.templatesRead, ROLE.listsRead]), false);
+  });
+
+  it("gives an approver without mails:read none of them", () => {
+    assert.equal(readsTemplates([ROLE.access, ROLE.mailsApprove]), false);
+    assert.equal(readsLists([ROLE.access, ROLE.mailsApprove]), false);
+    assert.equal(readsSuppressions([ROLE.access, ROLE.mailsApprove]), false);
+  });
+
+  it("needs skynotify:access, as every role does", () => {
+    assert.equal(readsTemplates([ROLE.mailsRead]), false);
+    assert.equal(readsLists([ROLE.mailsRead]), false);
+    assert.equal(readsSuppressions([ROLE.suppressionsManage]), false);
   });
 });

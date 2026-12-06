@@ -11,40 +11,57 @@
  * those use. A newly rendered component adds its `sources/<file>.css` here
  * (the file is named after the component's module: Notice lives in feedback,
  * MenuItem in menu); src/app/theme-sources.test.ts checks the list.
+ *
+ * The rewrite (hub spec skynotify-frontend-rewrite §12) adds every module its
+ * screens use at once, so no later ticket edits this file: bar-list,
+ * copy-button, drawer, list, overflow-actions, popover, proportion-bar,
+ * relative-time, section, sparkline, tabs, trend-badge.
  */
 @import '@skylab-kulubu/skylcn-ui/theme-base.css';
 @import '@skylab-kulubu/skylcn-ui/sources/app-shell.css';
 @import '@skylab-kulubu/skylcn-ui/sources/avatar.css';
 @import '@skylab-kulubu/skylcn-ui/sources/badge.css';
+@import '@skylab-kulubu/skylcn-ui/sources/bar-list.css';
 @import '@skylab-kulubu/skylcn-ui/sources/breadcrumbs.css';
 @import '@skylab-kulubu/skylcn-ui/sources/button.css';
 @import '@skylab-kulubu/skylcn-ui/sources/calendar.css';
 @import '@skylab-kulubu/skylcn-ui/sources/card.css';
 @import '@skylab-kulubu/skylcn-ui/sources/charts.css';
 @import '@skylab-kulubu/skylcn-ui/sources/checkbox.css';
+@import '@skylab-kulubu/skylcn-ui/sources/copy-button.css';
 @import '@skylab-kulubu/skylcn-ui/sources/data-list.css';
 @import '@skylab-kulubu/skylcn-ui/sources/dialog.css';
 @import '@skylab-kulubu/skylcn-ui/sources/display-extra.css';
+@import '@skylab-kulubu/skylcn-ui/sources/drawer.css';
 @import '@skylab-kulubu/skylcn-ui/sources/error-scene.css';
 @import '@skylab-kulubu/skylcn-ui/sources/feedback.css';
 @import '@skylab-kulubu/skylcn-ui/sources/field.css';
 @import '@skylab-kulubu/skylcn-ui/sources/form-extra.css';
+@import '@skylab-kulubu/skylcn-ui/sources/list.css';
 @import '@skylab-kulubu/skylcn-ui/sources/menu.css';
 @import '@skylab-kulubu/skylcn-ui/sources/notice.css';
+@import '@skylab-kulubu/skylcn-ui/sources/overflow-actions.css';
 @import '@skylab-kulubu/skylcn-ui/sources/page-header.css';
 @import '@skylab-kulubu/skylcn-ui/sources/pagination.css';
+@import '@skylab-kulubu/skylcn-ui/sources/popover.css';
+@import '@skylab-kulubu/skylcn-ui/sources/proportion-bar.css';
 @import '@skylab-kulubu/skylcn-ui/sources/radio-group.css';
+@import '@skylab-kulubu/skylcn-ui/sources/relative-time.css';
 @import '@skylab-kulubu/skylcn-ui/sources/scene-forbidden.css';
 @import '@skylab-kulubu/skylcn-ui/sources/scene-server-error.css';
 @import '@skylab-kulubu/skylcn-ui/sources/scene-session-expired.css';
 @import '@skylab-kulubu/skylcn-ui/sources/scene-unavailable.css';
+@import '@skylab-kulubu/skylcn-ui/sources/section.css';
 @import '@skylab-kulubu/skylcn-ui/sources/segmented-control.css';
 @import '@skylab-kulubu/skylcn-ui/sources/select.css';
+@import '@skylab-kulubu/skylcn-ui/sources/sparkline.css';
 @import '@skylab-kulubu/skylcn-ui/sources/state-card.css';
 @import '@skylab-kulubu/skylcn-ui/sources/switch.css';
+@import '@skylab-kulubu/skylcn-ui/sources/tabs.css';
 @import '@skylab-kulubu/skylcn-ui/sources/tabs-nav.css';
 @import '@skylab-kulubu/skylcn-ui/sources/task-page.css';
 @import '@skylab-kulubu/skylcn-ui/sources/tooltip.css';
+@import '@skylab-kulubu/skylcn-ui/sources/trend-badge.css';
 
 @layer base {
   body {
