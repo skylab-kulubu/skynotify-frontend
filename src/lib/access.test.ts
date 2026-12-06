@@ -6,9 +6,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  NAVIGATION,
   ROLE,
+  TEAM_SEAT_COMPOSE_LABEL,
   activeNavHref,
   approvalsLabel,
+  composeAction,
   hasAccess,
   hasAnyRole,
   homeScreen,
@@ -29,6 +32,29 @@ const hrefs = (roles: string[]) => visibleNavigation(roles).map((item) => item.h
 const labels = (roles: string[]) => visibleNavigation(roles).map((item) => item.label);
 const EVERY_ROLE = Object.values(ROLE);
 
+/**
+ * The people as Keycloak maps them (hub spec skynotify-frontend-rewrite §5;
+ * e-skylab-keycloak reconcile-account-center.sh, role-groups.json), as the
+ * browser tests' profiles have them (tests/e2e/fixtures/session.ts).
+ */
+const PEOPLE = {
+  yk: [
+    ROLE.access, ROLE.templatesRead, ROLE.listsRead, ROLE.mailsRead, ROLE.mailsWrite, ROLE.mailsSend, ROLE.mailsApprove,
+    "skynotify:system-mails:read", ROLE.suppressionsManage, ROLE.unsubscribesReactivate,
+  ],
+  admin: [
+    ROLE.access, ROLE.templatesRead, ROLE.listsRead, ROLE.mailsRead, ROLE.mailsWrite, ROLE.mailsSend,
+    "skynotify:system-mails:read", ROLE.suppressionsManage, ROLE.unsubscribesReactivate,
+  ],
+  dk: [ROLE.access, ROLE.mailsRead, "skynotify:system-mails:read", ROLE.auditRead],
+  leader: [ROLE.access, ROLE.templatesRead],
+  approverOnly: [ROLE.access, ROLE.mailsApprove],
+  mailsReader: [ROLE.access, ROLE.mailsRead],
+  newsWriter: [ROLE.access, ROLE.mailsWrite],
+  bounceKeeper: [ROLE.access, ROLE.suppressionsManage],
+  accessOnly: [ROLE.access],
+} as const satisfies Record<string, readonly string[]>;
+
 describe("the menu", () => {
   // Anyone who can use Notify may submit a send for approval, and sees their
   // own requests (ticket 20).
@@ -37,45 +63,70 @@ describe("the menu", () => {
   });
 
   it("adds each section for its read role", () => {
-    assert.deepEqual(hrefs(["skynotify:access", "skynotify:templates:read"]), ["/mail-tasks/create", "/mail-approvals"]);
+    assert.deepEqual(hrefs(["skynotify:access", "skynotify:templates:read"]), ["/mail-approvals", "/templates"]);
     assert.deepEqual(hrefs(["skynotify:access", "skynotify:lists:read"]), ["/mail-approvals", "/mailing-lists"]);
-    assert.deepEqual(hrefs(["skynotify:access", "skynotify:mails:read"]), ["/", "/mail-tasks", "/mail-approvals", "/people"]);
+    // Who reads the sends reads Yönetim too, and changes nothing there (DK; skynotify-backend #188).
+    assert.deepEqual(hrefs(["skynotify:access", "skynotify:mails:read"]), [
+      "/",
+      "/mail-tasks",
+      "/mail-approvals",
+      "/people",
+      "/templates",
+      "/mailing-lists",
+      "/suppressions",
+    ]);
   });
 
-  // Fatih, Yusuf 2026-12-01: the day's work on top, then Yönetim.
-  it("shows every section to someone with every role, in a fixed order, Yönetim last", () => {
+  // Fatih, Yusuf 2026-12-01: the day's work on top, then Yönetim. Yeni gönderim is the top bar's (spec §6).
+  it("shows every section to someone with every role, in a fixed order, Yönetim last, without Yeni gönderim", () => {
     const items = visibleNavigation(EVERY_ROLE);
     assert.deepEqual(
       items.map((item) => item.href),
-      ["/", "/mail-tasks/create", "/mail-tasks", "/mail-approvals", "/people", "/templates", "/mailing-lists", "/suppressions"],
+      ["/", "/mail-tasks", "/mail-approvals", "/people", "/templates", "/mailing-lists", "/suppressions"],
     );
     const { main, admin } = navigationSections(items);
-    assert.deepEqual(main.map((item) => item.label), ["Özet", "Yeni gönderim", "Gönderimler", "Onaylar", "Kişi geçmişi"]);
+    assert.deepEqual(main.map((item) => item.label), ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi"]);
     assert.deepEqual(admin.map((item) => item.label), ["Şablonlar", "Listeler", "Engellenen adresler"]);
   });
 
-  it("has no Yönetim section for one who may change none of it", () => {
-    const { admin } = navigationSections(visibleNavigation([ROLE.access, ROLE.templatesRead, ROLE.mailsRead, ROLE.mailsApprove]));
-    assert.deepEqual(admin, []);
+  // The menu of each person Keycloak knows (spec §6, §7; Yusuf 2026-12-06, S1a and S1b).
+  it("gives YK and ADMIN every section, and DK the same to read", () => {
+    const all = ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi", "Şablonlar", "Listeler", "Engellenen adresler"];
+    assert.deepEqual(labels([...PEOPLE.yk]), all);
+    assert.deepEqual(labels([...PEOPLE.admin]), all);
+    assert.deepEqual(labels([...PEOPLE.dk]), all);
+    assert.deepEqual(navigationSections(visibleNavigation([...PEOPLE.dk])).admin.map((item) => item.label), ["Şablonlar", "Listeler", "Engellenen adresler"]);
   });
 
-  // A team leader (ALGOLAB today) picks a template in the send form; the
-  // template list is for whoever writes them.
-  it("lists Şablonlar for one who writes templates, while a reader still opens them by their address", () => {
-    assert.ok(!hrefs([ROLE.access, ROLE.templatesRead]).includes("/templates"));
-    assert.ok(hrefs([ROLE.access, ROLE.templatesRead, ROLE.templatesWrite]).includes("/templates"));
-    assert.deepEqual(requiredRolesFor("/templates"), [ROLE.templatesRead]);
+  // A team leader (LIDERLER, KOORDINATORLER, ALGOLAB) reads the templates they send from (S1a).
+  it("gives a team leader Onaya sunduklarım and Şablonlar", () => {
+    assert.deepEqual(labels([...PEOPLE.leader]), ["Onaya sunduklarım", "Şablonlar"]);
+    assert.deepEqual(labels([ROLE.access, ROLE.templatesRead, ROLE.mailsSend]), ["Onaya sunduklarım", "Şablonlar"]);
+    assert.deepEqual(navigationSections(visibleNavigation([...PEOPLE.leader])).main.map((item) => item.label), ["Onaya sunduklarım"]);
   });
 
-  it("lists Özet for one who reads the sends", () => {
+  it("gives an approver who holds nothing else Onaylar alone", () => {
+    assert.deepEqual(labels([...PEOPLE.approverOnly]), ["Onaylar"]);
+  });
+
+  it("has no Yönetim section for one who may read none of it", () => {
+    assert.deepEqual(navigationSections(visibleNavigation([ROLE.access, ROLE.mailsApprove, ROLE.mailsWrite, ROLE.mailsSend])).admin, []);
+  });
+
+  // Spec §6: "açabildiğin her bölüm menüdedir, açamadığın hiçbiri değildir".
+  it("lists every section the viewer may open, and none they may not, for each person", () => {
+    for (const [who, roles] of Object.entries(PEOPLE)) {
+      const menu = hrefs([...roles]);
+      for (const item of NAVIGATION) {
+        if (item.topBar || item.href === "/") continue;
+        assert.equal(menu.includes(item.href), hasAnyRole(roles, requiredRolesFor(item.href)), `${who} ${item.href}`);
+      }
+    }
+  });
+
+  it("lists Özet for one who reads the sends; anyone else's home screen leads on", () => {
     assert.ok(!hrefs([ROLE.access, ROLE.templatesRead, ROLE.listsRead]).includes("/"));
     assert.ok(hrefs([ROLE.access, ROLE.mailsRead]).includes("/"));
-  });
-
-  // maket-07: a team leader's menu is a new send and their own requests.
-  it("gives a team leader only Yeni gönderim and Onaya sunduklarım", () => {
-    assert.deepEqual(labels([ROLE.access, ROLE.templatesRead]), ["Yeni gönderim", "Onaya sunduklarım"]);
-    assert.deepEqual(labels([ROLE.access, ROLE.templatesRead, ROLE.mailsSend]), ["Yeni gönderim", "Onaya sunduklarım"]);
   });
 
   it("names the mail approvals Onaylar for one who decides them or reads the sends", () => {
@@ -84,14 +135,6 @@ describe("the menu", () => {
     assert.equal(approvalsLabel([ROLE.access, ROLE.templatesRead]), "Onaya sunduklarım");
     assert.equal(seesOwnRequestsOnly([ROLE.access, ROLE.templatesRead, ROLE.listsRead]), true);
     assert.equal(seesOwnRequestsOnly([ROLE.access, ROLE.mailsRead]), false);
-  });
-
-  // A team leader holds access and templates:read only (ALGOLAB today): the
-  // menu itself leads to the send form, not only the mail approvals' button.
-  it("offers the send form to whoever may compose one, templates:read", () => {
-    assert.ok(hrefs(["skynotify:access", "skynotify:templates:read"]).includes("/mail-tasks/create"));
-    assert.ok(!hrefs(["skynotify:access"]).includes("/mail-tasks/create"));
-    assert.ok(!hrefs(["skynotify:access", "skynotify:mails:write"]).includes("/mail-tasks/create"));
   });
 
   it("does not count a write role as permission to read the list", () => {
@@ -112,9 +155,10 @@ describe("the menu", () => {
         "skynotify:lists:read",
         "skynotify:mails:read",
       ]).map((item) => item.label),
-      ["Özet", "Yeni gönderim", "Gönderimler", "Onaylar", "Kişi geçmişi", "Listeler"],
+      ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi", "Şablonlar", "Listeler", "Engellenen adresler"],
     );
     assert.equal(sectionLabel("/"), "Özet");
+    assert.equal(sectionLabel("/mail-tasks/create"), "Yeni gönderim");
     assert.equal(sectionLabel("/templates"), "Şablonlar");
     assert.equal(sectionLabel("/mailing-lists"), "Listeler");
     assert.equal(sectionLabel("/mail-approvals"), "Onaylar");
@@ -131,24 +175,62 @@ describe("the menu", () => {
     assert.deepEqual(requiredRolesFor("/people"), [ROLE.mailsRead]);
   });
 
-  // GET /suppressions takes either role (skynotify-backend main.go).
-  it("shows the suppression list to one who may remove a bounce or reverse an unsubscribe", () => {
-    assert.ok(!hrefs(["skynotify:access", "skynotify:mails:read"]).includes("/suppressions"));
+  // GET /suppressions takes either write role, and mails:read since #188 (skynotify-backend main.go).
+  it("shows the suppression list to one who may remove a bounce or reverse an unsubscribe, or reads the sends", () => {
+    assert.ok(hrefs(["skynotify:access", "skynotify:mails:read"]).includes("/suppressions"));
+    assert.ok(!hrefs(["skynotify:access", "skynotify:templates:read", "skynotify:mails:write"]).includes("/suppressions"));
     assert.ok(hrefs(["skynotify:access", "skynotify:unsubscribes:reactivate"]).includes("/suppressions"));
     assert.ok(hrefs(["skynotify:access", "skynotify:suppressions:manage"]).includes("/suppressions"));
     assert.ok(!hrefs(["skynotify:suppressions:manage"]).includes("/suppressions"));
-    assert.deepEqual(requiredRolesFor("/suppressions"), ["skynotify:suppressions:manage", "skynotify:unsubscribes:reactivate"]);
+    assert.deepEqual(requiredRolesFor("/suppressions"), ["skynotify:suppressions:manage", "skynotify:unsubscribes:reactivate", "skynotify:mails:read"]);
+  });
+});
+
+// Spec §6: Yeni gönderim is the top bar's button, where SkyMail has Yeni posta.
+describe("the top bar's Yeni gönderim", () => {
+  it("is offered to whoever may compose a send, templates:read", () => {
+    const send = { href: "/mail-tasks/create", label: "Yeni gönderim" };
+    assert.deepEqual(composeAction([...PEOPLE.yk]), send);
+    assert.deepEqual(composeAction([...PEOPLE.admin]), send);
+    assert.deepEqual(composeAction([...PEOPLE.leader]), send);
+    assert.deepEqual(composeAction([ROLE.access, ROLE.templatesRead, ROLE.templatesWrite]), send);
+  });
+
+  it("is not offered to DK, a reader of the sends, an approver alone, or one who writes News sends only", () => {
+    for (const roles of [PEOPLE.dk, PEOPLE.mailsReader, PEOPLE.approverOnly, PEOPLE.newsWriter, PEOPLE.bounceKeeper, PEOPLE.accessOnly]) {
+      assert.equal(composeAction([...roles]), null, roles.join(" "));
+    }
+    assert.equal(composeAction([ROLE.templatesRead]), null);
+  });
+
+  it("is Ekibime gönder to the team seat, whatever role their token carries", () => {
+    assert.deepEqual(composeAction([], { teamSeat: true }), { href: "/mail-tasks/create", label: TEAM_SEAT_COMPOSE_LABEL });
+    assert.deepEqual(composeAction([ROLE.mailsApprove], { teamSeat: true }), { href: "/mail-tasks/create", label: "Ekibime gönder" });
+    assert.equal(composeAction([]), null);
   });
 });
 
 describe("a page opened by its address", () => {
   // Any one of the roles opens it.
   it("needs the read role of the section it belongs to", () => {
-    assert.deepEqual(requiredRolesFor("/templates"), ["skynotify:templates:read"]);
-    assert.deepEqual(requiredRolesFor("/templates/edit/123"), ["skynotify:templates:read"]);
-    assert.deepEqual(requiredRolesFor("/mailing-lists/show/abc"), ["skynotify:lists:read"]);
+    assert.deepEqual(requiredRolesFor("/templates"), ["skynotify:templates:read", "skynotify:mails:read"]);
+    assert.deepEqual(requiredRolesFor("/templates/edit/123"), ["skynotify:templates:read", "skynotify:mails:read"]);
+    assert.deepEqual(requiredRolesFor("/mailing-lists/show/abc"), ["skynotify:lists:read", "skynotify:mails:read"]);
     assert.deepEqual(requiredRolesFor("/mail-tasks/show/abc"), ["skynotify:mails:read"]);
     assert.deepEqual(requiredRolesFor("/mail-tasks"), ["skynotify:mails:read"]);
+    // Posta takibi (spec §8.3b) sits under the send, with its role.
+    assert.deepEqual(requiredRolesFor("/mail-tasks/show/abc/recipients/1"), ["skynotify:mails:read"]);
+  });
+
+  // DK reads Yönetim by its address too, and none of its write pages answer (each wraps its own RoleGate).
+  it("opens the templates, the lists and the blocked addresses to DK, and the sends to no team leader", () => {
+    for (const path of ["/templates", "/templates/show/1", "/templates/history/1", "/mailing-lists", "/mailing-lists/show/1", "/suppressions"]) {
+      assert.ok(hasAnyRole(PEOPLE.dk, requiredRolesFor(path)), path);
+    }
+    for (const path of ["/mail-tasks", "/mail-tasks/show/1", "/people", "/mailing-lists", "/suppressions"]) {
+      assert.ok(!hasAnyRole(PEOPLE.leader, requiredRolesFor(path)), path);
+    }
+    assert.ok(hasAnyRole(PEOPLE.leader, requiredRolesFor("/templates/show/1")));
   });
 
   // The send form submits for approval what the viewer may not send
@@ -173,10 +255,16 @@ describe("the menu's current section", () => {
   const all = visibleNavigation([ROLE.access, ROLE.templatesRead, ROLE.templatesWrite, ROLE.listsRead, ROLE.mailsRead]);
 
   it("is the most specific section the address sits under", () => {
-    assert.equal(activeNavHref("/mail-tasks/create", all), "/mail-tasks/create");
     assert.equal(activeNavHref("/mail-tasks", all), "/mail-tasks");
+    assert.equal(activeNavHref("/mail-tasks/show/abc/recipients/1", all), "/mail-tasks");
     assert.equal(activeNavHref("/mail-tasks/show/abc", all), "/mail-tasks");
     assert.equal(activeNavHref("/templates/edit/1", all), "/templates");
+  });
+
+  // The send form is the top bar's: it lights no menu item, Gönderimler neither.
+  it("is none on the send form", () => {
+    assert.equal(activeNavHref("/mail-tasks/create", all), null);
+    assert.equal(activeNavHref("/mail-tasks/create", visibleNavigation([...PEOPLE.leader])), null);
   });
 
   it("is the home screen only at its own address, and none for an unknown one", () => {
@@ -250,12 +338,9 @@ describe("any of some roles", () => {
 // A Leader without skynotify:access (ekip-postasi 06): SkyNotify's team chain
 // answers them only for Team mail, the free announcement and their requests.
 describe("the team seat", () => {
-  it("shows the send form and their own requests, whatever other Notify role the token carries", () => {
+  it("shows their own requests, whatever other Notify role the token carries; the send form is in the top bar", () => {
     const seat = (roles: string[]) => visibleNavigation(roles, { teamSeat: true }).map((item) => [item.href, item.label]);
-    const expected = [
-      ["/mail-tasks/create", "Yeni gönderim"],
-      ["/mail-approvals", "Onaya sunduklarım"],
-    ];
+    const expected = [["/mail-approvals", "Onaya sunduklarım"]];
     assert.deepEqual(seat([]), expected);
     assert.deepEqual(seat([ROLE.mailsApprove, ROLE.listsRead]), expected);
     assert.deepEqual(visibleNavigation([ROLE.mailsApprove]), []);

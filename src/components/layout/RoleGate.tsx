@@ -1,9 +1,8 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { Lock } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { StateCard } from '@skylab-kulubu/skylcn-ui';
+import { ForbiddenScenePage } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { hasAccess, hasAnyRole, requiredRolesFor, teamSeatAllows, type Role } from '@/lib/access';
 
@@ -20,7 +19,8 @@ import { hasAccess, hasAnyRole, requiredRolesFor, teamSeatAllows, type Role } fr
  *
  * Before saying no it has the token refreshed once (ConsoleContext
  * confirmRoles): the role may have been granted after the token was issued.
- * Nothing shows meanwhile; the answer then opens the page or says no.
+ * Nothing shows meanwhile; the answer then opens the page or says no, with
+ * the 403 scene every console draws and a way back to the home screen.
  */
 export function RoleGate({ role, children }: { role?: Role | readonly Role[]; children: ReactNode }) {
   const pathname = usePathname() || '/';
@@ -47,9 +47,10 @@ export function RoleGate({ role, children }: { role?: Role | readonly Role[]; ch
   if (!allowed) {
     if (confirmed !== asked) return null;
     return (
-      <StateCard
-        icon={Lock}
-        tone="warning"
+      <ForbiddenScenePage
+        as="div"
+        code={null}
+        href="/"
         title="Bu sayfayı görme yetkin yok"
         description={
           seat

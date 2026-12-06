@@ -9,8 +9,7 @@
 // both, a way to try again and the sign-out "Erişimin yok" has.
 
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle } from 'lucide-react';
-import { Button, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { Button, StateCard, UnavailableScene } from '@skylab-kulubu/skylcn-ui';
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import { ConsoleShell } from '@/components/layout/ConsoleShell';
 import type { ConsoleUser, RefreshRoles } from '@/components/layout/ConsoleContext';
@@ -50,7 +49,7 @@ function Seat({ roles, user, config, refreshRoles, denied, children }: Props) {
   if (answer.status === 'error' || answer.data.status === 'unavailable') {
     return (
       <AuthScreen
-        Icon={AlertTriangle}
+        top={<UnavailableScene variant="A" />}
         tone="warning"
         title="Erişimin şu an doğrulanamadı"
         description={TEAM_SEAT_UNKNOWN}

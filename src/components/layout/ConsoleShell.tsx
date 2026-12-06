@@ -4,10 +4,13 @@
 // AuthenticatedChrome): the sidebar that collapses to an icon rail (Ctrl/⌘+B),
 // the rounded content panel with the breadcrumb row, and on phones a sticky
 // top bar with the sidebar in a drawer. The top bar's right end carries the
-// sandbox badge and the person's menu, as in every console; the sidebar has no
-// account row.
+// sandbox badge, Yeni gönderim for whoever may compose a send (where SkyMail
+// has Yeni posta; hub spec skynotify-frontend-rewrite §6) and the person's
+// menu, as in every console; the sidebar has no account row.
 
-import { AppShell, AppShellActions, Breadcrumbs } from '@skylab-kulubu/skylcn-ui';
+import { AppShell, AppShellActions, Breadcrumbs, buttonVariants, cn } from '@skylab-kulubu/skylcn-ui';
+import { SquarePen } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
 import { ConsoleProvider, type ConsoleUser, type RefreshRoles } from './ConsoleContext';
@@ -17,7 +20,7 @@ import { RoleGate } from './RoleGate';
 import { SessionEndedDialog } from './SessionEndedDialog';
 import { Sidebar } from './Sidebar';
 import { UserMenu } from './UserMenu';
-import { seesOwnRequestsOnly } from '@/lib/access';
+import { composeAction, seesOwnRequestsOnly } from '@/lib/access';
 import { ApiProvider } from '@/lib/api/react';
 import { shellCrumbs } from '@/lib/chrome-breadcrumbs';
 import { isSandbox } from '@/lib/environment';
@@ -42,8 +45,28 @@ function ShellCrumbs({ teamSeat, roles }: { teamSeat: boolean; roles: readonly s
   return <Breadcrumbs items={shellCrumbs(pathname, { teamSeat, ownRequests: seesOwnRequestsOnly(roles), recordTitle })} />;
 }
 
+/**
+ * The top bar's way to the send form (access.ts composeAction): Yeni gönderim,
+ * or Ekibime gönder for the team seat. On a phone the icon alone, named.
+ */
+function ComposeLink({ href, label, iconOnly = false }: { href: string; label: string; iconOnly?: boolean }) {
+  return (
+    <Link
+      href={href}
+      aria-label={iconOnly ? label : undefined}
+      title={iconOnly ? label : undefined}
+      className={cn(buttonVariants({ variant: 'primary', size: iconOnly ? 'icon-sm' : 'sm' }), 'shrink-0')}
+    >
+      <SquarePen aria-hidden />
+      {iconOnly ? null : label}
+    </Link>
+  );
+}
+
 export function ConsoleShell({ children, roles, user, config, refreshRoles, teamSeat = null }: ConsoleShellProps) {
   const sandbox = isSandbox(config.apiUrl);
+  const compose = composeAction(roles, { teamSeat: teamSeat !== null });
+  const account = <UserMenu name={user.name} email={user.email} accountUrl={config.accountUrl} />;
   return (
     <ConsoleProvider roles={roles} user={user} config={config} teamSeat={teamSeat} refreshRoles={refreshRoles}>
       <ApiProvider baseUrl={config.apiUrl}>
@@ -55,9 +78,18 @@ export function ConsoleShell({ children, roles, user, config, refreshRoles, team
             sidebar={<Sidebar />}
             header={<ShellCrumbs teamSeat={teamSeat !== null} roles={roles} />}
           >
-            <AppShellActions>
+            <AppShellActions
+              phone={
+                <>
+                  <EnvironmentBadge sandbox={sandbox} />
+                  {compose ? <ComposeLink {...compose} iconOnly /> : null}
+                  {account}
+                </>
+              }
+            >
               <EnvironmentBadge sandbox={sandbox} />
-              <UserMenu name={user.name} email={user.email} accountUrl={config.accountUrl} />
+              {compose ? <ComposeLink {...compose} /> : null}
+              {account}
             </AppShellActions>
             <RoleGate>{children}</RoleGate>
           </AppShell>
