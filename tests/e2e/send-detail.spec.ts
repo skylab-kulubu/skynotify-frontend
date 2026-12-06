@@ -101,6 +101,10 @@ test("a row leads to the person's mail by mouse and by keyboard, and the way bac
 
   await page.goBack();
   await expect(page).toHaveURL(`/mail-tasks/show/${RETRY_SEND_ID}?status=failed`);
+  // Posta takibi's own way back keeps the filter too (this fixture's row has no B-1 answer: "Posta bulunamadı").
+  await link.click();
+  await page.getByRole("button", { name: "Gönderime dön" }).click();
+  await expect(page).toHaveURL(`/mail-tasks/show/${RETRY_SEND_ID}?status=failed`);
   await expect(page.getByRole("group", { name: "Gösterilen alıcılar" }).getByRole("button", { name: /^Ulaşmayan/ })).toHaveAttribute("aria-pressed", "true");
   await expect(rows(page)).toHaveCount(1 + 6);
 

@@ -254,7 +254,9 @@ test.describe("Posta takibi", () => {
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`/mail-tasks/show/${send}\\?status=failed$`));
 
-    // The send's page keeps where its reader is; the page's link goes back there.
+    // The send's page keeps where its reader is (once its recipients are drawn); the page's link goes back there.
+    await expect(page.getByRole("table", { name: "Alıcılar" })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("skynotify:send-view"))).toBe(`/mail-tasks/show/${send}?status=failed`);
     await page.evaluate((href) => sessionStorage.setItem("skynotify:send-view", href), `/mail-tasks/show/${send}?status=failed&page=2`);
     await page.goto(mailPath(send, row(1)));
     await expect(page.getByRole("link", { name: "Eylül bülteni" })).toHaveAttribute("href", `/mail-tasks/show/${send}?status=failed&page=2`);
