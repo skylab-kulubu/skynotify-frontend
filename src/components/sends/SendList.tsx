@@ -1,54 +1,65 @@
 'use client';
 
-// The send list: the sends people make on one tab, the mail services and
-// Notify send by themselves on the other, narrowed by status, a search, the
-// type of a person's send, a date range and whose they are, newest first or
-// in another order. The view lives in the address
+// Gönderimler (hub spec skynotify-frontend-rewrite §8.2): one tool row, the
+// sends people make or the mail services send by themselves, all or the ones
+// going or with a problem, a search, and Filtreler for the rest (the type of
+// a person's send, a date range, whose sends, the order). The filters that
+// are on show as chips under it, each one off with a press. The table is the
+// one Özet shows: Gönderim, Kime, Durum, Teslim, Tarih.
+// The view lives in the address
 // (`?kind=system&status=failed&q=…&from=…&to=…&mine=1&sort=open_rate&order=asc&page=2`),
-// so the home screen's failed figure, a bookmark and the back button all land on
-// the same list. As in Forms, the list keeps to the screen: its rows scroll
+// so Özet's failed figure, a bookmark and the back button all land on the
+// same list. As in Forms, the list keeps to the screen: its rows scroll
 // under the header and the paging stays at the foot (from md up).
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import {
+  ActiveFilters,
   AppShellFill,
   Button,
   DataList,
   DataListFooter,
   DateRangePicker,
   defaultDatePresets,
+  FilterButton,
   FilterPills,
   nextDataListSort,
   Pagination,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   SearchInput,
   Select,
   StateCard,
+  type ActiveFilter,
   type DataListColumn,
   type DateRange,
 } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { NavButton } from '@/components/common/NavButton';
-import { sectionLabel } from '@/lib/access';
+import { AudienceCell, SEND_COLUMNS } from '@/components/common/send-columns';
+import { readsLists, sectionLabel } from '@/lib/access';
 import { useApiLoad } from '@/lib/api/react';
 import { knownPageCount } from '@/lib/list-view';
+import { listHref } from '@/lib/mailing-lists';
 import { sendAccess } from '@/lib/send-form/access';
 import { newsAccess, newsSendHref } from '@/lib/news-send';
 import {
   audienceLabel,
   composeHref,
+  dayLabel,
   DEFAULT_SEND_SORT,
   fetchSendCount,
   fetchSendPage,
   formatCount,
-  formatSendTime,
   KIND_TABS,
   MANUAL_TYPES,
   MAX_SEND_SEARCH,
   peopleLabel,
-  reachedLabel,
   readSendListView,
   SEND_PAGE_SIZE,
   SEND_SORTS,
@@ -65,7 +76,6 @@ import {
 } from '@/lib/sends';
 import { useLastPage } from '@/lib/ui/use-last-page';
 import { SenderPausedCheck } from './SenderPaused';
-import { SendStatusBadge } from './StatusBadge';
 import { SCROLL_BOX } from '@/components/tables/scroll-box';
 import { loadFailureArt } from '@/components/common/load-failure';
 
@@ -74,67 +84,35 @@ const EMPTY_TEXT: Readonly<Record<SendKindTab, string>> = {
   system: 'Otomatik posta yok.',
 };
 
-/** The name, and how many or which address beside it on a wide screen (under it on a narrow one). */
-function Line({ title, sub }: { title: string; sub?: string }) {
-  return (
-    <span className="flex min-w-0 flex-col lg:flex-row lg:items-baseline lg:gap-2">
-      <span className="truncate text-sm text-secondary-foreground">{title}</span>
-      {sub ? <span className="text-2xs shrink-0 truncate text-subtle-foreground lg:max-w-[50%]">{sub}</span> : null}
-    </span>
-  );
-}
-
-/** Who it went to: a list or a group with how many people, one person with the address. */
-function Audience({ send }: { send: Send }) {
-  const audience = audienceLabel(send.audience);
-  const sub = audience.kind === 'person' && audience.detail ? audience.detail : peopleLabel(send.recipient_counts);
-  return <Line title={audience.name} sub={sub} />;
-}
-
-function Quiet({ children }: { children: string }) {
-  return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
-}
-
-const COLUMNS: DataListColumn<Send>[] = [
-  {
-    id: 'send',
-    width: 'minmax(0,2fr)',
-    header: 'Gönderim',
-    // A phone shows this column and the status only: who and when go under the name.
-    cell: (send) => (
-      <span className="flex min-w-0 flex-col">
-        <span className="truncate text-sm font-medium text-foreground">{templateLabel(send)}</span>
-        <span className="text-2xs truncate text-subtle-foreground md:hidden">
-          {audienceLabel(send.audience).name} · {formatSendTime(send.created_at)}
-        </span>
-      </span>
-    ),
-  },
-  {
-    id: 'audience',
-    width: 'minmax(0,1.6fr)',
-    from: 'md',
-    header: 'Kime',
-    cell: (send) => <Audience send={send} />,
-  },
-  { id: 'status', width: '8rem', header: 'Durum', cell: (send) => <SendStatusBadge status={send.status} /> },
-  { id: 'reached', width: '7.5rem', from: 'lg', header: 'Ulaşan', cell: (send) => <Quiet>{reachedLabel(send.recipient_counts)}</Quiet> },
-  {
-    id: 'created_at',
-    width: '9rem',
-    from: 'sm',
-    header: 'Tarih',
-    align: 'end',
-    // The page comes sorted from the server: the header asks for the order, it sorts nothing itself.
-    sortable: true,
-    cell: (send) => <Quiet>{formatSendTime(send.created_at)}</Quiet>,
-  },
-];
-
 const SENDER_OPTIONS = [
   { value: 'all', label: 'Tüm gönderenler' },
   { value: 'mine', label: 'Benim gönderdiklerim' },
 ];
+
+/**
+ * Kime with the list's name a link, for one who reads the lists (readsLists,
+ * #248): the cell sits over the row's own link, so its link can be pressed.
+ */
+function ListAudience({ send }: { send: Send }) {
+  const audience = audienceLabel(send.audience);
+  if (!audience.listId) return <AudienceCell send={send} />;
+  return (
+    <span className="flex min-w-0 flex-col leading-tight">
+      <Link href={listHref.show(audience.listId)} className="truncate text-sm text-secondary-foreground underline-offset-4 hover:underline">
+        {audience.name}
+      </Link>
+      <span className="text-2xs truncate text-subtle-foreground">{peopleLabel(send.recipient_counts)}</span>
+    </span>
+  );
+}
+
+/** The table, with Kime's list a link for one who reads the lists. */
+function columnsFor(linkLists: boolean): DataListColumn<Send>[] {
+  if (!linkLists) return SEND_COLUMNS;
+  return SEND_COLUMNS.map((column) =>
+    column.id === 'audience' ? { ...column, interactive: true, cell: (send: Send) => <ListAudience send={send} /> } : column,
+  );
+}
 
 /** A calendar day as the address keeps it, from a date the picker gives in the browser's zone. */
 function dayOf(date: Date | undefined): string {
@@ -146,6 +124,12 @@ function dayOf(date: Date | undefined): string {
 function dateOf(day: string): Date | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : undefined;
+}
+
+/** "Tarih: 1 Kas – 30 Kas", "Tarih: 1 Kas sonrası", "Tarih: 30 Kas öncesi". */
+function rangeLabel(from: string, to: string): string {
+  if (from && to) return from === to ? `Tarih: ${dayLabel(from)}` : `Tarih: ${dayLabel(from)} – ${dayLabel(to)}`;
+  return from ? `Tarih: ${dayLabel(from)} sonrası` : `Tarih: ${dayLabel(to)} öncesi`;
 }
 
 /** value, once it has stopped changing for a moment: typing asks the server once, not per key. */
@@ -164,6 +148,7 @@ export function SendList() {
   const { roles, user } = useConsole();
   const canCompose = sendAccess(roles).people;
   const canNews = newsAccess(roles).prepare;
+  const columns = columnsFor(readsLists(roles));
   const view = readSendListView(useSearchParams());
   const viewer = user.sub || null;
   // "Benim gönderdiklerim" needs the viewer's subject; without one there is nothing to pick.
@@ -218,6 +203,21 @@ export function SendList() {
   if (state.status === 'success' && state.data.total !== null) counts[view.kind] = state.data.total;
   if (otherCount.status === 'success' && otherCount.data !== null) counts[other] = otherCount.data;
 
+  const sorted = sortValue(view.sort) !== sortValue(DEFAULT_SEND_SORT);
+  const active: ActiveFilter[] = [];
+  if (showsType && view.type !== 'all') {
+    active.push({ key: 'type', label: `Tür: ${MANUAL_TYPES.find((type) => type.value === view.type)?.label ?? view.type}`, onRemove: () => show({ type: 'all' }) });
+  }
+  if (view.from || view.to) active.push({ key: 'date', label: rangeLabel(view.from, view.to), onRemove: () => show({ from: '', to: '' }) });
+  if (view.mine) active.push({ key: 'mine', label: 'Benim gönderdiklerim', onRemove: () => show({ mine: false }) });
+  if (sorted) {
+    active.push({
+      key: 'sort',
+      label: `Sıra: ${SEND_SORTS.find((option) => option.value === sortValue(view.sort))?.label ?? ''}`,
+      onRemove: () => show({ sort: DEFAULT_SEND_SORT }),
+    });
+  }
+
   const total = state.status === 'success' ? state.data.total : null;
   const first = (view.page - 1) * SEND_PAGE_SIZE + 1;
   const rows = state.status === 'success' ? state.data.items.length : 0;
@@ -231,7 +231,7 @@ export function SendList() {
             <>
               {/* Yeni gönderim offers News on Kime; who cannot open it keeps this way in. */}
               {canNews && !canCompose ? (
-                <NavButton variant="outline" href={newsSendHref('')} className="max-sm:hidden">
+                <NavButton variant="outline" href={newsSendHref('')}>
                   Haberden gönder
                 </NavButton>
               ) : null}
@@ -248,20 +248,15 @@ export function SendList() {
 
       <SenderPausedCheck />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <FilterPills
           aria-label="Gönderim türü"
           value={view.kind}
           options={KIND_TABS.map((tab) => ({ ...tab, count: counts[tab.value] }))}
           onValueChange={(kind) => show({ kind, type: 'all' })}
         />
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <FilterPills
-            aria-label="Durum"
-            value={view.status}
-            options={statusFilters(view.status)}
-            onValueChange={(status) => show({ status })}
-          />
+        <FilterPills aria-label="Durum" value={view.status} options={statusFilters(view.status)} onValueChange={(status) => show({ status })} />
+        <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
           <SearchInput
             value={typed}
             onValueChange={setTyped}
@@ -270,60 +265,36 @@ export function SendList() {
             aria-label="Gönderim ara"
             className="w-full sm:w-64"
           />
+          <Popover>
+            <PopoverTrigger render={<FilterButton count={active.length} size="sm" className="shrink-0" />} />
+            <PopoverContent align="end" aria-label="Filtreler" className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3 p-4">
+              {showsType ? (
+                <Select size="sm" aria-label="Tür" value={view.type} options={MANUAL_TYPES} onValueChange={(type) => show({ type: type as SendManualType })} />
+              ) : null}
+              <DateRangePicker
+                size="sm"
+                aria-label="Tarih aralığı"
+                placeholder="Her tarih"
+                value={pickedRange ?? (view.from || view.to ? { from: dateOf(view.from), to: dateOf(view.to) } : undefined)}
+                onValueChange={pickRange}
+                presets={defaultDatePresets('tr')}
+              />
+              {showsSender ? (
+                <Select size="sm" aria-label="Gönderen" value={view.mine ? 'mine' : 'all'} options={SENDER_OPTIONS} onValueChange={(sender) => show({ mine: sender === 'mine' })} />
+              ) : null}
+              <Select
+                size="sm"
+                aria-label="Sıralama"
+                value={sortValue(view.sort)}
+                options={SEND_SORTS.map(({ value, label }) => ({ value, label }))}
+                onValueChange={(value) => show({ sort: SEND_SORTS.find((option) => option.value === value)?.sort ?? DEFAULT_SEND_SORT })}
+              />
+            </PopoverContent>
+          </Popover>
         </div>
       </div>
 
-      {/* On a phone: Tür and Gönderen side by side, then the dates and the order full width, Temizle last.
-          From sm up one line in the written order, the order at its end. */}
-      <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
-        {showsType ? (
-          <Select
-            size="sm"
-            aria-label="Tür"
-            value={view.type}
-            options={MANUAL_TYPES}
-            onValueChange={(type) => show({ type: type as SendManualType })}
-            className={`order-1 w-full sm:order-none sm:w-32 ${showsSender ? '' : 'col-span-2'}`}
-          />
-        ) : null}
-        <DateRangePicker
-          size="sm"
-          aria-label="Tarih aralığı"
-          placeholder="Her tarih"
-          value={pickedRange ?? (view.from || view.to ? { from: dateOf(view.from), to: dateOf(view.to) } : undefined)}
-          onValueChange={pickRange}
-          presets={defaultDatePresets('tr')}
-          className="order-3 col-span-2 w-full sm:order-none sm:w-56"
-        />
-        {showsSender ? (
-          <Select
-            size="sm"
-            aria-label="Gönderen"
-            value={view.mine ? 'mine' : 'all'}
-            options={SENDER_OPTIONS}
-            onValueChange={(sender) => show({ mine: sender === 'mine' })}
-            className={`order-2 w-full sm:order-none sm:w-48 ${showsType ? '' : 'col-span-2'}`}
-          />
-        ) : null}
-        {sendListFiltered(view) ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => show({ type: 'all', from: '', to: '', mine: false })}
-            className="order-5 col-span-2 justify-self-start sm:order-none"
-          >
-            Temizle
-          </Button>
-        ) : null}
-        <Select
-          size="sm"
-          aria-label="Sıralama"
-          value={sortValue(view.sort)}
-          options={SEND_SORTS.map(({ value, label }) => ({ value, label }))}
-          onValueChange={(value) => show({ sort: SEND_SORTS.find((option) => option.value === value)?.sort ?? DEFAULT_SEND_SORT })}
-          className="order-4 col-span-2 w-full sm:order-none sm:ml-auto sm:w-48"
-        />
-      </div>
+      <ActiveFilters filters={active} onClear={() => show({ type: 'all', from: '', to: '', mine: false, sort: DEFAULT_SEND_SORT })} />
 
       {state.status === 'error' ? (
         <StateCard {...loadFailureArt(state.error)} tone="danger" title="Gönderimler yüklenemedi" description={state.error.message}>
@@ -340,7 +311,7 @@ export function SendList() {
             aria-label="Gönderimler"
             rows={state.status === 'success' ? state.data.items : []}
             loading={state.status === 'loading'}
-            columns={COLUMNS}
+            columns={columns}
             getRowId={(send) => send.id}
             rowHref={(send) => sendHref(send.id)}
             rowLabel={(send) => templateLabel(send)}
@@ -351,7 +322,14 @@ export function SendList() {
               show({ sort: next ? { field: 'created_at', direction: next.direction } : DEFAULT_SEND_SORT });
             }}
             empty={{
-              title: sendListFiltered(view) ? 'Süzgece uyan gönderim yok.' : view.q ? 'Aramaya uyan gönderim yok.' : EMPTY_TEXT[view.kind],
+              title: sendListFiltered(view) || view.status !== 'all' ? 'Süzgece uyan gönderim yok.' : view.q ? 'Aramaya uyan gönderim yok.' : EMPTY_TEXT[view.kind],
+              children:
+                canCompose && view.kind === 'manual' && !sendListFiltered(view) && !view.q && view.status === 'all' ? (
+                  <NavButton variant="outline" href={composeHref()}>
+                    <Plus aria-hidden />
+                    Yeni gönderim
+                  </NavButton>
+                ) : undefined,
             }}
           />
           <DataListFooter>

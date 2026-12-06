@@ -6,11 +6,14 @@
  * mock API filters by skynotify-backend's `kind` (one value or several, comma
  * separated), `q`, `from`/`to`, `sent_by`, and orders by `_sort`/`_order` (B1).
  */
+import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 
 const rows = (page: Page) => page.getByRole("table", { name: "Gönderimler" }).getByRole("row");
+const filtersButton = (page: Page) => page.getByRole("button", { name: /^Filtreler/ });
+const chip = (page: Page, label: string) => page.getByRole("button", { name: `${label} filtresini kaldır` });
 const kindTab = (page: Page, name: RegExp) => page.getByRole("group", { name: "Gönderim türü" }).getByRole("button", { name });
 
 function seed(skynotify: MockSkyNotify) {
@@ -46,7 +49,7 @@ test("the list opens on the sends people make, the automatic mail a tab away, ea
   await expect(rows(page).filter({ hasText: "Ayşe Yılmaz" })).toContainText("ayse@ornek.com");
   await expect(rows(page).filter({ hasText: "Giriş kodu" })).toHaveCount(0);
   // At most five columns.
-  await expect(page.getByRole("table", { name: "Gönderimler" }).getByRole("columnheader")).toHaveText(["Gönderim", "Kime", "Durum", "Ulaşan", "Tarih"]);
+  await expect(page.getByRole("table", { name: "Gönderimler" }).getByRole("columnheader")).toHaveText(["Gönderim", "Kime", "Durum", "Teslim", "Tarih"]);
 
   await kindTab(page, /Otomatik postalar/).click();
   await expect(page).toHaveURL("/mail-tasks?kind=system");
@@ -119,8 +122,11 @@ async function nextPage(page: Page, act: () => Promise<void>): Promise<URLSearch
   return new URL((await asked).url()).searchParams;
 }
 
+/** Picks an option in the Filtreler panel, opening it first when it is closed. */
 async function choose(page: Page, select: string, option: string) {
-  await page.getByRole("combobox", { name: select }).click();
+  const box = page.getByRole("combobox", { name: select });
+  if (!(await box.isVisible())) await filtersButton(page).click();
+  await box.click();
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 
@@ -142,7 +148,18 @@ test("the type, whose sends and the order narrow the list, live in the address a
   await expect(page.getByText("Süzgece uyan gönderim yok.")).toBeVisible();
   expect(mine.get("kind")).toBe("single");
   expect(mine.get("sent_by")).toBeTruthy();
+  // Each filter that is on is a chip under the tool row, and the button counts them.
+  await page.keyboard.press("Escape");
+  await expect(chip(page, "Tür: Tek kişiye")).toBeVisible();
+  await expect(chip(page, "Benim gönderdiklerim")).toBeVisible();
+  await expect(filtersButton(page)).toHaveAccessibleName("Filtreler (2)");
 
+  // One chip takes its own filter off; Temizle, offered while two or more are on, takes them all.
+  await chip(page, "Benim gönderdiklerim").click();
+  await expect(page).toHaveURL("/mail-tasks?kind=single");
+  await choose(page, "Gönderen", "Benim gönderdiklerim");
+  await expect(page).toHaveURL("/mail-tasks?kind=single&mine=1");
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Temizle" }).click();
   await expect(page).toHaveURL("/mail-tasks");
   await expect(rows(page)).toHaveCount(4);
@@ -152,6 +169,8 @@ test("the type, whose sends and the order narrow the list, live in the address a
   await expect(rows(page).nth(1)).toContainText("Kasım bülteni");
   expect(oldest.get("_order")).toBe("asc");
   expect(oldest.get("_sort")).toBeNull();
+  await page.keyboard.press("Escape");
+  await expect(chip(page, "Sıra: Eski önce")).toBeVisible();
 
   // The date column's header asks for the order too: pressed on oldest first, it goes back to newest first.
   await page.getByRole("table", { name: "Gönderimler" }).getByRole("columnheader", { name: "Tarih" }).getByRole("button").click();
@@ -175,10 +194,84 @@ test("a date range from the address narrows the list and asks for the days", asy
   expect(asked.get("to")).toBe("2026-11-22");
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).nth(1)).toContainText("Ayşe Yılmaz");
+  await expect(chip(page, "Tarih: 15 Kas – 22 Kas")).toBeVisible();
+  await filtersButton(page).click();
   await expect(page.getByRole("button", { name: /Tarih aralığı/ })).toContainText("15");
+  await page.keyboard.press("Escape");
 
-  // Temizle takes the range off.
-  await page.getByRole("button", { name: "Temizle" }).click();
+  // The chip takes the range off.
+  await chip(page, "Tarih: 15 Kas – 22 Kas").click();
   await expect(page).toHaveURL("/mail-tasks");
   await expect(rows(page)).toHaveCount(4);
+});
+
+test("Kime names the list as a link for one who reads the lists; the row still opens the send", async ({ page, skynotify, signIn }) => {
+  await signIn("dk");
+  seed(skynotify);
+  await page.goto("/mail-tasks");
+  const listRow = rows(page).filter({ hasText: "GECEKODU üyeleri" });
+  await listRow.getByRole("link", { name: "GECEKODU üyeleri" }).click();
+  await expect(page).toHaveURL(/\/mailing-lists\/show\//);
+
+  await page.goBack();
+  await rows(page).filter({ hasText: "Ayşe Yılmaz" }).getByRole("link", { name: "Kasım bülteni" }).click();
+  await expect(page).toHaveURL(/\/mail-tasks\/show\//);
+});
+
+test("DK reads the list and every filter and has nothing to send from it", async ({ page, skynotify, signIn }) => {
+  await signIn("dk");
+  seed(skynotify);
+  await page.goto("/mail-tasks?status=failed");
+  await expect(page.getByRole("group", { name: "Durum" }).getByRole("button", { name: "Sorunlu" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Süzgece uyan gönderim yok.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Yeni gönderim" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Haberden gönder" })).toHaveCount(0);
+
+  await page.getByRole("group", { name: "Durum" }).getByRole("button", { name: "Tümü" }).click();
+  await expect(page).toHaveURL("/mail-tasks");
+  await expect(rows(page)).toHaveCount(3);
+});
+
+test("YK sends from the header, and an empty list offers the first send", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("yk");
+  await page.goto("/mail-tasks");
+  await expect(page.getByText("Henüz gönderim yok.")).toBeVisible();
+  await expect(page.getByRole("main").getByRole("button", { name: "Yeni gönderim" })).toHaveCount(2);
+  await page.getByRole("main").getByRole("button", { name: "Yeni gönderim" }).last().click();
+  await expect(page).toHaveURL("/mail-tasks/create");
+});
+
+test("a Leader cannot open the list, and it is not in their menu", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("leader");
+  await page.goto("/mail-tasks");
+  await expect(page.getByText("Bu sayfayı görme yetkin yok")).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Gezinme" }).getByRole("link", { name: "Gönderimler" })).toHaveCount(0);
+});
+
+test("on a phone the Filtreler panel fits a 320 px screen", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  seed(skynotify);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/mail-tasks");
+  await expect(rows(page)).toHaveCount(3);
+  await filtersButton(page).click();
+  const panel = page.getByRole("dialog", { name: "Filtreler" });
+  await expect(panel).toBeVisible();
+  const box = await panel.boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= 320).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test("the list and its open Filtreler panel pass axe", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  seed(skynotify);
+  await page.goto("/mail-tasks?kind=bulk&mine=1");
+  await expect(chip(page, "Benim gönderdiklerim")).toBeVisible();
+  await filtersButton(page).click();
+  await expect(page.getByRole("combobox", { name: "Sıralama" })).toBeVisible();
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+  const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
 });
