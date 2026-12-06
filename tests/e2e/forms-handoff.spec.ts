@@ -27,9 +27,17 @@ type Payload = Record<string, unknown>;
  * does, and answers its "ready" with `payload`; it records what the send form
  * says back.
  */
-async function formsPage(context: BrowserContext, skynotify: MockSkyNotify, payload: (binding: Payload) => Payload, expires: number) {
-  // The send form opens in a window the fixtures did not route: the mock answers there too.
+/**
+ * The send form opens in a window the fixtures did not route: the mock answers
+ * there too, and nothing else leaves the machine. Routes added after this one
+ * are asked first (Playwright), so a test's own answer goes after it.
+ */
+async function mockEverywhere(context: BrowserContext, skynotify: MockSkyNotify) {
+  await context.route((url) => !url.href.startsWith(E2E_BASE_URL) && !url.href.startsWith(FORMS_ORIGIN) && /^https?:/.test(url.protocol), (route) => route.abort());
   await context.route(`${E2E_API_URL}/**`, (route: Route) => (skynotify as unknown as { handle(route: Route): Promise<void> }).handle(route));
+}
+
+async function formsPage(context: BrowserContext, payload: (binding: Payload) => Payload, expires: number) {
   const binding = { nonce: NONCE, formId: FORM_ID, expires };
   const target = `${E2E_BASE_URL}/mail-tasks/create?source=forms&forms_handoff=${NONCE}&form_id=${FORM_ID}&expires=${expires}`;
   const html = `<!doctype html><html lang="tr"><body><button id="open">Yanıtlayanlara mail gönder</button><script>
@@ -52,6 +60,8 @@ async function formsPage(context: BrowserContext, skynotify: MockSkyNotify, payl
 }
 
 const said = (forms: Page) => forms.evaluate(() => (window as unknown as { said: string[] }).said);
+/** What the send form said back to Forms, once it has said it: the answers cross windows asynchronously. */
+const saidBack = (forms: Page, expected: string[]) => expect.poll(() => said(forms)).toEqual(expected);
 
 function seed(skynotify: MockSkyNotify) {
   skynotify.addTemplate({ name: "Serbest Gönderim", key: "free.basic", subject: "{{.Subject}}", mainMode: "html", html: "<p>…</p>", htmlContent: "<p>{{.Body}}</p>", plainText: "{{.Body}}" });
@@ -60,6 +70,7 @@ function seed(skynotify: MockSkyNotify) {
 test("a prepared Forms source comes in once, as a card of the form's respondents", async ({ context, skynotify, signIn }) => {
   await signIn("sender");
   seed(skynotify);
+  await mockEverywhere(context, skynotify);
   const now = Date.now();
   await context.route(`${E2E_API_URL}/form_mail_sources/${SOURCE_ID}`, (route) =>
     route.fulfill({
@@ -80,7 +91,6 @@ test("a prepared Forms source comes in once, as a card of the form's respondents
   );
   const { forms, notify } = await formsPage(
     context,
-    skynotify,
     (binding) => ({ type: "skyforms:mail:source", ...binding, sourceId: SOURCE_ID, preparedByUserId: VIEWER.sub }),
     now + 4 * 60_000,
   );
@@ -92,7 +102,7 @@ test("a prepared Forms source comes in once, as a card of the form's respondents
   await expect(card.getByRole("link", { name: "Forms'ta yeniden hazırla" })).toHaveAttribute("href", `${FORMS_ORIGIN}/admin/forms/${FORM_ID}/responses`);
   await expect(notify.getByText("Forms kaynağı doğrulandı.")).toBeVisible();
   await expect(notify.getByText("Kullanılabilir e-postası olmayan 1 yanıt atlandı.", { exact: false })).toBeVisible();
-  expect(await said(forms)).toEqual(["skyforms:mail:ready", "skyforms:mail:accepted"]);
+  await saidBack(forms, ["skyforms:mail:ready", "skyforms:mail:accepted"]);
   // Kime has no other audience to pick while the respondents are fixed.
   await expect(notify.getByRole("radiogroup", { name: "Kime gidecek" })).toHaveCount(0);
 });
@@ -100,9 +110,9 @@ test("a prepared Forms source comes in once, as a card of the form's respondents
 test("the legacy transfer brings the people themselves into Kişiler", async ({ context, skynotify, signIn }) => {
   await signIn("sender");
   seed(skynotify);
+  await mockEverywhere(context, skynotify);
   const { forms, notify } = await formsPage(
     context,
-    skynotify,
     (binding) => ({
       type: "skyforms:mail:recipients",
       ...binding,
@@ -121,26 +131,30 @@ test("the legacy transfer brings the people themselves into Kişiler", async ({ 
 
   await expect(notify.getByText(/Eski aktarım: “Atölye formu” formundan 2 kişi eklendi/)).toBeVisible();
   await expect(notify.getByRole("radio", { name: /^Kişiler/ })).toBeChecked();
-  await expect(notify.getByRole("textbox", { name: /E-posta/ }).first()).toHaveValue("ali@ornek.com");
-  expect(await said(forms)).toEqual(["skyforms:mail:ready", "skyforms:mail:accepted"]);
+  await expect(notify.getByLabel("1. kişinin e-posta adresi")).toHaveValue("ali@ornek.com");
+  await expect(notify.getByLabel("2. kişinin e-posta adresi")).toHaveValue("ece@ornek.com");
+  await saidBack(forms, ["skyforms:mail:ready", "skyforms:mail:accepted"]);
 });
 
 test("a source the API does not vouch for sends the sender back to Forms", async ({ context, skynotify, signIn }) => {
   await signIn("sender");
   seed(skynotify);
-  await context.route(`${E2E_API_URL}/form_mail_sources/${SOURCE_ID}`, (route) =>
-    route.fulfill({ status: 404, contentType: "application/problem+json", body: JSON.stringify({ status: 404, code: "server.not_found", title: "Not found" }) }),
-  );
+  await mockEverywhere(context, skynotify);
+  let asked = 0;
+  await context.route(`${E2E_API_URL}/form_mail_sources/${SOURCE_ID}`, (route) => {
+    asked += 1;
+    return route.fulfill({ status: 404, contentType: "application/problem+json", body: JSON.stringify({ status: 404, code: "server.not_found", title: "Not found" }) });
+  });
   const { forms, notify } = await formsPage(
     context,
-    skynotify,
     (binding) => ({ type: "skyforms:mail:source", ...binding, sourceId: SOURCE_ID, preparedByUserId: VIEWER.sub }),
     Date.now() + 4 * 60_000,
   );
 
   await expect(notify.getByText("Alıcılar aktarılamadı")).toBeVisible();
   await expect(notify.getByText(/Forms kaynağı doğrulanamadı\..*Forms'tan yeniden hazırla\./)).toBeVisible();
-  expect(await said(forms)).toEqual(["skyforms:mail:ready"]);
+  expect(asked).toBe(1);
+  await saidBack(forms, ["skyforms:mail:ready"]);
 });
 
 test("a handshake out of time is refused before anything is asked", async ({ page, skynotify, signIn }) => {

@@ -46,7 +46,7 @@ test("the three steps fit 320 px, the preview opens in a drawer, and the confirm
   await expect(step(page)).toHaveText(/İçerik/);
   await fitsTheWidth(page);
   // The preview is not beside the form on a phone: it waits behind Önizle.
-  await expect(page.getByRole("complementary", { name: "Önizleme" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Önizleme" })).toBeHidden();
   await page.getByLabel("Konu").fill("Bahar kayıtları");
   await page.getByRole("button", { name: "Önizle" }).click();
   const drawer = page.getByRole("dialog", { name: "Önizleme" });
@@ -65,15 +65,14 @@ test("the three steps fit 320 px, the preview opens in a drawer, and the confirm
   await expect(step(page)).toHaveText(/Gözden geçir/);
   await fitsTheWidth(page);
   await expect(page.getByRole("button", { name: "Önizle" })).toBeVisible();
+  // A direct sender's list send (sender: mails:write): Gönder opens the confirmation, which fits the screen.
   const send = page.getByRole("button", { name: "Gönder…", exact: true });
-  const submit = page.getByRole("button", { name: "Onaya sun…", exact: true });
-  const action = (await send.isEnabled()) ? send : submit;
-  if (await action.isEnabled()) {
-    await action.click();
-    const confirm = page.getByRole("dialog").filter({ hasNot: page.getByRole("heading", { name: "Önizleme" }) });
-    await expect(confirm).toBeVisible();
-    const dialogBox = (await confirm.boundingBox())!;
-    expect(dialogBox.x).toBeGreaterThanOrEqual(0);
-    expect(dialogBox.x + dialogBox.width).toBeLessThanOrEqual(320);
-  }
+  await expect(send).toBeEnabled();
+  await send.click();
+  const confirm = page.getByRole("dialog", { name: "Şimdi gönder (onaysız)" });
+  await expect(confirm).toBeVisible();
+  const dialogBox = (await confirm.boundingBox())!;
+  expect(dialogBox.x).toBeGreaterThanOrEqual(0);
+  expect(dialogBox.x + dialogBox.width).toBeLessThanOrEqual(320);
+  await expect(confirm.getByRole("button", { name: "Gönder", exact: true })).toBeInViewport();
 });
