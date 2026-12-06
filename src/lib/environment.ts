@@ -24,15 +24,19 @@ const LINKS = {
   sandbox: {
     admin: "https://sandbox-admin.yildizskylab.com",
     forms: "https://sandbox-forms.yildizskylab.com/admin",
-    account: "https://sandbox-my.yildizskylab.com",
+    // The sandbox has no account center of its own (no sandbox-my. host), and
+    // production's signs in against the production realm: no link.
+    account: null,
   },
 } as const;
 
 /**
  * Where the club switcher and the user menu lead when ADMIN_URL,
  * FORMS_ADMIN_URL or ACCOUNT_URL is not set: the environment's own
- * addresses, so a sandbox console never sends anyone to production.
+ * addresses, so a sandbox console never sends anyone to production. The
+ * account center is null in the sandbox, which has none: the user menu then
+ * leaves Hesap merkezi out (as core-frontend's sandbox panel does).
  */
-export function defaultLinks(apiUrl: string): { admin: string; forms: string; account: string } {
+export function defaultLinks(apiUrl: string): { admin: string; forms: string; account: string | null } {
   return isSandbox(apiUrl) ? LINKS.sandbox : LINKS.production;
 }
