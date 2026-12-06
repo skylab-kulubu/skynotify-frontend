@@ -92,7 +92,7 @@ for (const profile of ["reader", "yk"] as const) {
     await signIn(profile);
     const { bulletin } = seed(skynotify);
     await page.goto("/templates");
-    await expect(page.getByRole("link", { name: "Yeni şablon" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Yeni şablon" })).toHaveCount(0);
     await menuOf(page, "Eylül bülteni").click();
     await expect(page.getByRole("menuitem")).toHaveText(["Sürüm geçmişi"]);
     await page.keyboard.press("Escape");
@@ -102,18 +102,19 @@ for (const profile of ["reader", "yk"] as const) {
   });
 }
 
-test("an empty list offers a writer the first template, and a reader nothing to do", async ({ page, signIn, context }) => {
+test("an empty list offers a writer the first template, and a reader nothing to do", async ({ page, skynotify, signIn, context }) => {
   await signIn("writer");
   await page.goto("/templates");
   const main = page.getByRole("main");
   await expect(main.getByText("Henüz şablon yok.")).toBeVisible();
-  await expect(main.getByRole("link", { name: "Yeni şablon" })).toHaveCount(2);
+  await expect(main.getByRole("button", { name: "Yeni şablon" })).toHaveCount(2);
 
   await context.clearCookies();
   await signIn("reader");
   await page.goto("/templates");
   await expect(main.getByText("Henüz şablon yok.")).toBeVisible();
-  await expect(main.getByRole("link", { name: "Yeni şablon" })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Yeni şablon" })).toHaveCount(0);
+  expect(skynotify.writes()).toHaveLength(0);
 });
 
 test("on a phone the table keeps the name and ⋯, without sideways scrolling", async ({ page, skynotify, signIn }) => {
@@ -133,7 +134,7 @@ test.fixme("DK reads the list, opens the read-only page, and finds only Sürüm 
   await signIn("dk");
   const { bulletin } = seed(skynotify);
   await page.goto("/templates");
-  await expect(page.getByRole("link", { name: "Yeni şablon" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Yeni şablon" })).toHaveCount(0);
   await menuOf(page, "Eylül bülteni").click();
   await expect(page.getByRole("menuitem")).toHaveText(["Sürüm geçmişi"]);
   await page.keyboard.press("Escape");
