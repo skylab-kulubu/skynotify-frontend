@@ -100,9 +100,10 @@ const SCREENS: readonly Screen[] = [
   { name: "Yeni şablon", profiles: ["writer"], path: () => "/templates/create", ready: (page) => page.getByRole("main").getByRole("heading").first(), themes: ["light", "dark"] },
   {
     name: "Sürüm geçmişi",
-    profiles: ["writer"],
+    profiles: ["writer", "dk"],
     path: (ids) => `/templates/history/${ids.template}`,
     ready: (page) => page.getByRole("heading", { name: "Sürüm geçmişi", level: 1 }),
+    themes: ["light", "dark"],
   },
   { name: "Listeler", profiles: ["sender", "dk", "listWriter"], path: () => "/mailing-lists", ready: (page) => page.getByRole("main").getByText(LIST).first(), themes: ["light", "dark"] },
   {
