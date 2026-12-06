@@ -34,6 +34,8 @@ function seed(skynotify: MockSkyNotify) {
   });
   const list = skynotify.addList({ name: LIST, recipients: [{ full_name: "Ayşe Yılmaz", email: "ayse@ornek.com" }] });
   const send = skynotify.addSend({ templateId: template.id, listId: list, variables: { EventName: "GECEKODU" } });
+  // News sends on, so Haberden gönder shows its form rather than its error card.
+  skynotify.setNewsAvailability({ available: true, read_more: "home" });
   const approval = skynotify.addApproval({ templateId: template.id, listId: list, variables: { EventName: "GECEKODU" }, submitter: MEMBER });
   skynotify.setSuppressions({
     rows: [
@@ -110,7 +112,13 @@ const SCREENS: readonly Screen[] = [
   { name: "Gönderimler", profiles: ["sender", "yk", "dk", "newsPreparer"], path: () => "/mail-tasks", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
   { name: "Yeni gönderim", profiles: ["sender", "yk"], path: () => "/mail-tasks/create", ready: (page) => page.getByRole("main").getByText(LIST).first(), themes: ["light", "dark"] },
   { name: "Yeni gönderim (lider)", profiles: ["leader"], path: () => "/mail-tasks/create", ready: (page) => page.getByRole("region", { name: "Kime" }), themes: ["light", "dark"] },
-  { name: "Haberden gönder", profiles: ["yk", "mailsWriteOnly"], path: () => "/mail-tasks/create?source=news", ready: (page) => page.getByRole("main").getByRole("heading").first(), themes: ["light", "dark"] },
+  {
+    name: "Haberden gönder",
+    profiles: ["yk", "mailsWriteOnly"],
+    path: () => "/mail-tasks/create?source=news",
+    ready: (page) => page.getByRole("heading", { name: "Haberden gönder", level: 1 }),
+    themes: ["light", "dark"],
+  },
   { name: "Onaylar", profiles: ["approver", "yk", "dk"], path: () => "/mail-approvals", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
   { name: "Onaya sunduklarım", profiles: ["leader"], path: () => "/mail-approvals", ready: (page) => page.getByText("Henüz isteğin yok."), themes: ["light", "dark"] },
   { name: "Onay", profiles: ["approver", "dk", "member"], path: (ids) => `/mail-approvals/show/${ids.approval}`, ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
