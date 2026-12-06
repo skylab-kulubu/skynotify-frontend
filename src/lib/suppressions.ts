@@ -54,7 +54,6 @@ export type Reactivation = Readonly<{
   reactivated_at: string;
 }>;
 
-export const SUPPRESSIONS_PATH = "/suppressions";
 export const SUPPRESSION_PAGE_SIZE = 50;
 
 /** A row's reason when its code says nothing more. */
@@ -212,17 +211,6 @@ export const BOUNCE_DAYS = 30;
 
 export function fetchBounceSummary(api: ApiClient, days: number = BOUNCE_DAYS, signal?: AbortSignal): Promise<BounceSummary> {
   return api.get<BounceSummary>("/suppressions/bounces", { query: { days }, signal });
-}
-
-const COUNT = new Intl.NumberFormat("tr-TR");
-const RATE = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 1 });
-
-/** "Son 30 gün: 1.200 gönderildi · 6 ulaşmadı (%0,5)": the mail sent and the addresses that did not exist; a delay or a full mailbox is not counted. */
-export function bounceRateLine(summary: BounceSummary): string {
-  if (summary.sent === 0 && summary.hard === 0) return `Son ${summary.days} günde gönderim yok`;
-  const parts = [`${COUNT.format(summary.sent)} gönderildi`];
-  if (summary.hard) parts.push(`${COUNT.format(summary.hard)} ulaşmadı (${RATE.format(summary.hard_rate)})`);
-  return `Son ${summary.days} gün: ${parts.join(" · ")}`;
 }
 
 /** A sender mailbox whose reports could not be read, with the error; null when the last read went well. */

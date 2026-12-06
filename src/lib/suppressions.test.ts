@@ -4,7 +4,6 @@ import { apiErrorFromResponse } from "./api/errors";
 import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
 import {
   REASON_LABEL,
-  bounceRateLine,
   exemptNote,
   fetchBounceSummary,
   fetchReactivationPage,
@@ -175,12 +174,6 @@ describe("the bounce rate", () => {
     const got = await fetchBounceSummary(api, 30);
     assert.equal(calls[0].url, `${TEST_BASE_URL}/suppressions/bounces?days=30`);
     assert.equal(got.hard, 6);
-  });
-
-  it("says the window's mail in one line, leaving out what did not happen", () => {
-    assert.equal(bounceRateLine(summary), "Son 30 gün: 1.200 gönderildi · 6 ulaşmadı (%0,5)");
-    assert.equal(bounceRateLine({ ...summary, hard: 0, hard_rate: 0 }), "Son 30 gün: 1.200 gönderildi");
-    assert.equal(bounceRateLine({ ...summary, sent: 0, hard: 0, soft: 0, delay: 0, hard_rate: 0 }), "Son 30 günde gönderim yok");
   });
 
   it("says a sender mailbox whose reports could not be read, with its error, and nothing when the read went well", () => {

@@ -16,7 +16,6 @@ import {
   contentNote,
   contentOpens,
   fetchSentContent,
-  dailySeries,
   dayLabel,
   fetchRecipientPage,
   fetchSend,
@@ -24,11 +23,9 @@ import {
   fetchSendPage,
   KIND_TABS,
   peopleLabel,
-  reachedLabel,
   statusFilters,
   fetchSenderPaused,
   formatSendTime,
-  homeTiles,
   noRecipientsNote,
   readRecipientView,
   readSendTab,
@@ -37,11 +34,8 @@ import {
   sendFigures,
   readSendListView,
   RECIPIENT_PAGE_SIZE,
-  recipientFilters,
-  recipientsLabel,
   recipientStatus,
   recipientSummary,
-  deliveryNotes,
   SEND_PAGE_SIZE,
   SENDER_PAUSED_TEXT,
   senderPaused,
@@ -78,47 +72,6 @@ function summary(overrides: Partial<SendSummary> = {}): SendSummary {
 }
 
 const params = (search: string) => new URLSearchParams(search);
-
-describe("the home screen's tiles", () => {
-  const byKey = (s: SendSummary) => Object.fromEntries(homeTiles(s).map((tile) => [tile.key, tile]));
-
-  it("count pending mails as the queue's pending and processing rows", () => {
-    const tile = byKey(summary()).pending;
-    assert.equal(tile.value, 3);
-    assert.equal(tile.unit, "posta");
-  });
-
-  it("count mails sent today as the last day of the daily series", () => {
-    const tile = byKey(summary()).sentToday;
-    assert.equal(tile.value, 12);
-    assert.equal(tile.unit, "posta");
-  });
-
-  it("show 0 sent today when the series is empty", () => {
-    assert.equal(byKey(summary({ daily_sent: [] })).sentToday.value, 0);
-  });
-
-  // send_counts.failed equals X-Total-Count of ?status=failed by contract;
-  // queue_counts.failed counts failed mails, a different number.
-  it("count failed sends, not failed mails, and open the failed send list", () => {
-    const tile = byKey(summary()).failed;
-    assert.equal(tile.value, 3);
-    assert.equal(tile.unit, "gönderim");
-    assert.equal(tile.href, "/mail-tasks?status=failed");
-  });
-
-  // Özet (2026-12-01): a label and a number, no line under it.
-  it("come in a fixed order, each labelled for what it counts, and only the failed one links", () => {
-    assert.deepEqual(
-      homeTiles(summary()).map((tile) => [tile.key, tile.label, tile.href]),
-      [
-        ["pending", "Sırada bekleyen", null],
-        ["sentToday", "Bugün gönderilen", null],
-        ["failed", "Sorunlu gönderim", "/mail-tasks?status=failed"],
-      ],
-    );
-  });
-});
 
 // MAIL_SENDER=paused (skynotify-backend ticket 28): sends are queued and none goes out.
 describe("a paused sender", () => {
@@ -172,15 +125,7 @@ describe("a paused sender", () => {
   });
 });
 
-describe("the daily chart", () => {
-  it("keeps every day of the series in order, labelled as the API dated it", () => {
-    assert.deepEqual(dailySeries(summary().daily_sent), [
-      { date: "2026-09-21", label: "21 Eyl", sent: 40 },
-      { date: "2026-09-22", label: "22 Eyl", sent: 0 },
-      { date: "2026-09-23", label: "23 Eyl", sent: 12 },
-    ]);
-  });
-
+describe("a calendar day's label", () => {
   it("shows an unreadable date as it came", () => {
     assert.equal(dayLabel("dün"), "dün");
   });
@@ -384,13 +329,6 @@ describe("a page of sends", () => {
 });
 
 describe("a send's row", () => {
-  it("says how many the mail reached, of all, a report of a missing address not counted", () => {
-    assert.equal(reachedLabel({ pending: 0, processing: 0, sent: 10, failed: 0 }), "10 / 10");
-    assert.equal(reachedLabel({ pending: 2, processing: 0, sent: 7, failed: 1, undelivered: 1 }), "6 / 10");
-    assert.equal(reachedLabel({ pending: 0, processing: 0, sent: 0, failed: 0 }), "—");
-    assert.equal(reachedLabel({ pending: 0, processing: 0, sent: 1198, failed: 6 }), "1.198 / 1.204");
-  });
-
   it("names how many people it went to", () => {
     assert.equal(peopleLabel({ pending: 0, processing: 0, sent: 1, failed: 0 }), "1 kişi");
     assert.equal(peopleLabel({ pending: 1, processing: 1, sent: 1200, failed: 2 }), "1.204 kişi");
@@ -439,37 +377,6 @@ describe("a send's address", () => {
       const search = new URL(sendHref(SEND_ID, { status, page: 3 }), "http://x").searchParams;
       assert.deepEqual(readRecipientView(search), { status, page: 3 });
     }
-  });
-});
-
-describe("the recipient filter", () => {
-  const counts = { pending: 0, processing: 0, sent: 26, failed: 1, undelivered: 2 };
-
-  it("offers Tümü and Ulaşmayan, each with its count", () => {
-    assert.deepEqual(recipientFilters(counts, "all"), [
-      { value: "all", label: "Tümü", count: 27 },
-      { value: "failed", label: "Ulaşmayan", count: 1 },
-    ]);
-  });
-
-  // A tracked send held whole: the page knows who did not open, and a returned mail did not reach its recipient.
-  it("offers Açmayan when the page knows who did not open, and counts the returned mail as not reached", () => {
-    assert.deepEqual(recipientFilters(counts, "all", 5), [
-      { value: "all", label: "Tümü", count: 27 },
-      { value: "not_opened", label: "Açmayan", count: 5 },
-      { value: "failed", label: "Ulaşmayan", count: 3 },
-    ]);
-  });
-
-  it("keeps the queue status an older link asks for", () => {
-    assert.deepEqual(
-      recipientFilters(counts, "pending").map((filter) => [filter.value, filter.label]),
-      [
-        ["all", "Tümü"],
-        ["failed", "Ulaşmayan"],
-        ["pending", "Sırada"],
-      ],
-    );
   });
 });
 
@@ -611,12 +518,6 @@ describe("a send's Mail template", () => {
 });
 
 describe("a send's recipients", () => {
-  it("are labelled by their number", () => {
-    assert.equal(recipientsLabel(0), "Alıcı yok");
-    assert.equal(recipientsLabel(1), "1 alıcı");
-    assert.equal(recipientsLabel(1532), "1.532 alıcı");
-  });
-
   it("are totalled, with only the statuses that occur", () => {
     assert.deepEqual(recipientSummary({ pending: 0, processing: 0, sent: 3, failed: 1 }), {
       total: 4,
@@ -627,19 +528,6 @@ describe("a send's recipients", () => {
       parts: ["3 bekliyor"],
     });
     assert.deepEqual(recipientSummary({ pending: 0, processing: 0, sent: 0, failed: 0 }), { total: 0, parts: [] });
-  });
-
-  // skynotify-backend QueueTotals (skymail-bounce-isleme 08): undelivered is in
-  // sent, suppressed in failed, suppressed_but_sent in its status.
-  it("say what the suppression list did to them, when it did anything", () => {
-    const counts = { pending: 0, processing: 0, sent: 10, failed: 3 };
-    assert.deepEqual(deliveryNotes({ ...counts, undelivered: 2, suppressed: 3, suppressed_but_sent: 1 }), [
-      "2 ulaşmadı",
-      "3 bastırıldı",
-      "1 hesap postası bastırılmış adrese gitti",
-    ]);
-    assert.deepEqual(deliveryNotes({ ...counts, undelivered: 0, suppressed: 0, suppressed_but_sent: 0 }), []);
-    assert.deepEqual(deliveryNotes(counts), []);
   });
 
   // skynotify-backend encodes a queue row's status as sqlc's NullMailQueueStatus.

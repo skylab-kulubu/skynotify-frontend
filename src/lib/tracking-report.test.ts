@@ -8,15 +8,10 @@ import { describe, it } from "node:test";
 import { json, scriptedClient } from "./api/testing";
 import { ROLE } from "./access";
 import {
-  clickedLinksText,
   fetchTrackingRecipients,
   fetchTrackingSummary,
-  linkLabel,
   mayReadTrackingRecipients,
-  noLikelyOpenText,
-  recipientBadges,
   sendTracked,
-  seriesHasEvents,
   trackingPeopleView,
   shareOf,
   skipReasonLabel,
@@ -140,58 +135,6 @@ describe("the wording", () => {
     assert.equal(shareOf(0, 0), null);
   });
 
-  it("names a link by its place in the mail, from one", () => {
-    assert.equal(linkLabel(0), "1. bağlantı");
-    assert.equal(
-      clickedLinksText(
-        [
-          { link_id: 11, clicks: 1, last_clicked_at: "2026-10-20T10:00:00Z" },
-          { link_id: 12, clicks: 3, last_clicked_at: "2026-10-20T11:00:00Z" },
-          { link_id: 99, clicks: 1, last_clicked_at: "2026-10-20T11:00:00Z" },
-        ],
-        [
-          { id: 11, position: 0, clicks: 1, unique_clickers: 1 },
-          { id: 12, position: 2, clicks: 3, unique_clickers: 1 },
-        ],
-      ),
-      "1. bağlantı, 3. bağlantı (3), bağlantı",
-    );
-    assert.equal(clickedLinksText([], []), "—");
-  });
-
-  it("marks every source class seen, in a fixed order, and an open inferred from a click (K6: everything shown)", () => {
-    const labels = recipientBadges({
-      source_classes: ["unknown", "browser", "mail_client", "microsoft", "scanner_likely", "yahoo_proxy", "google_proxy", "apple_proxy_likely"],
-      likely_human_open_source: "click_inferred",
-    }).map((badge) => badge.label);
-    assert.deepEqual(labels, [
-      "Muhtemelen otomatik (Apple Mail)",
-      "Gmail üzerinden: tekrar açılmalar görünmez",
-      "Yahoo üzerinden",
-      "Güvenlik taraması olası",
-      "Outlook",
-      "Posta uygulaması",
-      "Tarayıcı",
-      "Bilinmeyen istemci",
-      "Tıklamadan çıkarım",
-    ]);
-    assert.deepEqual(
-      recipientBadges({ source_classes: ["mail_client"], likely_human_open_source: "open" }).map((badge) => badge.label),
-      ["Posta uygulaması"],
-    );
-    assert.deepEqual(recipientBadges({ source_classes: [], likely_human_open_source: null }), []);
-  });
-
-  it("names a source class the panel does not know yet by itself, once", () => {
-    const badges = recipientBadges({ source_classes: ["new_proxy", "browser", "new_proxy"], likely_human_open_source: null });
-    assert.deepEqual(badges.map((badge) => [badge.key, badge.label]), [["browser", "Tarayıcı"], ["other:new_proxy", "new_proxy"]]);
-  });
-
-  it("says why there is no likely real open", () => {
-    assert.equal(noLikelyOpenText({ tracked: false, automated_only: false, first_open_at: null }), "Takip edilmedi");
-    assert.equal(noLikelyOpenText({ tracked: true, automated_only: true, first_open_at: "2026-10-20T10:00:00Z" }), "Yalnız otomatik açılma");
-    assert.equal(noLikelyOpenText({ tracked: true, automated_only: false, first_open_at: null }), "Açılma görülmedi");
-  });
 });
 
 const point = (at: string, interval: "hour" | "day", opens = 0, automated = 0, clicks = 0, automatedClicks = 0): TrackingPoint => ({
@@ -231,12 +174,9 @@ describe("the series", () => {
     assert.equal(day.label, "24 Eki");
   });
 
-  it("is empty without points, and has events only when something happened", () => {
+  it("is empty without points", () => {
     assert.deepEqual(trackingSeries(undefined), []);
     assert.deepEqual(trackingSeries([]), []);
-    assert.equal(seriesHasEvents(trackingSeries([point("2026-10-20T09:00:00Z", "hour")])), false);
-    assert.equal(seriesHasEvents(trackingSeries([point("2026-10-20T09:00:00Z", "hour", 0, 1)])), true);
-    assert.equal(seriesHasEvents(trackingSeries([point("2026-10-20T09:00:00Z", "hour", 0, 0, 0, 1)])), true);
   });
 
   it("carries counts only, no person", () => {

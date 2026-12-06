@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { variableAction } from '@/lib/mail-render/go-template';
 import type { SampleValues } from '@/lib/mail-render/preview';
 import type { Blocker, EditableMode } from '@/lib/template-editor/editor-state';
@@ -9,6 +9,7 @@ import { AUTHORING_MODE_LABEL } from '@/lib/templates';
 import { variableLabel, type VariableLabel } from '@/lib/variable-labels';
 import { MoreHorizontal, type LucideIcon } from 'lucide-react';
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, IconButton, Input, MenuItem, Notice } from '@skylab-kulubu/skylcn-ui';
+import { usePhone } from '@/lib/ui/use-phone';
 
 /**
  * A part of the template under one of the editor's tabs: its title and a few
@@ -100,21 +101,6 @@ export function MoreActions({ label, actions, disabled = false }: { label: strin
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-const PHONE = '(max-width: 39.99rem)';
-
-/** Below Tailwind's sm: where the header keeps fewer buttons. */
-function usePhone(): boolean {
-  return useSyncExternalStore(
-    (changed) => {
-      const query = window.matchMedia(PHONE);
-      query.addEventListener('change', changed);
-      return () => query.removeEventListener('change', changed);
-    },
-    () => window.matchMedia(PHONE).matches,
-    () => false,
   );
 }
 

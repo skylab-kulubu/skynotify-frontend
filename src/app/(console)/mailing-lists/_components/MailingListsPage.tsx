@@ -35,6 +35,7 @@ import {
   restoreList,
   type ListActions,
   type ListRow,
+  listSource,
 } from '@/lib/mailing-lists';
 import { useArchivableList } from '@/lib/ui/use-archivable-list';
 import { ArchiveListDialog, archivedNotice } from './ArchiveListDialog';
@@ -203,14 +204,14 @@ function ListName({ row }: { row: ListRow }) {
 function ListSourceCell({ row }: { row: ListRow }) {
   return (
     <span className="flex min-w-0 flex-col leading-tight">
-      <span className="text-sm text-secondary-foreground">{row.external ? 'Kulüp grubu' : 'İç liste'}</span>
+      <span className="text-sm text-secondary-foreground">{listSource(row)}</span>
       {row.groupPath ? <span className="text-2xs truncate font-mono text-subtle-foreground">{row.groupPath}</span> : null}
     </span>
   );
 }
 
 function sourceLine(row: ListRow): string {
-  return row.external ? ['Kulüp grubu', row.groupPath].filter(Boolean).join(' · ') : 'İç liste';
+  return [listSource(row), row.groupPath].filter(Boolean).join(' · ');
 }
 
 /** A writer's ⋯ on a row: Adı değiştir and Arşivle on an internal list, Geri al on an archived one; a club group offers nothing. */

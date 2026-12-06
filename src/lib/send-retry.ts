@@ -212,9 +212,3 @@ export function rowRetryBadges(row: Pick<RecipientRow, "failure_class" | "manual
   if ((row.manual_retries ?? 0) > 0) badges.push({ key: "retries", label: `Yeniden denendi (${formatCount(row.manual_retries ?? 0)})`, tone: "neutral" });
   return badges;
 }
-
-/** A failed row's reason for its panel; null for a row without one. */
-export function failureClassLabel(value: string | null | undefined): string | null {
-  const failure = asFailureClass(value);
-  return failure ? FAILURE_CLASS_LABEL[failure] : null;
-}

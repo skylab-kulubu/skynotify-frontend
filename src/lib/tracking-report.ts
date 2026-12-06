@@ -127,14 +127,6 @@ export function fetchTrackingSummary(api: ApiClient, sendId: string, signal?: Ab
 
 export type TrackingFilter = "all" | "opened" | "not_opened" | "clicked" | "automated_only";
 
-export const TRACKING_FILTERS: ReadonlyArray<Readonly<{ value: TrackingFilter; label: string }>> = [
-  { value: "all", label: "Tümü" },
-  { value: "opened", label: "Açılma görüldü" },
-  { value: "not_opened", label: "Açılma görülmedi" },
-  { value: "clicked", label: "Tıkladı" },
-  { value: "automated_only", label: "Yalnız otomatik" },
-];
-
 export function fetchTrackingRecipients(
   api: ApiClient,
   sendId: string,
@@ -231,74 +223,6 @@ export function shareOf(part: number, whole: number): string | null {
   return `%${Math.round((part / whole) * 100)}`;
 }
 
-/** A link by its place in the mail: the API gives no address (a one-person send's link may name the person). */
-export function linkLabel(position: number): string {
-  return `${position + 1}. bağlantı`;
-}
-
-export type TrackingBadge = Readonly<{ key: string; label: string; tone: "warning" | "info" | "neutral" }>;
-
-/**
- * Every source class skynotify-backend's classifier writes
- * (internal/tracking/classifier.go), in the order a row shows them. The rows
- * show each one a recipient has, not only the ones that cast doubt on an
- * open (K6, Yusuf 2026-11-24: everything the tracking records is shown).
- */
-const SOURCE_BADGES: readonly (readonly [string, TrackingBadge])[] = [
-  ["apple_proxy_likely", { key: "apple", label: "Muhtemelen otomatik (Apple Mail)", tone: "warning" }],
-  ["google_proxy", { key: "google", label: "Gmail üzerinden: tekrar açılmalar görünmez", tone: "info" }],
-  ["yahoo_proxy", { key: "yahoo", label: "Yahoo üzerinden", tone: "info" }],
-  ["scanner_likely", { key: "scanner", label: "Güvenlik taraması olası", tone: "warning" }],
-  ["microsoft", { key: "microsoft", label: "Outlook", tone: "neutral" }],
-  ["mail_client", { key: "mail_client", label: "Posta uygulaması", tone: "neutral" }],
-  ["browser", { key: "browser", label: "Tarayıcı", tone: "neutral" }],
-  ["unknown", { key: "unknown", label: "Bilinmeyen istemci", tone: "neutral" }],
-];
-
-const KNOWN_SOURCES = new Set(SOURCE_BADGES.map(([source]) => source));
-
-/**
- * The marks a recipient's row carries (design note 07 §3.2): each source
- * class seen, in a fixed order, a class this panel does not know yet by its
- * own name, and an open inferred from a click.
- */
-export function recipientBadges(row: Pick<TrackingRecipient, "source_classes" | "likely_human_open_source">): TrackingBadge[] {
-  const badges: TrackingBadge[] = [];
-  for (const [source, badge] of SOURCE_BADGES) {
-    if (row.source_classes.includes(source)) badges.push(badge);
-  }
-  for (const source of new Set(row.source_classes)) {
-    if (!KNOWN_SOURCES.has(source)) badges.push({ key: `other:${source}`, label: source, tone: "neutral" });
-  }
-  if (row.likely_human_open_source === "click_inferred") {
-    badges.push({ key: "click", label: "Tıklamadan çıkarım", tone: "neutral" });
-  }
-  return badges;
-}
-
-/** What the first likely real open cell says when it has no time. */
-export function noLikelyOpenText(row: Pick<TrackingRecipient, "tracked" | "automated_only" | "first_open_at">): string {
-  if (!row.tracked) return "Takip edilmedi";
-  if (row.automated_only && row.first_open_at) return "Yalnız otomatik açılma";
-  return "Açılma görülmedi";
-}
-
-/** Which links a recipient clicked, by their place in the mail; ids the summary does not know read as "bağlantı". */
-export function clickedLinksText(
-  clicked: readonly TrackingRecipientLink[],
-  links: readonly TrackingLinkCounts[],
-): string {
-  if (clicked.length === 0) return "—";
-  const positions = new Map(links.map((link) => [link.id, link.position]));
-  return clicked
-    .map((link) => {
-      const position = positions.get(link.link_id);
-      const name = position === undefined ? "bağlantı" : linkLabel(position);
-      return link.clicks > 1 ? `${name} (${COUNT.format(link.clicks)})` : name;
-    })
-    .join(", ");
-}
-
 // ---------------------------------------------------------------------------
 // The series: the first 72 hours by the hour, then by the day (UTC buckets)
 
@@ -366,11 +290,6 @@ export function trackingSeries(points: readonly TrackingPoint[] | undefined): Tr
     for (let at = first; at <= last; at += step) rows.push(rowOf(at, interval, byTime.get(at)));
   }
   return rows;
-}
-
-/** Whether the series has anything to draw. */
-export function seriesHasEvents(rows: readonly TrackingSeriesRow[]): boolean {
-  return rows.some((row) => row.likely_human_opens + row.automated_opens + row.likely_human_clicks + row.automated_clicks > 0);
 }
 
 export const SERIES_LABELS = {

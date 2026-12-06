@@ -116,7 +116,7 @@ describe("a row of the list screen", () => {
   });
 
   it("names where a list comes from without Keycloak's name", () => {
-    assert.equal(listSource(toListRow(internal(ID.beta, "Beta"))), "Elle");
+    assert.equal(listSource(toListRow(internal(ID.beta, "Beta"))), "İç liste");
     assert.equal(listSource(toListRow(group(ID.weblab, "WEBLAB", "/UYELER/ARGE/WEBLAB"))), "Kulüp grubu");
   });
 });
