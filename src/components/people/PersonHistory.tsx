@@ -56,6 +56,7 @@ import {
   type HistoryPage,
 } from '@/lib/recipient-history';
 import { formatCount, sendHref } from '@/lib/sends';
+import { recipientMailHref } from '@/components/v2/RecipientMailV2';
 
 function Quiet({ children }: { children: string }) {
   return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
@@ -287,7 +288,10 @@ function MailPanel({ item, onOpen, onLeave }: { item: HistoryItem; onOpen: () =>
       {/* The relay's own reply, as the send's page shows it; a known reason is already a fact above. */}
       {item.error?.trim() && failureReason(item.error) === null ? <p className="text-xs break-words text-destructive">{item.error}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <NavButton variant="outline" size="sm" href={sendHref(item.task_id)} onClick={onLeave} aria-label={`${subject}: gönderimi aç`}>
+        <NavButton variant="outline" size="sm" href={recipientMailHref(item.task_id, item.id)} onClick={onLeave} aria-label={`${subject}: postanın takibi`}>
+          Postanın takibi
+        </NavButton>
+        <NavButton variant="ghost" size="sm" href={sendHref(item.task_id)} onClick={onLeave} aria-label={`${subject}: gönderimi aç`}>
           Gönderimi aç
         </NavButton>
         {item.content === 'available' ? (

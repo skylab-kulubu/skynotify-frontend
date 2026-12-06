@@ -84,6 +84,15 @@ export function shellCrumbs(
   // A Leader without skynotify:access (ekip-postasi 06): the send form is "Ekibime gönder".
   if (teamSeat && pathname === TEAM_SEAT_SEND_PATH) return [{ href: TEAM_SEAT_SEND_PATH, label: TEAM_SEAT_SEND_LABEL }];
   if (ownRequests && pathname === TEAM_SEAT_SEND_PATH) return [{ href: TEAM_SEAT_SEND_PATH, label: CHROME_CRUMB_LABELS[TEAM_SEAT_SEND_PATH] }];
+  // Posta takibi (yeniden yazım prototipi): Gönderimler › Gönderim › alıcının adı.
+  const mail = /^\/mail-tasks\/show\/([^/]+)\/recipients\/[^/]+$/.exec(pathname);
+  if (mail) {
+    return [
+      { href: '/mail-tasks', label: CHROME_CRUMB_LABELS['/mail-tasks'] },
+      { href: `/mail-tasks/show/${mail[1]}`, label: 'Gönderim' },
+      { href: pathname, label: recordTitle?.trim() || 'Posta takibi' },
+    ];
+  }
   const crumbs = chromeCrumbs(pathname);
   const last = crumbs[crumbs.length - 1];
   const beforeLast = crumbs[crumbs.length - 2];

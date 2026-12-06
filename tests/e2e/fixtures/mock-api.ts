@@ -969,6 +969,12 @@ export class MockSkyNotify {
     if (method === "GET" && contentMatch) {
       return can("skynotify:mails:read") ? this.sentContent(contentMatch[1], contentMatch[2]) : refuse(403, "server.forbidden");
     }
+    // Posta takibi (yeniden yazım; ÖNERİLEN arka uç sözleşmesi, skynotify-backend bileti B-1): one recipient's mail and
+    // everything that happened to it, oldest first. Not served by skynotify-backend yet.
+    const recipientMatch = /^\/mail_tasks\/([^/]+)\/queue\/([^/]+)$/.exec(path);
+    if (method === "GET" && recipientMatch) {
+      return can("skynotify:mails:read") ? this.recipientMail(recipientMatch[1], recipientMatch[2]) : refuse(403, "server.forbidden");
+    }
     // Who opened a sensitive send's content (skynotify-backend #135): skynotify:audit:read alone, newest first, paged.
     const viewsMatch = /^\/mail_tasks\/([^/]+)\/content-views$/.exec(path);
     if (method === "GET" && viewsMatch) {
@@ -1257,6 +1263,53 @@ export class MockSkyNotify {
   }
 
   /** `GET /mail_tasks/:id/queue/:rowId/content`: the template filled in for the recipient, as the mailer renders it. */
+  /** What a test says of one recipient's mail beyond its queue row (`setRecipient`): B-1's fields and events. */
+  private readonly recipientDetails = new Map<string, Record<string, unknown>>();
+
+  /** B-1 (proposed): one recipient's mail, its facts and events. */
+  setRecipient(rowId: string, detail: Record<string, unknown>) {
+    this.recipientDetails.set(rowId, detail);
+  }
+
+  private recipientMail(sendId: string, rowId: string): Answer {
+    const send = this.sends.get(sendId);
+    if (!send) return refuse(404, "server.not_found");
+    const index = Number(rowId.slice(sendId.length + 1));
+    const recipient = rowId.startsWith(`${sendId}-`) ? send.recipients[index] : undefined;
+    if (!recipient) return refuse(404, "server.not_found");
+    const content = this.contentAccess(send);
+    const detail = this.recipientDetails.get(rowId) ?? {};
+    return {
+      status: 200,
+      body: {
+        id: rowId,
+        task_id: send.id,
+        message_id: `<${rowId}@notify.example.test>`,
+        recipient_full_name: recipient.full_name,
+        recipient_email: recipient.email,
+        status: recipient.status,
+        failure_class: null,
+        error: null,
+        attempts: recipient.status === "pending" ? 0 : 1,
+        next_attempt_at: null,
+        manual_retries: 0,
+        queued_at: send.created_at,
+        sent_at: recipient.status === "sent" ? send.created_at : null,
+        undelivered: false,
+        tracked: send.tracking !== undefined,
+        tracking_skip_reason: null,
+        tracking_expired: false,
+        content: content.access,
+        content_expires_at: content.expires_at,
+        events: [
+          { kind: "queued", at: send.created_at },
+          ...(recipient.status === "sent" ? [{ kind: "sent", at: send.created_at }] : []),
+        ],
+        ...detail,
+      },
+    };
+  }
+
   private sentContent(sendId: string, rowId: string): Answer {
     const send = this.sends.get(sendId);
     const index = rowId.startsWith(`${sendId}-`) ? Number(rowId.slice(sendId.length + 1)) : Number.NaN;

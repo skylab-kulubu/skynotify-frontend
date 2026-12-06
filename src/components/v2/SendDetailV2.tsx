@@ -92,6 +92,8 @@ import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { FigureLine, type Figure } from '@/components/common/FigureLine';
 import { SentContentDialog } from '@/components/sends/SentContentDialog';
 import { SCROLL_BOX } from '@/components/tables/scroll-box';
+import { linkNames, linkTarget, mailLinks, type LinkFacts } from './links';
+import { recipientMailHref } from './RecipientMailV2';
 import { SendControlBadge, SendControlNotice, SendControls } from '@/components/sends/SendControls';
 import { ContentViewsSection } from '@/components/sends/ContentViews';
 import { SendHistory } from '@/components/sends/SendHistory';
@@ -190,7 +192,7 @@ function SendView({
           {figures.total === 0 ? (
             <StateCard icon={Inbox} title="Alıcı yok" description={noRecipientsNote(send.created_at)} />
           ) : joined ? (
-            <JoinedRecipients send={send} links={report?.report?.clicks_by_link ?? []} />
+            <JoinedRecipients send={send} links={mailLinks((report?.report?.clicks_by_link ?? []) as unknown as LinkFacts[]) as unknown as TrackingLinkCounts[]} />
           ) : (
             <PagedRecipients send={send} />
           )}
@@ -249,6 +251,8 @@ function TrackingBlock({ summary }: { summary: Query<TrackingSummary | null> }) 
   if (summary.status === 'loading') return <div className="shimmer-block h-28 rounded-md" />;
   const report = summary.status === 'success' ? summary.data?.report ?? null : null;
   if (!report) return null;
+  const buttons = mailLinks(report.clicks_by_link as unknown as LinkFacts[]);
+  const names = linkNames(buttons);
   const series = trackingSeries(report.series);
   const values = series.map((row) => row.likely_human_opens + row.likely_human_clicks);
   const untracked = Object.values(report.untracked_by_reason).reduce((sum, n) => sum + n, 0);
@@ -256,29 +260,36 @@ function TrackingBlock({ summary }: { summary: Query<TrackingSummary | null> }) 
     <Section title="Açılma ve tıklama" level={3} description={<span title={TRACKING_CAVEAT}>Açılma kesin değil; tıklama daha güçlü işaret.</span>}>
       <dl className="grid grid-cols-3 gap-2 text-xs">
         <Mini label="Açan" value={formatCount(report.unique_likely_human_opens)} note={shareOf(report.unique_likely_human_opens, report.tracked_recipients) ?? undefined} />
-        <Mini label="Tıklayan" value={formatCount(report.unique_clickers)} note={shareOf(report.unique_clickers, report.tracked_recipients) ?? undefined} />
+        {buttons.length > 0 ? (
+          <Mini label="Tıklayan" value={formatCount(report.unique_clickers)} note={shareOf(report.unique_clickers, report.tracked_recipients) ?? undefined} />
+        ) : null}
         <Mini label="Yalnız otomatik" value={formatCount(report.automated_only_recipients ?? 0)} />
       </dl>
       <p className="text-2xs mt-1 text-muted-foreground tabular-nums">
         {formatCount(report.tracked_recipients)} kişi takip edildi{untracked > 0 ? ` · ${formatCount(untracked)} edilmedi` : ''}
       </p>
       {values.length > 1 ? <Sparkline values={values} className="mt-2 h-8 w-full" /> : null}
-      {report.clicks_by_link.length > 0 ? (
+      {buttons.length > 0 ? (
         <table className="mt-3 w-full text-xs">
-          <caption className="sr-only">Bağlantılar</caption>
+          <caption className="sr-only">Düğmeler ve bağlantılar</caption>
           <thead>
             <tr className="text-2xs text-subtle-foreground">
-              <th scope="col" className="py-1 text-left font-normal">Bağlantı</th>
+              <th scope="col" className="py-1 text-left font-normal">Düğme / bağlantı</th>
               <th scope="col" className="py-1 text-right font-normal">Kişi</th>
               <th scope="col" className="py-1 text-right font-normal">Tıklama</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle">
-            {report.clicks_by_link.map((link) => (
+            {buttons.map((link) => (
               <tr key={link.id}>
-                <td className="py-1 text-secondary-foreground">{linkLabel(link.position)}</td>
-                <td className="py-1 text-right tabular-nums">{formatCount(link.unique_clickers)}</td>
-                <td className="py-1 text-right tabular-nums">{formatCount(link.clicks)}</td>
+                <td className="py-1.5 pr-2">
+                  <span className="block truncate text-secondary-foreground">{names.get(link)}</span>
+                  <span className="text-2xs block truncate text-subtle-foreground" title={link.url ?? undefined}>
+                    {linkTarget(link.url)}
+                  </span>
+                </td>
+                <td className="py-1.5 text-right align-top tabular-nums">{formatCount(link.unique_clickers ?? 0)}</td>
+                <td className="py-1.5 text-right align-top tabular-nums">{formatCount(link.clicks ?? 0)}</td>
               </tr>
             ))}
           </tbody>
@@ -473,6 +484,15 @@ function columns(joined: boolean, links: readonly TrackingLinkCounts[], reasons 
   // Beside the opens and clicks, the reason waits for a wider screen; the row's panel says it on any.
   if (reasons) base.push({ id: 'reason', width: '13rem', from: joined ? 'lg' : 'sm', header: 'Neden', cell: (item) => <RetryBadges row={item.row} /> });
   if (!joined) return base;
+  const opened: DataListColumn<RecipientItem> = {
+    id: 'opened',
+    width: '9rem',
+    from: 'sm',
+    header: 'Açtı',
+    cell: (item) => <Quiet>{openedText(item.tracking)}</Quiet>,
+  };
+  // Postada düğme ya da bağlantı yoksa (ya da arka uç adlarını vermiyorsa) Tıkladı sütunu hiç yok.
+  if (links.length === 0) return [...base, opened];
   return [
     ...base,
     {
@@ -487,7 +507,7 @@ function columns(joined: boolean, links: readonly TrackingLinkCounts[], reasons 
       width: '9rem',
       from: 'md',
       header: 'Tıkladı',
-      cell: (item) => <Quiet>{item.tracking ? clickedText(item.tracking, links) : '—'}</Quiet>,
+      cell: (item) => <Quiet>{item.tracking ? clickedNames(item.tracking, links) : '—'}</Quiet>,
     },
   ];
 }
@@ -502,6 +522,13 @@ function clickedText(tracking: TrackingRecipient, links: readonly TrackingLinkCo
   const count = tracking.clicked_links.length;
   if (count === 0) return '—';
   return links.length > 1 ? `${formatCount(count)} bağlantı` : clickedLinksText(tracking.clicked_links, links).replace(/ \(\d+\)$/, '');
+}
+
+/** "Haberi oku, Etkinlik sayfası": the mail's buttons this person pressed, by their text. */
+function clickedNames(tracking: TrackingRecipient, links: readonly TrackingLinkCounts[]): string {
+  const names = linkNames(links as unknown as LinkFacts[]);
+  const pressed = (links as unknown as LinkFacts[]).filter((link) => tracking.clicked_links.some((c) => c.link_id === link.id));
+  return pressed.length === 0 ? '—' : pressed.map((link) => names.get(link)).join(', ');
 }
 
 /** A tracked send small enough to hold whole: its queue and its tracking rows, joined, filtered and paged here. */
@@ -602,7 +629,6 @@ function RecipientsView({
   items,
   loading = false,
   columns: cols,
-  links,
   filter,
   filters,
   total,
@@ -646,16 +672,7 @@ function RecipientsView({
         columns={cols}
         getRowId={(item) => item.row.id}
         rowLabel={(item) => mailRecipientLabel(item.row.recipient_full_name, item.row.recipient_email).name}
-        renderPanel={(item) => (
-          <RecipientPanel
-            item={item}
-            links={links}
-            canOpen={canOpen}
-            onOpen={() =>
-              setOpened({ rowId: item.row.id, recipient: mailRecipientLabel(item.row.recipient_full_name, item.row.recipient_email).name })
-            }
-          />
-        )}
+        rowHref={(item) => recipientMailHref(send.id, item.row.id)}
         empty={{ title: EMPTY_TEXT[filter] }}
       />
       <DataListFooter>

@@ -57,6 +57,7 @@
 @import '@skylab-kulubu/skylcn-ui/sources/popover.css';
 @import '@skylab-kulubu/skylcn-ui/sources/drawer.css';
 @import '@skylab-kulubu/skylcn-ui/sources/tabs.css';
+@import '@skylab-kulubu/skylcn-ui/sources/copy-button.css';
 
 @layer base {
   body {

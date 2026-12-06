@@ -45,6 +45,7 @@ export type Ekran = Readonly<{
   ykGroup: string;
   archivedList: string;
   trackedSend: string;
+  plainSend: string;
   failedSend: string;
   queuedSend: string;
   pendingList: string;
@@ -66,9 +67,11 @@ const TRACKING: TrackingFixture = {
       unique_likely_human_opens: 6,
       automated_only_recipients: 2,
       unique_clickers: 3,
+      // B-2 (önerilen): her izlenen bağlantının postadaki yazısı, hedefi ve rolü.
       clicks_by_link: [
-        { id: 11, position: 0, clicks: 5, unique_clickers: 3 },
-        { id: 12, position: 1, clicks: 1, unique_clickers: 1 },
+        { id: 11, position: 0, clicks: 5, unique_clickers: 3, url: "https://yildizskylab.com/haber/eylul-bulteni", label: "Haberi oku", label_source: "text", role: "content" },
+        { id: 12, position: 1, clicks: 1, unique_clickers: 1, url: "https://yildizskylab.com/etkinlik/gecekodu?ref=bulten", label: "Etkinlik sayfası", label_source: "text", role: "content" },
+        { id: 13, position: 2, clicks: 2, unique_clickers: 2, url: "https://yildizskylab.com/haber/eylul-bulteni", label: "Kapak görseli", label_source: "alt", role: "content" },
       ],
       series: [
         { at: "2026-09-20T09:00:00Z", interval: "hour", likely_human_opens: 3, automated_opens: 2, likely_human_clicks: 2, automated_clicks: 0 },
@@ -91,7 +94,13 @@ const TRACKING: TrackingFixture = {
     last_clicked_at: i < 3 ? "2026-09-20T10:10:00Z" : null,
     automated_only: i === 6 || i === 7,
     source_classes: i < 8 ? ["browser"] : [],
-    clicked_links: i < 3 ? [{ link_id: 11, clicks: 1 + (i % 2), last_clicked_at: "2026-09-20T10:10:00Z" }] : [],
+    clicked_links:
+      i < 3
+        ? [
+            { link_id: 11, position: 0, clicks: 1 + (i % 2), last_clicked_at: "2026-09-20T10:10:00Z", url: "https://yildizskylab.com/haber/eylul-bulteni", label: "Haberi oku", role: "content" },
+            ...(i === 0 ? [{ link_id: 12, position: 1, clicks: 1, last_clicked_at: "2026-09-20T10:12:00Z", url: "https://yildizskylab.com/etkinlik/gecekodu?ref=bulten", label: "Etkinlik sayfası", role: "content" }] : []),
+          ]
+        : [],
   })),
 };
 
@@ -186,6 +195,22 @@ export function seedEkran(skynotify: MockSkyNotify): Ekran {
     variables: { EventName: "GECEKODU açılış", DetailsUrl: "https://example.test/e/1" },
     createdAt: day(15, 12),
   });
+  skynotify.setRecipient(`${failedSend}-0`, {
+    status: "failed",
+    failure_class: "permanent",
+    error: "550 5.1.1 <ali.can@example.test>: Recipient address rejected: User unknown",
+    attempts: 1,
+    sent_at: "2026-09-15T12:15:20Z",
+    undelivered: true,
+    tracked: false,
+    tracking_skip_reason: "transactional",
+    events: [
+      { kind: "queued", at: "2026-09-15T12:15:01Z" },
+      { kind: "sent", at: "2026-09-15T12:15:20Z" },
+      { kind: "bounced", at: "2026-09-15T12:16:05Z", bounce_kind: "hard", status: "5.1.1", smtp_code: 550, source: "dsn" },
+      { kind: "suppressed", at: "2026-09-15T12:16:05Z", reason: "bounce" },
+    ],
+  });
   skynotify.setEvents(failedSend, [
     { kind: "created", at: "2026-09-15T09:15:00Z", actor: { kind: "service", name: "service-account-core" } },
     { kind: "queued", at: "2026-09-15T09:15:01Z", actor: null, counts: { recipients: 3 } },
@@ -194,6 +219,21 @@ export function seedEkran(skynotify: MockSkyNotify): Ekran {
   ]);
   const trackedSend = skynotify.addSend({ templateId: bulletin.id, listId: gecekodu, sentBy: VIEWER.sub, createdAt: day(20) });
   skynotify.trackSend(trackedSend, TRACKING);
+  // Ali Can'ın postası (B-1, önerilen): her açılma ve tıklama saatiyle.
+  skynotify.setRecipient(`${trackedSend}-0`, {
+    sent_at: "2026-09-20T09:15:40Z",
+    events: [
+      { kind: "queued", at: "2026-09-20T09:15:01Z" },
+      { kind: "sent", at: "2026-09-20T09:15:40Z" },
+      { kind: "open", at: "2026-09-20T09:15:52Z", source_class: "apple_proxy_likely", automated_likely: true },
+      { kind: "open", at: "2026-09-20T12:05:10Z", source_class: "browser", automated_likely: false },
+      { kind: "click", at: "2026-09-20T12:06:02Z", source_class: "browser", automated_likely: false, link: { id: 11, url: "https://yildizskylab.com/haber/eylul-bulteni", label: "Haberi oku", label_source: "text", role: "content" } },
+      { kind: "click", at: "2026-09-20T12:07:30Z", source_class: "browser", automated_likely: false, link: { id: 12, url: "https://yildizskylab.com/etkinlik/gecekodu?ref=bulten", label: "Etkinlik sayfası", label_source: "text", role: "content" } },
+      { kind: "open", at: "2026-09-21T08:40:00Z", source_class: "mail_client", automated_likely: false },
+    ],
+  });
+  // Takip edilmeyen alıcı.
+  skynotify.setRecipient(`${trackedSend}-11`, { tracked: false, tracking_skip_reason: "no_account" });
   const operator = { kind: "person", sub: VIEWER.sub, name: "Deneme Operatör" };
   skynotify.setEvents(trackedSend, [
     { kind: "created", at: "2026-09-20T09:15:00Z", actor: operator },
@@ -201,6 +241,35 @@ export function seedEkran(skynotify: MockSkyNotify): Ekran {
     { kind: "finished", at: "2026-09-20T09:16:30Z", actor: null, counts: { sent: 12, failed: 0, skipped: 0 } },
   ]);
   skynotify.addSend({ templateId: free.id, recipients: [YK[0]], variables: { Subject: "Toplantı notları", BodyHtml: "<p>Ekte.</p>" }, createdAt: day(21, 14) });
+  // Düğmesiz, takipli bir posta: bağlantı bölümü ve Tıkladı sütunu hiç görünmez.
+  const plainSend = skynotify.addSend({
+    templateId: free.id,
+    listId: ykGroup,
+    variables: { Subject: "YK toplantısı perşembe 18.00", BodyHtml: "<p>Gündem ekte değil, toplantıda konuşulacak.</p>" },
+    createdAt: day(21, 9),
+  });
+  skynotify.trackSend(plainSend, {
+    summary: {
+      retained: false,
+      report: { tracked_recipients: 5, untracked_by_reason: {}, unique_opens: 4, unique_likely_human_opens: 3, automated_only_recipients: 1, unique_clickers: 0, clicks_by_link: [], series: [] },
+    },
+    recipients: YK.map((p, i) => ({
+      id: `q-${p.email}`,
+      recipient_sub: null,
+      recipient_full_name: p.full_name,
+      recipient_email: p.email,
+      tracked: true,
+      tracking_skip_reason: null,
+      first_open_at: i < 4 ? "2026-09-21T09:20:00Z" : null,
+      first_likely_human_open_at: i < 3 ? "2026-09-21T09:20:00Z" : null,
+      likely_human_open_source: i < 3 ? "pixel" : null,
+      open_count: i < 4 ? 1 : 0,
+      last_clicked_at: null,
+      automated_only: i === 3,
+      source_classes: i < 4 ? ["mail_client"] : [],
+      clicked_links: [],
+    })),
+  });
   const queuedSend = skynotify.addSend({
     templateId: free.id,
     listId: gecekodu,
@@ -262,6 +331,7 @@ export function seedEkran(skynotify: MockSkyNotify): Ekran {
     ykGroup,
     archivedList,
     trackedSend,
+    plainSend,
     failedSend,
     queuedSend,
     pendingList,

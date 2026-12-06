@@ -56,6 +56,20 @@ const SHOTS: readonly Shot[] = [
   { name: "22-yeni-gonderim-icerik", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}` },
   { name: "23-gonderim-gecmis", profile: "yk", path: (ids) => `/mail-tasks/show/${ids.trackedSend}?tab=gecmis` },
   { name: "24-otomatik-postalar", profile: "yk", path: () => "/mail-tasks?kind=system" },
+  { name: "25-posta-takibi", profile: "yk", path: (ids) => `/mail-tasks/show/${ids.trackedSend}/recipients/${ids.trackedSend}-0` },
+  { name: "25m-posta-takibi-telefon", profile: "yk", path: (ids) => `/mail-tasks/show/${ids.trackedSend}/recipients/${ids.trackedSend}-0`, mobile: true },
+  { name: "26-posta-takibi-geri-donen", profile: "yk", path: (ids) => `/mail-tasks/show/${ids.failedSend}/recipients/${ids.failedSend}-0` },
+  { name: "27-gonderim-dugmesiz", profile: "yk", path: (ids) => `/mail-tasks/show/${ids.plainSend}` },
+  {
+    name: "03x-gonderim-satir-acik",
+    profile: "yk",
+    path: (ids) => `/mail-tasks/show/${ids.trackedSend}`,
+    prepare: async (page) => {
+      // Eski arayüz: satırın › açılımı (Posta takibinin eskideki karşılığı).
+      const expander = page.getByRole("button", { name: /Ali Can/ }).first();
+      if (await expander.count()) await expander.click();
+    },
+  },
 ];
 
 for (const shot of SHOTS) {
