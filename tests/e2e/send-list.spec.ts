@@ -126,7 +126,8 @@ const filtersPanel = (page: Page) => page.getByRole("dialog", { name: "Filtreler
 
 /** Closes the Filtreler panel and waits until it is gone (it fades out). */
 async function closeFilters(page: Page) {
-  if (await filtersPanel(page).isVisible()) await closeFilters(page);
+  // Esc closes it (spec §10).
+  if (await filtersPanel(page).isVisible()) await page.keyboard.press("Escape");
   await expect(filtersPanel(page)).toBeHidden();
 }
 
