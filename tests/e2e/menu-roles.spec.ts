@@ -10,7 +10,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { encode } from "next-auth/jwt";
 import { expect, test } from "./fixtures";
-import { E2E_AUTH_SECRET, E2E_BASE_URL } from "./fixtures/env";
+import { E2E_API_URL, E2E_AUTH_SECRET, E2E_BASE_URL } from "./fixtures/env";
 import { SESSION_COOKIE, VIEWER } from "./fixtures/session";
 import { TEAMS } from "./ekran/veri";
 
@@ -186,11 +186,13 @@ test("an approver who holds nothing else has Onaylar alone, and the home screen 
 test("one who may prepare a News send and not compose one finds Haberden gönder at the top right", async ({ page, skynotify }) => {
   void skynotify;
   await signInWith(page, ["skynotify:access", "skynotify:mails:write"]);
+  await page.route(`${E2E_API_URL}/news_sends/availability`, (route) => route.fulfill({ json: { available: true, read_more: "home" } }));
   await page.goto("/mail-approvals");
 
   await expect(compose(page)).toHaveCount(0);
   await compose(page, "Haberden gönder").click();
   await expect(page).toHaveURL("/mail-tasks/create?source=news");
+  await expect(page.getByLabel("Haberin adresi (slug)")).toBeVisible();
   await expect(page.getByText(DENIED)).toHaveCount(0);
 });
 
