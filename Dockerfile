@@ -11,7 +11,7 @@ RUN yarn install --immutable
 FROM node:22-alpine AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
-# The build's name (release.yml passes the commit SHA), Next.js's deploymentId
+# The build's name (ghcr.yml passes the commit SHA), Next.js's deploymentId
 # (next.config.ts). Empty for a local `docker build`.
 ARG SKYNOTIFY_BUILD_ID=""
 ENV SKYNOTIFY_BUILD_ID=${SKYNOTIFY_BUILD_ID}

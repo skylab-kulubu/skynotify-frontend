@@ -1,0 +1,42 @@
+name: GHCR
+
+# The image is built once, by e-skylab's shared workflow (ADR 0103), pinned to a full commit SHA and
+# its release (# vX.Y.Z; Dependabot moves both).
+# main: built for linux/amd64 and linux/arm64 on their own runners, pushed as one OCI index with an
+#   SBOM and provenance: sandbox, sha-<7>; then the sandbox is deployed. main no longer pushes
+#   latest: latest moves only with a release (surum.yml). SKYNOTIFY_BUILD_ID is the commit SHA:
+#   Next.js's deploymentId, one per build, so a page from the previous deploy reloads instead of
+#   mixing two builds.
+# production: when a push to main has tested this tree green (checks.yml's checks job) and that
+#   commit's sha-<7> image exists, it is promoted as is (same digest, same SKYNOTIFY_BUILD_ID) to
+#   production and sha-<7>: no rebuild. Otherwise (a hotfix straight on production) the tree is
+#   built. The production Dokploy application pins the image by digest; the release wizard writes
+#   the digest and deploys, so no production hook is called here.
+on:
+  push:
+    branches: [main, production]
+
+permissions: {}
+
+# production's pushes one after the other; main's never cancel each other.
+concurrency:
+  group: ghcr-${{ github.ref == 'refs/heads/production' && 'production' || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  imaj:
+    permissions:
+      contents: read
+      packages: write
+      actions: read
+      security-events: write
+    uses: skylab-kulubu/e-skylab/.github/workflows/ghcr-yayin.yml@8ba111c0fdb88ea1248419a498514563b2e305af # v2.0.0
+    with:
+      imaj: ghcr.io/skylab-kulubu/skynotify-frontend
+      kaynak_bulma: gate-kosusu
+      gate_is_akisi: checks.yml
+      gate_isi: checks
+      derleme_argumanlari: |
+        SKYNOTIFY_BUILD_ID=${{ github.sha }}
+    secrets:
+      sandbox_kancasi: ${{ secrets.DOKPLOY_SANDBOX_DEPLOY_HOOK }}
