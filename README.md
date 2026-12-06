@@ -35,10 +35,14 @@ docker pull ghcr.io/skylab-kulubu/skynotify-frontend:production
 
 | Etiket | Ne |
 |---|---|
+| `vX.Y.Z` | bir yayın; değişmez (main'de bir kez derlenen imaja eklenir, yeniden derlenmez) |
+| `vX.Y`, `vX`, `latest` | o dizideki son yayın / son kararlı yayın |
+| `sha-<7>` | tek bir commit'in imajı |
+| `sandbox` | `main`'in son hali (her main push'unda); dış kurulum için değil |
 | `production` | yayındaki sürüm (`production` dalı; main'de test edilmiş imajın kendisi, yeniden derlenmez) |
-| `latest`, `sandbox` | `main`'in son hali (her main push'unda) |
-| `sha-<40 haneli commit>` | tek bir commit'in imajı |
-| `<x.y.z>` | `v*.*.*` etiketi atılırsa |
+
+İmaj iki platformludur (linux/amd64, linux/arm64). Sürümler SemVer'dir; her yayın bir
+`vX.Y.Z` GitHub Release'idir ve değişiklik notu oradadır (ADR 0103).
 
 İmaj sandbox ve production için aynıdır; ayarlar kapsayıcı açılırken ortamdan
 okunur. Panel tek başına iş görmez: tarayıcı [Notify API'sine](https://github.com/skylab-kulubu/skynotify-backend)
@@ -339,17 +343,27 @@ dal korumasının istediği kapı `checks` işidir.
 | `tested` | `production`'a PR ve aynı ağaç main'de yeşil test edilmiş | hiçbiri tekrar koşmaz |
 
 [`seed-templates.yml`](.github/workflows/seed-templates.yml) şablonları elle
-yükler (aşağıda); [`release.yml`](.github/workflows/release.yml) imajı yayımlar.
+yükler (aşağıda); [`ghcr.yml`](.github/workflows/ghcr.yml) imajı yayımlar,
+[`surum.yml`](.github/workflows/surum.yml) sürüm etiketlerini ekler, [`pr.yml`](.github/workflows/pr.yml)
+PR başlığını (Conventional Commits) denetler, [`tarama.yml`](.github/workflows/tarama.yml) imajı haftada
+bir Trivy ile tarar.
 
 ## Dağıtım
 
 - **Dal modeli:** iş `main`'e PR ile girer; yayın `main` → `production` tek squash
   commit'tir.
-- **İmaj:** `release.yml` main push'unda imajı derler (`latest`, `sandbox`,
-  `sha-<sha>`) ve sandbox'ı Dokploy'a dağıtır. `production` push'unda aynı ağacı
-  yeşil test etmiş main imajını yeniden derlemeden `production` ve `sha-<sha>`
-  olarak etiketler, sonra production'ı dağıtır; böyle bir imaj yoksa (doğrudan
-  production'a hotfix) derler.
+- **İmaj:** `ghcr.yml` e-skylab'ın ortak iş akışını (ADR 0103) çağırır: main
+  push'unda imajı iki platform için bir kez derler (`sandbox`, `sha-<7>`; SBOM ve
+  provenance, Trivy taraması) ve sandbox'ı Dokploy'a dağıtır. `production`
+  push'unda aynı ağacı yeşil test etmiş main imajını yeniden derlemeden
+  `production` ve `sha-<7>` olarak etiketler; ağaç main'de var ama test edilmiş
+  imaj yoksa iş durur, derlemez; yalnız main'in hiç görmediği ağaç (doğrudan
+  production'a hotfix) derlenir. production'ın Dokploy imaj alanı özete sabittir;
+  dağıtımı yayın sihirbazı yapar.
+- **Sürüm:** yayın sihirbazı production'da koşan özeti doğruladıktan sonra
+  `vX.Y.Z` Release'ini açar; `surum.yml` aynı imaja `vX.Y.Z` (ve `vX.Y`, `vX`,
+  `latest`) ekler, derlemez. Not ve sürüm Conventional Commits PR başlıklarından
+  hesaplanır.
 - **Çalışma:** Dokploy (Docker Swarm) start-first günceller: yeni görev
   `/api/health`'e yanıt verince eski durur. Sırlar OpenBao'da durur, Dokploy'da
   yalnız referansları vardır ([ADR 0049](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0049-secrets-live-in-openbao-and-services-hold-references.md)).
