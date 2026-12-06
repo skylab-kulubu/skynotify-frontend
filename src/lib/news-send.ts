@@ -7,18 +7,16 @@
  * `/mail-tasks/create?source=news&slug=<slug>`. The backend reads the record,
  * renders the club.news template, asks core who it reaches and queues it; the
  * form only says which record, to whom, how, and shows what would go out.
- * Only skynotify:announcements:send sends at once; skynotify:mails:write may
- * prepare one (preview, test mail, count). Mail onayı for news sends comes
+ * Only a direct sender (access.ts isDirectSender: mails:write and mails:send,
+ * ADMIN and YK) sends at once; skynotify:mails:write may prepare one
+ * (preview, test mail, count). Mail onayı for news sends comes
  * with a later backend version.
  */
-import { ROLE, hasRole } from "./access";
+import { ROLE, hasRole, isDirectSender } from "./access";
 import type { ApiClient } from "./api/client";
 import type { ListRow } from "./mailing-lists";
 import { SEND_LIST_PATH } from "./sends";
 import { COMMERCIAL_STATEMENT } from "./send-form/purpose";
-
-/** Sends to everyone at once (skynotify-backend handlers.AnnouncementsSendRole). */
-export const ANNOUNCEMENTS_SEND_ROLE = "skynotify:announcements:send";
 
 export const NEWS_SLUG_MAX = 200;
 export const NEWS_SUBJECT_MAX = 200;
@@ -109,8 +107,7 @@ export function readNewsSendQuery(params: URLSearchParams): { slug: string } | {
 }
 
 export function newsAccess(roles: readonly string[]): { prepare: boolean; send: boolean } {
-  const send = roles.includes(ANNOUNCEMENTS_SEND_ROLE);
-  return { prepare: send || hasRole(roles, ROLE.mailsWrite), send };
+  return { prepare: hasRole(roles, ROLE.mailsWrite), send: isDirectSender(roles) };
 }
 
 function audienceOf(draft: NewsDraft): NewsSendRequest["audience"] {

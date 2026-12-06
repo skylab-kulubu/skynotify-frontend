@@ -16,7 +16,7 @@ export type ArchivableRecord = Readonly<{ id: string; name: string }>;
  * A management list whose records are archived, never deleted (ADR-0042),
  * and brought back with Geri al: the mailing lists and the Mail templates.
  *
- * It keeps the view (Aktif · Arşivli · Hepsi and the page) in the address and
+ * It keeps the view (Aktif · Arşivli · Hepsi, the search and the page) in the address and
  * moves a page that emptied to the last one there is; loads the view; and
  * reports an archive or a restore as a notice, next to the rows it changed.
  */
@@ -48,7 +48,7 @@ export function useArchivableList<Page extends { total: number }>({
   // Per row: two restores in flight must not clear each other's busy state.
   const [restoring, setRestoring] = useState<ReadonlySet<string>>(() => new Set());
 
-  const state = useApiLoad((client, signal) => load(client, view, signal), `${view.lifecycle}:${view.page}`);
+  const state = useApiLoad((client, signal) => load(client, view, signal), `${view.lifecycle}:${view.q ?? ''}:${view.page}`);
   const lastPage = state.status === 'success' ? pageCount(state.data.total, pageSize) : null;
 
   function show(next: ListView) {
@@ -56,7 +56,7 @@ export function useArchivableList<Page extends { total: number }>({
   }
 
   // A page that emptied — its last row archived, or a stale link — moves to the last page there is.
-  useLastPage(view.page, lastPage, (page) => router.replace(listViewHref(pathname, { lifecycle: view.lifecycle, page }), { scroll: false }));
+  useLastPage(view.page, lastPage, (page) => router.replace(listViewHref(pathname, { ...view, page }), { scroll: false }));
 
   function markRestoring(id: string, busy: boolean) {
     setRestoring((current) => {

@@ -262,7 +262,9 @@ export function toTemplateRow(template: MailTemplate, viewerSub: string | null):
 export type TemplateActions = Readonly<{
   /**
    * Where its name leads: the editor for a writer, the read-only page for a
-   * reader. Nowhere once archived: every read of an archived template answers 404.
+   * reader; for an archived template the read-only page for everyone, which
+   * asks for it with `lifecycle=all` (it is read as it was, and nothing on it
+   * is written until it is restored).
    */
   href: string | null;
   archive: boolean;
@@ -274,7 +276,7 @@ export type TemplateActions = Readonly<{
 export function templateActions(row: TemplateRow, roles: readonly string[]): TemplateActions {
   const archived = row.archivedAt !== null;
   const canWrite = hasRole(roles, ROLE.templatesWrite);
-  const href = archived ? null : canWrite ? templateHref.edit(row.id) : templateHref.show(row.id);
+  const href = archived || !canWrite ? templateHref.show(row.id) : templateHref.edit(row.id);
   return {
     href,
     archive: !archived && !row.system && canWrite,
@@ -358,6 +360,40 @@ export function setContentSensitive(api: ApiClient, templateId: string, sensitiv
   return api.put<MailTemplate>(`/templates/${templateId}/content-sensitive`, { content_sensitive: sensitive });
 }
 
+/** One change of a template's content_sensitive (`handlers.ContentSensitiveEvent`): who, when, before and after. */
+export type ContentSensitiveEvent = {
+  id: string;
+  /** An operator in the panel, or the Template seed; as their token carried them. */
+  actor: VersionAuthor;
+  /** Null is "left to the kind of send". */
+  old_value: boolean | null;
+  new_value: boolean | null;
+  created_at: string;
+};
+
+/**
+ * The changes of whether a template's sends are sensitive, newest first
+ * (`GET …/content-sensitive/events`, archived templates included): the
+ * `limit` newest and how many there are.
+ */
+export async function fetchContentSensitiveEvents(
+  api: ApiClient,
+  templateId: string,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<{ events: ContentSensitiveEvent[]; total: number }> {
+  const page = await api.getPage<ContentSensitiveEvent>(`/templates/${templateId}/content-sensitive/events`, {
+    query: { _start: 0, _end: limit },
+    signal,
+  });
+  return { events: page.items, total: page.total ?? page.items.length };
+}
+
+/** A content_sensitive value as the switch says it. */
+export function contentSensitiveLabel(value: boolean | null): string {
+  return value === true ? "Kaydedilir" : value === false ? "Kaydedilmez" : "Ayarlanmadı";
+}
+
 /** Whether who opens the template's sends' content in the panel is recorded (the switch on), in the editor's words. */
 export function contentVisibility(template: Pick<MailTemplate, "content_sensitive" | "content_sensitive_locked">): {
   recorded: boolean;
@@ -422,8 +458,18 @@ export type CreateBody = {
 };
 
 /** One template, as the editor opens it. */
-export function fetchTemplate(api: ApiClient, id: string, signal?: AbortSignal): Promise<MailTemplate> {
-  return api.get<MailTemplate>(`/templates/${id}`, { signal });
+/**
+ * One template. An archived one answers 404 unless `archived` asks for it too
+ * (`lifecycle=all`, skynotify-backend GetTemplate): the read-only page and the
+ * version history read it as it was; every write refuses it.
+ */
+export function fetchTemplate(
+  api: ApiClient,
+  id: string,
+  signal?: AbortSignal,
+  { archived = false }: { archived?: boolean } = {},
+): Promise<MailTemplate> {
+  return api.get<MailTemplate>(`/templates/${id}`, { signal, query: archived ? { lifecycle: "all" } : undefined });
 }
 
 export function fetchVersion(api: ApiClient, templateId: string, versionId: string, signal?: AbortSignal): Promise<TemplateVersion> {

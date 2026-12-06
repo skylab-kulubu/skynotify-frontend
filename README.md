@@ -78,8 +78,8 @@ yazıp kapanır; değerler örnektir):
 | `API_URL` | evet | tarayıcının çağırdığı Notify API'si (`/v1` dahil) | `https://api.yildizskylab.com/api/skynotify/v1` |
 | `AUTH_URL` | production'da evet | sitenin dış adresi; Keycloak dönüş adresi bundan kurulur. Yerine `AUTH_TRUST_HOST=true` de olur | `https://notify.yildizskylab.com` |
 | `KEYCLOAK_CLIENT_ID` | hayır | public istemci (varsayılan `skynotify`) | `skynotify` |
-| `ADMIN_URL`, `FORMS_ADMIN_URL` | hayır | kulüp değiştiricideki diğer konsollar (boşsa production) | `https://admin.yildizskylab.com` |
-| `ACCOUNT_URL` | hayır | kullanıcı menüsündeki Hesap merkezi (boşsa production) | `https://my.yildizskylab.com` |
+| `ADMIN_URL`, `FORMS_ADMIN_URL` | hayır | kulüp değiştiricideki diğer konsollar (boşsa `API_URL`'nin ortamınınkiler: sandbox ya da production) | `https://admin.yildizskylab.com` |
+| `ACCOUNT_URL` | hayır | kullanıcı menüsündeki Hesap merkezi (boşsa `API_URL`'nin ortamınınki: production'da `my.`; sandbox'ta hesap merkezi yok, menüde Hesap merkezi görünmez) | `https://my.yildizskylab.com` |
 | `CSP_MODE` | hayır | `enforce`: Content-Security-Policy engeller; boşsa yalnız raporlar (`Report-Only`) | `enforce` |
 
 **Sağlık ucu:** `GET /api/health` her zaman `200 {"status":"ok"}` döner; yalnız
@@ -141,8 +141,8 @@ flowchart LR
 - Sayfalar tarayıcıdan doğrudan Notify API'sine gider; tek HTTP istemcisi
   [`src/lib/api/client.ts`](src/lib/api/client.ts). Next.js sunucusu yalnız oturumu
   tutar (Keycloak'la konuşur), API'yi çağırmaz.
-- Kulüp değiştirici diğer konsollara (admin, Forms yönetimi) ve Hesap merkezine
-  bağlantı verir.
+- Kulüp değiştirici diğer konsollara (admin, Forms yönetimi) bağlantı verir; kullanıcı
+  menüsü Hesap merkezine (sandbox'ta hesap merkezi yok, öğe görünmez).
 - Platformdaki bütün depolar ve sahipleri: [e-skylab `docs/repositories.md`](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/repositories.md),
   mimari: [`docs/architecture.md`](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/architecture.md).
 

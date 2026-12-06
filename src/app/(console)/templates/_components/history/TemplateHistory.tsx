@@ -55,7 +55,8 @@ import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { NavButton } from '@/components/common/NavButton';
 
 export function TemplateHistory({ id }: { id: string }) {
-  const state = useApiLoad((api, signal) => fetchTemplate(api, id, signal), id);
+  // An archived template's history is read too (its versions outlive the archive).
+  const state = useApiLoad((api, signal) => fetchTemplate(api, id, signal, { archived: true }), id);
   if (state.status === 'loading') return <StateCard loading title="Sürüm geçmişi yükleniyor" />;
   if (state.status === 'error') return <TemplateLoadFailure error={state.error} onRetry={() => void state.reload()} />;
   return <History template={state.data} />;
@@ -78,7 +79,8 @@ function History({ template }: { template: MailTemplate }) {
   const pathname = usePathname() || templateHref.history(template.id);
   const { roles, user } = useConsole();
   const viewerSub = user.sub ?? null;
-  const canWrite = hasRole(roles, ROLE.templatesWrite);
+  // An archived template is read only: restoring a version is a write, refused until the template is restored.
+  const canWrite = hasRole(roles, ROLE.templatesWrite) && template.archived_at === null;
   const view = readHistoryView(useSearchParams());
   const [notice, setNotice] = useFlashNotice(templateHref.history(template.id));
 

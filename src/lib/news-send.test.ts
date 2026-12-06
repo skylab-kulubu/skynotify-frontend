@@ -57,8 +57,12 @@ describe("the address", () => {
 });
 
 describe("who may do what", () => {
-  it("sends with skynotify:announcements:send, prepares with skynotify:mails:write", () => {
-    assert.deepEqual(newsAccess(["skynotify:access", "skynotify:announcements:send"]), { prepare: true, send: true });
+  // YK: Keycloak maps mails:write and mails:send together to ADMIN and YK; announcements:send left its seed.
+  it("sends with skynotify:mails:write and skynotify:mails:send, prepares with skynotify:mails:write", () => {
+    assert.deepEqual(newsAccess(["skynotify:access", "skynotify:mails:write", "skynotify:mails:send"]), { prepare: true, send: true });
+    assert.deepEqual(newsAccess(["skynotify:access", "skynotify:announcements:send"]), { prepare: false, send: false });
+    assert.deepEqual(newsAccess(["skynotify:access", "skynotify:mails:send"]), { prepare: false, send: false });
+    assert.deepEqual(newsAccess(["skynotify:access", "skynotify:mails:read", "skynotify:system-mails:read", "skynotify:audit:read"]), { prepare: false, send: false });
     assert.deepEqual(newsAccess(["skynotify:access", "skynotify:mails:write"]), { prepare: true, send: false });
     assert.deepEqual(newsAccess(["skynotify:access", "skynotify:mails:read"]), { prepare: false, send: false });
   });
