@@ -129,8 +129,7 @@ test("on a phone the table keeps the name and ⋯, without sideways scrolling", 
   await axe(page);
 });
 
-// Ticket 01 opens /templates to mails:read (the page gate asks templates:read today); remove fixme when it lands.
-test.fixme("DK reads the list, opens the read-only page, and finds only Sürüm geçmişi in ⋯", async ({ page, skynotify, signIn }) => {
+test("DK reads the list, opens the read-only page, and finds only Sürüm geçmişi in ⋯", async ({ page, skynotify, signIn }) => {
   await signIn("dk");
   const { bulletin } = seed(skynotify);
   await page.goto("/templates");
