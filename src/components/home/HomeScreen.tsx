@@ -17,7 +17,8 @@ import { StateCard } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { HomeLock } from '@/components/sends/HomeLock';
-import { hasAccess, homeScreen, homeView, sectionLabel } from '@/lib/access';
+import { Lock } from 'lucide-react';
+import { hasAccess, hasRole, homeScreen, homeView, ROLE, sectionLabel } from '@/lib/access';
 import { APPROVAL_LIST_PATH } from '@/lib/mail-approvals/approvals';
 import { HomeSummary } from './HomeSummary';
 
@@ -50,7 +51,30 @@ export function HomeScreen() {
   return (
     <div className="space-y-6">
       <PageHeader title={sectionLabel('/')} />
-      {screen === 'summary' ? <HomeSummary /> : screen === 'checking' ? null : <HomeLock approver={screen === 'lockedApprover'} />}
+      {screen === 'summary' ? (
+        <HomeSummary />
+      ) : screen === 'checking' ? null : screen === 'locked' && hasRole(roles, ROLE.mailsWrite) ? (
+        <NewsOnlyLock />
+      ) : (
+        <HomeLock approver={screen === 'lockedApprover'} />
+      )}
     </div>
+  );
+}
+
+/**
+ * The lock of one who holds mails:write and nothing to read or compose with
+ * (/ROLLER/SKYNOTIFY-MAILS-WRITE alone): what the role is for, said plainly.
+ * Sending a News post takes mails:write and mails:send together, which only
+ * YK and ADMIN hold (12-04).
+ */
+function NewsOnlyLock() {
+  return (
+    <StateCard
+      icon={Lock}
+      tone="warning"
+      title="Gönderim yetkin yok"
+      description="Haberleri YK ve ADMIN gönderir. Gönderim hazırlamak ya da gönderimleri görmek için kulüp yönetimine başvur."
+    />
   );
 }

@@ -74,6 +74,12 @@ export const ROLES = {
   leader: ["skynotify:access", "skynotify:templates:read"],
   /** A Leader without skynotify:access (the team seat, ekip-postasi 06): no role; their Teams come from the mock's setTeamAudiences. */
   teamSeat: [],
+  /** /ROLLER/SKYNOTIFY-MAILS-APPROVE on access alone: decides requests, reads and composes nothing (the home screen's lock with Onaylar). */
+  approverOnly: ["skynotify:access", "skynotify:mails:approve"],
+  /** /ROLLER/SKYNOTIFY-MAILS-WRITE and MAILS-READ without TEMPLATES-READ: prepares a News send (sending it takes mails:send too), opens no send form. */
+  newsPreparer: ["skynotify:access", "skynotify:mails:read", "skynotify:mails:write"],
+  /** /ROLLER/SKYNOTIFY-MAILS-WRITE alone: reads nothing; News sends are YK's and ADMIN's (mails:write + mails:send, 12-04). */
+  mailsWriteOnly: ["skynotify:access", "skynotify:mails:write"],
 } as const;
 
 export type Profile = keyof typeof ROLES;

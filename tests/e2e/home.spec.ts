@@ -223,6 +223,27 @@ test("a Leader and the team seat go on to their own requests; one with nothing t
   await expect(figures(page)).toHaveCount(0);
 });
 
+test("an approver who reads and composes nothing meets the lock, and it leads to Onaylar", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("approverOnly");
+  await page.goto("/");
+  await expect(page.getByText("Gönderim yetkin yok")).toBeVisible();
+  await expect(page.getByText("Onaylar sayfasından karar verebilirsin")).toBeVisible();
+  await page.getByRole("link", { name: "Onaylara git" }).click();
+  await expect(page).toHaveURL("/mail-approvals");
+  await expect(page.getByRole("heading", { name: "Onaylar", level: 1 })).toBeVisible();
+});
+
+test("one who holds mails:write alone is told News sends are YK's and ADMIN's", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("mailsWriteOnly");
+  await page.goto("/");
+  await expect(page.getByText("Gönderim yetkin yok")).toBeVisible();
+  await expect(page.getByText("Haberleri YK ve ADMIN gönderir.")).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
+});
+
 test("Özet passes axe", async ({ page, skynotify, signIn }) => {
   await signIn("yk");
   seed(skynotify);
