@@ -18,6 +18,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { MEMBER, type Profile } from "./fixtures/session";
+import { TEAMS } from "./ekran/veri";
 
 const TEMPLATE = "Etkinlik hatırlatması";
 const LIST = "GECEKODU katılımcıları";
@@ -67,6 +68,8 @@ type Screen = Readonly<{
   ready: (page: Page) => Locator;
   /** Light by default; a screen whose dark theme has been gone through gives `["light", "dark"]`. */
   themes?: readonly Theme[];
+  /** What the screen needs of the mock beyond the shared seed, such as the team seat's Teams. */
+  before?: (skynotify: MockSkyNotify) => void;
 }>;
 
 const SCREENS: readonly Screen[] = [
@@ -120,6 +123,22 @@ const SCREENS: readonly Screen[] = [
     themes: ["light", "dark"],
   },
   { name: "Onaylar", profiles: ["approver", "yk", "dk"], path: () => "/mail-approvals", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
+  {
+    name: "Ekibime gönder",
+    profiles: ["teamSeat"],
+    path: () => "/mail-tasks/create",
+    ready: (page) => page.getByRole("region", { name: "Kime" }),
+    themes: ["light", "dark"],
+    before: (skynotify) => skynotify.setTeamAudiences([...TEAMS]),
+  },
+  {
+    name: "Onaya sunduklarım (ekip koltuğu)",
+    profiles: ["teamSeat"],
+    path: () => "/mail-approvals",
+    ready: (page) => page.getByText("Henüz isteğin yok."),
+    themes: ["light", "dark"],
+    before: (skynotify) => skynotify.setTeamAudiences([...TEAMS]),
+  },
   { name: "Onaya sunduklarım", profiles: ["leader"], path: () => "/mail-approvals", ready: (page) => page.getByText("Henüz isteğin yok."), themes: ["light", "dark"] },
   { name: "Onay", profiles: ["approver", "dk", "member"], path: (ids) => `/mail-approvals/show/${ids.approval}`, ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
   // --- C sonu ---
@@ -131,6 +150,7 @@ for (const screen of SCREENS) {
     for (const theme of screen.themes ?? ["light"]) {
       test(`${screen.name} (${pattern}, ${profile ?? "girişsiz"}, ${theme}) passes axe's WCAG 2.2 AA checks`, async ({ page, skynotify, signIn }) => {
         const ids = seed(skynotify);
+        screen.before?.(skynotify);
         await page.emulateMedia({ colorScheme: theme });
         if (profile) await signIn(profile);
         await page.goto(screen.path(ids));
