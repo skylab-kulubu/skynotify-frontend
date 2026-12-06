@@ -71,7 +71,7 @@ test("YK mails a News record step by step: the record, the audience with its cou
 
   // Haber: which record, beside the server's rendering of it.
   await expect(step(page)).toHaveText(/Haber/);
-  const news = page.getByRole("region", { name: "Haber" });
+  const news = page.getByRole("region", { name: "Haber", exact: true });
   await expect(news).toContainText("Bahar kayıtları açıldı");
   await expect(news).toContainText(SLUG);
   await expect(page.frameLocator('iframe[title="Haber postası önizlemesi"]').locator("body")).toContainText("Bahar dönemi kayıtları açıldı.");
@@ -83,7 +83,7 @@ test("YK mails a News record step by step: the record, the audience with its cou
   await expect(page.getByText(/120\s*kişiye gider \(2 kişi zaten aldı, atlanacak\)\./)).toBeVisible();
   await page.getByRole("radio", { name: "Ekipler", exact: true }).click();
   await next(page);
-  await expect(page.getByRole("alert")).toHaveText("En az bir ekip seç.");
+  await expect(page.getByRole("region", { name: "Kitle", exact: true }).getByRole("alert")).toHaveText("En az bir ekip seç.");
   await expect(step(page)).toHaveText(/Kitle/);
   await page.getByRole("radio", { name: "Tüm üyeler", exact: true }).click();
   await next(page);
@@ -99,7 +99,9 @@ test("YK mails a News record step by step: the record, the audience with its cou
   await expect(step(page)).toHaveText(/Gözden geçir/);
   const review = page.getByRole("region", { name: "Gözden geçir" });
   await expect(review).toContainText(/Kitle\s*Tüm üyeler/);
-  await expect(review).toContainText(/Alıcı\s*120 kişi/);
+  await expect(review).toContainText(/Alıcı\s*120 kişi \(2 kişi zaten aldı, atlanacak\)/);
+  await expect(review).toContainText(/Tercihi kapalı:\s*3/);
+  await expect(review).toContainText(/Önizleme metni\s*Son gün cuma\./);
   await expect(review).toContainText(/Konu\s*Bahar kayıtları başladı/);
   await expect(review).toContainText(/Biçim\s*Özet \+ bağlantı/);
   await expect(review).toContainText("https://yildizskylab.com/haberler/bahar-kayitlari");
@@ -159,5 +161,5 @@ test("with no record in the address, Haber asks for its address and Devam opens 
   await page.getByLabel("Haberin adresi (slug)").fill(SLUG);
   await page.getByRole("button", { name: "Devam", exact: true }).click();
   await expect(page).toHaveURL(`/mail-tasks/create?source=news&slug=${SLUG}`);
-  await expect(page.getByRole("region", { name: "Haber" })).toContainText("Bahar kayıtları açıldı");
+  await expect(page.getByRole("region", { name: "Haber", exact: true })).toContainText("Bahar kayıtları açıldı");
 });

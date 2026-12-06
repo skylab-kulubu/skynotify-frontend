@@ -282,11 +282,18 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
     </Button>
   );
   const goOn = (
-    <Button variant="primary" onClick={next} disabled={step === NEWS_STEP && preview.status !== 'success'}>
+    <Button
+      variant="primary"
+      onClick={next}
+      disabled={step === NEWS_STEP && preview.status !== 'success'}
+      title={step === NEWS_STEP && preview.status === 'loading' ? 'Haber okunuyor' : undefined}
+    >
       Devam
     </Button>
   );
   const heading = <StepHeading step={step} focus={moved} />;
+  // One who may compose came here from Kime's Haber: back there (Kime opens on Haber without a record); anyone else leaves.
+  const composes = hasRole(roles, ROLE.templatesRead);
   const subject = preview.status === 'success' ? preview.data.subject : null;
 
   const form =
@@ -300,14 +307,21 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
             { label: 'Adres', value: <span className="font-mono text-xs">{slug}</span> },
           ]}
         />
-        {preview.status === 'error' ? <Notice tone="danger">{preview.error.message}</Notice> : null}
+        {preview.status === 'error' ? (
+          <Notice tone="danger">
+            {preview.error.message}{' '}
+            <Button variant="outline" size="sm" onClick={() => void preview.reload()}>
+              Tekrar dene
+            </Button>
+          </Notice>
+        ) : null}
         <Link href={newsSendHref('')} className="text-skylab-300 inline-block text-xs hover:underline">
           Başka bir haber aç
         </Link>
         <FormActions
           cancel={
-            <NavButton variant="outline" href={cancel}>
-              İptal
+            <NavButton variant="outline" href={composes ? newsSendHref('') : cancel}>
+              {composes ? 'Geri' : 'İptal'}
             </NavButton>
           }
           submit={goOn}
@@ -405,7 +419,7 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
           </ul>
         ) : null}
         {canSend ? null : (
-          <Notice tone="info">Haberi doğrudan gönderme yetkin yok. Önizleme, deneme postası ve sayım açık; haberden gönderimi onaya sunma yolu henüz yok.</Notice>
+          <Notice tone="info">Haberi gönderme yetkin yok; haberden gönderimi onaya sunma yolu henüz yok.</Notice>
         )}
         {sendProblem ? (
           <p role="alert" className="text-sm text-destructive">
@@ -440,9 +454,7 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
 function NewsPreview({ state }: { state: ReturnType<typeof useApiLoad<RenderedNewsMail>> }) {
   const [scheme, setScheme] = useState<MailScheme>('light');
   const [width, setWidth] = useState('desktop');
-  if (state.status === 'error') {
-    return <Notice tone="danger">{state.error.message}</Notice>;
-  }
+  // An error is said in the form, beside its Tekrar dene; the frame stays empty.
   return (
     <section aria-label="Haber postasının önizlemesi" className="min-w-0 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -458,7 +470,7 @@ function NewsPreview({ state }: { state: ReturnType<typeof useApiLoad<RenderedNe
       <div className={width === 'mobile' ? 'mx-auto max-w-[375px]' : ''}>
         <MailFrame title="Haber postası önizlemesi" html={state.status === 'success' ? state.data.html : null} scheme={scheme} className="h-[60vh] min-h-[420px]" />
       </div>
-      <p className="text-xs text-subtle-foreground">Sunucuda gerçek şablonla, seni alıcı sayarak hazırlandı. Alıcının adı ve çıkış bağlantısı her alıcıya ayrı doldurulur.</p>
+      <p className="text-xs text-subtle-foreground">Seni alıcı sayarak sunucuda hazırlandı; ad ve çıkış bağlantısı her alıcıya ayrı dolar.</p>
     </section>
   );
 }
@@ -476,15 +488,22 @@ function LiveCount({ state, waiting }: { state: ReturnType<typeof useApiLoad<New
         <span className="font-medium tabular-nums">{formatCount(reach)}</span> kişiye gider
         {counts.already_received > 0 ? ` (${formatCount(counts.already_received)} kişi zaten aldı, atlanacak)` : ''}.
       </p>
-      <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-subtle-foreground">
-        {countParts(state.data).map((part) => (
-          <div key={part.key} className="flex gap-1">
-            <dt>{part.label}:</dt>
-            <dd className="tabular-nums text-secondary-foreground">{formatCount(part.value)}</dd>
-          </div>
-        ))}
-      </dl>
+      <CountBreakdown count={state.data} />
     </div>
+  );
+}
+
+/** Who the count reaches and whom it leaves out (countParts), in one line. */
+function CountBreakdown({ count }: { count: NewsSendCount }) {
+  return (
+    <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-subtle-foreground">
+      {countParts(count).map((part) => (
+        <div key={part.key} className="flex gap-1">
+          <dt>{part.label}:</dt>
+          <dd className="tabular-nums text-secondary-foreground">{formatCount(part.value)}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -495,8 +514,22 @@ function Review({ draft, subject, count, links }: { draft: NewsDraft; subject: s
       className="text-sm"
       items={[
         { label: 'Kitle', value: draft.audience.type === 'members' ? 'Tüm üyeler' : `${formatCount(draft.audience.teams.length)} ekip` },
-        { label: 'Alıcı', value: count ? `${formatCount(Math.max(count.counts.total - count.counts.already_received, 0))} kişi` : '—' },
+        {
+          label: 'Alıcı',
+          value: count ? (
+            <div className="space-y-1">
+              <p>
+                {formatCount(Math.max(count.counts.total - count.counts.already_received, 0))} kişi
+                {count.counts.already_received > 0 ? ` (${formatCount(count.counts.already_received)} kişi zaten aldı, atlanacak)` : ''}
+              </p>
+              <CountBreakdown count={count} />
+            </div>
+          ) : (
+            '—'
+          ),
+        },
         { label: 'Konu', value: draft.subject.trim() || subject || 'Haberin başlığı' },
+        { label: 'Önizleme metni', value: draft.preheader.trim() || 'Haberin özeti' },
         { label: 'Biçim', value: draft.format === 'full' ? 'Tam metin' : 'Özet + bağlantı' },
         {
           label: 'Postadaki bağlantılar',
@@ -506,7 +539,7 @@ function Review({ draft, subject, count, links }: { draft: NewsDraft; subject: s
             ) : (
               <ul className="space-y-0.5">
                 {links.map((link) => (
-                  <li key={link} className="truncate font-mono text-2xs">
+                  <li key={link} title={link} className="truncate font-mono text-2xs">
                     {link}
                   </li>
                 ))}
