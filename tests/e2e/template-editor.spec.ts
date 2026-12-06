@@ -79,6 +79,7 @@ test("a writer finds the editor under İçerik, the variables and the sent conte
 
   // Saved: a draft, which ⋯ can discard; Yayımla is open.
   await writeSource(page, "html", HTML.replace("Eylül</h1>", "Ekim</h1>"));
+  await expect(preview(page, "Posta önizlemesi")).toContainText("Ekim");
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Taslak kaydedildi" })).toBeVisible();
   await expect(page.getByText(/^Taslak #2 · /)).toBeVisible();

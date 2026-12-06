@@ -67,6 +67,8 @@ export type MoreAction = Readonly<{
   disabled?: boolean;
   /** Why it is disabled now. */
   title?: string;
+  /** Only on a phone, where the header keeps fewer buttons. */
+  phoneOnly?: boolean;
   onSelect: () => void;
 }>;
 
@@ -88,6 +90,7 @@ export function MoreActions({ label, actions, disabled = false }: { label: strin
             destructive={action.destructive}
             disabled={action.disabled}
             title={action.title}
+            className={action.phoneOnly ? 'sm:hidden' : undefined}
             onClick={action.onSelect}
           >
             {action.label}

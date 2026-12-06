@@ -327,6 +327,8 @@ function Editor({
   const kept = (mode: EditableMode) => EDITABLE_MODES.filter((other) => other !== mode && editing.sources[other] !== undefined);
 
   const secondary = [
+    // On a phone Yayımla leaves the header for the menu, so the name keeps its room.
+    ...(canPublish ? [{ key: 'publish', label: 'Yayımla', phoneOnly: true, onSelect: () => setDialog({ kind: 'publish' }) }] : []),
     ...(dirty ? [{ key: 'revert', label: 'Değişiklikleri geri al', onSelect: () => setEditing(contentOf(stored)) }] : []),
     ...(stored.draftId ? [{ key: 'discard', label: 'Taslağı at', destructive: true, onSelect: () => setDialog({ kind: 'discard' }) }] : []),
     // A System template is sent by a service by its key: no one archives it (its Sistem badge says which it is).
@@ -365,6 +367,7 @@ function Editor({
             <Button
               variant="outline"
               size="sm"
+              className="hidden sm:inline-flex"
               onClick={() => setDialog({ kind: 'publish' })}
               disabled={!canPublish}
               title={dirty ? 'Yayımlamadan önce kaydet.' : stored.draftId ? undefined : 'Yayımlanacak bir taslak yok.'}
