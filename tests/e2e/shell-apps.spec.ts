@@ -3,7 +3,7 @@
  * right (hub notes/urun-gecisi-ve-profil-fotografi-2026-12-06.md; ticket 01),
  * from core's GET /v1/users/me/shell, which the panel's server asks with the
  * session's token (fake-core.mjs answers it here). Whenever core does not
- * answer, the shell is as before: the plain brand and initials.
+ * answer, the shell is as before: the configured consoles and initials.
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
@@ -48,14 +48,18 @@ test("the brand opens the apps core lists for the person, Notify ticked; the acc
 
 // MEMBER's token: core answers 401 (the skynotify client's token without core's audience); APPROVER's: 503.
 for (const profile of ["member", "approver"] as const) {
-  test(`without core's answer (${profile}) the brand is a plain link and the account button shows initials`, async ({ page, skynotify, signIn }) => {
+  test(`without core's answer (${profile}) the brand lists the configured consoles and the account button shows initials`, async ({ page, skynotify, signIn }) => {
     void skynotify;
     await signIn(profile);
     await servePhotos(page);
     await page.goto("/mail-approvals");
 
-    await expect(menu(page).getByRole("link", { name: /Notify/ }).first()).toBeVisible();
-    await expect(launcher(page)).toHaveCount(0);
+    await launcher(page).click();
+    const apps = page.getByRole("menu", { name: "Kulüp konsolları" });
+    await expect(apps.getByRole("menuitem")).toHaveCount(3);
+    for (const name of ["Yönetim", "Forms", "Notify"]) await expect(apps.getByRole("menuitem", { name: new RegExp(name) })).toBeVisible();
+    await expect(apps.getByRole("menuitem", { name: /Mail/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
     const account = page.getByRole("button", { name: /^Hesap: / });
     await expect(account).toBeVisible();
     await expect(account.locator("img")).toHaveCount(0);

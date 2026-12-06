@@ -14,7 +14,7 @@ export type ConsoleLink = Readonly<{ id: "admin" | "forms"; label: string; href:
 export type PublicConfig = Readonly<{
   /** The SkyNotify API base, e.g. `https://api.yildizskylab.com/api/skynotify/v1`. */
   apiUrl: string;
-  /** The other club consoles, for the club switcher. */
+  /** The other club consoles: Forms for its handoff, and the switcher and Erişimin yok while core gives no app list (shell-apps.ts). */
   consoles: readonly ConsoleLink[];
   /** The account center, where a person edits their own profile and sign-in (the user menu links it); null where there is none (the sandbox). */
   accountUrl: string | null;

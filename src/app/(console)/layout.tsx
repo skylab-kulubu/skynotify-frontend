@@ -27,7 +27,7 @@ export default async function ConsoleLayout({ children }: Readonly<{ children: R
 
   const config = publicConfig();
   // core's app launcher and photo (shell-apps.ts): the plain brand and initials whenever core does not answer.
-  const shell = await loadShell();
+  const shell = await loadShell(session.accessToken, session.subject);
   const user = { name: session.user?.name, email: session.user?.email, sub: session.subject };
   if (!hasAccess(session.roles)) {
     // A Leader without skynotify:access gets the team seat (ekip-postasi 06); anyone else "Erişimin yok".
