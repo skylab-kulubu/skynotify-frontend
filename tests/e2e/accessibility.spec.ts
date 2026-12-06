@@ -18,6 +18,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { MEMBER, type Profile } from "./fixtures/session";
+import { TEAMS } from "./ekran/veri";
 
 const TEMPLATE = "Etkinlik hatırlatması";
 const LIST = "GECEKODU katılımcıları";
@@ -34,6 +35,8 @@ function seed(skynotify: MockSkyNotify) {
   });
   const list = skynotify.addList({ name: LIST, recipients: [{ full_name: "Ayşe Yılmaz", email: "ayse@ornek.com" }] });
   const send = skynotify.addSend({ templateId: template.id, listId: list, variables: { EventName: "GECEKODU" } });
+  // News sends on, so Haberden gönder shows its form rather than its error card.
+  skynotify.setNewsAvailability({ available: true, read_more: "home" });
   const approval = skynotify.addApproval({ templateId: template.id, listId: list, variables: { EventName: "GECEKODU" }, submitter: MEMBER });
   skynotify.setSuppressions({
     rows: [
@@ -65,6 +68,8 @@ type Screen = Readonly<{
   ready: (page: Page) => Locator;
   /** Light by default; a screen whose dark theme has been gone through gives `["light", "dark"]`. */
   themes?: readonly Theme[];
+  /** What the screen needs of the mock beyond the shared seed, such as the team seat's Teams. */
+  before?: (skynotify: MockSkyNotify) => void;
 }>;
 
 const BOTH: readonly Theme[] = ["light", "dark"];
@@ -90,24 +95,71 @@ const SCREENS: readonly Screen[] = [
   // --- B sonu ---
 
   // --- C: kabuk, özet, gönderimler, yeni gönderim, onaylar, şablonlar, listeler ---
-  { name: "Giriş", profiles: [null], path: () => "/login", ready: (page) => page.getByRole("button", { name: "SKY LAB ile giriş yap" }) },
-  { name: "Ana sayfa", profiles: ["sender"], path: () => "/", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first() },
-  { name: "Şablonlar", profiles: ["writer"], path: () => "/templates", ready: (page) => page.getByRole("main").getByText(TEMPLATE).filter({ visible: true }).first() },
-  { name: "Şablon", profiles: ["writer"], path: (ids) => `/templates/show/${ids.template}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }) },
-  { name: "Şablonu düzenle", profiles: ["writer"], path: (ids) => `/templates/edit/${ids.template}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }) },
-  { name: "Yeni şablon", profiles: ["writer"], path: () => "/templates/create", ready: (page) => page.getByRole("main").getByRole("heading").first() },
+  { name: "Giriş", profiles: [null], path: () => "/login", ready: (page) => page.getByRole("button", { name: "SKY LAB ile giriş yap" }), themes: ["light", "dark"] },
+  { name: "Ana sayfa", profiles: ["sender", "yk", "dk"], path: () => "/", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
+  {
+    name: "Ana sayfa (kilit ve haber kartı)",
+    profiles: ["approverOnly", "mailsWriteOnly", "bounceKeeper"],
+    path: () => "/",
+    ready: (page) => page.getByRole("main").getByText(/Gönderim yetkin yok|Haber hazırlayabilirsin/),
+    themes: ["light", "dark"],
+  },
+  { name: "Şablonlar", profiles: ["writer", "dk"], path: () => "/templates", ready: (page) => page.getByRole("main").getByText(TEMPLATE).filter({ visible: true }).first(), themes: ["light", "dark"] },
+  { name: "Şablon", profiles: ["writer", "dk"], path: (ids) => `/templates/show/${ids.template}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }), themes: ["light", "dark"] },
+  { name: "Şablonu düzenle", profiles: ["writer"], path: (ids) => `/templates/edit/${ids.template}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }), themes: ["light", "dark"] },
+  { name: "Yeni şablon", profiles: ["writer"], path: () => "/templates/create", ready: (page) => page.getByRole("main").getByRole("heading").first(), themes: ["light", "dark"] },
   {
     name: "Sürüm geçmişi",
     profiles: ["writer"],
     path: (ids) => `/templates/history/${ids.template}`,
     ready: (page) => page.getByRole("heading", { name: "Sürüm geçmişi", level: 1 }),
   },
-  { name: "Listeler", profiles: ["sender"], path: () => "/mailing-lists", ready: (page) => page.getByRole("main").getByText(LIST).first() },
-  { name: "Liste", profiles: ["sender"], path: (ids) => `/mailing-lists/show/${ids.list}`, ready: (page) => page.getByRole("main").getByText("ayse@ornek.com").filter({ visible: true }).first() },
-  { name: "Gönderimler", profiles: ["sender"], path: () => "/mail-tasks", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first() },
-  { name: "Yeni gönderim", profiles: ["sender"], path: () => "/mail-tasks/create", ready: (page) => page.getByRole("main").getByText(LIST).first() },
-  { name: "Onaylar", profiles: ["approver"], path: () => "/mail-approvals", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first() },
-  { name: "Onay", profiles: ["approver"], path: (ids) => `/mail-approvals/show/${ids.approval}`, ready: (page) => page.getByRole("main").getByText(TEMPLATE).first() },
+  { name: "Listeler", profiles: ["sender", "dk", "listWriter"], path: () => "/mailing-lists", ready: (page) => page.getByRole("main").getByText(LIST).first(), themes: ["light", "dark"] },
+  {
+    name: "Liste",
+    profiles: ["sender", "dk", "listWriter"],
+    path: (ids) => `/mailing-lists/show/${ids.list}`,
+    ready: (page) => page.getByRole("main").getByText("ayse@ornek.com").filter({ visible: true }).first(),
+    themes: ["light", "dark"],
+  },
+  { name: "Gönderimler", profiles: ["sender", "yk", "dk", "newsPreparer"], path: () => "/mail-tasks", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
+  { name: "Yeni gönderim", profiles: ["sender", "yk"], path: () => "/mail-tasks/create", ready: (page) => page.getByRole("main").getByText(LIST).first(), themes: ["light", "dark"] },
+  { name: "Yeni gönderim (lider)", profiles: ["leader"], path: () => "/mail-tasks/create", ready: (page) => page.getByRole("region", { name: "Kime" }), themes: ["light", "dark"] },
+  {
+    // Who prepares News but composes nothing lands on the News form itself.
+    name: "Haberden gönder",
+    profiles: ["mailsWriteOnly"],
+    path: () => "/mail-tasks/create?source=news",
+    ready: (page) => page.getByRole("heading", { name: "Haberden gönder", level: 1 }),
+    themes: ["light", "dark"],
+  },
+  {
+    // Who also composes (YK) lands on the send form with Haber picked on Kime.
+    name: "Haberden gönder (gönderim formunda)",
+    profiles: ["yk"],
+    path: () => "/mail-tasks/create?source=news",
+    ready: (page) => page.getByRole("region", { name: "Kime" }).getByLabel("Haberin adresi"),
+    themes: ["light", "dark"],
+  },
+  { name: "Onaylar", profiles: ["approver", "yk", "dk"], path: () => "/mail-approvals", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
+  {
+    name: "Ekibime gönder",
+    profiles: ["teamSeat"],
+    path: () => "/mail-tasks/create",
+    ready: (page) => page.getByRole("region", { name: "Kime" }),
+    themes: ["light", "dark"],
+    before: (skynotify) => skynotify.setTeamAudiences([...TEAMS]),
+  },
+  {
+    name: "Onaya sunduklarım (ekip koltuğu)",
+    profiles: ["teamSeat"],
+    path: () => "/mail-approvals",
+    ready: (page) => page.getByText("Henüz isteğin yok."),
+    themes: ["light", "dark"],
+    before: (skynotify) => skynotify.setTeamAudiences([...TEAMS]),
+  },
+  { name: "Onaya sunduklarım", profiles: ["leader"], path: () => "/mail-approvals", ready: (page) => page.getByText("Henüz isteğin yok."), themes: ["light", "dark"] },
+  { name: "Onay", profiles: ["approver", "dk", "member"], path: (ids) => `/mail-approvals/show/${ids.approval}`, ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
   // --- C sonu ---
 ];
 
@@ -117,6 +169,7 @@ for (const screen of SCREENS) {
     for (const theme of screen.themes ?? ["light"]) {
       test(`${screen.name} (${pattern}, ${profile ?? "girişsiz"}, ${theme}) passes axe's WCAG 2.2 AA checks`, async ({ page, skynotify, signIn }) => {
         const ids = seed(skynotify);
+        screen.before?.(skynotify);
         await page.emulateMedia({ colorScheme: theme });
         if (profile) await signIn(profile);
         await page.goto(screen.path(ids));

@@ -53,18 +53,20 @@ function ShellCrumbs({ teamSeat, roles }: { teamSeat: boolean; roles: readonly s
 
 /**
  * The top bar's way to the send form (access.ts composeAction): Yeni gönderim,
- * or Ekibime gönder for the team seat. On a phone the icon alone, named.
+ * or Ekibime gönder for the team seat. On a phone the icon alone, named; up
+ * to lg its words are for screen readers only, so the button leaves the
+ * breadcrumbs their room (at 768 px it ran over them).
  */
 function ComposeLink({ href, label, iconOnly = false }: { href: string; label: string; iconOnly?: boolean }) {
   return (
     <Link
       href={href}
       aria-label={iconOnly ? label : undefined}
-      title={iconOnly ? label : undefined}
+      title={label}
       className={cn(buttonVariants({ variant: 'primary', size: iconOnly ? 'icon-sm' : 'sm' }), 'shrink-0')}
     >
       <SquarePen aria-hidden />
-      {iconOnly ? null : label}
+      {iconOnly ? null : <span className="max-lg:sr-only">{label}</span>}
     </Link>
   );
 }

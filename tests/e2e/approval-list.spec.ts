@@ -132,6 +132,19 @@ test("a Leader with no request yet is offered the first send; one they have is t
   await expect(rowsOf(page, "Onaya sunduklarım").nth(1)).toContainText("İsteyene döndü");
 });
 
+test("Kime names the list as a link for one who reads the lists; the rest of the row opens the request", async ({ page, skynotify, signIn }) => {
+  await signIn("dk");
+  const { member } = seed(skynotify, { own: false });
+  await page.goto("/mail-approvals");
+  const row = rowsOf(page, "Onaylar").filter({ hasText: "GECEKODU başvuruları açıldı" });
+  await expect(row.getByRole("link", { name: "GECEKODU katılımcıları" })).toHaveAttribute("href", /^\/mailing-lists\/show\//);
+  // The list's name is a link of its own; a press beside it in Kime (on its icon) lands on the row's link.
+  const name = await row.getByRole("link", { name: "GECEKODU katılımcıları" }).boundingBox();
+  if (!name) throw new Error("no list link");
+  await page.mouse.click(name.x - 10, name.y + name.height / 2);
+  await expect(page).toHaveURL(`/mail-approvals/show/${member}`);
+});
+
 test("the list passes axe", async ({ page, skynotify, signIn }) => {
   await signIn("dk");
   seed(skynotify, { own: false });

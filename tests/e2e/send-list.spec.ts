@@ -301,6 +301,19 @@ test("the list and its open Filtreler panel pass axe", async ({ page, skynotify,
   expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
 });
 
+test("the Filtreler panel opens from the keyboard, Esc closes it and the focus returns to its button", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  seed(skynotify);
+  await page.goto("/mail-tasks");
+  await expect(rows(page)).toHaveCount(3);
+  await filtersButton(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Filtreler" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Filtreler" })).toBeHidden();
+  await expect(filtersButton(page)).toBeFocused();
+});
+
 test("one who prepares a News send but reads no templates finds Haberden gönder in the header, and no send form", async ({ page, skynotify, signIn }) => {
   await signIn("newsPreparer");
   seed(skynotify);
