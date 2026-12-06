@@ -55,7 +55,7 @@ test("Haber on Kime opens the News send form on the record typed in; the send li
   await newsOn(page);
 
   await page.goto("/mail-tasks/create");
-  await kime(page).getByRole("button", { name: "Haber", exact: true }).click();
+  await kime(page).getByRole("radio", { name: "Haber", exact: true }).click();
   await expect(kime(page).getByRole("group", { name: "Liste", exact: true })).toHaveCount(0);
   await next(page);
   await expect(page.getByText("Haberin adresini yaz.")).toBeVisible();
@@ -65,7 +65,7 @@ test("Haber on Kime opens the News send form on the record typed in; the send li
 
   // The News send's own address without a record opens Kime on Haber.
   await page.goto("/mail-tasks/create?source=news");
-  await expect(kime(page).getByRole("button", { name: "Haber", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(kime(page).getByRole("radio", { name: "Haber", exact: true })).toBeChecked();
   await expect(page.getByLabel("Haberin adresi")).toBeVisible();
 
   await page.goto("/mail-tasks");
@@ -78,8 +78,8 @@ test("Haber is not offered while News sends are off", async ({ page, skynotify, 
   await signIn("sender");
   await page.route(`${E2E_API_URL}/news_sends/availability`, (route) => route.fulfill({ json: { available: false, read_more: "home" } }));
   await page.goto("/mail-tasks/create");
-  await expect(kime(page).getByRole("button", { name: "Kişiler", exact: true })).toBeVisible();
-  await expect(kime(page).getByRole("button", { name: "Haber", exact: true })).toHaveCount(0);
+  await expect(kime(page).getByRole("radio", { name: "Kişiler", exact: true })).toBeVisible();
+  await expect(kime(page).getByRole("radio", { name: "Haber", exact: true })).toHaveCount(0);
 
   // The News send's own address says they are off.
   await page.goto("/mail-tasks/create?source=news");
@@ -91,8 +91,8 @@ test("Haber is not offered to who cannot prepare a News send", async ({ page, sk
   await signIn("personSender");
   await newsOn(page);
   await page.goto("/mail-tasks/create");
-  await expect(kime(page).getByRole("button", { name: "Kişiler", exact: true })).toBeVisible();
-  await expect(kime(page).getByRole("button", { name: "Haber", exact: true })).toHaveCount(0);
+  await expect(kime(page).getByRole("radio", { name: "Kişiler", exact: true })).toBeVisible();
+  await expect(kime(page).getByRole("radio", { name: "Haber", exact: true })).toHaveCount(0);
 
   // The News send's own address says why not.
   await page.goto("/mail-tasks/create?source=news");

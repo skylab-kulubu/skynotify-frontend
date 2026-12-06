@@ -1,13 +1,15 @@
 'use client';
 
-// Who opened a sensitive send's content (hub ticket skymail-frontend-rewrite
-// 32): to the holder of skynotify:audit:read alone (DK), newest first, with the
-// recipient whose mail was opened. A sensitive send shows it always, empty
-// until someone opens it; any other only once an opening is there.
+// İçeriği açanlar: who opened a sensitive send's content (hub ticket
+// skymail-frontend-rewrite 32), in its page's right column, folded until
+// opened: to the holder of skynotify:audit:read alone (DK), newest first, with
+// the recipient whose mail was opened. A sensitive send shows it always, empty
+// until someone opens it; any other only once an opening is there. The first
+// page is read while the section is folded: whether it shows depends on it.
 
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { Button, Pagination, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { Button, Pagination, Section, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { DataTable } from '@/components/tables/DataTable';
 import type { ApiPage } from '@/lib/api/client';
@@ -24,7 +26,6 @@ import {
 } from '@/lib/content-views';
 import { knownPageCount } from '@/lib/list-view';
 import { formatSendTime, type Send } from '@/lib/sends';
-import { SectionTitle } from './SectionTitle';
 
 export function ContentViewsSection({ send }: { send: Send }) {
   const { roles } = useConsole();
@@ -44,8 +45,7 @@ function ContentViewsLoader({ send }: { send: Send }) {
   if (!showsContentViews(recordsContentViews(send), answer)) return null;
 
   return (
-    <section aria-labelledby="content-views-title" className="space-y-3">
-      <SectionTitle id="content-views-title">Kim açtı</SectionTitle>
+    <Section id="icerigi-acanlar" aria-label="İçeriği açanlar" title="İçeriği açanlar" level={2} collapsible defaultOpen={false}>
       {state.status === 'loading' ? (
         <StateCard loading title="Açılışlar yükleniyor" />
       ) : state.status === 'error' ? (
@@ -57,7 +57,7 @@ function ContentViewsLoader({ send }: { send: Send }) {
       ) : (
         <ContentViewsPage sendId={send.id} views={state.data} page={page} onPageChange={setPage} />
       )}
-    </section>
+    </Section>
   );
 }
 

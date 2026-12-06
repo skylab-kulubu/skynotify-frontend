@@ -37,7 +37,7 @@ export function FigureStrip({ figures, label = 'Sayılar' }: { figures: readonly
             <dt className="text-2xs text-subtle-foreground truncate">{figure.label}</dt>
             <dd className="mt-0.5 flex items-baseline gap-2">
               {figure.href ? (
-                <Link href={figure.href} className={`text-lg font-semibold tabular-nums underline-offset-4 hover:underline ${toneText(figure.tone)}`}>
+                <Link href={figure.href} aria-label={`${figure.label}: ${figure.value}`} className={`text-lg font-semibold tabular-nums underline-offset-4 hover:underline ${toneText(figure.tone)}`}>
                   {figure.value}
                 </Link>
               ) : (

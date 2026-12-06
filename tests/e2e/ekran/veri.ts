@@ -232,7 +232,7 @@ export function seedEkran(skynotify: MockSkyNotify): Ekran {
       { kind: "queued", at: "2026-09-15T12:15:01Z" },
       { kind: "sent", at: "2026-09-15T12:15:20Z" },
       { kind: "bounced", at: "2026-09-15T12:16:05Z", bounce_kind: "hard", status: "5.1.1", smtp_code: 550, source: "dsn" },
-      { kind: "suppressed", at: "2026-09-15T12:16:05Z", reason: "bounce" },
+      { kind: "suppressed", at: "2026-09-15T12:16:05Z", source: "dsn", reason_code: "5.1.1" },
     ],
   });
   skynotify.setEvents(failedSend, [

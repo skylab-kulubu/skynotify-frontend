@@ -450,7 +450,7 @@ test("people are sent to one by one; one whose send may be open is said so, and 
   skynotify.refuseSingle("ali@ornek.com", SERVER_ERROR);
 
   await page.goto("/mail-tasks/create");
-  await page.getByRole("button", { name: "Kişiler" }).click();
+  await page.getByRole("radio", { name: "Kişiler", exact: true }).click();
 
   // An address that is not one holds Kime, and the focus goes to it; Enter goes on as Devam does.
   await page.getByLabel("1. kişinin e-posta adresi").fill("ayse@ornek.com");
@@ -562,7 +562,7 @@ test("who may send what: people only with mails:send, who is told to ask about a
   await page.goto(`/mail-tasks/create?mail_list_id=${gecekodu}`);
   await expect(page.getByText("Bu bağlantı bir listeye gönderim için; listeleri göremediğin için kişileri aşağıya ekle.")).toBeVisible();
   await expect(page.getByText("Listeleri göremezsin; kişilere gönderebilirsin.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Liste", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Liste", exact: true })).toHaveCount(0);
   expect(skynotify.requests.some((request) => request.path.startsWith("/mailing_lists"))).toBe(false);
 
   await page.getByLabel("1. kişinin adı soyadı").fill("Ayşe Yılmaz");
@@ -600,7 +600,7 @@ test("someone who sends to people and reads lists starts on people, sent at once
   skynotify.addList({ name: "GECEKODU katılımcıları", recipients: PARTICIPANTS });
 
   await page.goto("/mail-tasks/create");
-  await expect(page.getByRole("button", { name: "Kişiler" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radio", { name: "Kişiler", exact: true })).toBeChecked();
   await page.getByLabel("1. kişinin adı soyadı").fill("Ayşe Yılmaz");
   await page.getByLabel("1. kişinin e-posta adresi").fill("ayse@ornek.com");
   await next(page);
@@ -615,7 +615,7 @@ test("someone who sends to people and reads lists starts on people, sent at once
 
   await page.getByRole("button", { name: "Geri", exact: true }).click();
   await changeAudience(page);
-  await page.getByRole("button", { name: "Liste", exact: true }).click();
+  await page.getByRole("radio", { name: "Liste", exact: true }).click();
   await expect(page.getByText("Bu listeye doğrudan gönderme yetkin yok")).toBeVisible();
   await listRadio(page, "GECEKODU katılımcıları").check();
   await next(page);
