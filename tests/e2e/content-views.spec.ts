@@ -1,5 +1,6 @@
 /**
- * "Kim açtı" on a send's page (hub ticket skymail-frontend-rewrite 32) against
+ * "İçeriği açanlar" in a send's right column, folded until opened (hub ticket
+ * skymail-frontend-rewrite 32; rewrite ticket 04) against
  * the mock of skynotify-backend's GET /mail_tasks/{id}/content-views (#135):
  * DK (skynotify:audit:read) sees who opened a sensitive send's content, newest
  * first, with the recipient whose mail was opened, and the section stands
@@ -43,7 +44,10 @@ test("DK sees who opened a sensitive send's content, newest first, with the reci
   const id = sensitiveSend(skynotify);
   await page.goto(`/mail-tasks/show/${id}?tab=icerik`);
 
-  const section = page.getByRole("region", { name: "Kim açtı" });
+  const section = page.getByRole("region", { name: "İçeriği açanlar" });
+  const toggle = section.getByRole("button", { name: "İçeriği açanlar" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
   await expect(section.getByRole("columnheader")).toHaveText(["Kim", "Ne zaman", "Alıcı"]);
   const rows = section.getByRole("row");
   await expect(rows).toHaveCount(1 + 3);
@@ -61,10 +65,10 @@ test("SkyNotify's administrator, without the audit role, gets no section and the
   const id = sensitiveSend(skynotify);
   await page.goto(`/mail-tasks/show/${id}`);
 
-  await expect(page.getByRole("region", { name: "Alıcılar" }).or(page.getByRole("heading", { name: "Alıcılar" })).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Alıcılar" })).toBeVisible();
   await page.goto(`/mail-tasks/show/${id}?tab=icerik`);
-  await expect(page.getByRole("region", { name: "İçerik" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Kim açtı" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Ayrıntılar" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "İçeriği açanlar" })).toHaveCount(0);
   expect(skynotify.contentViewRequests()).toHaveLength(0);
 });
 
@@ -73,6 +77,7 @@ test("DK sees the section on a sensitive send before anyone opened it", async ({
   const id = sensitiveSend(skynotify, false);
   await page.goto(`/mail-tasks/show/${id}?tab=icerik`);
 
-  const section = page.getByRole("region", { name: "Kim açtı" });
+  const section = page.getByRole("region", { name: "İçeriği açanlar" });
+  await section.getByRole("button", { name: "İçeriği açanlar" }).click();
   await expect(section.getByText("Henüz kimse açmadı.")).toBeVisible();
 });

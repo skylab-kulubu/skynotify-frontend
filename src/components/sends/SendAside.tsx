@@ -1,0 +1,125 @@
+'use client';
+
+// A send's right column (hub spec skynotify-frontend-rewrite §8.3, ticket 04):
+// Teslim (one thin bar: reached, waiting, not reached, and what the counts
+// leave unsaid), Ayrıntılar (tight label–value rows), Geçmiş and, to the
+// holder of audit:read, İçeriği açanlar. On a phone Teslim comes before the
+// recipients and the rest after them, so the page gives the two halves.
+
+import Link from 'next/link';
+import { ProportionBar, Section, type ProportionSegment } from '@skylab-kulubu/skylcn-ui';
+import { Facts, type Fact } from '@/components/common/Facts';
+import { useConsole } from '@/components/layout/ConsoleContext';
+import { readsLists } from '@/lib/access';
+import { useApiLoad, type Query } from '@/lib/api/react';
+import { listHref } from '@/lib/mailing-lists';
+import { actorName, fetchSendEvents, type SendEvent } from '@/lib/send-events';
+import { purposeText, type StoredPurpose } from '@/lib/send-form/purpose';
+import { uncertainCount } from '@/lib/send-retry';
+import { audienceLabel, contentNote, formatCount, formatSendTime, sendFigures, templateLabel, type Send } from '@/lib/sends';
+import { sendTracked } from '@/lib/tracking-report';
+import { ContentViewsSection } from './ContentViews';
+import { SendHistory } from './SendHistory';
+import { SECTION_ID } from './send-detail';
+
+/** Teslim: reached, waiting and not reached along one thin bar with its legend, then what the bar does not say. */
+export function DeliveryBlock({ send }: { send: Send }) {
+  const figures = sendFigures(send.recipient_counts);
+  const counts = send.recipient_counts;
+  const waiting = counts.pending + counts.processing;
+  const uncertain = uncertainCount(send);
+  const segments: ProportionSegment[] = [
+    { key: 'reached', label: 'Ulaştı', value: figures.reached, color: 'var(--color-success)' },
+    { key: 'waiting', label: 'Sırada', value: waiting, color: 'var(--color-warning)' },
+    { key: 'failed', label: 'Ulaşmadı', value: figures.notReached, color: 'var(--color-destructive)' },
+  ];
+  const notes = [
+    figures.notReachedHint,
+    counts.suppressed_but_sent ? `${formatCount(counts.suppressed_but_sent)} engellenen adrese gitti` : undefined,
+    uncertain > 0 ? `${formatCount(uncertain)} gitmiş olabilir` : undefined,
+  ].filter(Boolean);
+  return (
+    <Section aria-label="Teslim" title="Teslim" level={2} action={<span className="text-2xs text-subtle-foreground tabular-nums">{formatCount(figures.total)} alıcı</span>}>
+      {figures.total === 0 ? (
+        <p className="text-xs text-muted-foreground">Alıcı yok.</p>
+      ) : (
+        <div className="space-y-2">
+          <ProportionBar segments={segments} />
+          {notes.length > 0 ? <p className="text-2xs text-muted-foreground tabular-nums">{notes.join(' · ')}</p> : null}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+/** Who made the send: the person who created it, from its history; none while it loads or when the history is not theirs to read. */
+function sender(events: Query<SendEvent[]>): string | null {
+  if (events.status !== 'success') return null;
+  const created = events.data.find((event) => event.kind === 'created' && event.actor && event.actor.kind !== 'system');
+  return created ? actorName(created.actor) : null;
+}
+
+/** Ayrıntılar: the template and its key, who it went to, who made it and when, tracking, purpose, and whether the content opens. */
+function FactsBlock({ send, events }: { send: Send; events: Query<SendEvent[]> }) {
+  const { roles } = useConsole();
+  const audience = audienceLabel(send.audience);
+  const note = contentNote(send);
+  const by = sender(events);
+  // The purpose and category the API gives with the send (absent from a backend before them).
+  const purpose = purposeText(send as Send & StoredPurpose, (team) => (team.toLowerCase() === send.mail_list_id?.toLowerCase() ? send.audience.name : null));
+  const items: Fact[] = [
+    {
+      label: 'Şablon',
+      value: (
+        <span className="flex min-w-0 flex-col">
+          <span>{templateLabel(send)}</span>
+          {send.template_key ? <span className="text-2xs font-mono text-subtle-foreground">{send.template_key}</span> : null}
+        </span>
+      ),
+    },
+    {
+      label: 'Kime',
+      value:
+        audience.listId && readsLists(roles) ? (
+          <Link href={listHref.show(audience.listId)} className="hover:text-skylab-300 underline-offset-4 hover:underline">
+            {audience.name}
+          </Link>
+        ) : (
+          <span>
+            {audience.name}
+            {audience.kind === 'person' && audience.detail && audience.detail !== audience.name ? (
+              <span className="block text-subtle-foreground">{audience.detail}</span>
+            ) : null}
+          </span>
+        ),
+    },
+    ...(by ? [{ label: 'Gönderen', value: by }] : []),
+    { label: 'Oluşturuldu', value: formatSendTime(send.created_at) },
+    { label: 'Takip', value: sendTracked(send) ? 'Açık' : 'Kapalı' },
+    ...(purpose ? [{ label: 'Amaç', value: purpose }] : []),
+    ...(note ? [{ label: 'İçerik', value: note.text }] : []),
+  ];
+  return (
+    <Section id={SECTION_ID.content} aria-label="Ayrıntılar" title="Ayrıntılar" level={2}>
+      <Facts items={items} />
+    </Section>
+  );
+}
+
+/** The column's part under the recipients on a phone: Ayrıntılar, Geçmiş, İçeriği açanlar. */
+export function SendAsideRest({ send }: { send: Send }) {
+  // One read of the history for Gönderen and the Geçmiş; a pause, a resume, a cancel or a retry reads it again.
+  const events = useApiLoad(
+    (api, signal) => fetchSendEvents(api, send.id, signal),
+    `${send.id}:events:${send.paused_at ?? ''}:${send.cancelled_at ?? ''}:${send.retry_rounds ?? 0}`,
+  );
+  return (
+    <div className="space-y-6">
+      <FactsBlock send={send} events={events} />
+      <Section id={SECTION_ID.history} aria-label="Geçmiş" title="Geçmiş" level={2}>
+        <SendHistory events={events} />
+      </Section>
+      <ContentViewsSection send={send} />
+    </div>
+  );
+}

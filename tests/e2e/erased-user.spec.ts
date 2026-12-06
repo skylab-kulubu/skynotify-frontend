@@ -24,7 +24,8 @@ const ECE = { full_name: "Ece Ak", email: "ece@ornek.com" };
 const MERT_ACCOUNT = { sub: "7b3e9a52-1d4c-4f86-a0e7-2c5d8b1f6a39", emails: ["Mert@Ornek.com"] };
 
 /** One of the four figures over a send. */
-const figure = (page: Page, label: string) => page.locator("[data-slot=figure]").filter({ hasText: label });
+/** One part of a send's Teslim bar: its name, count and share. */
+const figure = (page: Page, label: string) => page.getByRole("region", { name: "Teslim" }).getByRole("listitem").filter({ hasText: label });
 /** A send's recipients, one row each. */
 const recipientRows = (page: Page) => page.getByRole("table", { name: "Alıcılar" }).getByRole("row");
 const fact = (page: Page, term: string) => page.locator("dt", { hasText: new RegExp(`^${term}$`) }).locator("xpath=following-sibling::dd[1]");
@@ -104,7 +105,7 @@ test("an approved request names its erased submitter, approver and person Silinm
   await people(page).getByRole("link", { name: "Silinmiş kullanıcı: gönderimi gör" }).click();
   await expect(page).toHaveURL(`/mail-tasks/show/${sends[1]}`);
   await expect(page.getByText(/^Silinmiş kullanıcı · /)).toBeVisible();
-  await expect(figure(page, "Ulaştı")).toContainText("1 / 1");
+  await expect(figure(page, "Ulaştı")).toContainText("1 · %100");
   const sent = recipientRows(page).filter({ hasText: "Ulaştı" });
   await expect(sent).toHaveCount(1);
   await expect(sent).toContainText("Silinmiş kullanıcı");
@@ -134,7 +135,7 @@ test("a list send by an erased member keeps every row and count, the erased reci
 
   await page.goto(`/mail-tasks/show/${send}`);
   await expect(page.getByText(/^GECEKODU katılımcıları · /)).toBeVisible();
-  await expect(figure(page, "Ulaştı")).toContainText("3 / 3");
+  await expect(figure(page, "Ulaştı")).toContainText("3 · %100");
   const rows = recipientRows(page).filter({ hasText: "Ulaştı" });
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText(/Ali Can\s*ali@ornek.com/);
