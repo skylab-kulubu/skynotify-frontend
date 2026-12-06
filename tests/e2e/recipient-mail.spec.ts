@@ -289,6 +289,9 @@ test.describe("Posta takibi", () => {
     const button = actions.getByRole("button", { name: "Kişi geçmişi" });
     const more = actions.getByRole("button", { name: "Diğer eylemler" });
     await expect(button.or(more).first()).toBeVisible();
+    // The row measures its buttons once the fonts are in: decide the path after that, not before a late font refolds it.
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
     if (await button.isVisible()) await button.click();
     else {
       await more.click();

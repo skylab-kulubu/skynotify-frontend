@@ -91,14 +91,14 @@ function columns(onLeave: () => void): DataListColumn<HistoryItem>[] {
       ),
     },
     { id: 'status', width: '7.5rem', header: 'Durum', cell: (item) => <RecipientStatusBadge status={historyStatus(item)} /> },
-    { id: 'opened', width: '9.5rem', from: 'md', header: 'Açılma', cell: (item) => <Quiet>{openedText(item.tracking)}</Quiet> },
+    { id: 'opened', width: '9.5rem', from: 'lg', header: 'Açılma', cell: (item) => <Quiet>{openedText(item.tracking)}</Quiet> },
     {
       id: 'send',
       width: '8rem',
-      from: 'md',
+      from: 'xl',
       header: 'Gönderim',
       align: 'end',
-      // Lifted above the row's own link and shown, not on hover. A phone leaves the column out: its send is a press away on the mail's page.
+      // Lifted above the row's own link and shown, not on hover. Below xl (the sidebar takes its share) the column is left out: the send is a press away on the mail's page.
       interactive: true,
       cell: (item) => (
         <NavButton variant="ghost" size="xs" href={sendHref(item.task_id)} onClick={onLeave} aria-label={`${subjectText(item)}: gönderimi aç`}>

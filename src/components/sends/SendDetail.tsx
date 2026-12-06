@@ -130,7 +130,8 @@ function SendView({
           actions.length > 0 ? (
             // The header gives its actions no width of their own: a definite one lets the row fold into "⋯".
             // On a phone every action is under "⋯", so the title keeps the row.
-            <div className="flex w-9 justify-end sm:w-[45vw] lg:w-auto">
+            // From md up the sidebar takes its share of the window: back to "⋯" alone there, until lg gives the room.
+            <div className="flex w-9 justify-end sm:w-[45vw] md:w-9 lg:w-auto">
               <OverflowActions aria-label="Gönderim eylemleri" size="sm" actions={actions} />
             </div>
           ) : undefined

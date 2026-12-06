@@ -179,7 +179,8 @@ function MailView({ send, mail, sendLinks }: Loaded) {
           <span className="flex items-center gap-1.5">
             <RecipientStatusBadge status={mailShownStatus(mail)} />
             {mail.undelivered ? (
-              <Badge tone="danger" size="md" className="rounded-full">
+              // A phone keeps the name its row: the bounce is the first thing the events and the delivery facts say.
+              <Badge tone="danger" size="md" className="hidden rounded-full sm:inline-flex">
                 Geri döndü
               </Badge>
             ) : null}
@@ -197,8 +198,11 @@ function MailView({ send, mail, sendLinks }: Loaded) {
         }
         actions={
           actions.length > 0 ? (
-            // The header gives the row only what its buttons took: room for both from sm up, "⋯" on a phone (spec §8.3b).
-            <OverflowActions size="sm" aria-label="Postanın işlemleri" actions={actions} className="sm:min-w-60" />
+            // The header gives its actions no width of their own: a definite one lets the row fold into "⋯". Below lg (a phone, or
+            // a tablet beside the sidebar) every action is under "⋯", so the name keeps the row (spec §8.3b); from lg room for both.
+            <div className="flex w-9 justify-end lg:w-60">
+              <OverflowActions size="sm" aria-label="Postanın işlemleri" actions={actions} />
+            </div>
           ) : undefined
         }
       />
