@@ -15,11 +15,13 @@ import { VIEWER } from "./fixtures/session";
 
 const PIXEL_HOST = "iz.example.test";
 
-/** A recipient's row on the Alıcılar tab opens to their details; their mail opens from there. */
+/** The send's header opens its first recipient's mail (each recipient's own opens on their Posta takibi). */
 async function openMail(page: Page, name: string) {
-  await page.getByRole("table", { name: "Alıcılar" }).getByRole("row", { name: new RegExp(name) }).click();
-  await page.getByRole("button", { name: `${name}: içeriği gör` }).click();
+  await expect(page.getByRole("table", { name: "Alıcılar" }).getByRole("row", { name: new RegExp(name) }).first()).toBeVisible();
+  await page.getByRole("toolbar", { name: "Gönderim eylemleri" }).getByRole("button", { name: "Postayı gör" }).click();
 }
+
+const facts = (page: Page) => page.getByRole("region", { name: "Ayrıntılar" });
 const SOMEONE_ELSE = "0c9e4f6a-1b2d-4c3e-8f7a-9d0e1f2a3b4c";
 
 function newsletter(skynotify: MockSkyNotify) {
@@ -67,8 +69,7 @@ test("the sender opens a recipient's mail as sent, with remote images held back 
   const sendId = skynotify.addSend({ templateId, listId, variables: { Heading: "Ekim buluşması" }, sentBy: SOMEONE_ELSE });
 
   await page.goto(`/mail-tasks/show/${sendId}?tab=icerik`);
-  await expect(page.getByText(/Her alıcının postasını gönderildiği hâliyle açabilirsin\. İçerik .+ tarihine kadar saklanır\./)).toBeVisible();
-  await page.getByRole("navigation", { name: "Gönderim bölümleri" }).getByRole("link", { name: /Alıcılar/ }).click();
+  await expect(facts(page).getByText(/Her alıcının postasını gönderildiği hâliyle açabilirsin\. İçerik .+ tarihine kadar saklanır\./)).toBeVisible();
 
   await openMail(page, "Ali Can");
   const dialog = page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" });
@@ -118,8 +119,7 @@ test("someone who only reads sends opens a mail with a one-time link as sent, an
   });
 
   await page.goto(`/mail-tasks/show/${sendId}?tab=icerik`);
-  await expect(page.getByText(/Her alıcının postasını gönderildiği hâliyle açabilirsin\./)).toBeVisible();
-  await page.getByRole("navigation", { name: "Gönderim bölümleri" }).getByRole("link", { name: /Alıcılar/ }).click();
+  await expect(facts(page).getByText(/Her alıcının postasını gönderildiği hâliyle açabilirsin\./)).toBeVisible();
   await expect(page.getByRole("table", { name: "Alıcılar" }).getByRole("row", { name: /Ali Can/ })).toBeVisible();
 
   await openMail(page, "Ali Can");
@@ -142,8 +142,7 @@ test("a mail an older release masked opens as it was kept, with one line saying 
   });
 
   await page.goto(`/mail-tasks/show/${sendId}?tab=icerik`);
-  await expect(page.getByRole("note", { name: "İçerik" })).toHaveText("Kodlar ve bağlantılar eski sürümde gizlenmişti; geri gelmez.");
-  await page.getByRole("navigation", { name: "Gönderim bölümleri" }).getByRole("link", { name: /Alıcılar/ }).click();
+  await expect(facts(page)).toContainText(/İçerik\s*Kodlar ve bağlantılar eski sürümde gizlenmişti; geri gelmez\./);
 
   await openMail(page, "Ali Can");
   const dialog = page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" });
@@ -164,8 +163,8 @@ test("a mail with a code or a link emptied before such content was kept says in 
     cleared: true,
   });
   await page.goto(`/mail-tasks/show/${sendId}?tab=icerik`);
-  await expect(page.getByText(/^Silindi: kod ya da tek kullanımlık bağlantı/)).toBeVisible();
-  await expect(page.getByRole("button", { name: /içeriği gör/ })).toHaveCount(0);
+  await expect(facts(page).getByText(/^Silindi: kod ya da tek kullanımlık bağlantı/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Postayı gör" })).toHaveCount(0);
 });
 
 /** A welcome mail (single, shown) and a newsletter to a list, both sent by someone else, and an old newsletter of the viewer's the sweep emptied. */
@@ -200,8 +199,8 @@ test("someone who only reads sends opens another's single mail and a list send, 
   await expect(page.getByRole("dialog", { name: "Gönderilen posta · Ece Ak" }).getByText("Duyuru", { exact: true })).toBeVisible();
 
   await page.goto(`/mail-tasks/show/${old}?tab=icerik`);
-  await expect(page.getByText("Silindi: saklama süresi doldu.")).toBeVisible();
-  await expect(page.getByRole("button", { name: /içeriği gör/ })).toHaveCount(0);
+  await expect(facts(page).getByText("Silindi: saklama süresi doldu.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Postayı gör" })).toHaveCount(0);
   await expect(page.getByText(/göremezsin/)).toHaveCount(0);
 });
 
@@ -243,11 +242,12 @@ test("the template editor's switch records who opens a template's content, after
   const toggles = () => skynotify.requests.filter((request) => request.method === "PUT" && request.path === `/templates/${welcomeId}/content-sensitive`);
 
   await page.goto(`/templates/edit/${welcomeId}`);
+  const tab = page.getByRole("tab", { name: /^Gönderilen içerik/ });
+  await expect(tab).not.toContainText("hassas");
+  await tab.click();
   const panel = page.getByRole("region", { name: "Gönderilen içerik" });
   const toggle = panel.getByRole("switch", { name: /İçeriği açanları kaydet/ });
   await expect(panel).toContainText("Ayarlanmadı");
-  // Closed until asked for.
-  await panel.locator("summary").click();
   await expect(toggle).not.toBeChecked();
   await expect(panel).toContainText("Bu ayar hiç değiştirilmedi.");
 
@@ -263,6 +263,7 @@ test("the template editor's switch records who opens a template's content, after
   await toggle.click();
   await page.getByRole("dialog", { name: "İçeriği açanlar kaydedilsin mi?" }).getByRole("button", { name: "Kaydı aç", exact: true }).click();
   await expect(toggle).toBeChecked();
+  await expect(tab).toContainText("hassas");
   expect(toggles().map((request) => request.body)).toEqual([{ content_sensitive: true }]);
 
   await toggle.click();
@@ -290,9 +291,10 @@ test("the template editor's switch records who opens a template's content, after
     plainText: "{{.link}}",
   });
   await page.goto(`/templates/edit/${resetId}`);
+  await expect(tab).toContainText("hassas");
+  await tab.click();
   const locked = page.getByRole("region", { name: "Gönderilen içerik" });
   await expect(locked).toContainText("Açanlar kaydedilir");
-  await locked.locator("summary").click();
   const lockedToggle = locked.getByRole("switch", { name: /İçeriği açanları kaydet/ });
   await expect(lockedToggle).toBeChecked();
   await expect(lockedToggle).toBeDisabled();
@@ -315,8 +317,8 @@ test("a reader sees the content switch and its changes on the read-only page, an
   ]);
 
   await page.goto(`/templates/show/${id}`);
+  await page.getByRole("tab", { name: /^Gönderilen içerik/ }).click();
   const panel = page.getByRole("region", { name: "Gönderilen içerik" });
-  await panel.locator("summary").click();
   await expect(panel.getByRole("switch", { name: /İçeriği açanları kaydet/ })).toBeDisabled();
   await expect(panel.getByRole("list", { name: "Değişiklikler" }).getByRole("listitem")).toHaveText([/^Mehmet Kaya: Ayarlanmadı → Kaydedilir · /]);
   expect(skynotify.requests.filter((request) => request.method === "PUT")).toEqual([]);

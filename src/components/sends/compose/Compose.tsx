@@ -91,6 +91,8 @@ import { PurposePart } from './PurposePart';
 import { ReviewPart } from './ReviewPart';
 import { personEntry, type PersonEntry } from './PeopleEditor';
 import { SendPreview } from './SendPreview';
+import { WithPreview } from './PreviewPane';
+import { FormAudienceCard } from './FormAudienceCard';
 import { useSending } from './use-sending';
 import { useSubmitting } from './use-submitting';
 import { VariableFields } from './VariableFields';
@@ -530,6 +532,8 @@ export function Compose({
       {SEND_STEPS[step].label}
     </h2>
   );
+  // The mail as it goes out, beside İçerik and Gözden geçir (behind "Önizle" on a phone).
+  const preview = <SendPreview template={template} sample={sample} sampleName={sampleRecipientName(previewRecipient)} />;
   const goOn = (
     <Button variant="primary" onClick={next} disabled={busy}>
       Devam
@@ -550,7 +554,7 @@ export function Compose({
       <Stepper steps={SEND_STEPS} current={step} className="max-w-xl" />
 
       {step === AUDIENCE_STEP ? (
-        <section aria-label="Kime" className="max-w-2xl min-w-0 space-y-4">
+        <section aria-label="Kime" className="max-w-3xl min-w-0 space-y-4">
           {stepHeading}
           {!teamSeat && !prefill && presetListId && !preset ? (
             <Notice tone="warning">
@@ -627,168 +631,177 @@ export function Compose({
           />
         </section>
       ) : step === CONTENT_STEP ? (
-        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          {/* Not a <form>: the Visual editor holds forms of its own (a link's address), and forms do not nest. */}
-          <section aria-label="İçerik" className="min-w-0 space-y-6">
-            {stepHeading}
-            <AudienceRow line={line} onChange={audience === 'form' ? null : () => goTo(AUDIENCE_STEP)} disabled={busy} />
-            {teamSeat ? (
-              free ? null : <Notice tone="warning">{contentProblems?.template ?? 'Serbest duyuru şu an hazırlanamıyor: çerçevesi Notify\'da yok.'}</Notice>
-            ) : (
-              <div className="space-y-3">
-                <WhatPart
-                  what={what}
-                  onWhat={setWhat}
-                  free={free}
-                  choices={choices}
-                  templateId={templateId}
-                  onTemplate={setTemplateId}
-                  problem={contentProblems?.template ?? null}
-                  draftNote={draftNote}
-                />
-              </div>
-            )}
-            {template ? (
-              fields.length === 0 ? (
-                <p className="text-xs text-subtle-foreground">Bu şablonda doldurulacak alan yok.</p>
+        <WithPreview
+          preview={preview}
+          form={
+            /* Not a <form>: the Visual editor holds forms of its own (a link's address), and forms do not nest. */
+            <section aria-label="İçerik" className="min-w-0 space-y-6">
+              {stepHeading}
+              {/* A Forms audience is fixed: its card stands where Kime's line would, with no way to change it (spec §8.4). */}
+              {audience === 'form' && formSource ? (
+                <FormAudienceCard source={formSource} />
               ) : (
-                <VariableFields
-                  fields={fields}
-                  input={input}
-                  onValue={(name, value) => setValues((previous) => ({ ...previous, [name]: value }))}
-                  onRich={(name, source) => setRich((previous) => ({ ...previous, [name]: source }))}
-                  problems={contentProblems?.fields ?? null}
-                  warnings={check.warnings.fields}
-                  onSend={enterGoesOn}
-                  tuck
-                />
-              )
-            ) : null}
-            {refusalNotice}
-            <FormActions cancel={goBack} submit={goOn} />
-          </section>
-
-          <aside className="min-w-0 xl:sticky xl:top-4 xl:self-start">
-            <SendPreview template={template} sample={sample} sampleName={sampleRecipientName(previewRecipient)} />
-          </aside>
-        </div>
+                <AudienceRow line={line} onChange={audience === 'form' ? null : () => goTo(AUDIENCE_STEP)} disabled={busy} />
+              )}
+              {teamSeat ? (
+                free ? null : <Notice tone="warning">{contentProblems?.template ?? 'Serbest duyuru şu an hazırlanamıyor: çerçevesi Notify\'da yok.'}</Notice>
+              ) : (
+                <div className="space-y-3">
+                  <WhatPart
+                    what={what}
+                    onWhat={setWhat}
+                    free={free}
+                    choices={choices}
+                    templateId={templateId}
+                    onTemplate={setTemplateId}
+                    problem={contentProblems?.template ?? null}
+                    draftNote={draftNote}
+                  />
+                </div>
+              )}
+              {template ? (
+                fields.length === 0 ? (
+                  <p className="text-xs text-subtle-foreground">Bu şablonda doldurulacak alan yok.</p>
+                ) : (
+                  <VariableFields
+                    fields={fields}
+                    input={input}
+                    onValue={(name, value) => setValues((previous) => ({ ...previous, [name]: value }))}
+                    onRich={(name, source) => setRich((previous) => ({ ...previous, [name]: source }))}
+                    problems={contentProblems?.fields ?? null}
+                    warnings={check.warnings.fields}
+                    onSend={enterGoesOn}
+                    tuck
+                  />
+                )
+              ) : null}
+              {refusalNotice}
+              <FormActions cancel={goBack} submit={goOn} />
+            </section>
+          }
+        />
       ) : (
-        <section aria-label="Gözden geçir" className="max-w-2xl min-w-0 space-y-6">
-          {stepHeading}
-          <ReviewPart
-            line={line}
-            skips={skips}
-            what={what === 'free' ? 'Serbest duyuru' : template ? template.name : '—'}
-            subject={subject}
-            purpose={purpose ? PURPOSE_LABEL[purpose.purpose] : null}
-            category={purpose ? categoryText(purpose, teamNames(lists)) : null}
-            ownEvent={purpose?.own_event_statement === true}
-            tracking={tracked ? 'on' : trackingShown ? 'off' : null}
-            untrackedNote={untrackedNote}
-            warnings={check.warnings.lines}
-            guestsNote={guestsNote}
-          />
-          {team ? (
-            <TeamPurpose
-              commercialAbsent={purposeChoice.commercialAbsent}
-              onCommercialAbsent={(checked) => setPurposeChoice((previous) => ({ ...previous, commercialAbsent: checked }))}
-              problem={attempts > 0 ? purposeBlock : null}
-              disabled={busy}
-              addressesNote={!access.list}
-            />
-          ) : purposeShown ? (
-            <PurposePart part="main" {...purposeProps} />
-          ) : null}
-          {moreOffered ? (
-            <details
-              open={moreOpen}
-              onToggle={(event) => setMoreOpen(event.currentTarget.open)}
-              className="group rounded-md border border-border-subtle"
-            >
-              <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3.5 py-2.5 text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-                <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
-                Diğer seçenekler
-              </summary>
-              <div className="space-y-4 border-t border-border-subtle px-3.5 py-3">
-                {categoryOffered ? <PurposePart part="more" {...purposeProps} /> : null}
-                {trackingShown ? (
-                  <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-foreground">
-                    <input
-                      type="checkbox"
-                      checked={trackingTicked}
-                      onChange={(event) => setTrackingTicked(event.target.checked)}
-                      disabled={busy}
-                      className="accent-skylab-500 h-4 w-4 shrink-0 cursor-pointer"
-                    />
-                    {TRACKING_LABEL}
-                  </label>
-                ) : null}
-              </div>
-            </details>
-          ) : null}
-          {audienceNote ? <Notice tone="info">{audienceNote}</Notice> : null}
-
-          {approvalProblem ? <Notice tone="danger">{approvalProblem}</Notice> : null}
-          {refusalNotice}
-          {failure && held ? (
-            <Notice tone="warning">
-              <p className="font-medium">Bu listeye gönderim açılmış olabilir.</p>
-              <p className="mt-1">{failure.reason}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-3">
-                <Button variant="outline" onClick={resendList} disabled={busy}>
-                  Yine de yeniden gönder…
-                </Button>
-                {access.detail ? (
-                  <a href={SEND_LIST_PATH} target="_blank" rel="noopener" className="text-skylab-300 text-xs hover:underline">
-                    Gönderimleri yeni sekmede aç
-                  </a>
-                ) : null}
-              </div>
-            </Notice>
-          ) : failure && audience === 'form' && failure.kind === 'uncertain' ? (
-            <Notice tone="warning"><p className="font-medium">Gönderimin sonucu henüz bilinmiyor.</p><p className="mt-1">{failure.reason}</p></Notice>
-          ) : failure && failure.kind !== 'uncertain' ? (
-            <Notice tone={failure.kind === 'final' ? 'danger' : 'warning'}>
-              <p className="font-medium">Gönderim açılmadı.</p>
-              <p className="mt-1">{failure.reason}</p>
-            </Notice>
-          ) : null}
-
-          <FormActions
-            cancel={goBack}
-            submit={
-              <div className="flex flex-wrap items-center gap-2">
-                {purposeBlock || (direct && held) ? (
-                  <p id="send-blocked" className="text-xs text-subtle-foreground">
-                    {direct ? sendBlock : purposeBlock}
-                  </p>
-                ) : null}
-                <Button
-                  variant={direct ? 'outline' : 'primary'}
-                  onClick={submitForApproval}
-                  disabled={busy || purposeBlock !== null}
-                  title={purposeBlock ?? undefined}
-                  aria-describedby={purposeBlock ? 'send-blocked' : undefined}
+        <WithPreview
+          preview={preview}
+          form={
+            <section aria-label="Gözden geçir" className="min-w-0 space-y-6">
+              {stepHeading}
+              <ReviewPart
+                line={line}
+                skips={skips}
+                what={what === 'free' ? 'Serbest duyuru' : template ? template.name : '—'}
+                subject={subject}
+                purpose={purpose ? PURPOSE_LABEL[purpose.purpose] : null}
+                category={purpose ? categoryText(purpose, teamNames(lists)) : null}
+                ownEvent={purpose?.own_event_statement === true}
+                tracking={tracked ? 'on' : trackingShown ? 'off' : null}
+                untrackedNote={untrackedNote}
+                warnings={check.warnings.lines}
+                guestsNote={guestsNote}
+              />
+              {team ? (
+                <TeamPurpose
+                  commercialAbsent={purposeChoice.commercialAbsent}
+                  onCommercialAbsent={(checked) => setPurposeChoice((previous) => ({ ...previous, commercialAbsent: checked }))}
+                  problem={attempts > 0 ? purposeBlock : null}
+                  disabled={busy}
+                  addressesNote={!access.list}
+                />
+              ) : purposeShown ? (
+                <PurposePart part="main" {...purposeProps} />
+              ) : null}
+              {moreOffered ? (
+                <details
+                  open={moreOpen}
+                  onToggle={(event) => setMoreOpen(event.currentTarget.open)}
+                  className="group rounded-md border border-border-subtle"
                 >
-                  <ClipboardCheck className="h-4 w-4" aria-hidden />
-                  {resubmit ? 'Yeniden onaya sun…' : 'Onaya sun…'}
-                </Button>
-                {direct ? (
-                  <Button
-                    variant="primary"
-                    onClick={send}
-                    disabled={busy || held || purposeBlock !== null}
-                    title={sendBlock ?? undefined}
-                    aria-describedby={sendBlock ? 'send-blocked' : undefined}
-                  >
-                    <SendIcon className="h-4 w-4" aria-hidden />
-                    Gönder…
-                  </Button>
-                ) : null}
-              </div>
-            }
-          />
-        </section>
+                  <summary className="flex cursor-pointer list-none items-center gap-1.5 px-3.5 py-2.5 text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+                    <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
+                    Diğer seçenekler
+                  </summary>
+                  <div className="space-y-4 border-t border-border-subtle px-3.5 py-3">
+                    {categoryOffered ? <PurposePart part="more" {...purposeProps} /> : null}
+                    {trackingShown ? (
+                      <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={trackingTicked}
+                          onChange={(event) => setTrackingTicked(event.target.checked)}
+                          disabled={busy}
+                          className="accent-skylab-500 h-4 w-4 shrink-0 cursor-pointer"
+                        />
+                        {TRACKING_LABEL}
+                      </label>
+                    ) : null}
+                  </div>
+                </details>
+              ) : null}
+              {audienceNote ? <Notice tone="info">{audienceNote}</Notice> : null}
+
+              {approvalProblem ? <Notice tone="danger">{approvalProblem}</Notice> : null}
+              {refusalNotice}
+              {failure && held ? (
+                <Notice tone="warning">
+                  <p className="font-medium">Bu listeye gönderim açılmış olabilir.</p>
+                  <p className="mt-1">{failure.reason}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <Button variant="outline" onClick={resendList} disabled={busy}>
+                      Yine de yeniden gönder…
+                    </Button>
+                    {access.detail ? (
+                      <a href={SEND_LIST_PATH} target="_blank" rel="noopener" className="text-skylab-300 text-xs hover:underline">
+                        Gönderimleri yeni sekmede aç
+                      </a>
+                    ) : null}
+                  </div>
+                </Notice>
+              ) : failure && audience === 'form' && failure.kind === 'uncertain' ? (
+                <Notice tone="warning"><p className="font-medium">Gönderimin sonucu henüz bilinmiyor.</p><p className="mt-1">{failure.reason}</p></Notice>
+              ) : failure && failure.kind !== 'uncertain' ? (
+                <Notice tone={failure.kind === 'final' ? 'danger' : 'warning'}>
+                  <p className="font-medium">Gönderim açılmadı.</p>
+                  <p className="mt-1">{failure.reason}</p>
+                </Notice>
+              ) : null}
+
+              <FormActions
+                cancel={goBack}
+                submit={
+                  <div className="flex flex-wrap items-center gap-2">
+                    {purposeBlock || (direct && held) ? (
+                      <p id="send-blocked" className="text-xs text-subtle-foreground">
+                        {direct ? sendBlock : purposeBlock}
+                      </p>
+                    ) : null}
+                    <Button
+                      variant={direct ? 'outline' : 'primary'}
+                      onClick={submitForApproval}
+                      disabled={busy || purposeBlock !== null}
+                      title={purposeBlock ?? undefined}
+                      aria-describedby={purposeBlock ? 'send-blocked' : undefined}
+                    >
+                      <ClipboardCheck className="h-4 w-4" aria-hidden />
+                      {resubmit ? 'Yeniden onaya sun…' : 'Onaya sun…'}
+                    </Button>
+                    {direct ? (
+                      <Button
+                        variant="primary"
+                        onClick={send}
+                        disabled={busy || held || purposeBlock !== null}
+                        title={sendBlock ?? undefined}
+                        aria-describedby={sendBlock ? 'send-blocked' : undefined}
+                      >
+                        <SendIcon className="h-4 w-4" aria-hidden />
+                        Gönder…
+                      </Button>
+                    ) : null}
+                  </div>
+                }
+              />
+            </section>
+          }
+        />
       )}
 
       {dialog}

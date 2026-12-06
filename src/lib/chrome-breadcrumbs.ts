@@ -2,15 +2,15 @@
 // the one list the menu uses. Unlike the copy, a crumb says whether its
 // address is a page, so a segment without one is shown as text, not a link
 // to a 404.
-import { NAVIGATION, OWN_REQUESTS_LABEL } from '@/lib/access';
+import { NAVIGATION, OWN_REQUESTS_LABEL, TEAM_SEAT_COMPOSE_LABEL } from '@/lib/access';
 
 export const CHROME_CRUMB_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
   NAVIGATION.map((item) => [item.href, item.label]),
 );
 
-/** The team seat's send form: its address and its name in the menu, the trail and the tab. */
+/** The team seat's send form: its address and its name in the top bar, the trail and the tab. */
 export const TEAM_SEAT_SEND_PATH = '/mail-tasks/create';
-export const TEAM_SEAT_SEND_LABEL = 'Ekibime gönder';
+export const TEAM_SEAT_SEND_LABEL = TEAM_SEAT_COMPOSE_LABEL;
 
 export type ChromeCrumb = Readonly<{
   href: string;
@@ -68,10 +68,10 @@ export function chromeCrumbs(pathname: string): ChromeCrumb[] {
  * the id's "Kayıt" until the page gives its heading (`recordTitle`), which
  * then ends the trail: "Gönderimler › Kasım bülteni".
  *
- * `ownRequests`: one whose menu is only Yeni gönderim and Onaya sunduklarım
- * (access.ts seesOwnRequestsOnly; a team leader, the team seat). The mail
- * approvals carry that name, and the send form stands alone: Gönderimler is
- * not theirs.
+ * `ownRequests`: one who only submits (access.ts seesOwnRequestsOnly; a team
+ * leader, the team seat): their menu is Onaya sunduklarım (and the templates
+ * they read), the send form theirs from the top bar. The mail approvals carry
+ * that name, and the send form stands alone: Gönderimler is not theirs.
  */
 export function shellCrumbs(
   pathname: string,
@@ -84,6 +84,15 @@ export function shellCrumbs(
   // A Leader without skynotify:access (ekip-postasi 06): the send form is "Ekibime gönder".
   if (teamSeat && pathname === TEAM_SEAT_SEND_PATH) return [{ href: TEAM_SEAT_SEND_PATH, label: TEAM_SEAT_SEND_LABEL }];
   if (ownRequests && pathname === TEAM_SEAT_SEND_PATH) return [{ href: TEAM_SEAT_SEND_PATH, label: CHROME_CRUMB_LABELS[TEAM_SEAT_SEND_PATH] }];
+  // Posta takibi, one recipient's mail (hub spec skynotify-frontend-rewrite §8.3b): Gönderimler › Gönderim › the recipient's name.
+  const mail = /^\/mail-tasks\/show\/([^/]+)\/recipients\/[^/]+$/.exec(pathname);
+  if (mail) {
+    return [
+      { href: '/mail-tasks', label: CHROME_CRUMB_LABELS['/mail-tasks'] },
+      { href: `/mail-tasks/show/${mail[1]}`, label: 'Gönderim' },
+      { href: pathname, label: recordTitle?.trim() || 'Posta takibi' },
+    ];
+  }
   const crumbs = chromeCrumbs(pathname);
   const last = crumbs[crumbs.length - 1];
   const beforeLast = crumbs[crumbs.length - 2];

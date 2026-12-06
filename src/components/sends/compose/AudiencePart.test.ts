@@ -1,7 +1,7 @@
 /**
- * Who the send goes to, as the server renders it (ekip-postasi 05): Ekibim
+ * Who the send goes to, as the server renders it (ekip-postasi 05): Ekiplerim
  * only while there are Teams, the Team tree with its counts, and a form that
- * never sits on an empty Ekibim (inceleme takibi #162).
+ * never sits on an empty Ekiplerim (inceleme takibi #162).
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -57,9 +57,9 @@ function render(audience: Audience, teams: readonly TeamAudience[], picked: stri
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 describe("the audience part", () => {
-  it("offers Ekibim beside a list and people, with the Team tree and each Team's count", () => {
+  it("offers Ekiplerim beside a list and people, with the Team tree and each Team's count", () => {
     const html = render("team", TEAMS, ["WEBLAB"]);
-    assert.match(text(html), /Ekibim/);
+    assert.match(text(html), /Ekiplerim/);
     assert.match(text(html), /Liste/);
     assert.match(text(html), /WEBLAB 40 üye/);
     assert.match(text(html), /FRONTEND 12 üye · Üst ekiple birlikte gider/);
@@ -68,11 +68,11 @@ describe("the audience part", () => {
     assert.doesNotMatch(html, /skynotify:/);
   });
 
-  it("offers no Ekibim without Teams, and a Team request filled in again falls back to the list", () => {
+  it("offers no Ekiplerim without Teams, and a Team request filled in again falls back to the list", () => {
     const audience = formAudience("team", { access: member, presetList: false, teams: 0 });
     assert.equal(audience, "list");
     const html = render(audience, []);
-    assert.doesNotMatch(text(html), /Ekibim/);
+    assert.doesNotMatch(text(html), /Ekiplerim/);
     assert.doesNotMatch(html, /type="checkbox"/);
     assert.match(text(html), /Liste/);
   });

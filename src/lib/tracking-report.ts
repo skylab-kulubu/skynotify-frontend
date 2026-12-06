@@ -31,7 +31,25 @@ export const TRACKING_CAVEAT =
 /** What the recipients route answers (410) and the retained summary means. */
 export const TRACKING_EXPIRED_TEXT = "Kişi bazında kayıt 90 gün sonra silindi.";
 
-export type TrackingLinkCounts = Readonly<{ id: number; position: number; clicks: number; unique_clickers: number }>;
+/**
+ * What the backend says of a tracked link beside its counts: its address
+ * (`url`, emptied a year after the send or at an erasure, `url_cleared_reason`
+ * says which; the API has had them since #157), and from skynotify-backend
+ * B-2 on (hub ticket 22) its text in the mail (`label`, an image link's alt
+ * text), where that came from (`label_source`) and whether the mail itself
+ * has it (`role: content`) or its frame does (`system`). A backend before
+ * B-2 gives none of the three; the panel then shows no link at all
+ * (components/common/links.ts mailButtons).
+ */
+export type TrackingLinkIdentity = Readonly<{
+  url?: string | null;
+  url_cleared_reason?: string | null;
+  label?: string | null;
+  label_source?: "text" | "alt" | "none" | "personal" | null;
+  role?: "content" | "system" | null;
+}>;
+
+export type TrackingLinkCounts = Readonly<{ id: number; position: number; clicks: number; unique_clickers: number }> & TrackingLinkIdentity;
 
 export type TrackingPoint = Readonly<{
   at: string;
@@ -73,7 +91,7 @@ export type TrackingSummary = Readonly<{
   report: TrackingAggregate | null;
 }>;
 
-export type TrackingRecipientLink = Readonly<{ link_id: number; clicks: number; last_clicked_at: string }>;
+export type TrackingRecipientLink = Readonly<{ link_id: number; clicks: number; last_clicked_at: string }> & TrackingLinkIdentity;
 
 export type TrackingRecipient = Readonly<{
   id: string;

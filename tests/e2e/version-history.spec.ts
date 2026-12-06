@@ -115,7 +115,7 @@ test("two versions compare side by side, and restoring one opens a new draft whi
   await expect(
     page.getByRole("status").filter({ hasText: "Sürüm #1 yeni bir taslak olarak geri getirildi (#5). Yayımlayana kadar gönderilen posta değişmez" }),
   ).toBeVisible();
-  await expect(page.getByText("Taslağını düzenliyorsun: #5")).toBeVisible();
+  await expect(page.getByText(/^Taslak #5 · /)).toBeVisible();
   await expect(page.getByLabel("Konu", { exact: true })).toHaveValue("Bu hafta SKY LAB'de");
   await expect(preview(page, "Posta önizlemesi")).toContainText("İlk metin");
 
@@ -168,7 +168,7 @@ test("restoring what the viewer's draft already is, saved in another tab, opens 
   await expect(
     page.getByRole("status").filter({ hasText: `Süren taslağın (#${mine.seq}) zaten sürüm #1 ile aynı; yeni taslak açılmadı.` }),
   ).toBeVisible();
-  await expect(page.getByText(`Taslağını düzenliyorsun: #${mine.seq}`)).toBeVisible();
+  await expect(page.getByText(new RegExp(`^Taslak #${mine.seq} · `))).toBeVisible();
   expect(skynotify.versionsOf(id)).toHaveLength(3);
 });
 

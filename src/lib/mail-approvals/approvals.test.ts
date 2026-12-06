@@ -128,6 +128,33 @@ describe("the list's view", () => {
     assert.equal(approvalListHref(approvalTabView("all", own), own), "/mail-approvals");
   });
 
+  // S1b (Yusuf 2026-12-06): one who reads the sends reads everyone's requests too, and decides none.
+  it("offers one who reads the sends İsteklerim · Tümü, everyone's by default, and asks the API for everyone's", async () => {
+    const reader = { approver: false, reader: true };
+    assert.deepEqual(
+      approvalTabs(reader).map((tab) => [tab.value, tab.label]),
+      [
+        ["mine", "İsteklerim"],
+        ["all", "Tümü"],
+      ],
+    );
+    assert.deepEqual(readApprovalListView(new URLSearchParams(""), reader), { state: "all", mine: false, page: 1 });
+    assert.deepEqual(readApprovalListView(new URLSearchParams("state=all&mine=true"), reader), { state: "all", mine: true, page: 1 });
+    assert.deepEqual(approvalTabView("mine", reader), { state: "all", mine: true, page: 1 });
+    assert.deepEqual(approvalTabView("all", reader), { state: "all", mine: false, page: 1 });
+    for (const tab of ["mine", "all"] as const) assert.equal(approvalTabOf(approvalTabView(tab, reader), reader), tab);
+    assert.equal(approvalListHref(approvalTabView("all", reader), reader), "/mail-approvals");
+    assert.equal(approvalListHref(approvalTabView("mine", reader), reader), "/mail-approvals?mine=true");
+    // Their own returned requests are a state of İsteklerim, not a tab.
+    assert.equal(approvalTabOf({ state: "returned", mine: true, page: 1 }, reader), null);
+
+    const { api, calls } = scriptedClient(json(200, [], { "X-Total-Count": "3" }), json(200, []));
+    await fetchApprovalPage(api, { state: "all", mine: false, page: 1 }, reader);
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_approvals?_start=0&_end=${APPROVAL_PAGE_SIZE}`);
+    await fetchApprovalPage(api, { state: "all", mine: true, page: 1 }, reader);
+    assert.equal(calls[1].url, `${TEST_BASE_URL}/mail_approvals?mine=true&_start=0&_end=${APPROVAL_PAGE_SIZE}`);
+  });
+
   // An older link to one state still narrows the list; no tab is it.
   it("is no tab for a view of one other state", () => {
     assert.equal(approvalTabOf({ state: "rejected", mine: false, page: 1 }, { approver: true }), null);
