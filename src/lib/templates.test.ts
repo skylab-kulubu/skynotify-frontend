@@ -303,12 +303,14 @@ describe("what a row allows", () => {
     assert.deepEqual(allowed(templateActions(system, READER)), ["systemNote"]);
   });
 
-  // Every read of an archived template answers 404, so it does not open.
-  it("lets a writer only restore an archived template", () => {
+  // An archived template opens read-only (lifecycle=all), for a writer too: nothing on it is written until it is restored.
+  it("lets a writer only read and restore an archived template", () => {
     const actions = templateActions(archived, WRITER);
 
-    assert.equal(actions.href, null);
+    assert.equal(actions.href, `/templates/show/${archived.id}`);
     assert.deepEqual(allowed(actions), ["restore"]);
+    assert.equal(templateActions(archived, READER).href, `/templates/show/${archived.id}`);
+    assert.deepEqual(allowed(templateActions(archived, READER)), []);
   });
 
   it("restores an archived System template like any other", () => {
@@ -446,6 +448,11 @@ describe("reading a template and a version", () => {
     await fetchTemplate(api, TEMPLATE_ID);
     await fetchVersion(api, TEMPLATE_ID, DRAFT);
     assert.deepEqual(calls.map(pathOf), [`/templates/${TEMPLATE_ID}`, `/templates/${TEMPLATE_ID}/versions/${DRAFT}`]);
+  });
+  it("asks for an archived template too only when told to", async () => {
+    const { api, calls } = scriptedClient(json(200, { id: TEMPLATE_ID }));
+    await fetchTemplate(api, TEMPLATE_ID, undefined, { archived: true });
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/templates/${TEMPLATE_ID}?lifecycle=all`);
   });
 });
 

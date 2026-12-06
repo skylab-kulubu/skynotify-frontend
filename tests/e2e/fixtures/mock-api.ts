@@ -587,6 +587,11 @@ export class MockSkyNotify {
     return this.requests.filter((request) => /^\/mail_tasks\/[^/]+\/tracking\/recipients$/.test(request.path));
   }
 
+  /** Archives a list behind the page's back. */
+  archiveList(id: string) {
+    this.lists.get(id)!.archived_at = this.now();
+  }
+
   /** Archives a template behind the page's back. */
   archiveTemplate(id: string) {
     this.row(id).archived_at = this.now();
@@ -883,6 +888,14 @@ export class MockSkyNotify {
       return can("skynotify:templates:read") ? { status: 200, body: this.notificationTypes } : refuse(403, "server.forbidden");
     }
     if (method === "GET" && path === "/mailing_lists") return this.listPage(query);
+    const listRestoreMatch = /^\/mailing_lists\/([^/]+)\/restore$/.exec(path);
+    if (method === "POST" && listRestoreMatch) {
+      if (!can("skynotify:lists:write")) return refuse(403, "server.forbidden");
+      const list = this.lists.get(listRestoreMatch[1]);
+      if (!list) return refuse(404, "server.not_found");
+      list.archived_at = null;
+      return { status: 200, body: { ...list, recipients: undefined } };
+    }
     const listMatch = /^\/mailing_lists\/([^/]+)(\/recipients)?$/.exec(path);
     if (method === "GET" && listMatch) return this.listOrRecipients(listMatch[1], Boolean(listMatch[2]), query);
     if (method === "POST" && path === "/mail_tasks") {
@@ -980,9 +993,10 @@ export class MockSkyNotify {
     if (method === "GET" && sendMatch) return this.readSend(sendMatch[1], Boolean(sendMatch[2]));
 
     if (method === "GET" && templateMatch) {
-      // Every read of an archived template answers 404.
+      // An archived template answers 404 unless lifecycle=all asks for it (skynotify-backend GetTemplate).
       const row = this.rows.get(templateMatch[1]);
-      return row && row.archived_at === null ? { status: 200, body: this.served(row) } : refuse(404, "server.not_found");
+      const archivedToo = query.get("lifecycle") === "all";
+      return row && (row.archived_at === null || archivedToo) ? { status: 200, body: this.served(row) } : refuse(404, "server.not_found");
     }
     if (method === "POST" && path === "/templates") return this.create(asFields(body));
     // Archiving (ADR-0042): templates:write; a System template is refused for good (ADR-0045).
@@ -1092,7 +1106,12 @@ export class MockSkyNotify {
 
   /** Internal lists paged, every group on every page; X-Total-Count counts both. */
   private listPage(query: URLSearchParams): Answer {
-    const current = [...this.lists.values()].filter((list) => list.archived_at === null && matches(query, list.name, list.description));
+    // lifecycle: current (default), inactive or all, as skynotify-backend GetLists; a group is never archived.
+    // q narrows by name or description (list search).
+    const lifecycle = query.get("lifecycle") ?? "current";
+    const current = [...this.lists.values()].filter(
+      (list) => (lifecycle === "all" || (lifecycle === "inactive") === (list.archived_at !== null)) && matches(query, list.name, list.description),
+    );
     const internal = current.filter((list) => list.source === "internal");
     const groups = current.filter((list) => list.source === "keycloak");
     const start = Number(query.get("_start") ?? 0);
@@ -1107,7 +1126,8 @@ export class MockSkyNotify {
 
   private listOrRecipients(id: string, recipients: boolean, query: URLSearchParams): Answer {
     const list = this.lists.get(id);
-    if (!list || list.archived_at !== null) return refuse(404, "server.not_found");
+    // An archived list answers 404 unless lifecycle=all asks for it (skynotify-backend GetList, GetRecipients).
+    if (!list || (list.archived_at !== null && query.get("lifecycle") !== "all")) return refuse(404, "server.not_found");
     if (!recipients) return { status: 200, body: { ...list, recipients: undefined } };
     if (list.source === "keycloak") return { status: 200, body: list.recipients };
     return this.page(list.recipients, query);
