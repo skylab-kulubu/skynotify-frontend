@@ -300,3 +300,16 @@ test("the list and its open Filtreler panel pass axe", async ({ page, skynotify,
   const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
 });
+
+test("the Filtreler panel opens from the keyboard, Esc closes it and the focus returns to its button", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  seed(skynotify);
+  await page.goto("/mail-tasks");
+  await expect(rows(page)).toHaveCount(3);
+  await filtersButton(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Filtreler" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Filtreler" })).toBeHidden();
+  await expect(filtersButton(page)).toBeFocused();
+});
