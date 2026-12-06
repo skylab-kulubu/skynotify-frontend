@@ -80,6 +80,8 @@ export const ROLES = {
   newsPreparer: ["skynotify:access", "skynotify:mails:read", "skynotify:mails:write"],
   /** /ROLLER/SKYNOTIFY-MAILS-WRITE alone: reads nothing; News sends are YK's and ADMIN's (mails:write + mails:send, 12-04). */
   mailsWriteOnly: ["skynotify:access", "skynotify:mails:write"],
+  /** /ROLLER group with unsubscribes:reactivate alone: reverses an unsubscribe in Engellenen adresler, reads no send. */
+  reactivateOnly: ["skynotify:access", "skynotify:unsubscribes:reactivate"],
 } as const;
 
 export type Profile = keyof typeof ROLES;

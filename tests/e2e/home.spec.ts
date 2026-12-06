@@ -220,6 +220,7 @@ test("a Leader and the team seat go on to their own requests; one with nothing t
   await signIn("bounceKeeper");
   await page.goto("/");
   await expect(page.getByText("Gönderim yetkin yok")).toBeVisible();
+  await expect(page.getByText("Haber hazırlayabilirsin")).toHaveCount(0);
   await expect(figures(page)).toHaveCount(0);
 });
 
@@ -229,19 +230,23 @@ test("an approver who reads and composes nothing meets the lock, and it leads to
   await page.goto("/");
   await expect(page.getByText("Gönderim yetkin yok")).toBeVisible();
   await expect(page.getByText("Onaylar sayfasından karar verebilirsin")).toBeVisible();
+  await expect(page.getByText("Haber hazırlayabilirsin")).toHaveCount(0);
   await page.getByRole("link", { name: "Onaylara git" }).click();
   await expect(page).toHaveURL("/mail-approvals");
   await expect(page.getByRole("heading", { name: "Onaylar", level: 1 })).toBeVisible();
 });
 
-test("one who holds mails:write alone is told News sends are YK's and ADMIN's", async ({ page, skynotify, signIn }) => {
+test("one who holds mails:write alone is led to News, which YK or ADMIN sends", async ({ page, skynotify, signIn }) => {
   void skynotify;
   await signIn("mailsWriteOnly");
   await page.goto("/");
-  await expect(page.getByText("Gönderim yetkin yok")).toBeVisible();
-  await expect(page.getByText("Haberleri YK ve ADMIN gönderir.")).toBeVisible();
-  await expect(page.getByRole("main").getByRole("link")).toHaveCount(0);
-  await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Haber hazırlayabilirsin" })).toBeVisible();
+  await expect(page.getByText("Haberi YK ya da ADMIN gönderir.")).toBeVisible();
+  await expect(page.getByText("Gönderim yetkin yok")).toHaveCount(0);
+  // The top bar offers the same way in.
+  await expect(page.getByRole("link", { name: "Haberden gönder", exact: true }).and(page.locator(":not(main *)"))).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "Haberden gönder" }).click();
+  await expect(page).toHaveURL(/\/mail-tasks\/create\?source=news/);
 });
 
 test("Özet passes axe", async ({ page, skynotify, signIn }) => {
