@@ -122,6 +122,7 @@ describe("the wording", () => {
     assert.equal(skipReasonLabel("inactive"), "Hesabı etkin değil");
     assert.equal(skipReasonLabel("preference_unavailable"), "Tercihi öğrenilemedi");
     assert.equal(skipReasonLabel("flag_off"), "Takip kapalıydı");
+    assert.equal(skipReasonLabel("transactional"), "Hesap ya da işlem postası, takip edilmez");
     assert.equal(skipReasonLabel("something_new"), "Diğer");
     assert.equal(skipReasonLabel(null), "Diğer");
   });

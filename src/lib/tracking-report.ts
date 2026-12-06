@@ -181,6 +181,8 @@ const SKIP_REASON: Readonly<Record<string, string>> = {
   not_requested: "Takip istenmedi",
   not_delivered: "Posta gitmedi",
   tracking_closed: "Takip sonradan kapandı",
+  // skynotify-backend mail_queue.tracking_skip_reason has it (account and transaction mails); the panel had no words for it.
+  transactional: "Hesap ya da işlem postası, takip edilmez",
 };
 
 /** Why a recipient was not tracked, in plain words. */

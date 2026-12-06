@@ -55,6 +55,25 @@ export const ROLES = {
   bounceReader: ["skynotify:access", "skynotify:mails:read", "skynotify:suppressions:manage"],
   /** Decides sends submitted for approval; reads templates and sends, sends nothing itself. */
   approver: ["skynotify:access", "skynotify:templates:read", "skynotify:mails:read", "skynotify:mails:approve"],
+  /**
+   * YK as Keycloak maps it (e-skylab-keycloak reconcile-account-center.sh SKYNOTIFY_PRIVILEGED_ROLE_DEFINITIONS):
+   * reads everything, sends directly, decides requests, keeps the blocked addresses. Writing templates or lists
+   * is a /ROLLER group of its own (writer).
+   */
+  yk: [
+    "skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:mails:read", "skynotify:mails:write",
+    "skynotify:mails:send", "skynotify:mails:approve", "skynotify:system-mails:read", "skynotify:suppressions:manage",
+    "skynotify:unsubscribes:reactivate",
+  ],
+  /** ADMIN as Keycloak maps it: YK's roles but mails:approve (sends directly, decides no request). */
+  adminGroup: [
+    "skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:mails:read", "skynotify:mails:write",
+    "skynotify:mails:send", "skynotify:system-mails:read", "skynotify:suppressions:manage", "skynotify:unsubscribes:reactivate",
+  ],
+  /** A team's LIDERLER or KOORDINATORLER (the seed's access + templates:read): composes, every send goes for approval. */
+  leader: ["skynotify:access", "skynotify:templates:read"],
+  /** A Leader without skynotify:access (the team seat, ekip-postasi 06): no role; their Teams come from the mock's setTeamAudiences. */
+  teamSeat: [],
 } as const;
 
 export type Profile = keyof typeof ROLES;

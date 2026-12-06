@@ -335,8 +335,8 @@ dal korumasının istediği kapı `checks` işidir.
 | Mod | Ne zaman | Ne koşar |
 |---|---|---|
 | `fast` | `main`'e PR | `verify` (typecheck, build, emails:render, emails:check, test, templates:check) ve `e2e`; yalnız `docs/*`, `examples/*`, `*.md`, `LICENSE` değiştiyse hiçbiri |
-| `full` | main push'u, elle koşma, `full-ci` etiketli PR, main'in test etmediği ağaçla `production`'a PR | hepsi |
-| `tested` | `production`'a PR ve aynı ağaç main'de yeşil test edilmiş | hiçbiri tekrar koşmaz |
+| `full` | main push'u, elle koşma, `full-ci` etiketli PR, main'in test etmediği ağaçla `production`'a ya da `rewrite-2026-12`'ye PR | hepsi |
+| `tested` | `production`'a ya da `rewrite-2026-12`'ye PR ve aynı ağaç main'de yeşil test edilmiş | hiçbiri tekrar koşmaz |
 
 [`seed-templates.yml`](.github/workflows/seed-templates.yml) şablonları elle
 yükler (aşağıda); [`release.yml`](.github/workflows/release.yml) imajı yayımlar.
@@ -414,6 +414,49 @@ değişkenleri (`SKYNOTIFY_URL`, `SKYNOTIFY_TOKEN` ya da `KEYCLOAK_TOKEN_URL` +
   [`.env.example`](.env.example) vardır.
 - **Güvenlik açığı bildirimi:** açığı herkese açık issue olarak yazmayın;
   `info@yildizskylab.com` adresine bildirin.
+
+## Yeniden yazım (Aralık 2026)
+
+Panelin arayüzü baştan yazılıyor: sayılar küçük ve karşılaştırmalı, bilgi
+tabloda, ayrıntı tek sayfada. İş akışı ve `src/lib/**` iş kuralları korunur.
+Spec ve biletler SKY LAB ops deposunda (`.scratch/skynotify-frontend-rewrite/`).
+
+- **Entegrasyon dalı `rewrite-2026-12`**, `main`'den açıldı. Her bilet
+  `feat/rw-<konu>` dalında yazılır ve bu dala **squash** PR olarak girer (yeşil
+  `checks`, eski|yeni ekran görüntüsü, bağımsız inceleme). Eski `rewrite` dalı
+  önceki yeniden yazımdan kalmadır, kullanılmaz.
+- **main senkronu merge commit'tir, squash değil.** Squash senkron soy ağacını
+  koparır ve geçiş PR'ı her şeyi çakışma diye gösterir (#49 → #53). Depo
+  ayarı PR'da merge commit'e izin vermediği için senkron, PR'ın dalını
+  `rewrite-2026-12`'ye ileri sararak (fast-forward) girer:
+
+  ```sh
+  git fetch origin
+  git switch -c sync/main-YYYYMMDD origin/rewrite-2026-12
+  git merge --no-ff origin/main          # çakışma varsa burada çözülür
+  git push -u origin sync/main-YYYYMMDD
+  gh pr create --base rewrite-2026-12 --title "chore: main'i rewrite-2026-12'ye al"
+  # checks yeşil olunca, PR düğmesine basmadan:
+  git push origin sync/main-YYYYMMDD:rewrite-2026-12   # yalnız ileri sarar; PR "merged" olur
+  ```
+
+  Senkron her hafta ve geçişten hemen önce yapılır. `rewrite-2026-12` bu
+  arada ilerlediyse push reddedilir: dal yeniden `origin/rewrite-2026-12`'den
+  açılıp merge tekrarlanır. Dalda koruma kuralı yok (ileri sarma bu yüzden
+  geçer); bilet PR'ları yine yalnız yeşil `checks` ile birleştirilir.
+- Geçişte `checks.yml`'deki `rewrite-2026-12` satırı da main'e gelir; eski
+  bileşenlerle birlikte temizlik biletinde silinir.
+- **Geçiş:** bütün biletler girince eski bileşenler silinir, ardından
+  `cutover/rewrite-2026-12-into-main` → `main` tek squash PR'ı açılır.
+- **Ortak parçalar** `src/components/common/`: `FigureStrip` (sayı şeridi),
+  `Facts` (dar sütunda etiket–değer), `send-columns` (gönderim tablosu ve
+  Teslim hücresi), `links.ts` (postanın düğmeleri: `mailButtons`, `linkNames`).
+  `FigureStrip` ve `Facts` skylcn-ui'de karşılığı kararlaşınca onunla değişir.
+- **Ekran görüntüleri:** `EKRAN_DIR=/yol yarn playwright test tests/e2e/ekran --workers=1`
+  (CI'da atlanır), eski|yeni birleştirme `node tests/e2e/ekran/yanyana.cjs <eski> <yeni> <çıktı>`.
+- Taklit API'ye (`tests/e2e/fixtures/mock-api.ts`) yalnız ekleme yapılır;
+  `GET /mail_tasks/{id}/queue/{satır}` (Posta takibi) önerilen arka uç
+  sözleşmesidir, arka uçta henüz yok.
 
 ## Katkı
 
