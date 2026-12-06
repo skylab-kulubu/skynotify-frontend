@@ -135,6 +135,8 @@ describe("a joined list's filters", () => {
     { row: { status: sent }, tracking: tracking({ first_open_at: "x", first_likely_human_open_at: "x", clicked_links: [{ link_id: 2 }] }) },
     { row: { status: sent }, tracking: tracking({ first_open_at: "x", automated_only: true }) },
     { row: { status: sent }, tracking: tracking({ clicked_links: [{ link_id: 1 }] }) },
+    // A scanner's click and nothing else: automatic only, no open seen.
+    { row: { status: sent }, tracking: tracking({ automated_only: true }) },
     { row: { status: sent }, tracking: tracking() },
     { row: { status: sent }, tracking: tracking({ tracked: false }) },
     { row: { status: { mail_queue_status: "failed", valid: true } }, tracking: null },
@@ -142,7 +144,7 @@ describe("a joined list's filters", () => {
   const buttons = new Map([[2, "Haberi oku"]]);
 
   it("count who opened, who did not, who only showed automatic opens and who pressed one of the mail's buttons", () => {
-    assert.deepEqual(openCounts(items, buttons), { opened: 2, notOpened: 2, automatedOnly: 1, clicked: 1 });
+    assert.deepEqual(openCounts(items, buttons), { opened: 2, notOpened: 3, automatedOnly: 2, clicked: 1 });
   });
 
   it("count no click on a link that is not the mail's button (the frame's, or one before B-2)", () => {
@@ -152,7 +154,7 @@ describe("a joined list's filters", () => {
 
   it("keep the queue's filters as they were", () => {
     assert.equal(items.filter((item) => keptBy("failed", item, buttons)).length, 1);
-    assert.equal(items.filter((item) => keptBy("sent", item, buttons)).length, 5);
-    assert.equal(items.filter((item) => keptBy("all", item, buttons)).length, 6);
+    assert.equal(items.filter((item) => keptBy("sent", item, buttons)).length, 6);
+    assert.equal(items.filter((item) => keptBy("all", item, buttons)).length, 7);
   });
 });

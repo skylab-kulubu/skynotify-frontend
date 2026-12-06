@@ -125,13 +125,11 @@ test("a tracking reader sees the counts, the mail's buttons by name, the series 
   // The series' table opens: the same counts, hour by hour, then by the day.
   await block(page).getByRole("button", { name: "Zaman içinde" }).click();
   const series = block(page).getByRole("table", { name: "Zaman içinde" });
-  await expect(series.getByRole("columnheader")).toHaveText([
-    "Zaman",
-    "Açılma (insan olası)",
-    "Açılma (muhtemelen otomatik)",
-    "Tıklama (insan olası)",
-    "Tıklama (muhtemelen otomatik)",
-  ]);
+  // The narrow column shows the names short; each header is named in full.
+  await expect(series.getByRole("columnheader")).toHaveCount(5);
+  for (const name of ["Zaman", "Açılma (insan olası)", "Açılma (muhtemelen otomatik)", "Tıklama (insan olası)", "Tıklama (muhtemelen otomatik)"]) {
+    await expect(series.getByRole("columnheader", { name, exact: true })).toBeVisible();
+  }
   await expect(series.getByRole("row")).toHaveCount(1 + 3 + 1);
 
   // One recipients table: each once, with whether they opened and which buttons they pressed.
@@ -298,6 +296,20 @@ test("on a send of 150 the open filters come from the API, page by page", async 
   await expect(page.getByText("10 kişiden 1–10")).toBeVisible();
   await pill(page, /^Açılma görüldü/).click();
   await expect(page.getByText("50 kişiden 1–25")).toBeVisible();
+});
+
+test("on a send of 150, 90 days on, the open filters go and the queue lists everyone", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const id = bigSend(skynotify);
+  await page.route(`${E2E_API_URL}/mail_tasks/${id}/tracking/recipients**`, (route) =>
+    route.fulfill({ status: 410, contentType: "application/json", body: JSON.stringify({ code: "mail.tracking_expired", message: "Kişi bazında takip kaydı silindi." }) }),
+  );
+  await page.goto(`/mail-tasks/show/${id}?status=not_opened`);
+  await expect(page.getByRole("region", { name: "Alıcılar" })).toContainText("Kişi bazında kayıt 90 gün sonra silindi.");
+  await expect(pill(page, /^Açmayan/)).toHaveCount(0);
+  await expect(pill(page, /^Tümü/)).toHaveAttribute("aria-pressed", "true");
+  await expect(recipients(page).getByRole("columnheader")).toHaveText(["Kişi", "Durum"]);
+  await expect(block(page)).toContainText(/Açan\s*40/);
 });
 
 // The rewrite's before|after picture of a send of 150 on Açmayan (ticket 05): only with EKRAN_DIR, as tests/e2e/ekran.

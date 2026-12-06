@@ -9,7 +9,7 @@ const link = (id: number, position: number, extra: Record<string, unknown> = {})
 describe("a mail's buttons in Açılma ve tıklama", () => {
   it("are none before B-2: links without a role are not shown, nor their clickers", () => {
     const buttons = mailButtonRows([link(1, 0, { url: NEWS }), link(2, 1, { url: EVENT })]);
-    assert.deepEqual(buttons, { any: false, rows: [], cleared: false });
+    assert.deepEqual(buttons, { any: false, rows: [], cleared: null });
   });
 
   it("are none for a mail whose links are all the frame's", () => {
@@ -42,8 +42,14 @@ describe("a mail's buttons in Açılma ve tıklama", () => {
   });
 
   it("keep counting a year on, when the addresses and texts were cleared: no rows, and a line saying why", () => {
-    const buttons = mailButtonRows([link(1, 0, { url: null, url_cleared_reason: "retention", label: null, label_source: "text", role: "content" })]);
-    assert.deepEqual(buttons, { any: true, rows: [], cleared: true });
+    const buttons = mailButtonRows([link(1, 0, { url: null, url_cleared_reason: "expired", label: null, label_source: "text", role: "content" })]);
+    assert.deepEqual(buttons, { any: true, rows: [], cleared: "expired" });
+    const erased = mailButtonRows([
+      link(1, 0, { url: null, url_cleared_reason: "erased", label: null, label_source: "text", role: "content" }),
+      link(2, 1, { url: NEWS, label: "Haberi oku", label_source: "text", role: "content" }),
+    ]);
+    assert.equal(erased.cleared, "erased");
+    assert.deepEqual(erased.rows.map((row) => row.name), ["Haberi oku"]);
   });
 });
 

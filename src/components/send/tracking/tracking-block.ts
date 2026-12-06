@@ -25,8 +25,12 @@ export type MailButtons = Readonly<{
   any: boolean;
   /** The buttons that still have a name, in the mail's order. */
   rows: readonly ButtonRow[];
-  /** Some button's address and text were cleared a year on: its row is gone, its clicks still count in Tıklayan. */
-  cleared: boolean;
+  /**
+   * Some button's address and text were cleared, its row is gone and its
+   * clicks still count in Tıklayan: `expired` a year on, `erased` with an
+   * account (`url_cleared_reason`); null when none was.
+   */
+  cleared: "expired" | "erased" | null;
 }>;
 
 /** The mail's own buttons from the send's whole link list, each by its name and target. */
@@ -35,12 +39,16 @@ export function mailButtonRows(links: readonly TrackingLinkCounts[] | null | und
   const names = linkNames(all);
   const content = mailButtons(all);
   const rows: ButtonRow[] = [];
+  let cleared: MailButtons["cleared"] = null;
   for (const link of content) {
     const name = names.get(link) ?? "";
-    if (!name) continue;
+    if (!name) {
+      cleared = link.url_cleared_reason === "erased" || cleared === "erased" ? "erased" : "expired";
+      continue;
+    }
     rows.push({ id: link.id, name, target: linkTarget(link.url), url: link.url ?? "", clickers: link.unique_clickers, clicks: link.clicks });
   }
-  return { any: content.length > 0, rows, cleared: rows.length < content.length };
+  return { any: content.length > 0, rows, cleared };
 }
 
 /** "11 kişi takip edildi · 1 edilmedi", and the reasons the untracked were left out, for the tooltip. */
@@ -50,19 +58,20 @@ export function trackedLine(report: Pick<TrackingAggregate, "tracked_recipients"
   return { text, reasons: untracked.parts.length > 0 ? untracked.parts.join(" · ") : null };
 }
 
-export type SeriesColumn = Readonly<{ key: keyof Omit<TrackingSeriesRow, "at" | "interval" | "label">; label: string }>;
+/** A count column: its whole name, and the short one the narrow column shows. */
+export type SeriesColumn = Readonly<{ key: keyof Omit<TrackingSeriesRow, "at" | "interval" | "label">; label: string; short: string }>;
 
 /** The Zaman içinde table's count columns: the opens, and the clicks only for a mail with buttons. */
 export function seriesColumns(buttons: boolean): SeriesColumn[] {
   const opens: SeriesColumn[] = [
-    { key: "likely_human_opens", label: SERIES_LABELS.likely_human_opens },
-    { key: "automated_opens", label: SERIES_LABELS.automated_opens },
+    { key: "likely_human_opens", label: SERIES_LABELS.likely_human_opens, short: "Açılma" },
+    { key: "automated_opens", label: SERIES_LABELS.automated_opens, short: "Otomatik açılma" },
   ];
   if (!buttons) return opens;
   return [
     ...opens,
-    { key: "likely_human_clicks", label: SERIES_LABELS.likely_human_clicks },
-    { key: "automated_clicks", label: SERIES_LABELS.automated_clicks },
+    { key: "likely_human_clicks", label: SERIES_LABELS.likely_human_clicks, short: "Tıklama" },
+    { key: "automated_clicks", label: SERIES_LABELS.automated_clicks, short: "Otomatik tıklama" },
   ];
 }
 

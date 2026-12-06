@@ -122,7 +122,9 @@ test("a mail whose only links are the frame's: Açan and Yalnız otomatik, no T�
   await expect(block(page)).not.toContainText("Tıklayan");
   await expect(block(page).getByRole("table", { name: "Düğmeler" })).toHaveCount(0);
   await block(page).getByRole("button", { name: "Zaman içinde" }).click();
-  await expect(block(page).getByRole("table", { name: "Zaman içinde" }).getByRole("columnheader")).toHaveText(["Zaman", "Açılma (insan olası)", "Açılma (muhtemelen otomatik)"]);
+  const series = block(page).getByRole("table", { name: "Zaman içinde" });
+  await expect(series.getByRole("columnheader")).toHaveCount(3);
+  await expect(series.getByRole("columnheader", { name: /Tıklama/ })).toHaveCount(0);
   await expect(recipients(page).getByRole("columnheader")).toHaveText(["Kişi", "Durum", "Açtı"]);
   await expect(pills(page).filter({ hasText: "Tıklayan" })).toHaveCount(0);
   await expect(pills(page).filter({ hasText: "Açılma görüldü" })).toHaveCount(1);

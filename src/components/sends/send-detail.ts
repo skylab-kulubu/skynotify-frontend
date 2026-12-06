@@ -156,7 +156,8 @@ export function keptBy(filter: DetailFilter, item: JoinedItem, buttons: Readonly
     case "not_opened":
       return Boolean(tracking?.tracked) && !opened(tracking);
     case "automated_only":
-      return Boolean(tracking?.automated_only && tracking.first_open_at);
+      // As the API counts it: every event automatic, an open or a scanner's click (false with no event at all).
+      return Boolean(tracking?.automated_only);
     case "clicked":
       return Boolean(tracking?.clicked_links.some((link) => buttons.has(link.link_id)));
     default:

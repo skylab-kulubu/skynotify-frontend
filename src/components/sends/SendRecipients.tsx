@@ -175,7 +175,10 @@ function JoinedRecipients({ send, buttons }: { send: Send; buttons: ReadonlyMap<
   if (state.status === 'error') return <PagedRecipients send={send} people={false} buttons={new Map()} expired={state.error.status === 410} />;
 
   const items = state.data;
-  const filtered = items.filter((item) => keptBy(view.status, item, buttons));
+  const filters = detailFilters(send.recipient_counts, view.status, { opens: openCounts(items, buttons), buttons: buttons.size > 0 });
+  // A filter the list does not offer (Tıklayan on a mail without buttons) lists everyone.
+  const status: DetailFilter = filters.some((filter) => filter.value === view.status) ? view.status : 'all';
+  const filtered = items.filter((item) => keptBy(status, item, buttons));
   const lastPage = Math.max(1, Math.ceil(filtered.length / RECIPIENT_PAGE_SIZE));
   const page = Math.min(view.page, lastPage);
   const shown = filtered.slice((page - 1) * RECIPIENT_PAGE_SIZE, page * RECIPIENT_PAGE_SIZE);
@@ -186,8 +189,8 @@ function JoinedRecipients({ send, buttons }: { send: Send; buttons: ReadonlyMap<
       items={shown}
       getRow={(item) => ({ id: item.row.id, name: item.row.recipient_full_name, email: item.row.recipient_email })}
       columns={columns(true, buttons, showsReasons(send))}
-      filter={view.status}
-      filters={detailFilters(send.recipient_counts, view.status, { opens: openCounts(items, buttons), buttons: buttons.size > 0 })}
+      filter={status}
+      filters={filters}
       total={filtered.length}
       page={page}
       pageSize={RECIPIENT_PAGE_SIZE}
@@ -390,7 +393,7 @@ function RecipientsView<T>({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div className="max-w-full overflow-x-auto">
+      <div className="max-w-full overflow-x-auto [&_button]:whitespace-nowrap">
         <FilterPills aria-label="Gösterilen alıcılar" value={filter} options={filters} onValueChange={(next) => onShow({ status: next, page: 1 })} />
       </div>
       <DataList<T>

@@ -66,6 +66,7 @@ function TrackingBody({ summary }: { summary: Query<TrackingSummary | null> }) {
       <Tooltip label={<span className="block max-w-64">{TRACKING_CAVEAT}</span>}>
         <span tabIndex={0} className="text-2xs w-fit cursor-help text-subtle-foreground underline decoration-dotted underline-offset-2">
           Açılma kesin değil; tıklama daha güçlü işaret.
+          <span className="sr-only"> {TRACKING_CAVEAT}</span>
         </span>
       </Tooltip>
       <Figures report={report} buttons={buttons} />
@@ -154,7 +155,9 @@ function Buttons({ buttons }: { buttons: MailButtons }) {
           </tbody>
         </table>
       ) : null}
-      {buttons.cleared ? <p className="text-2xs text-muted-foreground">Bağlantı adları bir yıl sonra silindi.</p> : null}
+      {buttons.cleared ? (
+        <p className="text-2xs text-muted-foreground">{buttons.cleared === 'erased' ? 'Bazı bağlantı adları silindi.' : 'Bağlantı adları bir yıl sonra silindi.'}</p>
+      ) : null}
     </div>
   );
 }
@@ -175,17 +178,19 @@ function SeriesTable({ rows, buttons }: { rows: ReturnType<typeof seriesRows>; b
         Zaman içinde
       </button>
       {open ? (
-        <div className="mt-2 max-w-full overflow-x-auto">
-          <table className="text-2xs w-full">
+        <div className="mt-2">
+          <table className="text-2xs w-full table-fixed">
             <caption className="sr-only">Zaman içinde</caption>
             <thead>
               <tr className="text-subtle-foreground">
-                <th scope="col" className="py-1 pr-2 text-left font-normal">
+                <th scope="col" className="w-22 py-1 pr-2 text-left align-bottom font-normal">
                   Zaman
                 </th>
                 {columns.map((column) => (
-                  <th key={column.key} scope="col" className="py-1 pl-2 text-right font-normal">
-                    {column.label}
+                  <th key={column.key} scope="col" className="py-1 pl-1 text-right align-bottom leading-tight font-normal">
+                    {/* The narrow column says it short; a screen reader hears the whole name. */}
+                    <span aria-hidden>{column.short}</span>
+                    <span className="sr-only">{column.label}</span>
                   </th>
                 ))}
               </tr>
@@ -193,11 +198,11 @@ function SeriesTable({ rows, buttons }: { rows: ReturnType<typeof seriesRows>; b
             <tbody className="divide-y divide-border-subtle">
               {rows.map((row) => (
                 <tr key={row.at}>
-                  <th scope="row" className="py-1 pr-2 text-left font-normal whitespace-nowrap text-secondary-foreground">
+                  <th scope="row" className="truncate py-1 pr-2 text-left font-normal text-secondary-foreground">
                     {row.label}
                   </th>
                   {columns.map((column) => (
-                    <td key={column.key} className="py-1 pl-2 text-right tabular-nums">
+                    <td key={column.key} className="py-1 pl-1 text-right tabular-nums">
                       {formatCount(row[column.key])}
                     </td>
                   ))}
