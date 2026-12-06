@@ -97,7 +97,10 @@ function Figures({ report, buttons }: { report: TrackingAggregate; buttons: Mail
     <div className="space-y-1">
       <dl className="grid grid-cols-3 gap-2">
         <Mini label="Açan" value={formatCount(report.unique_likely_human_opens)} note={share(report.unique_likely_human_opens)} />
-        {buttons.any ? <Mini label="Tıklayan" value={formatCount(report.unique_clickers)} note={share(report.unique_clickers)} /> : null}
+        {/* From B-2 on the backend answers null for a send without buttons of its own: nothing to show, not 0. */}
+        {buttons.any && typeof report.unique_clickers === 'number' ? (
+          <Mini label="Tıklayan" value={formatCount(report.unique_clickers)} note={share(report.unique_clickers)} />
+        ) : null}
         {report.automated_only_recipients !== undefined ? (
           <Mini label="Yalnız otomatik" value={formatCount(report.automated_only_recipients)} note={share(report.automated_only_recipients)} />
         ) : null}

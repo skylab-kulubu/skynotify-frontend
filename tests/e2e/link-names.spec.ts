@@ -146,7 +146,7 @@ test("a backend before B-2: no button, no Tıklayan, no placeholder row, though 
 
 test("a year on the buttons' names are gone: Tıklayan stays from the kept totals, and one line says why", async ({ page, skynotify, signIn }) => {
   await signIn("yk");
-  const id = send(skynotify, [{ url: null, url_cleared_reason: "retention", label: null, label_source: "text", role: "content" }], { retained: true });
+  const id = send(skynotify, [{ url: null, url_cleared_reason: "expired", label: null, label_source: "text", role: "content" }], { retained: true });
   await page.goto(`/mail-tasks/show/${id}`);
 
   await expect(block(page)).toContainText(/Tıklayan\s*1/);
