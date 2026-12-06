@@ -141,7 +141,8 @@ test("one who keeps bounces only (manage) removes them, reverses nothing, reads 
   await expect(views(page).getByRole("button", { name: "Geri alınanlar" })).toHaveCount(0);
 });
 
-test("DK reads every view and is offered Kişi geçmişi alone", async ({ page, skynotify, signIn }) => {
+// The page gate that lets one who reads the sends (DK) in is ticket 01's (access.ts): 01 #259 girince aç.
+test.fixme("DK reads every view and is offered Kişi geçmişi alone", async ({ page, skynotify, signIn }) => {
   await signIn("dk");
   seed(skynotify);
   await page.goto("/suppressions");
