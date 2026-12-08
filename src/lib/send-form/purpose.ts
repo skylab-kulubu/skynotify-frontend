@@ -31,7 +31,7 @@ export type PurposeChoice = Readonly<{
   kind: CategoryKind;
   transactional: boolean;
   commercialAbsent: boolean;
-  /** A list's mail about the list's own event or work (KVKK notice s6 row 15): its guests need no announcement consent. */
+  /** A list's mail about the list's own event or work: its guests need no announcement consent. */
   ownEvent: boolean;
 }>;
 
@@ -83,12 +83,12 @@ export const KIND_OPTIONS = [
 
 export const TRANSACTIONAL_STATEMENT =
   "Bu posta alıcının kendi başvurusu ya da işlemi hakkında (yer veya saat değişikliği, eksik belge, sonuç). Duyuru ya da davet değil.";
-/** KVKK notice s6 row 15 (skynotify-backend own_event_statement): a list's mail about the list's own event or work goes to its guests without their announcement consent. Optional. */
+/** The sender's statement (skynotify-backend own_event_statement) that a list's mail is about the list's own event or work: such a mail goes to its guests without their announcement consent. Optional. */
 export const OWN_EVENT_STATEMENT = "Bu posta listenin oluşturulduğu etkinlik ya da çalışmayla ilgili (oturum saati, yer değişikliği, iptal).";
-/** KVKK notice s6 §5.10: a short sponsor thanks or logo is not promotion. The same words as duyuru-haber 08's send from a news item. */
+/** A short sponsor thanks or logo does not make a mail promotional. The same words as duyuru-haber 08's send from a news item. */
 export const COMMERCIAL_STATEMENT = "Postanın asıl amacı tanıtım değildir. Kısa sponsor teşekkürü ve logo serbesttir.";
 
-/** Guests with no account and no valid announcement consent are skipped, as the KVKK notice says: what the dispatcher writes `suppressed: no_announcement_consent`, in words. */
+/** Guests with no account and no valid announcement consent are skipped: what the dispatcher writes `suppressed: no_announcement_consent`, in words. */
 export const GUESTS_SKIPPED = "Hesabı olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır.";
 
 /** The API's refusals of a send's purpose or category (skynotify-backend #99); api/errors.ts words each. */
