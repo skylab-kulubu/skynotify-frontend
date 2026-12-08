@@ -124,7 +124,7 @@ export default function EventTicketCreated() {
       <Cta href={v("EventUrl")}>Etkinlik Sayfası</Cta>
       {end}
 
-      {/* KVKK aydınlatma §5.12: the photo notice goes in the registration mail, fixed, before the footer. */}
+      {/* The photo notice goes in the registration mail, fixed, before the footer. */}
       <Small style={{ marginTop: "24px" }}>Etkinlikte fotoğraf ve video çekilir, Kulübün kanallarında paylaşılabilir.</Small>
     </Shell>
   );

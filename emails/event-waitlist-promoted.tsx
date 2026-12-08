@@ -117,7 +117,7 @@ export default function EventWaitlistPromoted() {
       <Cta href={v("MapUrl")}>Yol Tarifi</Cta>
       {end}
 
-      {/* KVKK aydınlatma §5.12: as in the registration mail, since this is where the Ticket is made. */}
+      {/* The photo notice, as in the registration mail, since this is where the Ticket is made. */}
       <Small style={{ marginTop: "24px" }}>Etkinlikte fotoğraf ve video çekilir, Kulübün kanallarında paylaşılabilir.</Small>
 
       {ifSet("TicketUrl")}
