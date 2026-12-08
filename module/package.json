@@ -1,0 +1,19 @@
+{
+  "name": "skynotify-panel-modulu",
+  "version": "0.0.0-deneme",
+  "private": true,
+  "type": "module",
+  "description": "Deneme: SkyNotify yönetiminin panel modülü (ADR 0108). React ve skylcn-ui'yi kabuktan alır, paketlemez.",
+  "scripts": {
+    "build": "rsbuild build",
+    "dev": "rsbuild dev",
+    "preview": "rsbuild preview"
+  },
+  "devDependencies": {
+    "@module-federation/rsbuild-plugin": "2.9.7",
+    "@rsbuild/core": "2.3.9",
+    "@rsbuild/plugin-react": "2.1.1",
+    "@types/react": "19.2.7",
+    "typescript": "5.9.3"
+  }
+}
