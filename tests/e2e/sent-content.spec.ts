@@ -1,9 +1,9 @@
 /**
- * A send's content (Yusuf, 2026-10-12): each recipient's mail as it went out —
+ * A send's content: each recipient's mail as it went out —
  * subject, HTML and plain text — opens from the send's page. Whoever reads
  * sends (skynotify:mails:read) opens every send's content as sent, a mail
- * with a code or a one-time link included; nothing is masked (B8, Yusuf
- * 2026-11-24). Mail an older release masked opens as it was kept. The HTML is
+ * with a code or a one-time link included; nothing is masked (B8).
+ * Mail an older release masked opens as it was kept. The HTML is
  * shown in a sandboxed frame that reaches nothing on the network until the
  * operator asks for images: a tracking pixel must not count the operator as
  * the recipient. The mock API answers as skynotify-backend does.

@@ -27,7 +27,7 @@ export const meta: TemplateMeta = {
 };
 
 /**
- * Only what the new member needs (Yusuf, 2026-10-19): the Sky Number, the
+ * Only what the new member needs: the Sky Number, the
  * account's facts, how to sign in (Y1: the welcome says it) and the two links
  * to act on, school linking only while no school account is linked.
  */

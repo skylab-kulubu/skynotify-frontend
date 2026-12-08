@@ -44,7 +44,7 @@ describe("the welcome mail", () => {
           assert.ok(body.includes(phrase), `missing ${phrase}`);
         }
         assert.equal(body.includes("YTÜ hesabını bağla"), SchoolEmail === "");
-        // Only what the member needs (Yusuf, 2026-10-19): no reassurance, no promotion, no "why you got this".
+        // Only what the member needs: no reassurance, no promotion, no "why you got this".
         for (const phrase of ["Microsoft görür", "ekosistem", "alıyorsun", "Bölümün otomatik gelir"]) {
           assert.ok(!body.includes(phrase), `still says ${phrase}`);
         }

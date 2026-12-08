@@ -1,6 +1,6 @@
 /**
  * The organizer's announcement in the ticket mails (core-backend
- * docs/ticket-note.md; Yusuf, 2026-11-26): core sends TicketNote and
+ * docs/ticket-note.md): core sends TicketNote and
  * TicketNoteParts, the note cut at its https addresses. The mail shows it
  * under "Duyuru" with its links, and leaves it out when it is empty or core
  * sends neither.

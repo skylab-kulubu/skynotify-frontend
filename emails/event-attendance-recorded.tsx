@@ -67,7 +67,7 @@ export const meta: TemplateMeta = {
   },
 };
 
-/** Yusuf, 2026-11-24 (kapi-postalari K5): one sentence, the count, what is still required. */
+/** kapi-postalari K5: one sentence, the count, what is still required. */
 export default function EventAttendanceRecorded() {
   return (
     <Shell preview={`${v("EventName")}: katılımın alındı.`} brand="skylab" reason={null} themed>
