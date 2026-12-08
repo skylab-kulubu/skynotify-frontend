@@ -5,7 +5,7 @@
  * across all of them. (Account center's personal e-mail proof is a code, see
  * code-mail.)
  *
- * Only what the reader needs (Yusuf, 2026-10-19): a title, one sentence saying
+ * Only what the reader needs: a title, one sentence saying
  * what the link does, the link, its expiry, and "ignore the mail if you did not
  * ask". No footer sentence about why the mail came.
  */

@@ -112,7 +112,7 @@ export type Send = Readonly<{
 /**
  * Whether a send's content can be opened, and if not why (skynotify-backend,
  * sent mail content). Whoever reads sends (skynotify:mails:read) reads every
- * send's content as sent, nothing masked (Yusuf, 2026-11-24; B8).
+ * send's content as sent, nothing masked (B8).
  * `available`: as sent; `masked`: a sensitive send an older release masked
  * (every code and one-time link `••••••`), shown as it was kept; `expired`:
  * past the retention period, emptied; `not_kept`: a sensitive send emptied

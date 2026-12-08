@@ -2,7 +2,7 @@
 
 // A tracked send's opens and clicks (hub ticket iletisim-servisi 15b): one
 // caveat, the counts, the hours and days after the send, the links, and the
-// recipients one by one to whoever reads sends (B8, Yusuf 2026-11-24). 90 days
+// recipients one by one to whoever reads sends (B8). 90 days
 // after the last mail went out only the kept totals remain.
 
 import { useState } from 'react';

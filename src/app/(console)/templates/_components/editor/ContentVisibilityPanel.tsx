@@ -3,7 +3,7 @@
 /**
  * Whether who opens the template's sends' content in the panel is recorded
  * (the template is sensitive: its link clicks are not counted either).
- * Nothing is hidden either way (B8, Yusuf 2026-11-24): whoever reads sends
+ * Nothing is hidden either way (B8): whoever reads sends
  * reads their content as sent. Changed after a confirmation. A template whose mail carries a credential is locked
  * sensitive; its switch is on and cannot be turned off. The server records
  * who changed it, and the panel lists those changes under the switch.

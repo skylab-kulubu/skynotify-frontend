@@ -1,6 +1,6 @@
 /**
- * Which product each template speaks for, and how its footer credits it
- * (Yusuf, 2026-10-13). Every mail ends with SkyNotify's line, since SkyNotify
+ * Which product each template speaks for, and how its footer credits it.
+ * Every mail ends with SkyNotify's line, since SkyNotify
  * sends them all; e-skylab's (the account product) and Forms' mails have
  * their own line above it. SkyNotify's own mails and the club's have only
  * SkyNotify's: SKY LAB is the club, not a product.
