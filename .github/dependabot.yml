@@ -1,4 +1,4 @@
-# ADR 0055 / ADR 0064 (karar 4): npm for @skylab-kulubu/* only (skylcn-ui),
+# npm for @skylab-kulubu/* only (skylcn-ui, the shared design system; ADR 0055, ADR 0064),
 # weekly, in one grouped PR; other npm dependencies get no version-update PRs.
 # The workflows' actions are updated weekly too, in one grouped PR; the shared
 # e-skylab workflows are pinned by commit SHA and their release (# vX.Y.Z), and

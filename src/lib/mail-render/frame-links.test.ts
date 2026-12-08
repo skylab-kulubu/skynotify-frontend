@@ -1,6 +1,5 @@
 /**
- * The frame's own links are not tracked (hub spec skynotify-frontend-rewrite
- * §4.3, ticket 20): the header's name, the footer's report, KVKK,
+ * The frame's own links are not tracked: the header's name, the footer's report, KVKK,
  * unsubscribe and preferences links and the credit lines each carry
  * `data-skynotify-notrack`, so skynotify-backend (internal/tracking/links.go)
  * counts only the mail's own buttons and links. The frame's outer table

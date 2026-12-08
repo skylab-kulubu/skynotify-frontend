@@ -1,6 +1,6 @@
 /**
  * The Login code mail and its operator alarm, sent by Keycloak's SkyNotify provider (e-skylab-keycloak,
- * sky-email-code, eskylab-login-ux 08, ADR-0063). Keycloak passes every one of its system-mail
+ * sky-email-code, ADR-0063). Keycloak passes every one of its system-mail
  * variables on every mail, empty when it does not know one (docs/keycloak-mail-via-skymail.md);
  * the Login code fills code, codeExpirationMinutes and purpose.
  */
