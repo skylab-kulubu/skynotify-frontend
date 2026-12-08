@@ -55,7 +55,7 @@ export function sendAccess(roles: readonly string[]): SendAccess {
  * a bulk audience: as a Forms source, they go at once only with `mails:write`.
  */
 export function directSend(access: SendAccess, audience: "list" | "people" | "form" | "team", { legacyForms = false }: { legacyForms?: boolean } = {}): boolean {
-  // Team mail always goes for approval (ADR 0067 addendum).
+  // Team mail always goes for approval (ADR 0067).
   if (audience === "team") return false;
   if (audience === "people") return legacyForms ? access.send.form : access.send.people;
   return access.send[audience];

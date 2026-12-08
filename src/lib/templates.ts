@@ -3,7 +3,7 @@
  * routes under `/templates` in `main.go`) and as the template list shows them.
  *
  * A template's row is a copy of its published version, which is what is sent.
- * Beside it the API serves, since ticket 07, the Authoring mode of that
+ * Beside it the API serves the Authoring mode of that
  * version's Main source and each operator's draft in progress. Templates are
  * archived, never deleted (ADR-0042); a System template is not archived at
  * all (ADR-0045).
@@ -105,10 +105,10 @@ export type MailTemplate = {
   published_version_id: string | null;
   /**
    * The Authoring mode of the Main source the template sends; null with no
-   * published version. Absent from a backend before ticket 07.
+   * published version. Absent from an older backend without drafts.
    */
   main_mode?: AuthoringMode | null;
-  /** Each operator's draft in progress, newest first. Absent from a backend before ticket 07. */
+  /** Each operator's draft in progress, newest first. Absent from an older backend without drafts. */
   drafts?: TemplateVersionSummary[];
   /** Required variables the sending service's contract declares (ticket 08). */
   contract_required_variables?: ContractRequiredVariable[];
@@ -121,7 +121,7 @@ export type MailTemplate = {
    * (variable-labels.ts).
    */
   variable_labels?: VariableLabel[];
-  /** Null when no Template seed is refused. Absent from a backend before ticket 09. */
+  /** Null when no Template seed is refused. Absent from an older backend that never refuses a seed. */
   seed_refusal?: SeedRefusal | null;
   /**
    * Whether the template's sends are sensitive: each opening of their content

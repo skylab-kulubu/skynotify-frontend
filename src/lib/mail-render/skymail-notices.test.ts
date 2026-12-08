@@ -1,6 +1,6 @@
 /**
- * The mails skymail-backend sends as Notifications (internal/mailnotify,
- * ortak kutu bilet 19). It passes exactly these variables, by these names:
+ * The mails skymail-backend sends as Notifications (internal/mailnotify).
+ * It passes exactly these variables, by these names:
  * a template that reads another prints nothing where SkyMail's value should
  * be. The person's choice (daily, instant, off) is SkyMail's, so the types
  * are optional and SkyMail sends allowed_channels ["email"].

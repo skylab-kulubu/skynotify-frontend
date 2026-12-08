@@ -124,8 +124,8 @@ describe("the product each template speaks for", () => {
 });
 
 /**
- * The footer's link to the Account center's communication preferences
- * (skynotify-backend bounce ticket 11): every mail but the account mails, which
+ * The footer's link to the Account center's communication preferences:
+ * every mail but the account mails, which
  * go whatever the preferences say, beside "Sorun bildir" and the KVKK link.
  */
 const PREFERENCES = "https://my.yildizskylab.com/communication-preferences";
@@ -145,7 +145,7 @@ describe("the footer's communication preferences link", () => {
 });
 
 /**
- * The footer's "Abonelikten çık" (abonelik-cikisi 05; ADR 0072): SkyNotify
+ * The footer's "Abonelikten çık" (ADR 0072): SkyNotify
  * gives a mail of the duyuru stream the recipient's own unsubscribe link as
  * .UnsubscribeUrl, and no other mail any. Every footer but the account mails'
  * shows it, before "İletişim tercihleri", only when it is set: an empty one
