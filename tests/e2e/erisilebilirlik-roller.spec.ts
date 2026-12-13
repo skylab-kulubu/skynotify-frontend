@@ -29,11 +29,17 @@ async function settled(page: Page) {
   );
 }
 
-/** What reaches past the window's right edge, outside a box that scrolls on purpose (the view pills, a table's own scroller). */
+/**
+ * What reaches past the window's right edge, outside a box that scrolls on
+ * purpose (the view pills, a table's own scroller): in the page's main
+ * content and in an open dialog, which skylcn draws outside it (a portal).
+ */
 function sidewaysOverflow(page: Page) {
   return page.evaluate(() => {
-    const scope = document.querySelector("main") ?? document.body;
-    const all = Array.from(scope.querySelectorAll<HTMLElement>("*"));
+    const roots = [document.querySelector("main"), ...Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"]'))].filter(
+      (root): root is HTMLElement => root instanceof HTMLElement,
+    );
+    const all = roots.flatMap((root) => [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))]);
     const scrollers = all.filter((element) => /(auto|scroll)/.test(getComputedStyle(element).overflowX));
     const past = all.filter((element) => {
       const box = element.getBoundingClientRect();
@@ -104,6 +110,8 @@ async function dialogRoundTrip(page: Page, button: Locator) {
   await button.click();
   const dialog = page.getByRole("dialog").or(page.getByRole("alertdialog")).last();
   await expect(dialog).toBeVisible();
+  // The dialog itself fits the phone: measured once its entrance has settled.
+  await settled(page);
   expect(await sidewaysOverflow(page)).toEqual({ document: 0, elements: [] });
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
