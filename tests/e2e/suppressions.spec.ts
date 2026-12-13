@@ -136,6 +136,8 @@ test("YK removes a bounce, reverses an unsubscribe with a reason, and reads ever
   await expect(reversals.getByText("Kişinin kendisi")).toBeVisible();
   await expect(reversals.getByText("Kişi telefonla geri almak istedi.")).toBeVisible();
 
+  // Colours are judged once the view pills' change has settled (a colour mid-transition reads as low contrast).
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(accessibility.violations.map((violation) => violation.id)).toEqual([]);
 });
