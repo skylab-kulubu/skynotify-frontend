@@ -1,6 +1,5 @@
 /**
- * A send's purpose and category (hub ticket abonelik-cikisi 04; ADR 0072
- * decision 2, 9; skynotify-backend #99). Only while the backend says
+ * A send's purpose and category (ADR 0072; skynotify-backend #99). Only while the backend says
  * `purpose_available` (`GET /mail_tasks/tracking-mode` or `/summary`); with
  * an older backend, or with the switch off, the form sends none of it and
  * works as before.
@@ -12,8 +11,7 @@
  *    panel reads), and a kind; and the statement that it has no commercial
  *    content, which it does not go without.
  *
- * Tracking does not depend on the purpose (orchestrator 2026-10-23, ADR 0072
- * #54): an islem send is tracked like any other.
+ * Tracking does not depend on the purpose (ADR 0072): an islem send is tracked like any other.
  */
 import type { ListRow } from "../mailing-lists";
 
@@ -33,7 +31,7 @@ export type PurposeChoice = Readonly<{
   kind: CategoryKind;
   transactional: boolean;
   commercialAbsent: boolean;
-  /** A list's mail about the list's own event or work (KVKK notice s6 row 15): its guests need no announcement consent. */
+  /** A list's mail about the list's own event or work: its guests need no announcement consent. */
   ownEvent: boolean;
 }>;
 
@@ -85,15 +83,15 @@ export const KIND_OPTIONS = [
 
 export const TRANSACTIONAL_STATEMENT =
   "Bu posta alıcının kendi başvurusu ya da işlemi hakkında (yer veya saat değişikliği, eksik belge, sonuç). Duyuru ya da davet değil.";
-/** KVKK notice s6 row 15 (skynotify-backend own_event_statement): a list's mail about the list's own event or work goes to its guests without their announcement consent. Optional. */
+/** The sender's statement (skynotify-backend own_event_statement) that a list's mail is about the list's own event or work: such a mail goes to its guests without their announcement consent. Optional. */
 export const OWN_EVENT_STATEMENT = "Bu posta listenin oluşturulduğu etkinlik ya da çalışmayla ilgili (oturum saati, yer değişikliği, iptal).";
-/** KVKK notice s6 §5.10: a short sponsor thanks or logo is not promotion. The same words as duyuru-haber 08's send from a news item. */
+/** A short sponsor thanks or logo does not make a mail promotional. The same words as duyuru-haber 08's send from a news item. */
 export const COMMERCIAL_STATEMENT = "Postanın asıl amacı tanıtım değildir. Kısa sponsor teşekkürü ve logo serbesttir.";
 
-/** KVKK notice s6 §5.14 (hub tickets kvkk-s6-yayin-oncesi 23, 24): what the dispatcher writes `suppressed: no_announcement_consent`, in words. */
+/** Guests with no account and no valid announcement consent are skipped: what the dispatcher writes `suppressed: no_announcement_consent`, in words. */
 export const GUESTS_SKIPPED = "Hesabı olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır.";
 
-/** The API's refusals of a send's purpose or category (skynotify-backend #99; category_unknown, commercial_statement_required: ticket 09); api/errors.ts words each. */
+/** The API's refusals of a send's purpose or category (skynotify-backend #99); api/errors.ts words each. */
 export const PURPOSE_REFUSALS: ReadonlySet<string> = new Set([
   "mail_task.purpose_not_allowed",
   "mail_task.transactional_statement_required",
@@ -261,7 +259,7 @@ export function ownEventText(fields: StoredPurpose): string | null {
 /**
  * What a request's page says of its purpose: the stored one; for a request to
  * a list or a group without one, "Duyuru" while the backend takes a purpose
- * (it goes as one when approved, ticket 08 note); null otherwise.
+ * (an approved request goes as an announcement); null otherwise.
  */
 export function approvalPurposeText(
   approval: StoredPurpose & Readonly<{ audienceKind: string }>,

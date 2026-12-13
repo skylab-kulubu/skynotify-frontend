@@ -22,7 +22,7 @@ describe("who reads who opened a sensitive send's content", () => {
   });
 
   it("is not a role that opens the content", () => {
-    // Those audited do not read their own record (Yusuf, 2026-11-22).
+    // Those audited do not read their own record.
     assert.equal(readsContentViews([ROLE.access, ROLE.mailsRead, ROLE.mailsWrite, "skynotify:mails:tracking:read", "skynotify:system-mails:read"]), false);
   });
 });

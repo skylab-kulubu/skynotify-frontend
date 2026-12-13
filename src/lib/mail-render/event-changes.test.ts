@@ -107,7 +107,7 @@ describe("the details mail (event.changed)", () => {
   it("names the changed details and never their text", async () => {
     const { meta } = await rendered("event.changed");
     assert.equal(meta.notification?.inbox?.summary, "{{.ChangeSummary}}");
-    // Yusuf, 2026-11-24 (ADR-0074 ek): no mask.
+    // No variable is masked (ADR-0074).
     assert.deepEqual(meta.sensitiveVariables, []);
     assert.equal(meta.contentSensitive, false);
     const mail = await received("event.changed");

@@ -90,7 +90,7 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ],
   ["mail_approval.not_submitter", "Bu işlemi yalnız isteği sunan yapabilir."],
   ["mail_approval.no_edit", "Düzenleme sunulan değerlerle aynı."],
-  // A send's purpose and category (abonelik-cikisi 03/04, skynotify-backend #99; category_unknown and preference_unavailable: ticket 09).
+  // A send's purpose and category (skynotify-backend #99).
   ["mail_task.purpose_not_allowed", "Listeye ve kulüp grubuna yalnız duyuru gönderilir."],
   ["mail_task.transactional_statement_required", "Başvuruyla ilgili bilgi için beyanı işaretle."],
   ["mail_task.commercial_content_not_allowed", "Tanıtım beyanı işaretlenmeden gönderilmez."],

@@ -8,7 +8,7 @@
  *    year after the last mail went out it is `retained`: only the totals kept
  *    for a send to at least ten tracked recipients, or none (`report: null`).
  *  - `GET /mail_tasks/{id}/tracking/recipients` (mails:read, and the send's
- *    own sender; B8, Yusuf 2026-11-24): one row per recipient, filtered and
+ *    own sender; B8): one row per recipient, filtered and
  *    paged; 410 90 days after the last mail went out. The summary says whether
  *    the viewer may read it (`recipients_readable`).
  *
@@ -138,7 +138,7 @@ export function sendTracked(send: Pick<Send, "tracking">): boolean {
 /**
  * Whether the viewer may see the send's recipients one by one, as the API
  * decides it (`recipients_readable`): whoever reads sends, and the send's own
- * sender (B8, Yusuf 2026-11-24). An older backend that does not say: the same
+ * sender (B8). An older backend that does not say: the same
  * rule.
  */
 export function mayReadTrackingRecipients(
@@ -222,7 +222,7 @@ export type TrackingBadge = Readonly<{ key: string; label: string; tone: "warnin
  * Every source class skynotify-backend's classifier writes
  * (internal/tracking/classifier.go), in the order a row shows them. The rows
  * show each one a recipient has, not only the ones that cast doubt on an
- * open (K6, Yusuf 2026-11-24: everything the tracking records is shown).
+ * open (K6: everything the tracking records is shown).
  */
 const SOURCE_BADGES: readonly (readonly [string, TrackingBadge])[] = [
   ["apple_proxy_likely", { key: "apple", label: "Muhtemelen otomatik (Apple Mail)", tone: "warning" }],

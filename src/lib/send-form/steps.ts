@@ -1,6 +1,6 @@
 /**
- * The send form in three steps (Notify yeni gönderim, 2026-12-01; Fatih:
- * "kademeli"): Kime, İçerik, Gözden geçir. Each step holds the sender back
+ * The send form in three steps (Notify yeni gönderim, 2026-12-01; a
+ * stepped form): Kime, İçerik, Gözden geçir. Each step holds the sender back
  * only for what is its own: the audience on Kime, the template and its
  * fields on İçerik. The last step reads the send back and sends it, or
  * submits it for approval; anything wrong found there takes the sender to

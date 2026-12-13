@@ -159,7 +159,7 @@ describe("JSX mode", () => {
       says: /"left-pad"/,
     },
     {
-      // What seed-templates.ts wrote into react_email_content before ticket 09.
+      // What older versions of seed-templates.ts wrote into react_email_content.
       name: "the seed's pointer comment",
       source: "// Kaynak: skynotify-frontend/emails/core-welcome.tsx — burada düzenlersen repodaki kaynakla ayrışır.\n",
       reason: "no-component",

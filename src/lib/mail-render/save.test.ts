@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { decideSave, renderOf, renderSource, type SaveDecision, type SourceInput, type SourceRender } from ".";
 
-// What seed-templates.ts writes into react_email_content until ticket 09.
+// What older versions of seed-templates.ts wrote into react_email_content.
 const SEEDED_STUB =
   "// Kaynak: skynotify-frontend/emails/core.welcome.tsx — burada düzenlersen repodaki kaynakla ayrışır.\n";
 

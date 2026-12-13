@@ -5,7 +5,7 @@
  * whoever clicks it, a code only for the account that asked. So there is no
  * button to press.
  *
- * Only what the reader needs (Yusuf, 2026-10-19): a title, one sentence saying
+ * Only what the reader needs: a title, one sentence saying
  * what the code is for, the code, its expiry, and the same two lines in every
  * code mail — never share it, ignore the mail if you did not ask. No footer
  * sentence about why the mail came.
