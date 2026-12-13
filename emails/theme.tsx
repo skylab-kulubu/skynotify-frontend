@@ -129,9 +129,10 @@ const KVKK = "https://yildizskylab.com/kvkk-metni.pdf";
 const PREFERENCES = "https://my.yildizskylab.com/communication-preferences";
 /**
  * The recipient's own unsubscribe link, which SkyNotify passes to a mail of the
- * duyuru stream when the row has one (ADR 0072; abonelik-cikisi 05). Account
- * and transactional mails get none, so the footer shows the link only when
- * it is set. Not a Required variable: an empty one is the usual case.
+ * duyuru stream when the row has one (abonelik-cikisi 05). Account and
+ * transactional mails get none, so the footer shows the link only when it is
+ * set. Not a Required variable: an empty one is the usual case.
+ * Every bulk mail honours the person's own preference: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0072-every-bulk-mail-honours-the-central-preference-and-skymail-keeps-a-per-stream-block-list.md
  */
 const UNSUBSCRIBE_URL = "UnsubscribeUrl";
 
@@ -1079,7 +1080,7 @@ export function ListHeader({ title, count }: { title: React.ReactNode; count?: R
  * An http address stays text. Empty, the section is not
  * there; a core that sends neither leaves it out too.
  *
- * It stands out (Kağan, 2026-11-26): a box, and under the note a button to
+ * It stands out: a box, and under the note a button to
  * TicketNoteLink, the note's first WhatsApp address (else its first https
  * one), "WhatsApp grubuna katıl" when TicketNoteWhatsApp is set. No address,
  * no button; a core of before sends neither and the box shows the note alone.

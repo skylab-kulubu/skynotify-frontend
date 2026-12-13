@@ -28,8 +28,8 @@ export const meta: TemplateMeta = {
 
 /**
  * No call to action: there is nothing to click. The cancellation can be
- * undone (ADR 0066 addendum 2026-10-19), so the mail does not say the ticket
- * is void.
+ * undone, so the mail does not say the ticket is void. An event's status is
+ * stored and can be set back: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0066-event-status-is-stored-and-copies-start-as-drafts.md
  */
 export default function CoreEventCancelled() {
   return (

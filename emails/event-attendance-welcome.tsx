@@ -8,7 +8,7 @@ export const meta: TemplateMeta = {
   name: "Etkinlik · Kapı: Hoş Geldin",
   subject: `${v("EventName")}: hoş geldin`,
   system: false,
-  // No mask (ADR-0074, 2026-11-24 ek): the content is not hidden either.
+  // No mask: the content is not hidden either. https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0074-skymail-records-opens-and-clicks-per-person-and-members-object-in-account-center.md
   contentSensitive: false,
   brand: "skylab",
   trigger:
@@ -38,10 +38,11 @@ export const meta: TemplateMeta = {
     "Theme",
     "EventBannerUrl",
   ],
-  // No variable is masked (ADR-0074, 2026-11-24 ek): the note is mail content
-  // that whoever holds mails:read may read, and its links are tracked as any
-  // other. The empty list clears the one an earlier seed wrote (the template
-  // is not content-sensitive, so the list would mask nothing anyway).
+  // No variable is masked: the note is mail content that whoever holds
+  // mails:read may read, and its links are tracked as any other. The empty
+  // list clears the one an earlier seed wrote (the template is not
+  // content-sensitive, so the list would mask nothing anyway).
+  // Opens and clicks are recorded per person: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0074-skymail-records-opens-and-clicks-per-person-and-members-object-in-account-center.md
   sensitiveVariables: [],
   notification: {
     category: null,
