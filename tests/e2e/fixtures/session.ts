@@ -47,7 +47,7 @@ export const ROLES = {
   member: ["skynotify:access", "skynotify:templates:read", "skynotify:lists:read"],
   /** SkyNotify's administrator: reads every send and its content (skynotify:system-mails:read opens nothing more since B8). */
   admin: ["skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:mails:read", "skynotify:system-mails:read"],
-  /** DK (Yusuf, 2026-11-22): reads every send, its content and who opened a sensitive send's content (skynotify:audit:read); writes nothing. */
+  /** DK: reads every send, its content and who opened a sensitive send's content (skynotify:audit:read); writes nothing. */
   dk: ["skynotify:access", "skynotify:mails:read", "skynotify:system-mails:read", "skynotify:mails:tracking:read", "skynotify:audit:read"],
   /** Keeps Engellenen adresler (removes a bounce) and reads no send. */
   bounceKeeper: ["skynotify:access", "skynotify:suppressions:manage"],

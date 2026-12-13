@@ -2,8 +2,8 @@
  * The mails that carry an event Ticket (bilet-qr-ve-pdf 06): event.ticket-created
  * and event.updated show the Ticket's QR, code and page link when core sends
  * them (TICKET_PAGE_URL on), and read as before when it does not. No
- * instructions in any of them, the reminder included (Yusuf, 2026-11-22): data
- * and the photo notice only.
+ * instructions in any of them, the reminder included: data and the photo
+ * notice only.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
