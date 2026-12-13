@@ -54,7 +54,7 @@ export const meta: TemplateMeta = {
 /**
  * The event's rows and the Ticket as event.ticket-created shows it, each part
  * only when core sends it; the way out last (the cancel button is on the
- * Ticket page). Data only, no instructions (Yusuf, 2026-11-22).
+ * Ticket page). Data only, no instructions.
  */
 export default function EventReminder() {
   return (
