@@ -5,7 +5,7 @@
 import Link from 'next/link';
 import { Badge, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
 import { SendStatusBadge } from '@/components/sends/StatusBadge';
-import { audienceLabel, formatCount, formatSendTime, peopleLabel, sendFigures, templateLabel, type Send } from '@/lib/sends';
+import { audienceLabel, formatCount, formatSendTime, peopleLabel, sendFigures, templateLabel, type AudienceLabel, type Send } from '@/lib/sends';
 
 /** "12 / 12", and under it "3 ulaşmadı" in red, or "4 sırada" while some wait. */
 export function Delivery({ send }: { send: Pick<Send, 'recipient_counts'> }) {
@@ -28,13 +28,14 @@ export function Delivery({ send }: { send: Pick<Send, 'recipient_counts'> }) {
 
 /**
  * Kime: the list or the person, and under it how many people or the address.
- * A club group (Keycloak) carries the Harici tag, as the list screens give it.
+ * A club group (Keycloak) carries the Harici tag, as the list screens give it;
+ * a Forms form's respondents the Forms tag, with how many answered.
  * With `listHref` a list's name is a link to its page: 24 px high and wide,
  * above the row's own link, so the rest of the cell still opens the send.
  */
 export function AudienceCell({ send, listHref }: { send: Pick<Send, 'audience' | 'recipient_counts'>; listHref?: (id: string) => string }) {
   const audience = audienceLabel(send.audience);
-  const sub = audience.kind === 'person' && audience.detail ? audience.detail : peopleLabel(send.recipient_counts);
+  const sub = (audience.kind === 'person' || audience.kind === 'form') && audience.detail ? audience.detail : peopleLabel(send.recipient_counts);
   const name =
     listHref && audience.listId ? (
       <Link
@@ -54,12 +55,19 @@ export function AudienceCell({ send, listHref }: { send: Pick<Send, 'audience' |
           <Badge tone="warning" size="xs" className="shrink-0">
             Harici
           </Badge>
+        ) : audience.kind === 'form' ? (
+          <Badge tone="info" size="xs" className="shrink-0">
+            Forms
+          </Badge>
         ) : null}
       </span>
       {sub ? <span className="text-2xs truncate text-subtle-foreground">{sub}</span> : null}
     </span>
   );
 }
+
+/** On a phone, where Kime goes under the name, its tag in words. */
+const AUDIENCE_TAG: Partial<Record<AudienceLabel['kind'], string>> = { group: ' (Harici)', form: ' (Forms)' };
 
 /** The send table's columns: Gönderim, Kime (md+), Durum, Teslim (lg+), Tarih (sm+, sortable). On a phone Kime and the date go under the name. */
 export const SEND_COLUMNS: DataListColumn<Send>[] = [
@@ -73,7 +81,7 @@ export const SEND_COLUMNS: DataListColumn<Send>[] = [
         <span className="text-2xs truncate font-mono text-subtle-foreground max-md:hidden">{send.template_key ?? ''}</span>
         <span className="text-2xs truncate text-subtle-foreground md:hidden">
           {audienceLabel(send.audience).name}
-          {audienceLabel(send.audience).kind === 'group' ? ' (Harici)' : ''} · {formatSendTime(send.created_at)}
+          {AUDIENCE_TAG[audienceLabel(send.audience).kind] ?? ''} · {formatSendTime(send.created_at)}
         </span>
       </span>
     ),

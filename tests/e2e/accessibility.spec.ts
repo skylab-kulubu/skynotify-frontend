@@ -10,14 +10,17 @@
  * script, so axe cannot enter them (the run stalls). Each frame element
  * carries its title.
  *
- * The screens are in two blocks (ticket 16 is shared by two authors): add a
- * screen to your own block only, so the two never touch the same lines.
+ * The screens are in three blocks: B and C (ticket 16's two authors) and the
+ * last round, which adds the pages the blocks left out (a new list, a list's
+ * edit, a request submitted again, a send to a Forms form, the gates and the
+ * missing page) and the people they did not open them as (YK, ADMIN, the
+ * team leader on Şablonlar, the approver who reads the sends).
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import type { MockSkyNotify } from "./fixtures/mock-api";
-import { MEMBER, type Profile } from "./fixtures/session";
+import { APPROVER, MEMBER, type Profile } from "./fixtures/session";
 import { TEAMS } from "./ekran/veri";
 
 const TEMPLATE = "Etkinlik hatırlatması";
@@ -38,6 +41,20 @@ function seed(skynotify: MockSkyNotify) {
   // News sends on, so Haberden gönder shows its form rather than its error card.
   skynotify.setNewsAvailability({ available: true, read_more: "home" });
   const approval = skynotify.addApproval({ templateId: template.id, listId: list, variables: { EventName: "GECEKODU" }, submitter: MEMBER });
+  const rejected = skynotify.addApproval({
+    templateId: template.id,
+    listId: list,
+    variables: { EventName: "GECEKODU" },
+    submitter: MEMBER,
+    state: "rejected",
+    decided: { kind: "rejected", actor: APPROVER, note: "Tarih yanlış." },
+  });
+  const formSend = skynotify.addSend({
+    templateId: template.id,
+    recipients: [{ full_name: "Ayşe Yılmaz", email: "ayse@ornek.com" }, { full_name: "Ali Can", email: "ali@ornek.com" }],
+    variables: { EventName: "GECEKODU" },
+    form: { form_source_id: "9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", form_id: "3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f607", name: "GECEKODU başvuru formu", recipient_count: 2, prepared_at: "2026-11-20T08:30:00Z" },
+  });
   skynotify.setSuppressions({
     rows: [
       {
@@ -54,7 +71,7 @@ function seed(skynotify: MockSkyNotify) {
       },
     ],
   });
-  return { template: template.id, list, send, approval };
+  return { template: template.id, list, send, approval, rejected, formSend };
 }
 
 type Ids = ReturnType<typeof seed>;
@@ -162,10 +179,69 @@ const SCREENS: readonly Screen[] = [
   { name: "Onaya sunduklarım", profiles: ["leader"], path: () => "/mail-approvals", ready: (page) => page.getByText("Henüz isteğin yok."), themes: ["light", "dark"] },
   { name: "Onay", profiles: ["approver", "dk", "member"], path: (ids) => `/mail-approvals/show/${ids.approval}`, ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
   // --- C sonu ---
+
+  // --- Son tur: eksik sayfalar ve kişiler ---
+  { name: "Gönderim (YK ve ADMIN)", profiles: ["yk", "adminGroup"], path: (ids) => `/mail-tasks/show/${ids.send}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }), themes: BOTH },
+  {
+    name: "Gönderim (Forms formunun yanıtlayanlarına)",
+    profiles: ["yk", "dk"],
+    path: (ids) => `/mail-tasks/show/${ids.formSend}`,
+    ready: (page) => page.getByRole("link", { name: "Forma git" }),
+    themes: BOTH,
+  },
+  {
+    name: "Posta takibi (YK)",
+    profiles: ["yk"],
+    path: (ids) => `/mail-tasks/show/${ids.send}/recipients/${ids.send}-0`,
+    ready: (page) => page.getByRole("heading", { name: "Ayşe Yılmaz", level: 1 }),
+    themes: BOTH,
+  },
+  { name: "Kişi geçmişi (YK)", profiles: ["yk"], path: () => "/people", ready: (page) => page.getByRole("searchbox", { name: "E-posta adresi" }), themes: BOTH },
+  {
+    name: "Engellenen adresler (YK ve ADMIN)",
+    profiles: ["yk", "adminGroup"],
+    path: () => "/suppressions",
+    ready: (page) => page.getByRole("button", { name: "kayip@ornek.com için işlemler" }),
+    themes: BOTH,
+  },
+  {
+    name: "Şablonlar (lider ve onaycı)",
+    profiles: ["leader", "approver"],
+    path: () => "/templates",
+    ready: (page) => page.getByRole("main").getByText(TEMPLATE).filter({ visible: true }).first(),
+    themes: BOTH,
+  },
+  { name: "Şablon (lider)", profiles: ["leader"], path: (ids) => `/templates/show/${ids.template}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }), themes: BOTH },
+  { name: "Listeler (YK)", profiles: ["yk"], path: () => "/mailing-lists", ready: (page) => page.getByRole("main").getByText(LIST).first(), themes: BOTH },
+  { name: "Yeni liste", profiles: ["listWriter"], path: () => "/mailing-lists/create", ready: (page) => page.getByRole("heading", { name: "Yeni liste", level: 1 }), themes: BOTH },
+  {
+    name: "Listeyi düzenle",
+    profiles: ["listWriter"],
+    path: (ids) => `/mailing-lists/edit/${ids.list}`,
+    ready: (page) => page.getByRole("main").getByRole("heading", { level: 1 }),
+    themes: BOTH,
+  },
+  {
+    name: "İsteği yeniden sun",
+    profiles: ["member"],
+    path: (ids) => `/mail-approvals/edit/${ids.rejected}`,
+    ready: (page) => page.getByRole("heading", { name: "İsteği yeniden sun", level: 1 }),
+    themes: BOTH,
+  },
+  {
+    name: "Bu sayfayı görme yetkin yok",
+    profiles: ["dk"],
+    path: () => "/mail-tasks/create",
+    ready: (page) => page.getByRole("heading", { name: "Bu sayfayı görme yetkin yok" }),
+    themes: BOTH,
+  },
+  { name: "Erişimin yok", profiles: ["teamSeat"], path: () => "/", ready: (page) => page.getByRole("heading", { name: "Erişimin yok" }), themes: BOTH },
+  { name: "Bulunamadı", profiles: ["yk"], path: () => "/olmayan-sayfa", ready: (page) => page.getByRole("main").getByRole("heading").first(), themes: BOTH },
+  // --- Son tur sonu ---
 ];
 
 for (const screen of SCREENS) {
-  const pattern = screen.path({ template: ":template", list: ":list", send: ":send", approval: ":approval" });
+  const pattern = screen.path({ template: ":template", list: ":list", send: ":send", approval: ":approval", rejected: ":rejected", formSend: ":formSend" });
   for (const profile of screen.profiles) {
     for (const theme of screen.themes ?? ["light"]) {
       test(`${screen.name} (${pattern}, ${profile ?? "girişsiz"}, ${theme}) passes axe's WCAG 2.2 AA checks`, async ({ page, skynotify, signIn }) => {
@@ -175,8 +251,10 @@ for (const screen of SCREENS) {
         if (profile) await signIn(profile);
         await page.goto(screen.path(ids));
         await expect(screen.ready(page)).toBeVisible();
-        // Colours are judged once skylcn's entrance animations have settled.
-        await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+        // Colours are judged once skylcn's entrance animations have settled; a scene's drawing moves for ever and is not waited for.
+        await page.waitForFunction(() =>
+          document.getAnimations().every((animation) => animation.playState !== "running" || animation.effect?.getComputedTiming().endTime === Infinity),
+        );
         const accessibility = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
           .exclude('iframe[sandbox=""]')

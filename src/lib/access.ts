@@ -62,8 +62,8 @@ export type NavItem = Readonly<{
  * whom they skip (templates, lists, blocked addresses) and changes none of
  * it (skynotify-backend #188): that is how DK, who holds `mails:read` and
  * none of the other reading roles, reads everything in Notify and writes
- * nothing (e-skylab ADR-0077). Each page decides its buttons by the write
- * roles.
+ * nothing. Each page decides its buttons by the write roles.
+ * DK reads everything and writes nothing: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0077-dk-reads-everything-and-writes-nothing.md
  *
  * Yeni gönderim is not in the menu: it is the top bar's button, where
  * SkyMail has Yeni posta (`composeAction`).
@@ -236,9 +236,9 @@ export function isApprover(roles: readonly string[]): boolean {
  * Reading helpers for the rewrite's screens (skynotify-frontend #248, hub
  * spec skynotify-frontend-rewrite §7): who reads the sends (`mails:read`, DK
  * among them) also reads what they are made of and whom they skip, and
- * changes none of it (skynotify-backend #188, e-skylab ADR-0077). A screen
- * uses these to make a list's or a template's name a link; its write buttons
- * still go by the write roles.
+ * changes none of it (skynotify-backend #188). A screen uses these to make a
+ * list's or a template's name a link; its write buttons still go by the
+ * write roles. DK reads everything and writes nothing: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0077-dk-reads-everything-and-writes-nothing.md
  */
 
 /** Whether the viewer reads the templates: with `templates:read`, or as one who reads the sends (DK). Reading opens no send form. */
@@ -251,17 +251,13 @@ export function readsLists(roles: readonly string[]): boolean {
   return hasRole(roles, ROLE.listsRead) || hasRole(roles, ROLE.mailsRead);
 }
 
-/** Whether the viewer reads Engellenen adresler: either of its write roles (`GET /suppressions` takes both), or as one who reads the sends (DK). */
-export function readsSuppressions(roles: readonly string[]): boolean {
-  return hasRole(roles, ROLE.suppressionsManage) || hasRole(roles, ROLE.unsubscribesReactivate) || hasRole(roles, ROLE.mailsRead);
-}
-
 /**
  * Whether the viewer sends at once to everyone and controls every send: both
  * `mails:write` and `mails:send`, which Keycloak maps together to ADMIN and
- * YK only (e-skylab ADR-0067: YK sends directly). skynotify-backend
- * handlers.DirectSender asks the same, and a person besides. The old
- * `skynotify:announcements:send` left Keycloak's seed and opens nothing.
+ * YK only: YK sends directly, without a request for approval.
+ * skynotify-backend handlers.DirectSender asks the same, and a person
+ * besides. The old `skynotify:announcements:send` left Keycloak's seed and
+ * opens nothing. News and announcements go out through Notify: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0067-news-and-announcements-are-mailed-through-skymail-and-core-picks-the-audience.md
  */
 export function isDirectSender(roles: readonly string[]): boolean {
   return hasRole(roles, ROLE.mailsWrite) && hasRole(roles, ROLE.mailsSend);
