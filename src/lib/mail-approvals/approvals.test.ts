@@ -126,7 +126,7 @@ describe("the list's view", () => {
     assert.equal(approvalListHref(approvalTabView("all", own), own), "/mail-approvals");
   });
 
-  // S1b (Yusuf 2026-12-06): one who reads the sends reads everyone's requests too, and decides none.
+  // S1b: one who reads the sends reads everyone's requests too, and decides none.
   it("offers one who reads the sends İsteklerim · Tümü, everyone's by default, and asks the API for everyone's", async () => {
     const reader = { approver: false, reader: true };
     assert.deepEqual(

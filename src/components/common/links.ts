@@ -1,6 +1,6 @@
 /**
- * A mail's buttons and links (hub spec skynotify-frontend-rewrite §2.7;
- * Yusuf 06.12: "buton varsa buton vardır"). A link is never shown by its
+ * A mail's buttons and links (hub spec skynotify-frontend-rewrite §2.7):
+ * a button is shown when the mail has one. A link is never shown by its
  * place ("1. bağlantı", "Bağlantı 1", "Bilinmeyen bağlantı"): only the
  * buttons and links the mail itself has, each by its text in the mail and
  * its target. The links the frame adds (the header's club name, KVKK, the

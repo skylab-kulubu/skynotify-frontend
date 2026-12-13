@@ -1,7 +1,7 @@
 /**
  * The rules of a send's Açılma ve tıklama block (hub spec
  * skynotify-frontend-rewrite §2.7, §4.3, §8.3; ticket 05) that are not
- * drawing. Yusuf 06.12: a link goes by its text and its target, never by its
+ * drawing. A link goes by its text and its target, never by its
  * place; a mail without buttons has no button figures at all; the links the
  * frame adds are no buttons. Until the backend names each link (B-2), there
  * are no buttons to show: no data rather than wrong data — and the counts of

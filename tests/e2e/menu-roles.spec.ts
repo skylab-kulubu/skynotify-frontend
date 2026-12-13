@@ -1,6 +1,6 @@
 /**
  * The menu, the top bar and the gates for each person Keycloak knows (hub spec
- * skynotify-frontend-rewrite §6, §7, §8.14; Yusuf 2026-12-06, S1a and S1b):
+ * skynotify-frontend-rewrite §6, §7, §8.14, S1a and S1b):
  * every section the viewer may open is in their menu, and none they may not.
  * Yeni gönderim is not in the menu but at the top right, where SkyMail has
  * Yeni posta, for whoever may compose a send; the team seat's says Ekibime

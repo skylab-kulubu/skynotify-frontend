@@ -1,7 +1,7 @@
 /**
  * Onaylar and Onaya sunduklarım (hub spec skynotify-frontend-rewrite §8.6,
  * ticket 08), each role's way through the list: the approver's tabs, the
- * Leader's own requests and first send, and S1b (Yusuf 2026-12-06): one who
+ * Leader's own requests and first send, and S1b: one who
  * reads the sends (DK, ADMIN, /ROLLER/SKYNOTIFY-MAILS-READ) reads everyone's
  * requests and decides none. The mock answers as skynotify-backend will
  * once hub ticket 23 is live.

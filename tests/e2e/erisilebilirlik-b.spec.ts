@@ -174,7 +174,7 @@ for (const theme of ["light", "dark"] as const) {
     const ids = seedEkran(skynotify);
     const check = async () => {
       await settled(page);
-      // skylcn SearchInput's clear button is 20×20 (under WCAG 2.2's 24×24): skylcn's part, on the Kaan list.
+      // skylcn SearchInput's clear button is 20×20 (under WCAG 2.2's 24×24): skylcn's part, on the design system's list.
       const result = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .exclude('iframe[sandbox=""]')

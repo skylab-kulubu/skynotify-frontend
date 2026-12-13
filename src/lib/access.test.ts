@@ -77,7 +77,7 @@ describe("the menu", () => {
     ]);
   });
 
-  // Fatih, Yusuf 2026-12-01: the day's work on top, then Yönetim. Yeni gönderim is the top bar's (spec §6).
+  // The day's work on top, then Yönetim. Yeni gönderim is the top bar's (spec §6).
   it("shows every section to someone with every role, in a fixed order, Yönetim last, without Yeni gönderim", () => {
     const items = visibleNavigation(EVERY_ROLE);
     assert.deepEqual(
@@ -89,7 +89,7 @@ describe("the menu", () => {
     assert.deepEqual(admin.map((item) => item.label), ["Şablonlar", "Listeler", "Engellenen adresler"]);
   });
 
-  // The menu of each person Keycloak knows (spec §6, §7; Yusuf 2026-12-06, S1a and S1b).
+  // The menu of each person Keycloak knows (spec §6, §7, S1a and S1b).
   it("gives YK and ADMIN every section, and DK the same to read", () => {
     const all = ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi", "Şablonlar", "Listeler", "Engellenen adresler"];
     assert.deepEqual(labels([...PEOPLE.yk]), all);

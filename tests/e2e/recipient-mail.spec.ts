@@ -1,7 +1,6 @@
 /**
- * Posta takibi (hub spec skynotify-frontend-rewrite §8.3b; Yusuf 06.12: "bi
- * mailin takibini gördüğümüz sayfa yok?"): one recipient's mail of a send on
- * its own page, /mail-tasks/show/{id}/recipients/{row}. Left, what happened
+ * Posta takibi (hub spec skynotify-frontend-rewrite §8.3b): one recipient's
+ * mail of a send on its own page, /mail-tasks/show/{id}/recipients/{row}. Left, what happened
  * to it, oldest first; right, its delivery, tracking, content and Message-ID.
  * The mock answers skynotify-backend B-1 (hub ticket 21) as its PR does. A
  * click shows only on one of the mail's own buttons, by its name (B-2): a
