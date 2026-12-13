@@ -10,6 +10,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import type { MockSkyNotify } from "./fixtures/mock-api";
+import { RETRY_SEND_ID, RetrySend } from "./fixtures/retry-send";
 import type { Profile } from "./fixtures/session";
 import { mockSuppressions, seedEkran, TEAMS, type Ekran } from "./ekran/veri";
 
@@ -65,15 +66,15 @@ async function visit(page: Page, section: string) {
   expect(await sidewaysOverflow(page), section).toEqual({ document: 0, elements: [] });
 }
 
-/** An action of the page header: on a phone it is in the header itself or under its "⋯". */
+/** A page's action: on a phone in sight on the page or under its header's "⋯". */
 async function headerAction(page: Page, name: string | RegExp): Promise<Locator> {
-  const actions = page.getByRole("main").getByRole("toolbar").first();
-  const direct = actions.getByRole("button", { name, exact: true }).or(actions.getByRole("link", { name, exact: true }));
+  const main = page.getByRole("main");
+  const direct = main.getByRole("button", { name, exact: true }).or(main.getByRole("link", { name, exact: true }));
   if (await direct.count()) {
     await expect(direct.first()).toBeVisible();
     return direct.first();
   }
-  await actions.getByRole("button", { name: "Diğer eylemler" }).click();
+  await main.getByRole("toolbar").first().getByRole("button", { name: "Diğer eylemler" }).click();
   const item = page.getByRole("menuitem", { name });
   await expect(item).toBeVisible();
   return item;
@@ -89,7 +90,16 @@ type Person = Readonly<{
   act: (page: Page, ids: Ekran) => Promise<void>;
 }>;
 
-/** Opens a dialog with this button and closes it with Esc: the focus comes back to the button. */
+/** A list send with failed recipients and some still waiting (retry-send.ts), opened. */
+async function waitingSend(page: Page) {
+  const fixture = new RetrySend();
+  fixture.waiting();
+  await fixture.attach(page);
+  await page.goto(`/mail-tasks/show/${RETRY_SEND_ID}`);
+  await expect(page.getByRole("heading", { name: "Aralık bülteni", level: 1 })).toBeVisible();
+}
+
+/** Opens a dialog with this button and closes it with Esc. */
 async function dialogRoundTrip(page: Page, button: Locator) {
   await button.click();
   const dialog = page.getByRole("dialog").or(page.getByRole("alertdialog")).last();
@@ -120,11 +130,13 @@ const PEOPLE: readonly Person[] = [
     who: "ADMIN",
     start: "/",
     menu: ALL,
-    act: async (page, ids) => {
-      // Pauses a send that is still going out: under the header's "⋯" on a phone.
-      await page.goto(`/mail-tasks/show/${ids.queuedSend}`);
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await dialogRoundTrip(page, await headerAction(page, "Duraklat"));
+    act: async (page) => {
+      // Pauses a send that is still going out, from the header's "⋯" on a phone; Sürdür takes its place.
+      await waitingSend(page);
+      await (await headerAction(page, "Duraklat")).click();
+      await expect(page.getByRole("heading", { level: 1 }).locator("..").getByText("Duraklatıldı")).toBeVisible();
+      await expect(await headerAction(page, "Sürdür")).toBeVisible();
+      await page.keyboard.press("Escape");
     },
   },
   {
@@ -147,8 +159,9 @@ const PEOPLE: readonly Person[] = [
     menu: ["Onaya sunduklarım", "Şablonlar"],
     act: async (page) => {
       // Their first request starts from the empty list and goes for approval.
+      await page.goto("/mail-approvals");
       await expect(page.getByText("Henüz isteğin yok.")).toBeVisible();
-      await page.getByRole("main").getByRole("link", { name: "Yeni gönderim" }).first().click();
+      await page.getByRole("main").getByRole("button", { name: "Yeni gönderim" }).click();
       await expect(page).toHaveURL(/\/mail-tasks\/create/);
       await expect(page.getByRole("region", { name: "Kime" })).toBeVisible();
     },
@@ -235,23 +248,17 @@ test("on a phone, the menu opens from the keyboard and Esc gives the focus back 
   await expect(button).toBeFocused();
 });
 
-test("on a phone, each of YK's confirmations opens, fits and closes with Esc", async ({ page, skynotify, signIn }) => {
+test("on a phone, each of YK's confirmations opens, fits and closes with Esc: retry, cancel, remove, take back an unsubscribe", async ({ page, skynotify, signIn }) => {
   test.setTimeout(120_000);
   await page.setViewportSize(PHONE);
   await page.emulateMedia({ colorScheme: "dark" });
   await signIn("yk");
-  const ids = seedEkran(skynotify);
+  seedEkran(skynotify);
   await mockSuppressions(page);
 
-  // A send with failed recipients: retry them.
-  await page.goto(`/mail-tasks/show/${ids.failedSend}`);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await dialogRoundTrip(page, await headerAction(page, /yeniden dene/i));
-
-  // A send still going out: pause it, cancel it.
-  await page.goto(`/mail-tasks/show/${ids.queuedSend}`);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await dialogRoundTrip(page, await headerAction(page, "Duraklat"));
+  // A send with failed recipients that still goes out: retrying them and cancelling it ask first.
+  await waitingSend(page);
+  await dialogRoundTrip(page, await headerAction(page, /^Başarısızları yeniden dene/));
   await dialogRoundTrip(page, await headerAction(page, "İptal et"));
 
   // A blocked address: remove a bounce, take back an unsubscribe.

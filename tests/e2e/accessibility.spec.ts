@@ -251,8 +251,10 @@ for (const screen of SCREENS) {
         if (profile) await signIn(profile);
         await page.goto(screen.path(ids));
         await expect(screen.ready(page)).toBeVisible();
-        // Colours are judged once skylcn's entrance animations have settled.
-        await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+        // Colours are judged once skylcn's entrance animations have settled; a scene's drawing moves for ever and is not waited for.
+        await page.waitForFunction(() =>
+          document.getAnimations().every((animation) => animation.playState !== "running" || animation.effect?.getComputedTiming().endTime === Infinity),
+        );
         const accessibility = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
           .exclude('iframe[sandbox=""]')
