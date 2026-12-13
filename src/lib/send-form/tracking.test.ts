@@ -1,6 +1,6 @@
 /**
  * Open and click tracking on the send form (hub ticket iletisim-servisi 15a,
- * skynotify-backend 14a/14b; Yusuf 2026-10-20: people too): the box is offered
+ * skynotify-backend 14a/14b; people too): the box is offered
  * only while SkyNotify's tracking is on (`GET /mail_tasks/summary`
  * tracking_available) and only for a send the backend may track — to a list
  * or to people, of a template that is neither a System template (account and
@@ -8,8 +8,8 @@
  * content may be shown. Forms sends never get it. The box starts unticked; a
  * send that asked for it but came back untracked says so, and the
  * confirmation says who will not be tracked for want of a known account.
- * While SkyNotify tracks every send a person makes (summary tracking_always;
- * Yusuf 2026-10-21) there is no box and every list and people send asks.
+ * While SkyNotify tracks every send a person makes (summary tracking_always)
+ * there is no box and every list and people send asks.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";

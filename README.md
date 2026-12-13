@@ -42,7 +42,7 @@ docker pull ghcr.io/skylab-kulubu/skynotify-frontend:production
 | `production` | yayındaki sürüm (`production` dalı; main'de test edilmiş imajın kendisi, yeniden derlenmez) |
 
 İmaj iki platformludur (linux/amd64, linux/arm64). Sürümler SemVer'dir; her yayın bir
-`vX.Y.Z` GitHub Release'idir ve değişiklik notu oradadır (ADR 0103).
+`vX.Y.Z` GitHub Release'idir ve değişiklik notu oradadır ([ADR 0103](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0103-products-are-versioned-with-semver-and-a-release-tags-the-image-built-once-on-main.md)).
 
 İmaj sandbox ve production için aynıdır; ayarlar kapsayıcı açılırken ortamdan
 okunur. Panel tek başına iş görmez: tarayıcı [Notify API'sine](https://github.com/skylab-kulubu/skynotify-backend)
@@ -352,7 +352,7 @@ bir Trivy ile tarar.
 
 - **Dal modeli:** iş `main`'e PR ile girer; yayın `main` → `production` tek squash
   commit'tir.
-- **İmaj:** `ghcr.yml` e-skylab'ın ortak iş akışını (ADR 0103) çağırır: main
+- **İmaj:** `ghcr.yml` e-skylab'ın ortak iş akışını ([ADR 0103](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0103-products-are-versioned-with-semver-and-a-release-tags-the-image-built-once-on-main.md)) çağırır: main
   push'unda imajı iki platform için bir kez derler (`sandbox`, `sha-<7>`; SBOM ve
   provenance, Trivy taraması) ve sandbox'ı Dokploy'a dağıtır. `production`
   push'unda aynı ağacı yeşil test etmiş main imajını yeniden derlemeden
@@ -395,7 +395,7 @@ görmez. Kurulumu ve secret'ın yenilenmesi operatör adımıdır.
 Notify'ın kendi sitesinden, `public/mail/` altından (`https://notify.yildizskylab.com/mail/…`)
 oturumsuz gelir; bu dosyalara dokunan bir değişiklik, seed'den önce production'a çıkmalıdır.
 Eski `iletisim.` ve `mail.` adları yönlendirme olarak tutulmaz, geçişle birlikte silinir
-(ADR 0090); daha önce gönderilmiş postalardaki logolar ve konsol bağlantıları açılmaz.
+([ADR 0090](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0090-product-hostnames-are-english-proper-names-stay-old-names-are-deleted.md)); daha önce gönderilmiş postalardaki logolar ve konsol bağlantıları açılmaz.
 Yeni adla seed, alan adı ve sertifika canlıya çıktıktan **sonra** koşulur.
 
 Elle koşmak için yerelde `corepack yarn emails:seed`: seçenekler (`--dry-run`,

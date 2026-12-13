@@ -115,7 +115,7 @@ describe("the ticket mail (event.ticket-created)", () => {
     const body = text(filled);
     assert.ok(body.includes(`${TICKET.TicketCode} Biletini aç`), "kod QR'ın altında, bağlantı kodun altında değil");
     assert.ok(!body.includes("Bilet kodu"), "QR varken kod satırlara da yazılmış");
-    assert.ok(body.indexOf("Biletini aç") < body.indexOf("Etkinlikte fotoğraf"), "KVKK satırı en altta değil");
+    assert.ok(body.indexOf("Biletini aç") < body.indexOf("Etkinlikte fotoğraf"), "fotoğraf satırı en altta değil");
     const plain = fillSampleValues(plainText, { ...CREATED_BEFORE, ...TICKET }, { as: "text" });
     assert.ok(plain.includes(TICKET.TicketCode));
     assert.ok(plain.includes(`Biletini aç ${TICKET.TicketUrl}`));

@@ -2,7 +2,7 @@
  * A tracked send's "Açılma ve tıklama" section (hub ticket iletisim-servisi
  * 15b) against the mock of skynotify-backend's read routes (14b): the counts,
  * the series and its table, the links; the recipients one by one to whoever
- * reads sends, without another role (B8, Yusuf 2026-11-24); a year-old send's
+ * reads sends, without another role (B8); a year-old send's
  * kept totals; and no section at all for a send that was not tracked. Every
  * person here is made up.
  */

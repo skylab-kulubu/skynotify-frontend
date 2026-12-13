@@ -1,6 +1,5 @@
 /**
- * Ekip postası (ADR-0067 addendum of 2026-11-08; hub tickets ekip-postasi 05
- * and 06; skynotify-backend #128): a Leader mails their own Team, or Sub-teams
+ * Ekip postası (ADR-0067; skynotify-backend #128): a Leader mails their own Team, or Sub-teams
  * below it, through Mail onayı.
  *
  *  - `GET /me/team_audiences` lists the Teams core says the viewer leads, in
@@ -91,7 +90,7 @@ export function teamCountText(team: Pick<TeamAudience, "recipient_count">): stri
   return team.recipient_count === null ? "Üye sayısı alınamadı" : `${formatCount(team.recipient_count)} üye`;
 }
 
-/** The picked Teams a Team above them, also picked, already covers: they are dropped (ADR 0067 addendum). */
+/** The picked Teams a Team above them, also picked, already covers: they are dropped (ADR 0067). */
 export function coveredTeams(picked: ReadonlySet<string>, teams: readonly TeamAudience[]): Set<string> {
   const byId = new Map(teams.map((team) => [team.id, team]));
   const covered = new Set<string>();
@@ -146,7 +145,7 @@ export const TEAM_PURPOSE_TEXT = "Duyuru · Ekip duyurusu (her ekip kendi katego
 /** Said under the fixed purpose. */
 export const TEAM_PURPOSE_NOTE = "Ekibin duyurularını kapatan üyeye gitmez.";
 
-/** Said to one who cannot read lists (`lists:read`): the Leader sees counts, never addresses (ADR 0067 addendum). */
+/** Said to one who cannot read lists (`lists:read`): the Leader sees counts, never addresses (ADR 0067). */
 export const TEAM_ADDRESSES_NOTE = "Alıcıların adreslerini görmezsin, yalnız sayıyı.";
 
 /** Said beside the Team audience: it always goes for approval. */

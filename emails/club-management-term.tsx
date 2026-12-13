@@ -47,7 +47,7 @@ function Lines() {
 }
 
 /**
- * The end is only marked (Yusuf, 2026-10-12): core never takes anyone out of
+ * The end is only marked: core never takes anyone out of
  * a Group. The holder cannot extend their own term; who can is the member
  * add's decision (identity.MembershipWriteDecision): Privileged with write
  * (ADMIN, YK) for any of them, and for a Team's Leader group also a Leader

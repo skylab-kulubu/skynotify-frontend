@@ -1,7 +1,7 @@
 /**
  * What a viewer can do with a request (ticket 20), as the API decides it
- * (ticket 19): an approver decides a pending request — their own too
- * (Yusuf, 2026-09-23) — the submitter answers a returned edit and resubmits a
+ * (ticket 19): an approver decides a pending request — their own too —
+ * the submitter answers a returned edit and resubmits a
  * rejected or declined request, and nobody acts on an expired or approved
  * one. A request past its deadline is expired whatever its state says, and a
  * template published again since submission cannot be sent as submitted.

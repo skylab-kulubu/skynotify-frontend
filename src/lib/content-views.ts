@@ -5,7 +5,7 @@
  * the queue row, never the recipient; the page finds the recipient's name
  * among the send's rows (`GET /mail_tasks/{id}/queue`).
  *
- * Only `skynotify:audit:read` reads it (Yusuf, 2026-11-22: DK alone). The roles
+ * Only `skynotify:audit:read` reads it (DK alone). The roles
  * that open the content do not: those audited do not read their own record.
  */
 import type { ApiClient, ApiPage } from "./api/client";

@@ -1,9 +1,9 @@
 'use client';
 
-// The Teams a Leader mails (ekip-postasi 05): the tree skynotify-backend lists,
+// The Teams a Leader mails: the tree skynotify-backend lists,
 // indented, any number picked. A Sub-team under a picked Team is shown
 // picked and fixed: the Team above reaches its members, and the request
-// leaves it out (ADR 0067 addendum). Each row says how many it reaches; the
+// leaves it out (ADR 0067). Each row says how many it reaches; the
 // Leader never sees an address. Native checkboxes in a fieldset, as
 // ChoiceList's radios, so a screen reader hears the group.
 

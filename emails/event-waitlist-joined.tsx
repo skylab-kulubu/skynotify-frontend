@@ -41,7 +41,7 @@ export const meta: TemplateMeta = {
   },
 };
 
-/** Yusuf, 2026-11-24: a freed place goes to the next person on the list by itself, with a mail. */
+/** A freed place goes to the next person on the list by itself, with a mail. */
 export default function EventWaitlistJoined() {
   return (
     <Shell preview={`${v("EventName")}: bekleme listesindesin.`} brand="skylab" reason={null} themed>
