@@ -1,6 +1,6 @@
 /**
  * Open and click tracking on the send form (hub ticket iletisim-servisi 15a;
- * Yusuf 2026-10-20: people too). skynotify-backend takes `tracking: true` on
+ * people too). skynotify-backend takes `tracking: true` on
  * `POST /mail_tasks`, on a person's `POST /mail_tasks/single` and on a request
  * for approval to a list or to people, and answers whether the send got it.
  * It tracks only while `SKYNOTIFY_TRACKING=on` (`GET /mail_tasks/summary`
@@ -13,7 +13,7 @@
  * Forms send is not offered the box. The box starts unticked.
  *
  * While SkyNotify tracks every send a person makes (`SKYNOTIFY_TRACKING_OPERATOR`,
- * summary `tracking_always`; Yusuf 2026-10-21: no box, no opting out per
+ * summary `tracking_always`: no box, no opting out per
  * send) the form shows no box: every list and people send asks for tracking
  * and the backend tracks it whatever the template (a sensitive one with the
  * open pixel only). A Forms send is still not tracked.

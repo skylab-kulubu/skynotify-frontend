@@ -1,6 +1,6 @@
 // Copied from the admin panel (core-frontend src/components/layout/EnvironmentStrip.tsx,
 // PR #144) so every console marks the sandbox alike. Goes away once skylcn-ui's AppShell
-// takes an `environment` (top bar standard, S1; Kaan).
+// takes an `environment` (top bar standard, S1).
 
 import { Badge } from '@skylab-kulubu/skylcn-ui';
 

@@ -1,6 +1,6 @@
 /**
  * The mails SKY LAB Forms sends by key (forms-backend FormMailNotifier, keys
- * from FormMailOptions). Their bodies are Fatih's (forms-frontend
+ * from FormMailOptions). Their bodies are Forms' own (forms-frontend
  * mail-templates/); the seed writes them from emails/. Forms passes exactly the
  * variables listed here, so a template that reads another one would print
  * `<no value>` in the plain text, and one that drops one would lose what Forms

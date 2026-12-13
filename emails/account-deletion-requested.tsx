@@ -26,7 +26,7 @@ export const meta: TemplateMeta = {
 };
 
 /**
- * The answer to the person's application (KVKK art. 13): it was received and
+ * The answer to the person's application: it was received and
  * by when it is done. Deletion has no undo, so there is no call to action.
  */
 export default function AccountDeletionRequested() {

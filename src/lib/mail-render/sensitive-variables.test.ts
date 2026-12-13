@@ -67,7 +67,7 @@ const LISTS: Record<string, string[]> = {
 
 /**
  * Variables listed although SkyNotify does not mask them by name, each a
- * credential by decision. None since ADR-0074's 2026-11-24 ek (no mask).
+ * credential by decision. None: no variable is masked any more (ADR-0074).
  */
 const CREDENTIALS_BY_DECISION: Record<string, string[]> = {};
 
@@ -89,7 +89,7 @@ describe("the sensitive variables declared in emails/", () => {
 
     it(`${meta.key} lists only variables it is sent, as the server accepts them, that SkyNotify masks by name today or that is a credential by decision`, () => {
       // An empty list on a template that is not content-sensitive clears what an earlier seed
-      // wrote (ADR-0074, 2026-11-24 ek: no mask); a list with names needs a sensitive template.
+      // wrote (no variable is masked, ADR-0074); a list with names needs a sensitive template.
       if (list.length > 0) {
         assert.ok(meta.contentSensitive, `${meta.key}: hassas olmayan bir şablonun gönderimi maskelenmez, liste anlamsız`);
       }
