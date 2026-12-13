@@ -19,7 +19,6 @@ import {
   isApprover,
   navigationSections,
   readsLists,
-  readsSuppressions,
   readsTemplates,
   requiredRolesFor,
   sectionLabel,
@@ -370,10 +369,9 @@ describe("the team seat", () => {
 describe("who reads what a send is made of", () => {
   const dk = [ROLE.access, ROLE.mailsRead, "skynotify:system-mails:read", ROLE.auditRead];
 
-  it("lets one who reads the sends (DK) read the templates, the lists and the blocked addresses", () => {
+  it("lets one who reads the sends (DK) read the templates and the lists", () => {
     assert.equal(readsTemplates(dk), true);
     assert.equal(readsLists(dk), true);
-    assert.equal(readsSuppressions(dk), true);
   });
 
   it("lets each reading role read its own part only", () => {
@@ -381,20 +379,15 @@ describe("who reads what a send is made of", () => {
     assert.equal(readsLists([ROLE.access, ROLE.templatesRead]), false);
     assert.equal(readsLists([ROLE.access, ROLE.listsRead]), true);
     assert.equal(readsTemplates([ROLE.access, ROLE.listsRead]), false);
-    assert.equal(readsSuppressions([ROLE.access, ROLE.suppressionsManage]), true);
-    assert.equal(readsSuppressions([ROLE.access, ROLE.unsubscribesReactivate]), true);
-    assert.equal(readsSuppressions([ROLE.access, ROLE.templatesRead, ROLE.listsRead]), false);
   });
 
   it("gives an approver without mails:read none of them", () => {
     assert.equal(readsTemplates([ROLE.access, ROLE.mailsApprove]), false);
     assert.equal(readsLists([ROLE.access, ROLE.mailsApprove]), false);
-    assert.equal(readsSuppressions([ROLE.access, ROLE.mailsApprove]), false);
   });
 
   it("needs skynotify:access, as every role does", () => {
     assert.equal(readsTemplates([ROLE.mailsRead]), false);
     assert.equal(readsLists([ROLE.mailsRead]), false);
-    assert.equal(readsSuppressions([ROLE.suppressionsManage]), false);
   });
 });

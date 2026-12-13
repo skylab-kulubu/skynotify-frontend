@@ -251,11 +251,6 @@ export function readsLists(roles: readonly string[]): boolean {
   return hasRole(roles, ROLE.listsRead) || hasRole(roles, ROLE.mailsRead);
 }
 
-/** Whether the viewer reads Engellenen adresler: either of its write roles (`GET /suppressions` takes both), or as one who reads the sends (DK). */
-export function readsSuppressions(roles: readonly string[]): boolean {
-  return hasRole(roles, ROLE.suppressionsManage) || hasRole(roles, ROLE.unsubscribesReactivate) || hasRole(roles, ROLE.mailsRead);
-}
-
 /**
  * Whether the viewer sends at once to everyone and controls every send: both
  * `mails:write` and `mails:send`, which Keycloak maps together to ADMIN and

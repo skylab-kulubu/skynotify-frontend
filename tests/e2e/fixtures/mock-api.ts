@@ -250,7 +250,12 @@ type SendRecord = {
   contentViews?: ContentViewFixture[];
   /** Its history (`setEvents`): the events, or the answer the route gives instead. */
   events?: unknown[] | Answer;
+  /** A Forms form's respondents it went to (`addSend({ form })`): its audience is the form's. */
+  form?: FormAudienceFixture;
 };
+
+/** A send's Forms audience, as `audience` gives it for `kind: "form"`. */
+export type FormAudienceFixture = { form_source_id: string; form_id: string; name: string; recipient_count: number; prepared_at: string };
 
 /** One opening of a sensitive send's mail, as `GET /mail_tasks/:id/content-views` gives it. */
 export type ContentViewFixture = {
@@ -559,6 +564,8 @@ export class MockSkyNotify {
     masked?: boolean;
     /** When it was made, instead of the mock's next minute. */
     createdAt?: string;
+    /** To a Forms form's respondents (`recipients` are theirs): the audience is the form's. */
+    form?: FormAudienceFixture;
   }): string {
     const list = input.listId ? this.lists.get(input.listId) ?? null : null;
     const recipients = list ? list.recipients : input.recipients ?? [];
@@ -570,6 +577,7 @@ export class MockSkyNotify {
     this.sends.get(id)!.cleared = input.cleared ?? false;
     this.sends.get(id)!.masked = input.masked ?? false;
     if (input.createdAt) this.sends.get(id)!.created_at = input.createdAt;
+    if (input.form) this.sends.get(id)!.form = input.form;
     return id;
   }
 
@@ -1631,14 +1639,16 @@ export class MockSkyNotify {
         template_key: send.template.key,
         mail_list_id: send.list?.id ?? null,
         mail_list_name: send.list?.name ?? null,
-        audience: {
-          kind: send.list ? "mailing_list" : "single",
-          mail_list_id: send.list?.id ?? null,
-          name: send.list?.name ?? null,
-          source: send.list?.source ?? null,
-          recipient_full_name: single?.full_name ?? null,
-          recipient_email: single?.email ?? null,
-        },
+        audience: send.form
+          ? { kind: "form", mail_list_id: null, source: null, recipient_full_name: null, recipient_email: null, ...send.form }
+          : {
+              kind: send.list ? "mailing_list" : "single",
+              mail_list_id: send.list?.id ?? null,
+              name: send.list?.name ?? null,
+              source: send.list?.source ?? null,
+              recipient_full_name: single?.full_name ?? null,
+              recipient_email: single?.email ?? null,
+            },
         status: counts.failed > 0 ? "failed" : counts.pending > 0 || counts.sent === 0 ? "sending" : "sent",
         recipient_counts: counts,
         kind: sendKind(send),

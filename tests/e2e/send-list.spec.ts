@@ -351,5 +351,34 @@ test("a send to a club group says the group is Harici in Kime, as the list scree
 
   // On a phone Kime goes under the name, the tag with it.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(rows(page).filter({ hasText: "YK (Harici)" })).toHaveCount(1);
+  await expect(rows(page).getByText(/^YK \(Harici\) · /)).toBeVisible();
+});
+
+test("a send to a Forms form's respondents says so in Kime, and its page leads to the form's answers", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const free = skynotify.addTemplate({ name: "Serbest Gönderim", subject: "Duyuru", mainMode: "html", htmlContent: "<p>Duyuru</p>", plainText: "Duyuru" });
+  const formId = "3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f607";
+  const send = skynotify.addSend({
+    templateId: free.id,
+    recipients: [
+      { full_name: "Ece Ak", email: "ece@ornek.com" },
+      { full_name: "Ali Can", email: "ali@ornek.com" },
+    ],
+    form: { form_source_id: "9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", form_id: formId, name: "GECEKODU başvuru formu", recipient_count: 2, prepared_at: "2026-09-20T08:30:00Z" },
+  });
+  await page.goto("/mail-tasks");
+  const row = rows(page).filter({ hasText: "GECEKODU başvuru formu" });
+  await expect(row.getByText("Forms", { exact: true })).toBeVisible();
+  await expect(row.getByText("2 yanıtlayan")).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(rows(page).getByText(/^GECEKODU başvuru formu \(Forms\) · /)).toBeVisible();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/mail-tasks/show/${send}`);
+  const details = page.getByRole("region", { name: "Ayrıntılar" });
+  await expect(details.getByText(/Forms · 2 yanıtlayan · hazırlandı/)).toBeVisible();
+  const toForm = details.getByRole("link", { name: "Forma git" });
+  await expect(toForm).toHaveAttribute("href", new RegExp(`/admin/forms/${formId}/responses$`));
+  await expect(toForm).toHaveAttribute("target", "_blank");
 });
