@@ -73,6 +73,20 @@ async function rowMenu(page: Page, address: string) {
   return page.getByRole("menu");
 }
 
+/**
+ * Closes a row's open menu with Esc and waits until it is gone, so the next
+ * step does not meet a menu still open over the page. An Esc that arrives
+ * while the menu takes the focus is lost; it is pressed again until the menu
+ * closes. The focus goes back to the row's "⋯".
+ */
+async function closeMenu(page: Page, address: string) {
+  await expect(async () => {
+    if (await page.getByRole("menu").count()) await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0, { timeout: 1_000 });
+  }).toPass();
+  await expect(menuOf(page, address)).toBeFocused();
+}
+
 test("YK removes a bounce, reverses an unsubscribe with a reason, and reads every view", async ({ page, skynotify, signIn }) => {
   await signIn("yk");
   seed(skynotify);
@@ -134,7 +148,7 @@ test("one who keeps bounces only (manage) removes them, reverses nothing, reads 
   const menu = await rowMenu(page, "kayip@ornek.com");
   await expect(menu.getByRole("menuitem", { name: "Kaldır" })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Kişi geçmişi" })).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await closeMenu(page, "kayip@ornek.com");
   // An unsubscribe is reactivate's: nothing to offer on its row.
   await expect(menuOf(page, "cikan@ornek.com")).toHaveCount(0);
   await expect(views(page).getByRole("button", { name: "Tekrarlayan yumuşak ret" })).toBeVisible();
@@ -150,7 +164,7 @@ test("DK reads every view and is offered Kişi geçmişi alone", async ({ page, 
   for (const address of ["kayip@ornek.com", "cikan@ornek.com"]) {
     const menu = await rowMenu(page, address);
     await expect(menu.getByRole("menuitem")).toHaveText(["Kişi geçmişi"]);
-    await page.keyboard.press("Escape");
+    await closeMenu(page, address);
   }
   await views(page).getByRole("button", { name: "Tekrarlayan yumuşak ret" }).click();
   await expect(page.getByRole("table", { name: "Tekrarlayan yumuşak ret" }).getByText("dolu.kutu@ornek.com")).toBeVisible();
