@@ -18,7 +18,7 @@ export const meta: TemplateMeta = {
 };
 
 /**
- * The outcome of the person's application (KVKK art. 13). No call to action:
+ * The outcome of the person's application. No call to action:
  * there is no account left to act on.
  */
 export default function AccountDeletionCompleted() {

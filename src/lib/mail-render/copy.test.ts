@@ -1,5 +1,5 @@
 /**
- * What the account and notice mails say (Yusuf, 2026-10-19): a title, one line
+ * What the account and notice mails say: a title, one line
  * of context, the content, the expiry, and in code and link mails the same
  * closing lines; no sentence about why the mail came, no second reassurance.
  * The footer keeps "Sorun bildir", the KVKK link and the credits.
@@ -13,8 +13,8 @@ import { fillSampleValues, renderComponent } from ".";
 const OPERATOR_WRITTEN = new Set(["free.basic"]);
 
 /**
- * Forms' own mails: their words are Fatih's (forms-frontend mail-templates/),
- * taken as he writes them, footer sentence included. They keep the footer links.
+ * Forms' own mails: their words are Forms' own (forms-frontend mail-templates/),
+ * taken as written there, footer sentence included. They keep the footer links.
  */
 const FORMS_WRITTEN = new Set(["forms.status-changed", "forms.attempt-update", "forms.form-copy", "forms.pending-reminder"]);
 

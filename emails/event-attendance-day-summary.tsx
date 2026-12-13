@@ -74,7 +74,7 @@ export const meta: TemplateMeta = {
   },
 };
 
-/** Yusuf, 2026-11-24 (kapi-postalari K6): the day's sessions, x/N overall, what is left for the certificate. */
+/** kapi-postalari K6: the day's sessions, x/N overall, what is left for the certificate. */
 export default function EventAttendanceDaySummary() {
   return (
     <Shell preview={`${v("EventName")}: günün özeti.`} brand="skylab" reason={null}>

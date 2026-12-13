@@ -4,7 +4,7 @@
  * counts in the right column, the series as a table that opens, the mail's
  * buttons by name; the recipients with their opens in the one recipients
  * table, filtered here for a small send and by the API for a big one; to
- * whoever reads sends, without another role (B8, Yusuf 2026-11-24); a
+ * whoever reads sends, without another role (B8); a
  * year-old send's kept totals; the 90 days after which the people are gone;
  * and no block at all for a send that was not tracked. Every person here is
  * made up.

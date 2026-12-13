@@ -261,7 +261,7 @@ describe("the recipient's name in the free body's editor", () => {
   });
 });
 
-// The SkyNotify rename (ADR 0091, hub ticket skynotify-ad 02/03): a Visual
+// The SkyNotify rename (ADR 0091): a Visual
 // source saved before the window says its old type. The window's data
 // migration (skynotify-backend db/tasima/veri-ileri.sql) sets only the
 // top-level "type" (jsonb_set), and the console reads no other type.

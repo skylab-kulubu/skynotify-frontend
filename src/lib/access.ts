@@ -49,10 +49,10 @@ export type NavItem = Readonly<{
  * one (`templates:read`, send-form/access.ts): a team leader holds only that
  * and access, and has no send list to reach it from.
  *
- * The menu (Fatih, Yusuf 2026-12-01): the day's work on top, then Yönetim:
+ * The menu: the day's work on top, then Yönetim:
  * templates, lists and blocked addresses. Every section the viewer may open
  * is in their menu, and none they may not (hub spec
- * skynotify-frontend-rewrite §6; Yusuf 2026-12-06, S1a): Şablonlar for a
+ * skynotify-frontend-rewrite §6, S1a): Şablonlar for a
  * reader of the templates as well as their writer. Özet alone is narrower:
  * it is in the menu of one who reads the sends, and anyone else's home
  * screen leads on (homeScreen). Kişi geçmişi (every mail to one address) is

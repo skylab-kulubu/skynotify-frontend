@@ -39,7 +39,7 @@ export type RequiredSets = Readonly<{
   published: readonly string[];
 }>;
 
-/** Null from a backend before ticket 08, which has no Required variables to show. */
+/** Null from an older backend, which has no Required variables to show. */
 export function requiredSetsOf(template: MailTemplate): RequiredSets | null {
   const { contract_required_variables: contract, operator_required_variables: operator } = template;
   if (contract === undefined && operator === undefined) return null;

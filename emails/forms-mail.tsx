@@ -2,7 +2,7 @@
  * The pieces SKY LAB Forms' own mail templates import from their layout
  * (forms-frontend mail-templates/_components/Layout.jsx) that the theme does
  * not already export under the same name. With them, a Forms template keeps
- * its body as Fatih writes it there and changes only where it imports from:
+ * its body as forms-frontend writes it there and changes only where it imports from:
  * the components come from ./theme, which draws the same layout, and these
  * from here.
  *

@@ -1,8 +1,7 @@
 /**
- * Posta takibi (hub spec skynotify-frontend-rewrite §8.3b; Yusuf 06.12: "bi
- * mailin takibini gördüğümüz sayfa yok?"): one recipient's mail of a send and
- * everything that happened to it, oldest first. skynotify-backend B-1 (hub
- * ticket 21): `GET /v1/mail_tasks/{id}/queue/{itemId}`, skynotify:mails:read
+ * Posta takibi (hub spec skynotify-frontend-rewrite §8.3b): one recipient's
+ * mail of a send and everything that happened to it, oldest first.
+ * skynotify-backend B-1 (hub ticket 21): `GET /v1/mail_tasks/{id}/queue/{itemId}`, skynotify:mails:read
  * alone; its `content_viewed` events for skynotify:audit:read alone.
  *
  * A click is named only by the mail's own buttons (B-2, hub ticket 22; see
