@@ -161,7 +161,9 @@ const PEOPLE: readonly Person[] = [
       // Their first request starts from the empty list and goes for approval.
       await page.goto("/mail-approvals");
       await expect(page.getByText("Henüz isteğin yok.")).toBeVisible();
-      await page.getByRole("main").getByRole("button", { name: "Yeni gönderim" }).click();
+      // The header's "+" and the empty list's button: the latter, under "Henüz isteğin yok."
+      await expect(page.getByRole("main").getByRole("button", { name: "Yeni gönderim" })).toHaveCount(2);
+      await page.getByRole("main").getByRole("button", { name: "Yeni gönderim" }).last().click();
       await expect(page).toHaveURL(/\/mail-tasks\/create/);
       await expect(page.getByRole("region", { name: "Kime" })).toBeVisible();
     },
