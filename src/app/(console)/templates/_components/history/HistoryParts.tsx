@@ -67,7 +67,8 @@ export function HistoryLinks({
 
 /**
  * A Template seed refused for this template because of an operator's change
- * (ADR-0047), in one line; which rule held, what forcing it would mean and
+ * (the repo's templates never silently overwrite what an operator changed in
+ * SkyNotify), in one line; which rule held, what forcing it would mean and
  * what the operator can do open under it. Nothing when no seed is refused.
  */
 export function SeedRefusalNotice({ template }: { template: Pick<MailTemplate, 'key' | 'seed_refusal'> }) {

@@ -1,6 +1,6 @@
 /**
- * The suppression list and the reversal of an unsubscribe (hub ticket
- * abonelik-cikisi 04; ADR 0072 decision 7; skynotify-backend #98).
+ * The suppression list and the reversal of an unsubscribe
+ * (skynotify-backend #98).
  *
  *  - `GET /suppressions` gives both records, `reason` bounce (every stream)
  *    or unsubscribed (the duyuru stream), `?reason=` keeping one.

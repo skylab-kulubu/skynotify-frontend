@@ -1,12 +1,11 @@
 'use client';
 
-// Gönderimler (hub spec skynotify-frontend-rewrite §8.2): one tool row, the
-// sends people make or the mail services send by themselves, all or the ones
-// going or with a problem, a search, and Filtreler for the rest (the type of
-// a person's send, a date range, whose sends, the order). The filters that
-// are on show as chips under it, each one off with a press. The table is the
-// one Özet shows: Gönderim, Kime, Durum, Teslim, Tarih.
-// The view lives in the address
+// Gönderimler: one tool row, the sends people make or the mail services send
+// by themselves, all or the ones going or with a problem, a search, and
+// Filtreler for the rest (the type of a person's send, a date range, whose
+// sends, the order). The filters that are on show as chips under it, each one
+// off with a press. The table is the one Özet shows: Gönderim, Kime, Durum,
+// Teslim, Tarih. The view lives in the address
 // (`?kind=system&status=failed&q=…&from=…&to=…&mine=1&sort=open_rate&order=asc&page=2`),
 // so Özet's failed figure, a bookmark and the back button all land on the
 // same list. As in Forms, the list keeps to the screen: its rows scroll
@@ -94,8 +93,8 @@ function columnsFor(linkLists: boolean): DataListColumn<Send>[] {
 
 /**
  * Whether Kime's list is a link: the viewer reads the lists and the panel's
- * gate opens a list's page for them (lists:read or mails:read since hub
- * ticket 01), so no link lands on "yetkin yok".
+ * gate opens a list's page for them, so no link
+ * lands on "yetkin yok".
  */
 function linksLists(roles: readonly string[]): boolean {
   return readsLists(roles) && hasAnyRole(roles, requiredRolesFor(listHref.show('-')));

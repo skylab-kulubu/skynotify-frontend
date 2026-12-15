@@ -1,11 +1,11 @@
 'use client';
 
-// İçeriği açanlar: who opened a sensitive send's content (hub ticket
-// skymail-frontend-rewrite 32), in its page's right column, folded until
-// opened: to the holder of skynotify:audit:read alone (DK), newest first, with
-// the recipient whose mail was opened. A sensitive send shows it always, empty
-// until someone opens it; any other only once an opening is there. The first
-// page is read while the section is folded: whether it shows depends on it.
+// İçeriği açanlar: who opened a sensitive send's content, in its page's right
+// column, folded until opened: to the holder of skynotify:audit:read alone
+// (DK), newest first, with the recipient whose mail was opened. A sensitive
+// send shows it always, empty until someone opens it; any other only once an
+// opening is there. The first page is read while the section is folded:
+// whether it shows depends on it.
 
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';

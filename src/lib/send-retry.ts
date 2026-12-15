@@ -1,8 +1,8 @@
 /**
- * Retrying a send's failures (hub ticket skymail-motor-ve-kutu 11;
- * skynotify-backend motor 04 and 05, docs/delivery-failures.md): why each
- * failed recipient did not get the mail, and "Başarısızları yeniden dene",
- * `POST /mail_tasks/{id}/retry-failed`.
+ * Retrying a send's failures (skynotify-backend
+ * docs/delivery-failures.md): why each failed recipient did not get the
+ * mail, and "Başarısızları yeniden dene", `POST
+ * /mail_tasks/{id}/retry-failed`.
  *
  * Only a temporary failure (`transient`) goes back. A mail that may already
  * have gone out (`uncertain`) goes back only when asked for apart, and only

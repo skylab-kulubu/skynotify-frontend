@@ -51,12 +51,11 @@ export type NavItem = Readonly<{
  *
  * The menu: the day's work on top, then Yönetim:
  * templates, lists and blocked addresses. Every section the viewer may open
- * is in their menu, and none they may not (hub spec
- * skynotify-frontend-rewrite §6, S1a): Şablonlar for a
- * reader of the templates as well as their writer. Özet alone is narrower:
- * it is in the menu of one who reads the sends, and anyone else's home
- * screen leads on (homeScreen). Kişi geçmişi (every mail to one address) is
- * a reading of the sends, so it sits with them.
+ * is in their menu, and none they may not: Şablonlar for a reader of the
+ * templates as well as their writer. Özet alone is narrower: it is in the
+ * menu of one who reads the sends, and anyone else's home screen leads on
+ * (homeScreen). Kişi geçmişi (every mail to one address) is a reading of
+ * the sends, so it sits with them.
  *
  * Who reads the sends (`mails:read`) also reads what they are made of and
  * whom they skip (templates, lists, blocked addresses) and changes none of
@@ -233,12 +232,9 @@ export function isApprover(roles: readonly string[]): boolean {
 }
 
 /**
- * Reading helpers for the rewrite's screens (skynotify-frontend #248, hub
- * spec skynotify-frontend-rewrite §7): who reads the sends (`mails:read`, DK
- * among them) also reads what they are made of and whom they skip, and
- * changes none of it (skynotify-backend #188). A screen uses these to make a
- * list's or a template's name a link; its write buttons still go by the
- * write roles. DK reads everything and writes nothing: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0077-dk-reads-everything-and-writes-nothing.md
+ * Reading helpers for the rewrite's screens: who reads the sends (`mails:read`, DK among them) also reads what they are made of and whom they skip, and changes
+ * none of it (skynotify-backend #188). A screen uses these to make a list's or a template's name a link; its write buttons still go by the write roles. DK reads
+ * everything and writes nothing: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0077-dk-reads-everything-and-writes-nothing.md
  */
 
 /** Whether the viewer reads the templates: with `templates:read`, or as one who reads the sends (DK). Reading opens no send form. */

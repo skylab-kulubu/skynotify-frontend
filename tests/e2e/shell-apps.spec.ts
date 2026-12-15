@@ -1,9 +1,9 @@
 /**
  * The club's app launcher at the top left and the person's photo at the top
- * right (hub notes/urun-gecisi-ve-profil-fotografi-2026-12-06.md; ticket 01),
- * from core's GET /v1/users/me/shell, which the panel's server asks with the
- * session's token (fake-core.mjs answers it here). Whenever core does not
- * answer, the shell is as before: the configured consoles and initials.
+ * right, from core's GET /v1/users/me/shell, which the panel's server asks
+ * with the session's token (fake-core.mjs answers it here). Whenever core
+ * does not answer, the shell is as before: the configured consoles and
+ * initials.
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";

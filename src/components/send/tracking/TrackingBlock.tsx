@@ -1,13 +1,12 @@
 'use client';
 
-// Açılma ve tıklama in a tracked send's right column (hub spec
-// skynotify-frontend-rewrite §8.3, ticket 05): who opened it (likely real),
-// who only showed automatic opens, and — only for a mail with buttons the
-// backend names (B-2) — who clicked and each button by its text and target.
-// How many were tracked and why not in one line, the caveat in one line
-// with its long form in a tooltip, a small line for the hours and days and
-// the same counts in a table that opens. A year after the send only the kept
-// totals are left.
+// Açılma ve tıklama in a tracked send's right column: who opened it (likely
+// real), who only showed automatic opens, and — only for a mail with buttons
+// the backend names (B-2) — who clicked and each button by its text and
+// target. How many were tracked and why not in one line, the caveat in one
+// line with its long form in a tooltip, a small line for the hours and days
+// and the same counts in a table that opens. A year after the send only the
+// kept totals are left.
 
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';

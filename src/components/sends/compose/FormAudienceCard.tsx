@@ -6,10 +6,9 @@ import { formResponsesHref, type FormSource } from '@/lib/form-mail-source';
 import { formatCount, formatSendTime } from '@/lib/sends';
 
 /**
- * Kime when a Forms button opened the form (hub spec
- * skynotify-frontend-rewrite §8.4): the form's respondents as Forms prepared
- * them, fixed. The form's name, how many, how many gave no name, when it was
- * prepared, and the way back to Forms to prepare it again.
+ * Kime when a Forms button opened the form: the form's respondents as Forms
+ * prepared them, fixed. The form's name, how many, how many gave no name,
+ * when it was prepared, and the way back to Forms to prepare it again.
  */
 export function FormAudienceCard({ source }: { source: FormSource }) {
   const { config } = useConsole();

@@ -1,10 +1,10 @@
 'use client';
 
-// A send's right column (hub spec skynotify-frontend-rewrite §8.3, ticket 04):
-// Teslim (one thin bar: reached, waiting, not reached, and what the counts
-// leave unsaid), Ayrıntılar (tight label–value rows), Geçmiş and, to the
-// holder of audit:read, İçeriği açanlar. On a phone Teslim comes before the
-// recipients and the rest after them, so the page gives the two halves.
+// A send's right column: Teslim (one thin bar: reached, waiting, not
+// reached, and what the counts leave unsaid), Ayrıntılar (tight label–value
+// rows), Geçmiş and, to the holder of audit:read, İçeriği açanlar. On a
+// phone Teslim comes before the recipients and the rest after them, so the
+// page gives the two halves.
 
 import Link from 'next/link';
 import { ProportionBar, Section, type ProportionSegment } from '@skylab-kulubu/skylcn-ui';

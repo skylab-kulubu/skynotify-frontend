@@ -1,9 +1,8 @@
 /**
- * Erişilebilirlik ve mobil, kişi kişi (hub ticket skynotify-frontend-rewrite
- * 16, spec §7, §10): on a phone (320 px) in the dark theme, each person
- * Keycloak knows opens every section of their menu from the menu itself,
- * nothing scrolls sideways, and the screen's first action of theirs is in
- * reach and opens. The menu opens and closes from the keyboard, and Esc
+ * Erişilebilirlik ve mobil, kişi kişi: on a phone (320 px) in the dark theme,
+ * each person Keycloak knows opens every section of their menu from the menu
+ * itself, nothing scrolls sideways, and the screen's first action of theirs is
+ * in reach and opens. The menu opens and closes from the keyboard, and Esc
  * gives the focus back to its button. Each section's axe checks are in
  * accessibility.spec.ts; the desktop menu of each person in menu-roles.spec.ts.
  */

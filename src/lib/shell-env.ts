@@ -1,9 +1,9 @@
 // Copied from skymail-frontend src/lib/shell-env.ts (da06b44, #29) with shell-apps.ts.
 /**
  * Where core and the photos are, for the app launcher and the photo
- * (shell-apps.ts). Its own module, without icons or React, so src/proxy.ts
- * can build the Content-Security-Policy's img-src from it without bundling
- * lucide-react. Read at request time: one image serves sandbox and production.
+ * (shell-apps.ts). Its own module, without icons or React, so server code
+ * can read it without bundling lucide-react. Read at request time: one image
+ * serves sandbox and production.
  */
 
 const PRODUCTION = { core: "https://api.yildizskylab.com", pictures: "https://cdn.yildizskylab.com" } as const;
@@ -41,8 +41,10 @@ export function coreApiUrl(env: Env = process.env): string {
 /**
  * The one origin photos may load from: PROFILE_PICTURE_ORIGIN when it is an
  * http(s) address, else the environment's media CDN (core's public media
- * base, CDN_BASE). The Content-Security-Policy's img-src opens to it alone,
- * and a photo anywhere else is not shown.
+ * base, CDN_BASE). shellFrom keeps a photo from this origin alone; a photo
+ * anywhere else is not shown and the initials stand in. The
+ * Content-Security-Policy does not narrow it: its img-src allows any https
+ * address (content-security-policy.ts).
  */
 export function profilePictureOrigin(env: Env = process.env): string {
   return httpOrigin(env.PROFILE_PICTURE_ORIGIN) ?? environment(env).pictures;

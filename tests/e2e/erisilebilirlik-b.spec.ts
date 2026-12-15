@@ -1,11 +1,10 @@
 /**
- * Erişilebilirlik ve mobil (hub ticket skynotify-frontend-rewrite 16, spec
- * §10), the screens of the send's side: Gönderim, Posta takibi, Kişi
- * geçmişi, Engellenen adresler. On a phone and a tablet (320, 390, 768) nothing
- * scrolls sideways, the page's own actions stay in reach and the details
- * come after the main content, in both themes; from the keyboard a
- * recipient's row opens their mail, a row's "⋯" menu opens and closes with
- * Esc, and Kişi geçmişi searches with Enter. Its axe checks are in
+ * Erişilebilirlik ve mobil, the screens of the send's side: Gönderim, Posta
+ * takibi, Kişi geçmişi, Engellenen adresler. On a phone and a tablet (320, 390,
+ * 768) nothing scrolls sideways, the page's own actions stay in reach and the
+ * details come after the main content, in both themes; from the keyboard a
+ * recipient's row opens their mail, a row's "⋯" menu opens and closes with Esc,
+ * and Kişi geçmişi searches with Enter. Its axe checks are in
  * accessibility.spec.ts (block B).
  */
 import AxeBuilder from "@axe-core/playwright";

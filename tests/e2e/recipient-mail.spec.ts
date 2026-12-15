@@ -1,11 +1,12 @@
 /**
- * Posta takibi (hub spec skynotify-frontend-rewrite §8.3b): one recipient's
- * mail of a send on its own page, /mail-tasks/show/{id}/recipients/{row}. Left, what happened
- * to it, oldest first; right, its delivery, tracking, content and Message-ID.
- * The mock answers skynotify-backend B-1 (hub ticket 21) as its PR does. A
- * click shows only on one of the mail's own buttons, by its name (B-2): a
- * click on the frame's link, or one before B-2, is not shown. Whatever the
- * send's recipient row opened to before (spec §8.3) is on this page.
+ * Posta takibi: one recipient's mail of a send on its own page,
+ * /mail-tasks/show/{id}/recipients/{row}. Left, what happened to it, oldest
+ * first; right, its delivery, tracking, content and Message-ID. The mock
+ * answers `GET /mail_tasks/{id}/queue/{itemId}` as skynotify-backend does. A
+ * click shows only on one of the mail's own buttons, by its name: a click on
+ * the frame's link, or one from a backend that does not name the buttons, is
+ * not shown. Whatever the send's recipient row opened to before is on this
+ * page.
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";

@@ -1,10 +1,10 @@
 /**
- * Posta takibi (hub spec skynotify-frontend-rewrite §8.3b): one recipient's
- * mail of a send and everything that happened to it, oldest first.
- * skynotify-backend B-1 (hub ticket 21): `GET /v1/mail_tasks/{id}/queue/{itemId}`, skynotify:mails:read
- * alone; its `content_viewed` events for skynotify:audit:read alone.
+ * Posta takibi: one recipient's mail of a send and everything that happened
+ * to it, oldest first. skynotify-backend's `GET /v1/mail_tasks/{id}/queue/{itemId}`
+ * answers to skynotify:mails:read alone; its `content_viewed` events to
+ * skynotify:audit:read alone.
  *
- * A click is named only by the mail's own buttons (B-2, hub ticket 22; see
+ * A click is named only by the mail's own buttons (see
  * components/common/links.ts): a click on a link the backend cannot name, or
  * on one the frame adds, is not shown at all.
  */

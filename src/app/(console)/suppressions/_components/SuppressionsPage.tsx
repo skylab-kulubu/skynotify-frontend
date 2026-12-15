@@ -1,13 +1,13 @@
 'use client';
 
-// Engellenen adresler (rewrite, hub spec skynotify-frontend-rewrite §8.13;
-// abonelik-cikisi 04; src/lib/suppressions.ts): the blocked addresses, the
+// Engellenen adresler (src/lib/suppressions.ts): the blocked addresses, the
 // addresses with repeated soft bounces and the reversed unsubscribes, in one
 // list with views. skynotify:suppressions:manage removes a bounce and reads the
-// bounce rate and the soft bounces (skymail-bounce-isleme 08, ADR 0073
-// decision 5); skynotify:unsubscribes:reactivate reverses an unsubscribe and
-// reads the reversals. One who reads the sends (mails:read, DK; #248, #188)
-// reads all of it and changes nothing: a row offers them Kişi geçmişi alone.
+// bounce rate and the soft bounces (one permanent failure suppresses an
+// address; soft bounces are only recorded, and an address with several in 30
+// days is flagged); skynotify:unsubscribes:reactivate reverses an unsubscribe
+// and reads the reversals. One who reads the sends (mails:read, DK; #248, #188) reads all of
+// it and changes nothing: a row offers them Kişi geçmişi alone.
 
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';

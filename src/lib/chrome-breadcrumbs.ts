@@ -95,7 +95,7 @@ export function shellCrumbs(
   // A Leader without skynotify:access (ekip-postasi 06): the send form is "Ekibime gönder".
   if (teamSeat && pathname === TEAM_SEAT_SEND_PATH) return [{ href: TEAM_SEAT_SEND_PATH, label: TEAM_SEAT_SEND_LABEL }];
   if (ownRequests && pathname === TEAM_SEAT_SEND_PATH) return [{ href: TEAM_SEAT_SEND_PATH, label: CHROME_CRUMB_LABELS[TEAM_SEAT_SEND_PATH] }];
-  // Posta takibi, one recipient's mail (hub spec skynotify-frontend-rewrite §8.3b): Gönderimler › Gönderim › the recipient's name.
+  // Posta takibi, one recipient's mail: Gönderimler › Gönderim › the recipient's name.
   const mail = /^\/mail-tasks\/show\/([^/]+)\/recipients\/[^/]+$/.exec(pathname);
   if (mail) {
     return [

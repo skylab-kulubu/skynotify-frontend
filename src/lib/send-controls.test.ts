@@ -1,8 +1,8 @@
 /**
- * A send's controls and what its page says about them (hub ticket
- * duyuru-haber 05 G4, 08): pause, resume and cancel through
- * skynotify-backend's POST /mail_tasks/:id/{pause,resume,cancel}, and the bulk
- * lane's hold after the relay throttled the account.
+ * A send's controls and what its page says about them: pause, resume and
+ * cancel through skynotify-backend's POST
+ * /mail_tasks/:id/{pause,resume,cancel}, and the bulk lane's hold after the
+ * relay throttled the account.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";

@@ -1,11 +1,10 @@
 /**
- * Onay isteği's layout (hub spec skynotify-frontend-rewrite §8.7, ticket 09):
- * from lg up the decision, the details and the history on the left and the
- * preview on the right; on a phone one column, the decision, the preview,
- * the details and the history in that order. The header says to whom, who
- * asked and how long is left; the details name the list and the template as
- * links for one who reads them (#248). The decisions themselves are
- * mail-approvals.spec.ts's.
+ * Onay isteği's layout: from lg up the decision, the details and the
+ * history on the left and the preview on the right; on a phone one column,
+ * the decision, the preview, the details and the history in that order. The
+ * header says to whom, who asked and how long is left; the details name the
+ * list and the template as links for one who reads them (#248). The
+ * decisions themselves are mail-approvals.spec.ts's.
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";

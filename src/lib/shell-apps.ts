@@ -1,6 +1,5 @@
 // Copied from skymail-frontend src/lib/shell-apps.ts (da06b44, #29), as the
-// design asks (hub notes/urun-gecisi-ve-profil-fotografi-2026-12-06.md): every
-// console carries the same file; only SELF_APP differs.
+// design asks: every console carries the same file; only SELF_APP differs.
 
 /**
  * The club's app launcher and the person's photo, from core's
@@ -58,8 +57,8 @@ export const SELF_APP: ShellApp = { id: "notify", name: "Notify", description: "
 /** The catalog's order (core config/shell-apps.json), to put this console's own row where it belongs. */
 export const CATALOG_ORDER: readonly string[] = ["admin", "forms", "notify", "mail", "account"];
 
-// Where core and the photos are: shell-env.ts (no icons, so src/proxy.ts can
-// import it for the Content-Security-Policy without bundling lucide-react).
+// Where core and the photos are: shell-env.ts (no icons, so server code can
+// import it without bundling lucide-react).
 export { coreApiUrl, isSandboxRealm, profilePictureOrigin } from "./shell-env";
 
 // ---------------------------------------------------------------------------

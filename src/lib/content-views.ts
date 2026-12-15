@@ -1,9 +1,9 @@
 /**
- * Who opened a sensitive send's content (hub ticket skymail-frontend-rewrite
- * 32; skynotify-backend `GET /mail_tasks/{id}/content-views`): every opening of
- * a recipient's mail, newest first, paged with `X-Total-Count`. It names
- * the queue row, never the recipient; the page finds the recipient's name
- * among the send's rows (`GET /mail_tasks/{id}/queue`).
+ * Who opened a sensitive send's content (skynotify-backend `GET
+ * /mail_tasks/{id}/content-views`): every opening of a recipient's mail, newest
+ * first, paged with `X-Total-Count`. It names the queue row, never the
+ * recipient; the page finds the recipient's name among the send's rows (`GET
+ * /mail_tasks/{id}/queue`).
  *
  * Only `skynotify:audit:read` reads it (DK alone). The roles
  * that open the content do not: those audited do not read their own record.

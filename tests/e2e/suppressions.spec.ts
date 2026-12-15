@@ -1,12 +1,12 @@
 /**
- * Engellenen adresler (hub spec skynotify-frontend-rewrite §8.13): the blocked
- * addresses, the repeated soft bounces and the reversed unsubscribes in one
- * list with views, the last 30 days' figures over it. A row's "⋯" offers
- * Kişi geçmişi to a reader of the sends, Kaldır on a bounce to
- * skynotify:suppressions:manage and Çıkışı geri al on an unsubscribe to
- * skynotify:unsubscribes:reactivate (a reason of 10–500 characters). DK
- * (mails:read) reads every view and is offered Kişi geçmişi alone (#248).
- * The mock answers the suppression routes as skynotify-backend does.
+ * Engellenen adresler: the blocked addresses, the repeated soft bounces and
+ * the reversed unsubscribes in one list with views, the last 30 days'
+ * figures over it. A row's "⋯" offers Kişi geçmişi to a reader of the
+ * sends, Kaldır on a bounce to skynotify:suppressions:manage and Çıkışı
+ * geri al on an unsubscribe to skynotify:unsubscribes:reactivate (a reason
+ * of 10–500 characters). DK (mails:read) reads every view and is offered
+ * Kişi geçmişi alone (#248). The mock answers the suppression routes as
+ * skynotify-backend does.
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";

@@ -1,15 +1,15 @@
 /**
- * A mail's buttons and links (hub spec skynotify-frontend-rewrite §2.7):
- * a button is shown when the mail has one. A link is never shown by its
- * place ("1. bağlantı", "Bağlantı 1", "Bilinmeyen bağlantı"): only the
- * buttons and links the mail itself has, each by its text in the mail and
- * its target. The links the frame adds (the header's club name, KVKK, the
- * footer, unsubscribe) are not buttons.
+ * A mail's buttons and links: a button is shown when the mail has one. A
+ * link is never shown by its place ("1. bağlantı", "Bağlantı 1",
+ * "Bilinmeyen bağlantı"): only the buttons and links the mail itself has,
+ * each by its text in the mail and its target. The links the frame adds
+ * (the header's club name, KVKK, the footer, unsubscribe) are not
+ * buttons.
  *
- * The backend says which is which from skynotify-backend ticket B-2 on
- * (hub ticket 22): each tracked link carries `label`, `label_source` and
- * `role`. Until then (`role` empty) no link is shown at all: no data rather
- * than wrong data. Not to be confused with the news form's `mailLinks`
+ * The backend says which is which: each tracked link carries `label`,
+ * `label_source` and `role`. From an older backend (`role` empty) no link is
+ * shown at all: no data rather than wrong data.
+ * Not to be confused with the news form's `mailLinks`
  * (src/lib/news-send.ts), the links a news mail is built with.
  */
 

@@ -82,9 +82,8 @@
  *    several;
  *  - an approver (`mails:approve`) lists and reads everyone's requests,
  *    and so does one who reads the sends (`mails:read`; skynotify-backend
- *    #196, hub ticket 23 / S1b), deciding none (403 on approve, return,
- *    reject; 403 mail_approval.not_submitter on another's accept, decline,
- *    resubmit);
+ *    #196), deciding none (403 on approve, return, reject; 403
+ *    mail_approval.not_submitter on another's accept, decline, resubmit);
  *    anyone else only their own (404 for another's); a request past its
  *    deadline reads as expired; an action on it records the expiry and
  *    answers 409 mail_approval.expired;
@@ -1106,13 +1105,13 @@ export class MockSkyNotify {
     if (method === "GET" && contentMatch) {
       return can("skynotify:mails:read") ? this.sentContent(contentMatch[1], contentMatch[2]) : refuse(403, "server.forbidden");
     }
-    // Posta takibi (the rewrite; skynotify-backend #194, hub ticket 21 / B-1): one recipient's mail and everything
-    // that happened to it, oldest first. An event carries only its own kind's fields.
+    // Posta takibi (skynotify-backend #194): one recipient's mail and everything that
+    // happened to it, oldest first. An event carries only its own kind's fields.
     const recipientMatch = /^\/mail_tasks\/([^/]+)\/queue\/([^/]+)$/.exec(path);
     if (method === "GET" && recipientMatch) {
       return can("skynotify:mails:read") ? this.recipientMail(recipientMatch[1], recipientMatch[2], can("skynotify:audit:read")) : refuse(403, "server.forbidden");
     }
-    // Finding a mail by its queue id (skynotify-backend #194, hub ticket 21 / B-1; Kişi geçmişi pulls it out of a Message-ID): its send.
+    // Finding a mail by its queue id (skynotify-backend #194; Kişi geçmişi pulls it out of a Message-ID): its send.
     const queueItemMatch = /^\/mail_queue\/([^/]+)$/.exec(path);
     if (method === "GET" && queueItemMatch) {
       if (!can("skynotify:mails:read")) return refuse(403, "server.forbidden");
@@ -1473,8 +1472,8 @@ export class MockSkyNotify {
   }
 
   /**
-   * `GET /mail_tasks/:id/queue/:rowId` (skynotify-backend #194, hub ticket 21 / B-1): one recipient's mail, its facts and its
-   * events oldest first, `sent_at` among them; setRecipient overrides any of it. Its `content_viewed` events go to
+   * `GET /mail_tasks/:id/queue/:rowId` (skynotify-backend #194): one recipient's mail, its facts and its events
+   * oldest first, `sent_at` among them; setRecipient overrides any of it. Its `content_viewed` events go to
    * skynotify:audit:read alone, as the backend gives them.
    */
   private recipientMail(sendId: string, rowId: string, auditor = false): Answer {
@@ -1880,7 +1879,7 @@ export class MockSkyNotify {
     can: (...roles: string[]) => boolean,
   ): Answer {
     const approver = can("skynotify:mails:approve");
-    // skynotify-backend #196 (hub ticket 23, S1b): who reads the sends reads everyone's requests; deciding stays the approver's.
+    // skynotify-backend #196: who reads the sends reads everyone's requests; deciding stays the approver's.
     const readsAll = approver || can("skynotify:mails:read");
     const fields = asFields(body);
     const refused = (action: string) => {

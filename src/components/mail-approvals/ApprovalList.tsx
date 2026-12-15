@@ -1,6 +1,6 @@
 'use client';
 
-// The requests for approval (Mail onayı; hub spec skynotify-frontend-rewrite §8.6). An approver opens on what waits for
+// The requests for approval (Mail onayı). An approver opens on what waits for
 // their decision, then their own requests and everyone's; anyone else sees
 // only their own, the ones an approver returned to them first. The tab and
 // the page live in the address (`?state=all&mine=true&page=2`); an older link
@@ -73,7 +73,7 @@ function remaining(item: Pick<ApprovalItem, 'state' | 'deadline_at'>, now: Date)
 export function ApprovalList() {
   const router = useRouter();
   const { roles, teamSeat } = useConsole();
-  // One who reads the sends (DK, ADMIN, /ROLLER/SKYNOTIFY-MAILS-READ) reads everyone's requests and decides none (S1b, hub ticket 23).
+  // One who reads the sends (DK, ADMIN, /ROLLER/SKYNOTIFY-MAILS-READ) reads everyone's requests and decides none.
   const approver = isApprover(roles);
   const viewer = { approver, reader: !approver && hasRole(roles, ROLE.mailsRead) };
   const title = approvalsLabel(roles);

@@ -1,6 +1,5 @@
 /**
- * Retrying a send's failures (hub ticket skymail-motor-ve-kutu 11;
- * skynotify-backend motor 04/05): who sees the button and its N, what the
+ * Retrying a send's failures: who sees the button and its N, what the
  * dialog says goes back and what stays, the uncertain rows only to who
  * oversees every send, the answer and the refusals in words, and a row's
  * reason and retries as badges.

@@ -12,10 +12,10 @@
  * (the file is named after the component's module: Notice lives in feedback,
  * MenuItem in menu); src/app/theme-sources.test.ts checks the list.
  *
- * The rewrite (hub spec skynotify-frontend-rewrite §12) adds every module its
- * screens use at once, so no later ticket edits this file: bar-list,
- * copy-button, drawer, list, overflow-actions, popover, proportion-bar,
- * relative-time, section, sparkline, tabs, trend-badge.
+ * The rewrite adds every module its screens use at once, so no later
+ * ticket edits this file: bar-list, copy-button, drawer, list,
+ * overflow-actions, popover, proportion-bar, relative-time, section,
+ * sparkline, tabs, trend-badge.
  */
 @import '@skylab-kulubu/skylcn-ui/theme-base.css';
 @import '@skylab-kulubu/skylcn-ui/sources/app-shell.css';

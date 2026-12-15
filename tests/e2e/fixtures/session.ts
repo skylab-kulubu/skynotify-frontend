@@ -41,7 +41,7 @@ export const ROLES = {
   personSender: ["skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:mails:send"],
   /** Reads sends, sends nothing. */
   watcher: ["skynotify:access", "skynotify:templates:read", "skynotify:mails:read"],
-  /** Reads sends, with the tracking role that opens nothing more since B8 (YK, DK, ADMIN; hub ticket 15b). */
+  /** Reads sends, with the tracking role that opens nothing more since B8 (YK, DK, ADMIN). */
   trackingReader: ["skynotify:access", "skynotify:templates:read", "skynotify:mails:read", "skynotify:mails:tracking:read"],
   /** Reads templates and lists and sends nothing: submits for approval (ticket 20). */
   member: ["skynotify:access", "skynotify:templates:read", "skynotify:lists:read"],

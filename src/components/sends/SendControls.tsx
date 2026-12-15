@@ -1,10 +1,10 @@
 'use client';
 
-// A send's controls (hub ticket duyuru-haber 05 G4, 08): pause, resume and
-// cancel among the actions at the top of its page, and what the page says
-// while it is paused or once it was cancelled. A cancel asks first: it cannot
-// be undone. The page's header lays the actions out (OverflowActions), so
-// this gives them as actions plus the dialog and the error line they need.
+// A send's controls: pause, resume and cancel among the actions at the top of
+// its page, and what the page says while it is paused or once it was
+// cancelled. A cancel asks first: it cannot be undone. The page's header lays
+// the actions out (OverflowActions), so this gives them as actions plus the
+// dialog and the error line they need.
 
 import { useState, type ReactNode } from 'react';
 import { ConfirmDialog, Notice, type OverflowAction } from '@skylab-kulubu/skylcn-ui';

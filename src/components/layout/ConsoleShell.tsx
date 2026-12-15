@@ -4,9 +4,9 @@
 // AuthenticatedChrome): the sidebar that collapses to an icon rail (Ctrl/⌘+B),
 // the rounded content panel with the breadcrumb row, and on phones a sticky
 // top bar with the sidebar in a drawer. The top bar's right end carries the
-// sandbox badge, Yeni gönderim for whoever may compose a send (where SkyMail
-// has Yeni posta; hub spec skynotify-frontend-rewrite §6) and the person's
-// menu, as in every console; the sidebar has no account row.
+// sandbox badge, Yeni gönderim for whoever may compose a send (where
+// SkyMail has Yeni posta) and the person's menu, as in every console; the
+// sidebar has no account row.
 
 import { AppShell, AppShellActions, Breadcrumbs, buttonVariants, cn } from '@skylab-kulubu/skylcn-ui';
 import { SquarePen } from 'lucide-react';

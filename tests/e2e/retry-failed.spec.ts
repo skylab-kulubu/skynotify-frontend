@@ -1,12 +1,11 @@
 /**
- * "Başarısızları yeniden dene" among a send's header actions (hub ticket
- * skymail-motor-ve-kutu 11) against a send answered as skynotify-backend
- * motor 04/05 answer it (fixtures/retry-send.ts): the button and its N to who
- * may retry, the dialog's count and what stays, the mails that may have gone
- * out only to who oversees every send, the outcome in the page's notice with
- * Teslim, the rows and the history read again, a refusal said in the dialog,
- * a paused send, and on a phone the action under "⋯". Every person here is
- * made up.
+ * "Başarısızları yeniden dene" among a send's header actions against a send
+ * answered as skynotify-backend motor 04/05 answer it
+ * (fixtures/retry-send.ts): the button and its N to who may retry, the
+ * dialog's count and what stays, the mails that may have gone out only to who
+ * oversees every send, the outcome in the page's notice with Teslim, the rows
+ * and the history read again, a refusal said in the dialog, a paused send,
+ * and on a phone the action under "⋯". Every person here is made up.
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
