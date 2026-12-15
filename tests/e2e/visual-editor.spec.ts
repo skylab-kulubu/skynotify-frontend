@@ -50,7 +50,7 @@ async function typeWith(page: Page, mark: "Kalın" | "İtalik", text: string) {
 
 async function addVisualSource(page: Page) {
   await page.getByRole("tab", { name: /Görsel/ }).click();
-  await expect(page.getByRole("tabpanel")).toContainText("öteki kaynaklardan dönüştürülmez");
+  await expect(page.getByRole("tabpanel", { name: /Görsel/ })).toContainText("öteki kaynaklardan dönüştürülmez");
   await page.getByRole("button", { name: "Görsel kaynağı ekle" }).click();
   await expect(textbox(page)).toBeVisible();
 }
@@ -214,7 +214,7 @@ test("a Visual source is written from blocks and made the Main source, the JSX s
   await expect(page.getByRole("tab", { name: /Görsel/ })).toContainText("Gönderilen");
   await expect(textbox(page)).toContainText("GECEKODU başvuruları açıldı.");
   await expect(page.getByRole("group", { name: "Buton" }).getByLabel("Etiket")).toHaveValue("Bilete git");
-  await expect(page.getByText("Kaydedilmemiş değişiklikler var.")).toHaveCount(0);
+  await expect(page.getByText("· kaydedilmedi")).toHaveCount(0);
   await page.getByRole("tab", { name: /JSX/ }).click();
   expect(await sourceIn(page, "jsx")).toBe(JSX);
   expect(errors).toEqual([]);
@@ -299,8 +299,8 @@ test("a template started in Visual is created with the plain starter and opens o
   await page.goto("/templates/create");
   await page.getByLabel("Şablon adı").fill("Bülten");
   await page.getByLabel("Konu").fill("Eylül bülteni");
-  await page.getByRole("group", { name: "İlk kaynağın düzenleme biçimi" }).getByRole("button", { name: "Görsel ile başla" }).click();
-  const explained = page.getByRole("region", { name: "İlk kaynak" });
+  await page.getByRole("radiogroup", { name: "İlk kaynak" }).getByRole("radio", { name: /^Görsel/ }).click();
+  const explained = page.getByRole("region", { name: "Kaynak", exact: true });
   await expect(explained).toContainText("İlk sürüm sade bir HTML başlangıcı olarak yayımlanır");
   await expect(explained).toContainText("Gönderilen kaynak yap");
   await expect(preview(page, "Posta önizlemesi")).toContainText("Postanın metnini yaz.");

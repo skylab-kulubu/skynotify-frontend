@@ -1,6 +1,5 @@
 /**
- * Retrying a send's failures (hub ticket skymail-motor-ve-kutu 11;
- * skynotify-backend motor 04/05): who sees the button and its N, what the
+ * Retrying a send's failures: who sees the button and its N, what the
  * dialog says goes back and what stays, the uncertain rows only to who
  * oversees every send, the answer and the refusals in words, and a row's
  * reason and retries as badges.
@@ -11,7 +10,6 @@ import { ApiError } from "./api/errors";
 import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
 import {
   FAILURE_CLASS_LABEL,
-  failureClassLabel,
   leftText,
   mayRetry,
   offersUncertain,
@@ -196,11 +194,10 @@ describe("a recipient's row", () => {
   it("shows nothing for a row that did not fail and was not retried, or a class it does not know", () => {
     assert.deepEqual(rowRetryBadges({ failure_class: null, manual_retries: 0 }), []);
     assert.deepEqual(rowRetryBadges({ failure_class: "toString" }), []);
-    assert.equal(failureClassLabel("constructor"), null);
   });
 
   it("every class has a label", () => {
     assert.deepEqual(Object.keys(FAILURE_CLASS_LABEL).sort(), ["cancelled", "permanent", "preference", "render", "reserved", "suppressed", "transient", "uncertain"]);
-    assert.equal(failureClassLabel("transient"), "Geçici hata");
+    assert.equal(FAILURE_CLASS_LABEL.transient, "Geçici hata");
   });
 });

@@ -15,7 +15,6 @@ import {
   pickedCountText,
   requestTeams,
   teamName,
-  teamNamesFrom,
   teamProblem,
   teamsWords,
   type TeamAudience,
@@ -119,8 +118,7 @@ describe("a Team request on the approval screens", () => {
   });
 
   it("names the Teams it can and counts the rest", () => {
-    const names = teamNamesFrom(TEAMS);
-    assert.equal(names("WEB"), "WEB");
+    const names = (id: string) => ({ web: "WEB", algo: "ALGO" } as Record<string, string>)[id.toLowerCase()] ?? null;
     assert.equal(namedTeams(["web", "algo"], names), "WEB, ALGO");
     assert.equal(namedTeams(["web", "x", "y"], names), "WEB ve 2 ekip daha");
     assert.equal(namedTeams(["x"], names), "1 ekip");

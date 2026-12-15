@@ -25,11 +25,11 @@ test("the home screen and the send list say the sender is paused, until it runs 
   await expect(notice(page)).toBeVisible();
   await expect(notice(page).getByRole("button")).toHaveCount(0);
   // The rest of the home screen is all still there under it.
-  await expect(page.getByRole("region", { name: "Sayılar" })).toContainText("Sırada bekleyen");
+  await expect(page.getByRole("region", { name: "Sayılar" })).toContainText("Sırada");
   await expect(page.getByText("Henüz gönderim yok.")).toBeVisible();
 
   const asked = page.waitForRequest((request) => isSummary(request.url()));
-  await page.getByRole("link", { name: "Tümünü gör" }).click();
+  await page.getByRole("link", { name: "Tümü", exact: true }).click();
   await expect(page).toHaveURL("/mail-tasks");
   // The send list shows no summary: it asks for the smallest one there is.
   expect(new URL((await asked).url()).search).toBe("?days=1&recent=1");
@@ -47,7 +47,7 @@ test("the home screen and the send list say the sender is paused, until it runs 
   answered = summaryAnswered(page);
   await page.goto("/");
   await answered;
-  await expect(page.getByRole("region", { name: "Sayılar" })).toContainText("Sırada bekleyen");
+  await expect(page.getByRole("region", { name: "Sayılar" })).toContainText("Sırada");
   await expect(page.getByText(NOTICE)).toHaveCount(0);
 });
 

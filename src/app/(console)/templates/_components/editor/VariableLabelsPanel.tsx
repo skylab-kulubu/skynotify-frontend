@@ -14,7 +14,7 @@ import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/react';
 import { removeVariableLabel, setVariableLabel } from '@/lib/templates';
 import { variableNaming, type VariableLabel } from '@/lib/variable-labels';
-import { Disclosure } from './EditorParts';
+import { Panel } from './EditorParts';
 
 const LABEL_MAX = 80;
 const DESCRIPTION_MAX = 300;
@@ -62,11 +62,10 @@ export function VariableLabelsPanel({
 
   return (
     <section aria-labelledby="variable-labels-heading">
-      <Disclosure
+      <Panel
         title="Değişken adları"
         headingId="variable-labels-heading"
         summary={names.length === 0 ? 'Yok' : unnamed > 0 ? `${unnamed} adsız` : `${names.length} değişken`}
-        attention={error !== null}
       >
         <p className="text-xs text-subtle-foreground">Gönderim formunda ve önizlemede bu adlar görünür.</p>
         {error ? (
@@ -166,7 +165,7 @@ export function VariableLabelsPanel({
             })}
           </ul>
         )}
-      </Disclosure>
+      </Panel>
     </section>
   );
 }

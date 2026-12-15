@@ -5,9 +5,9 @@
  * source (or, the legacy transfer, the people themselves); the form takes it
  * once, says so, and shows the audience as a card that does not change. A
  * handshake out of time, or a source the API does not vouch for, sends the
- * sender back to Forms to prepare it again. The send form's page keeps the
- * window that opened it (next.config.ts): under same-origin COOP the browser
- * cut it off and the handshake never began.
+ * sender back to Forms to prepare it again. Until now only unit tests held
+ * this. The send form's page keeps the window that opened it (next.config.ts):
+ * under same-origin COOP the browser cut it off and the handshake never began.
  */
 import type { BrowserContext, Page, Route } from "@playwright/test";
 import { expect, test } from "./fixtures";
@@ -96,10 +96,14 @@ test("a prepared Forms source comes in once, as a card of the form's respondents
     now + 4 * 60_000,
   );
 
-  // The audience is settled: the form opens on İçerik, the respondents named above it, with no way to change them.
+  // The audience is settled: the form opens on İçerik with the respondents' card, and no way to change them.
   await expect(notify.locator('[aria-current="step"]')).toHaveText(/İçerik/);
-  await expect(notify.getByText(/^Kime:\s*“Bahar kayıt formu” formunu yanıtlayanlar\s*12 kişi$/)).toBeVisible();
   await expect(notify.getByRole("button", { name: "Değiştir", exact: true })).toHaveCount(0);
+  const card = notify.getByRole("region", { name: "Forms kitlesi" });
+  await expect(card).toContainText("Bahar kayıt formu");
+  await expect(card).toContainText("12 yanıtlayan · 2 adsız");
+  await expect(card).toContainText("Hazırlandı:");
+  await expect(card.getByRole("link", { name: "Forms'ta yeniden hazırla" })).toHaveAttribute("href", `${FORMS_ORIGIN}/admin/forms/${FORM_ID}/responses`);
   await expect(notify.getByText("Forms kaynağı doğrulandı.")).toBeVisible();
   await expect(notify.getByText("Kullanılabilir e-postası olmayan 1 yanıt atlandı.", { exact: false })).toBeVisible();
   await saidBack(forms, ["skyforms:mail:ready", "skyforms:mail:accepted"]);
@@ -131,7 +135,7 @@ test("the legacy transfer brings the people themselves into Kişiler", async ({ 
   // The people are settled: İçerik first; Kime holds them, one by one.
   await expect(notify.locator('[aria-current="step"]')).toHaveText(/İçerik/);
   await notify.getByRole("button", { name: "Değiştir", exact: true }).click();
-  await expect(notify.getByRole("button", { name: "Kişiler", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(notify.getByRole("radio", { name: "Kişiler", exact: true })).toBeChecked();
   await expect(notify.getByLabel("1. kişinin e-posta adresi")).toHaveValue("ali@ornek.com");
   await expect(notify.getByLabel("2. kişinin e-posta adresi")).toHaveValue("ece@ornek.com");
   await saidBack(forms, ["skyforms:mail:ready", "skyforms:mail:accepted"]);

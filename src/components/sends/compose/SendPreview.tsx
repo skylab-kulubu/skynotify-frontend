@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Badge } from '@skylab-kulubu/skylcn-ui';
 import { MailFrame, SchemeToggle, SubjectPreview } from '@/components/mail-preview/MailPreview';
 import type { SampleValues } from '@/lib/mail-render/preview';
@@ -15,10 +15,12 @@ import type { MailTemplate } from '@/lib/templates';
  */
 export function SendPreview({ template, sample, sampleName = null }: { template: MailTemplate | null; sample: SampleValues; sampleName?: string | null }) {
   const [scheme, setScheme] = useState<MailScheme>('light');
+  // Drawn beside the form and, on a phone, again in the drawer: each heading its own id.
+  const heading = useId();
   return (
-    <section aria-labelledby="send-preview-heading" className="min-w-0 space-y-3">
+    <section aria-labelledby={heading} className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="send-preview-heading" className="text-sm font-medium text-foreground">
+        <h2 id={heading} className="text-sm font-medium text-foreground">
           Önizleme
         </h2>
         <SchemeToggle value={scheme} onChange={setScheme} />

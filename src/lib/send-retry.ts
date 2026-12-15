@@ -1,8 +1,8 @@
 /**
- * Retrying a send's failures (hub ticket skymail-motor-ve-kutu 11;
- * skynotify-backend motor 04 and 05, docs/delivery-failures.md): why each
- * failed recipient did not get the mail, and "Başarısızları yeniden dene",
- * `POST /mail_tasks/{id}/retry-failed`.
+ * Retrying a send's failures (skynotify-backend
+ * docs/delivery-failures.md): why each failed recipient did not get the
+ * mail, and "Başarısızları yeniden dene", `POST
+ * /mail_tasks/{id}/retry-failed`.
  *
  * Only a temporary failure (`transient`) goes back. A mail that may already
  * have gone out (`uncertain`) goes back only when asked for apart, and only
@@ -211,10 +211,4 @@ export function rowRetryBadges(row: Pick<RecipientRow, "failure_class" | "manual
   if (failure) badges.push({ key: "class", label: FAILURE_CLASS_LABEL[failure], tone: CLASS_TONE[failure] });
   if ((row.manual_retries ?? 0) > 0) badges.push({ key: "retries", label: `Yeniden denendi (${formatCount(row.manual_retries ?? 0)})`, tone: "neutral" });
   return badges;
-}
-
-/** A failed row's reason for its panel; null for a row without one. */
-export function failureClassLabel(value: string | null | undefined): string | null {
-  const failure = asFailureClass(value);
-  return failure ? FAILURE_CLASS_LABEL[failure] : null;
 }

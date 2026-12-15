@@ -8,7 +8,7 @@
  * sensitive; its switch is on and cannot be turned off. The server records
  * who changed it, and the panel lists those changes under the switch.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Notice, ToggleRow } from '@skylab-kulubu/skylcn-ui';
 import { PanelDialog, PrimaryActions } from '@/components/common/PanelDialog';
 import { useConsole } from '@/components/layout/ConsoleContext';
@@ -23,16 +23,29 @@ import {
   setContentSensitive,
   type MailTemplate,
 } from '@/lib/templates';
-import { Disclosure } from './EditorParts';
+import { Panel } from './EditorParts';
 
 /** How many changes show before Tümünü göster; all of them is at most a page of the API's. */
 const FIRST_CHANGES = 5;
 const ALL_CHANGES = 100;
 
 /** `readOnly`: the read-only page's (a reader, DK): the setting and its changes, no switch to change it. */
-export function ContentVisibilityPanel({ template, readOnly = false }: { template: MailTemplate; readOnly?: boolean }) {
+export function ContentVisibilityPanel({
+  template,
+  readOnly = false,
+  onRecorded,
+}: {
+  template: MailTemplate;
+  readOnly?: boolean;
+  /** Told whether openings are recorded now, after a change too: the editor's tab marks it. */
+  onRecorded?: (recorded: boolean) => void;
+}) {
   const api = useApi();
   const [current, setCurrent] = useState(template);
+  const recorded = contentVisibility(current)?.recorded ?? false;
+  useEffect(() => {
+    onRecorded?.(recorded);
+  }, [recorded, onRecorded]);
   const [asking, setAsking] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +70,7 @@ export function ContentVisibilityPanel({ template, readOnly = false }: { templat
 
   return (
     <section aria-label="Gönderilen içerik">
-      <Disclosure title="Gönderilen içerik" summary={visibility.summary} attention={error !== null}>
+      <Panel title="Gönderilen içerik" summary={visibility.summary}>
         <ToggleRow
           title="İçeriği açanları kaydet"
           description={visibility.text}
@@ -70,7 +83,7 @@ export function ContentVisibilityPanel({ template, readOnly = false }: { templat
         />
         {error && asking === null ? <Notice tone="danger">{error}</Notice> : null}
         <ChangeList templateId={current.id} round={changes} />
-      </Disclosure>
+      </Panel>
       {asking !== null && !readOnly ? (
         <PanelDialog
           isOpen

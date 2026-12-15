@@ -16,8 +16,12 @@ const mail = (text: string) => `<!DOCTYPE html><html><body><p>${text}</p><p>Merh
 const MIGRATED: Author = { kind: "operator", sub: null, name: null };
 const ME: Author = { kind: "operator", sub: VIEWER.sub, name: VIEWER.name };
 
-const item = (page: Page, seq: number) => page.getByRole("listitem", { name: `Sürüm #${seq}`, exact: true });
-const versions = (page: Page) => page.getByRole("list", { name: "Sürümler" }).getByRole("listitem");
+const pick = (page: Page, seq: number) => page.getByRole("checkbox", { name: `Karşılaştırmak için seç: sürüm #${seq}`, exact: true });
+/** A version's row in the table, or an earlier save opened under its row. */
+const item = (page: Page, seq: number) =>
+  page.locator('[data-slot="data-list-row"], li[aria-label^="Sürüm #"]').filter({ has: pick(page, seq) });
+/** The table's rows: one per version, earlier saves of a draft folded under theirs. */
+const versions = (page: Page) => page.getByRole("table", { name: "Sürümler" }).locator('[data-slot="data-list-row"]');
 
 test("two versions compare side by side, and restoring one opens a new draft while live mail stays", async ({
   page,
@@ -115,7 +119,7 @@ test("two versions compare side by side, and restoring one opens a new draft whi
   await expect(
     page.getByRole("status").filter({ hasText: "Sürüm #1 yeni bir taslak olarak geri getirildi (#5). Yayımlayana kadar gönderilen posta değişmez" }),
   ).toBeVisible();
-  await expect(page.getByText("Taslağını düzenliyorsun: #5")).toBeVisible();
+  await expect(page.getByText(/^Taslak #5 · /)).toBeVisible();
   await expect(page.getByLabel("Konu", { exact: true })).toHaveValue("Bu hafta SKY LAB'de");
   await expect(preview(page, "Posta önizlemesi")).toContainText("İlk metin");
 
@@ -168,7 +172,7 @@ test("restoring what the viewer's draft already is, saved in another tab, opens 
   await expect(
     page.getByRole("status").filter({ hasText: `Süren taslağın (#${mine.seq}) zaten sürüm #1 ile aynı; yeni taslak açılmadı.` }),
   ).toBeVisible();
-  await expect(page.getByText(`Taslağını düzenliyorsun: #${mine.seq}`)).toBeVisible();
+  await expect(page.getByText(new RegExp(`^Taslak #${mine.seq} · `))).toBeVisible();
   expect(skynotify.versionsOf(id)).toHaveLength(3);
 });
 

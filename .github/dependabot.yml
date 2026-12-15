@@ -1,9 +1,11 @@
-# npm for @skylab-kulubu/* only (skylcn-ui, the shared design system; ADR 0055, ADR 0064),
+# npm for @skylab-kulubu/* only (skylcn-ui, the club's shared design system),
 # weekly, in one grouped PR; other npm dependencies get no version-update PRs.
-# The workflows' actions are updated weekly too, in one grouped PR; the shared
+# The Dockerfile's base images (tag and digest) and the workflows' actions
+# are updated weekly too, each in one grouped PR; the shared
 # e-skylab workflows are pinned by commit SHA and their release (# vX.Y.Z), and
 # Dependabot moves such a pin to e-skylab's newest release. PR titles follow
-# Conventional Commits (pr.yml, ADR 0103): build(deps) for npm, ci for actions.
+# Conventional Commits, since the release notes and the next version are made
+# from them (pr.yml checks): build(deps) for npm and images, ci for actions.
 # Major updates of images and actions come in their own grouped pull request,
 # apart from the minor and patch updates, so a major jump is never merged by accident.
 version: 2
@@ -18,6 +20,25 @@ updates:
       skylab-kulubu:
         patterns:
           - "@skylab-kulubu/*"
+    commit-message:
+      prefix: "build"
+      include: "scope"
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      docker-images:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+      docker-images-major:
+        patterns:
+          - "*"
+        update-types:
+          - "major"
     commit-message:
       prefix: "build"
       include: "scope"

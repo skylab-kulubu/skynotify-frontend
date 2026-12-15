@@ -42,10 +42,11 @@ function resetPassword(skynotify: MockSkyNotify, operatorRequired: string[] = []
 }
 
 const panelOf = (page: Page) => page.getByRole("region", { name: "Zorunlu değişkenler" });
-/** The panel is closed until opened, or until it has something to say. */
+const variablesTab = (page: Page) => page.getByRole("tab", { name: /^Değişkenler/ });
+/** The panel is under the Değişkenler tab; the editor opens on İçerik. */
 async function openPanel(page: Page) {
-  if ((await panelOf(page).locator("details").getAttribute("open")) === null) await panelOf(page).locator("summary").click();
-  await expect(panelOf(page).locator("details")).toHaveAttribute("open", "");
+  await variablesTab(page).click();
+  await expect(panelOf(page)).toBeVisible();
 }
 const rowOf = (page: Page, name: string) => panelOf(page).getByRole("listitem").filter({ hasText: `{{.${name}}}` });
 const draftSaves = (skynotify: MockSkyNotify, id: string) =>
@@ -254,9 +255,10 @@ test("a save refused while a release was on its way does not bring the released 
   const id = resetPassword(skynotify, ["firstName"]);
   await page.goto(`/templates/edit/${id}`);
   await writeSource(page, "html", RESET_HTML.replace(GREETING, "<p>Parolanı sıfırlamak için bir istek aldık.</p>"));
+  // The body dropped a Required variable: the tab says so from the İçerik tab.
+  await expect(variablesTab(page)).toContainText("biri gövdede yok");
+  await openPanel(page);
   await expect(rowOf(page, "firstName")).toContainText("Düzenlediğin gövde buna artık başvurmuyor");
-  // The body dropped a Required variable: the panel opened itself to say so.
-  await expect(panelOf(page).locator("details")).toHaveAttribute("open", "");
 
   // The release reaches the server after the save, and is answered first.
   const release = skynotify.hold("DELETE", `/templates/${id}/required-variables/firstName`, "request");
@@ -287,6 +289,7 @@ test("a variable someone marked since the page opened is shown, pointed at, when
   skynotify.row(id).operator_required_variables = ["firstName"];
 
   await writeSource(page, "html", RESET_HTML.replace(GREETING, "<p>Parolanı sıfırlamak için bir istek aldık.</p>"));
+  await openPanel(page);
   // Before the click, the panel says what marking it would do to this body.
   await expect(panelOf(page)).toContainText(
     "Düzenlediğin gövde buna başvurmuyor; işaretlersen bu hâliyle kaydedilemez ve yayımlanamaz.",
@@ -316,8 +319,9 @@ test("a mark the server refuses for another variable names that one, with why", 
     ],
   }).id;
   await page.goto(`/templates/edit/${id}`);
+  await expect(variablesTab(page)).toContainText("biri gövdede yok");
+  await openPanel(page);
   await expect(rowOf(page, "code")).toContainText("Gönderilen sürüm buna başvurmuyor");
-  await expect(panelOf(page).locator("details")).toHaveAttribute("open", "");
 
   await panelOf(page).getByRole("button", { name: "Ad alanını zorunlu işaretle" }).click();
   const refusal = panelOf(page).getByRole("alert").filter({ hasText: "işaretlenemedi" });

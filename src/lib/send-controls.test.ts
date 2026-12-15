@@ -1,20 +1,13 @@
 /**
- * A send's controls and what its page says about them (hub ticket
- * duyuru-haber 05 G4, 08): pause, resume and cancel through
- * skynotify-backend's POST /mail_tasks/:id/{pause,resume,cancel}, and the bulk
- * lane's hold after the relay throttled the account.
+ * A send's controls and what its page says about them: pause, resume and
+ * cancel through skynotify-backend's POST
+ * /mail_tasks/:id/{pause,resume,cancel}, and the bulk lane's hold after the
+ * relay throttled the account.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { json, scriptedClient, TEST_BASE_URL } from "./api/testing";
-import {
-  bulkHeldText,
-  cancelConfirmText,
-  controlNotice,
-  controlSend,
-  parkedAttempt,
-  sendControls,
-} from "./send-controls";
+import { bulkHeldText, cancelConfirmText, controlNotice, controlSend, sendControls } from "./send-controls";
 import { recipientSummary, type Send, type SendSummary } from "./sends";
 
 const SENDER = "31ef736f-72da-4a40-8791-d523199cf9f0";
@@ -88,14 +81,6 @@ describe("what the send's page says", () => {
     const summary = recipientSummary({ pending: 0, processing: 0, sent: 60, failed: 125, cancelled: 122 });
     assert.deepEqual(summary.parts, ["60 gönderildi", "3 başarısız", "122 iptal edildi"]);
     assert.equal(summary.total, 185);
-  });
-});
-
-describe("a paused send's parked rows", () => {
-  it("show no next attempt", () => {
-    assert.equal(parkedAttempt("2999-01-01T00:00:00Z"), true);
-    assert.equal(parkedAttempt("2026-10-27T10:10:00Z"), false);
-    assert.equal(parkedAttempt(null), false);
   });
 });
 

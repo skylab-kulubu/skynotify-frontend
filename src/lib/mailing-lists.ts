@@ -47,7 +47,7 @@ export const GROUP_READ_ONLY_REASON = "Kulüp grubunun üyelerinden oluşur; bur
 
 /** Where a list comes from, in a word: a list made here or a club group (Keycloak). */
 export function listSource(row: Pick<ListRow, "external">): string {
-  return row.external ? "Kulüp grubu" : "Elle";
+  return row.external ? "Kulüp grubu" : "İç liste";
 }
 
 /** Today's addresses; superadmin links to `show/<id>` and `create`. */

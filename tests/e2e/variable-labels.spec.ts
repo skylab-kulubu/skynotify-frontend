@@ -22,8 +22,8 @@ test("a writer names a variable in the editor, and the preview and sample fields
   const body = preview(page, "Posta önizlemesi");
   await expect(body).toContainText("«Seat»");
 
+  await page.getByRole("tab", { name: /^Değişkenler/ }).click();
   const panel = page.getByRole("region", { name: "Değişken adları" });
-  await panel.getByText("Değişken adları").click();
   await expect(panel.getByRole("listitem").filter({ hasText: "EventName" })).toContainText("Atölyenin adı");
   await expect(panel.getByRole("listitem").filter({ hasText: "EventName" })).toContainText("Depodan");
 
@@ -33,12 +33,15 @@ test("a writer names a variable in the editor, and the preview and sample fields
   await expect(body).toContainText("«Koltuk»");
   await expect(panel.getByRole("listitem").filter({ hasText: "Seat" })).toContainText("Koltuk");
 
+  await page.getByRole("tab", { name: "İçerik" }).click();
   await page.getByText(/Örnek değerler/).click();
   await expect(page.getByRole("textbox", { name: "Atölyenin adı EventName" })).toBeVisible();
   await page.getByRole("textbox", { name: "Koltuk Seat" }).fill("B-12");
   await expect(body).toContainText("B-12");
 
+  await page.getByRole("tab", { name: /^Değişkenler/ }).click();
   await panel.getByRole("button", { name: "Sıfırla: Seat" }).click();
   await expect(panel.getByRole("listitem").filter({ hasText: "Seat" })).toContainText("adsız");
+  await page.getByRole("tab", { name: "İçerik" }).click();
   await expect(page.getByRole("textbox", { name: "Koltuk Seat" })).toHaveCount(0);
 });

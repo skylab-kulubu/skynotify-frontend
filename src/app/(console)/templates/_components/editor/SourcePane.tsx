@@ -143,7 +143,7 @@ export function SourcePanel({
               wording={TEMPLATE_WORDING}
             />
           ) : (
-            <div className="h-[55vh] min-h-[360px] overflow-hidden rounded-lg border border-border">
+            <div className="h-[50vh] min-h-[320px] overflow-hidden sm:h-[70vh] sm:min-h-[420px] rounded-lg border border-border">
               <CodeEditor key={mode} mode={mode} value={source} onChange={onChange} label={`${AUTHORING_MODE_LABEL[mode]} kaynağı`} />
             </div>
           )}
