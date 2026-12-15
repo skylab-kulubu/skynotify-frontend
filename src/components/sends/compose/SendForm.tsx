@@ -38,7 +38,7 @@ import { TEAM_SEAT_SEND_LABEL } from '@/lib/chrome-breadcrumbs';
 import type { MailTemplate } from '@/lib/templates';
 import { formsHandoffMatches, formsRecipients, formsSourceHandoff, parseFormsHandoff, type FormsRecipients } from '@/lib/forms-handoff';
 import { audienceFormSource, fetchFormSource, type PreparedFormSource } from '@/lib/form-mail-source';
-import { FormSourceCard } from '../FormSourceCard';
+import { FormAudienceCard } from './FormAudienceCard';
 import { Compose } from './Compose';
 import { NewsSendForm } from '../news/NewsSendForm';
 import { fetchNewsAvailability, newsAccess, readNewsSendQuery } from '@/lib/news-send';
@@ -325,5 +325,5 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
 
 function FormSourceCopy({ audience }: { audience: import('@/lib/sends').SendAudience }) {
   const source = audienceFormSource(audience);
-  return source ? <FormSourceCard source={source} /> : null;
+  return source ? <FormAudienceCard source={source} /> : null;
 }

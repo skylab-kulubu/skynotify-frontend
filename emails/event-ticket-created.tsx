@@ -53,13 +53,14 @@ export const meta: TemplateMeta = {
 };
 
 /**
- * The Ticket as the mail carries it (ADR 0082): the QR on a white ground, the
+ * The Ticket as the mail carries it: the QR on a white ground, the
  * code under it and a plain link to the Ticket page, as the page's pass shows
- * them. Only data, no instructions (Yusuf, 2026-11-22). core sends the three
+ * them. Only data, no instructions. core sends the three
  * only while TICKET_PAGE_URL is set; without them the mail is the event's rows
  * and nothing more. The link is the page's bearer key, so all three are
  * sensitive. With images blocked the QR's alt text stands in its place and
  * the code and the link still work; a code without a QR goes into the rows.
+ * The Ticket's QR is signed and static, its page is a link: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0082-the-ticket-qr-is-signed-and-static-the-ticket-page-is-a-link-and-core-renders-the-pdf.md
  */
 export default function EventTicketCreated() {
   return (

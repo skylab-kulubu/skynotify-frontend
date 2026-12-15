@@ -13,7 +13,7 @@
     <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5.9">
     <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
     <img src="https://img.shields.io/badge/Auth.js-v5-7C3AED" alt="Auth.js v5">
-    <img src="https://img.shields.io/badge/Node.js-22-5FA04E?logo=nodedotjs&logoColor=white" alt="Node.js 22">
+    <img src="https://img.shields.io/badge/Node.js-26-5FA04E?logo=nodedotjs&logoColor=white" alt="Node.js 26">
     <img src="https://img.shields.io/badge/ghcr.io-skynotify--frontend-2496ED?logo=docker&logoColor=white" alt="GHCR imajı">
     <a href="https://github.com/skylab-kulubu/skynotify-frontend/actions/workflows/checks.yml"><img src="https://github.com/skylab-kulubu/skynotify-frontend/actions/workflows/checks.yml/badge.svg?branch=main" alt="Checks"></a>
     <img src="https://img.shields.io/badge/lisans-MIT-blue.svg" alt="MIT">
@@ -156,13 +156,13 @@ flowchart LR
 |---|---|
 | Çatı | Next.js 16.4 (App Router, `output: "standalone"`), React 19 |
 | Dil | TypeScript 5.9 |
-| Görünüm | Tailwind CSS 4, kulübün tasarım sistemi `@skylab-kulubu/skylcn-ui` ^0.3.0 (npm) ([ADR 0055](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0055-skylcn-ui-is-the-shared-design-system.md)), lucide-react, Recharts |
+| Görünüm | Tailwind CSS 4, kulübün tasarım sistemi `@skylab-kulubu/skylcn-ui` ^0.3.0 (npm) ([ADR 0055](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0055-skylcn-ui-is-the-shared-design-system.md)), lucide-react |
 | Kimlik | Auth.js v5 (`next-auth` 5.0.0-beta.32), Keycloak public istemcisi, PKCE + `state` |
 | Şablon editörü | Monaco 0.55.1 (panelden sunulur, CDN yok), Tiptap 3 (görsel düzenleyici), `@babel/standalone` + React Email (JSX render, sandbox'lı iframe ve worker) |
 | Posta şablonları | React Email (`@react-email/components`, `@react-email/render`) |
 | Test | Node test koşucusu (`tsx --test`), Playwright 1.63 (Chromium) |
 | Paket yöneticisi | Yarn 4.14.1 (`.yarn/releases`, `nodeLinker: node-modules`) |
-| Çalışma | Node.js 22 (`node:22-alpine`), GHCR, Dokploy (Docker Swarm) |
+| Çalışma | Node.js 26 (`node:26-alpine`, `.nvmrc`, `engines >=26`), GHCR, Dokploy (Docker Swarm) |
 
 ## Mimari
 
@@ -231,14 +231,17 @@ Her sayfa `skynotify:access` ister; tablo ondan sonrakini yazar
 
 | Yol | Sayfa | Gereken rol |
 |---|---|---|
-| `/` | Özet | yalnız `access`; özet `mails:read` ile, yoksa gönderim yolu |
+| `/` | Özet | yalnız `access`; sayılar ve dikkat isteyenler `mails:read` ile, yoksa gönderim yolu (Onaya sunduklarım) |
 | `/mail-tasks/create` | Yeni gönderim | yalnız `access`; şablon seçmek `templates:read` ister, yetkisi olmayanın gönderimi onaya gider |
-| `/mail-tasks`, `/mail-tasks/show/{id}` | Gönderimler | `mails:read` |
-| `/mail-approvals` (+ `show`, `edit`) | Onaylar | yalnız `access`; API her kişiye görebileceğini listeler |
+| `/mail-tasks`, `/mail-tasks/show/{id}` | Gönderimler, gönderim ayrıntısı | `mails:read` |
+| `/mail-tasks/show/{id}/recipients/{satır}` | Posta takibi (bir alıcıya giden tek ileti) | `mails:read` |
+| `/mail-approvals` (+ `show`, `edit`) | Onaylar | yalnız `access`; onaycı herkesinkini karara bağlar, `mails:read` herkesinkini salt okur, öteki herkes kendi isteklerini görür |
 | `/people` | Kişi geçmişi | `mails:read` |
-| `/templates` (+ `create`, `edit`, `show`, `history`) | Şablonlar | `templates:read` (menüde `templates:write`) |
-| `/mailing-lists` (+ `create`, `edit`, `show`) | Listeler | `lists:read` |
-| `/suppressions` | Engellenen adresler | `suppressions:manage` ya da `unsubscribes:reactivate` |
+| `/templates` (+ `create`, `edit`, `show`, `history`) | Şablonlar | `templates:read` ya da `mails:read` (yazmak `templates:write`) |
+| `/mailing-lists` (+ `create`, `edit`, `show`) | Listeler | `lists:read` ya da `mails:read` (yazmak `lists:write`) |
+| `/suppressions` | Engellenen adresler | `suppressions:manage`, `unsubscribes:reactivate` ya da `mails:read` (salt okur) |
+
+Açabildiğin her bölüm menüdedir; yetkin olmayan eylemin düğmesi görünmez.
 
 ## API
 
@@ -259,7 +262,8 @@ Panel RabbitMQ'ya bağlanmaz, olay yayımlamaz ya da tüketmez.
 
 ## Yerel geliştirme
 
-Gerekenler: Node.js 22, Corepack (Yarn 4.14.1 depoda, `.yarn/releases`).
+Gerekenler: Node.js 26, Corepack (`npm install -g corepack@0.37.0 && corepack enable`; Node 26
+Corepack'le gelmez). Yarn 4.14.1 depodadır (`.yarn/releases`).
 
 ```sh
 cp .env.example .env.local   # AUTH_SECRET'ı doldur: openssl rand -base64 33
@@ -339,8 +343,8 @@ dal korumasının istediği kapı `checks` işidir.
 | Mod | Ne zaman | Ne koşar |
 |---|---|---|
 | `fast` | `main`'e PR | `verify` (typecheck, build, emails:render, emails:check, test, templates:check) ve `e2e`; yalnız `docs/*`, `examples/*`, `*.md`, `LICENSE` değiştiyse hiçbiri |
-| `full` | main push'u, elle koşma, `full-ci` etiketli PR, main'in test etmediği ağaçla `production`'a PR | hepsi |
-| `tested` | `production`'a PR ve aynı ağaç main'de yeşil test edilmiş | hiçbiri tekrar koşmaz |
+| `full` | main push'u, elle koşma, `full-ci` etiketli PR, main'in test etmediği ağaçla `production`'a ya da `rewrite-2026-12`'ye PR | hepsi |
+| `tested` | `production`'a ya da `rewrite-2026-12`'ye PR ve aynı ağaç main'de yeşil test edilmiş | hiçbiri tekrar koşmaz |
 
 [`seed-templates.yml`](.github/workflows/seed-templates.yml) şablonları elle
 yükler (aşağıda); [`ghcr.yml`](.github/workflows/ghcr.yml) imajı yayımlar,
@@ -428,6 +432,20 @@ değişkenleri (`SKYNOTIFY_URL`, `SKYNOTIFY_TOKEN` ya da `KEYCLOAK_TOKEN_URL` +
   [`.env.example`](.env.example) vardır.
 - **Güvenlik açığı bildirimi:** açığı herkese açık issue olarak yazmayın;
   `info@yildizskylab.com` adresine bildirin.
+
+## Yeniden yazım (Aralık 2026)
+
+Panelin arayüzü Aralık 2026'da baştan yazıldı
+([#294](https://github.com/skylab-kulubu/skynotify-frontend/pull/294)): sayılar
+küçük ve karşılaştırmalı, bilgi tabloda, ayrıntı tek sayfada. İş akışı ve
+`src/lib/**` iş kuralları korundu.
+
+- **Ortak parçalar** `src/components/common/`: `FigureStrip` (sayı şeridi),
+  `Facts` (dar sütunda etiket–değer), `send-columns` (gönderim tablosu ve
+  Teslim hücresi), `links.ts` (postanın düğmeleri: `mailButtons`, `linkNames`).
+  `FigureStrip` ve `Facts`, skylcn-ui'de karşılıkları çıkınca onlarla değişir.
+- **Ekran görüntüleri:** `EKRAN_DIR=/yol yarn playwright test tests/e2e/ekran --workers=1`
+  (CI'da atlanır), eski|yeni birleştirme `node tests/e2e/ekran/yanyana.cjs <eski> <yeni> <çıktı>`.
 
 ## Katkı
 

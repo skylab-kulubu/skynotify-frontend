@@ -1,9 +1,9 @@
 'use client';
 
-// A send's Geçmiş tab (skynotify-backend B3): what happened to it, oldest
-// first — who made it or asked for it, who paused, resumed or cancelled it or
-// retried its failures, the mailer's retries, when it finished and the
-// numbers each step tells.
+// A send's Geçmiş (skynotify-backend B3), in its page's right column: what
+// happened to it, oldest first — who made it or asked for it, who paused,
+// resumed or cancelled it or retried its failures, the mailer's retries, when
+// it finished and the numbers each step tells. The page gives the heading.
 
 import Link from 'next/link';
 import {
@@ -22,10 +22,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Button, StateCard, Timeline, type TimelineItem } from '@skylab-kulubu/skylcn-ui';
-import { useApiLoad } from '@/lib/api/react';
+import type { Query } from '@/lib/api/react';
 import { approvalHref } from '@/lib/mail-approvals/approvals';
-import { eventCounts, eventLine, eventTime, eventTone, fetchSendEvents, type SendEvent, type SendEventKind } from '@/lib/send-events';
-import type { Send } from '@/lib/sends';
+import { eventCounts, eventLine, eventTime, eventTone, type SendEvent, type SendEventKind } from '@/lib/send-events';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 const ICON: Partial<Record<SendEventKind, LucideIcon>> = {
@@ -85,35 +84,23 @@ function timelineItem(event: SendEvent, index: number, approval: string | null):
   };
 }
 
-export function SendHistory({ send }: { send: Send }) {
-  // A pause, a resume, a cancel or a retry on this page changes the send: the history is read again.
-  const state = useApiLoad(
-    (api, signal) => fetchSendEvents(api, send.id, signal),
-    `${send.id}:events:${send.paused_at ?? ''}:${send.cancelled_at ?? ''}:${send.retry_rounds ?? 0}`,
-  );
-
-  return (
-    <section aria-labelledby="history-title" className="space-y-3">
-      <h2 id="history-title" className="sr-only">
-        Geçmiş
-      </h2>
-      {state.status === 'loading' ? (
-        <StateCard loading title="Geçmiş yükleniyor" />
-      ) : state.status === 'error' ? (
-        state.error.status === 403 ? (
-          <StateCard icon={Lock} title="Geçmişi görme yetkin yok" />
-        ) : (
-          <StateCard {...loadFailureArt(state.error)} tone="danger" title="Geçmiş yüklenemedi" description={state.error.message}>
-            <Button variant="outline" onClick={() => void state.reload()}>
-              Tekrar dene
-            </Button>
-          </StateCard>
-        )
-      ) : state.data.length === 0 ? (
-        <StateCard icon={History} title="Kayıt yok" />
-      ) : (
-        <Timeline items={timelineItems(state.data)} className="max-w-2xl" />
-      )}
-    </section>
+/** The history as the page read it (it also names who made the send from it). */
+export function SendHistory({ events: state }: { events: Query<SendEvent[]> }) {
+  return state.status === 'loading' ? (
+    <StateCard loading title="Geçmiş yükleniyor" />
+  ) : state.status === 'error' ? (
+    state.error.status === 403 ? (
+      <StateCard icon={Lock} title="Geçmişi görme yetkin yok" />
+    ) : (
+      <StateCard {...loadFailureArt(state.error)} tone="danger" title="Geçmiş yüklenemedi" description={state.error.message}>
+        <Button variant="outline" onClick={() => void state.reload()}>
+          Tekrar dene
+        </Button>
+      </StateCard>
+    )
+  ) : state.data.length === 0 ? (
+    <StateCard icon={History} title="Kayıt yok" />
+  ) : (
+    <Timeline items={timelineItems(state.data)} />
   );
 }

@@ -1,8 +1,7 @@
 /**
- * A send's controls (hub ticket duyuru-haber 05 G4, 08): pause, resume and
- * cancel, through skynotify-backend's POST /mail_tasks/:id/{pause,resume,cancel},
- * and what the send's page and the home screen say about a paused or
- * cancelled send and about the bulk lane's hold.
+ * A send's controls: pause, resume and cancel, through skynotify-backend's POST
+ * /mail_tasks/:id/{pause,resume,cancel}, and what the send's page and the home
+ * screen say about a paused or cancelled send and about the bulk lane's hold.
  *
  * Only a send to many has them: a single mail goes at once. A direct sender
  * (mails:write and mails:send: ADMIN, YK; access.ts isDirectSender) controls
@@ -61,14 +60,6 @@ export function controlNotice(send: Send): ControlNotice | null {
     title: "Duraklatıldı",
     text: `${formatClubTime(send.paused_at)} tarihinde duraklatıldı. Bekleyen alıcılara posta gitmiyor; sürdürünce kaldığı yerden devam eder.`,
   };
-}
-
-/**
- * When a paused send's pending row is due: skynotify-backend parks it at
- * 2999-01-01 until the send is resumed, so it is no time to show.
- */
-export function parkedAttempt(nextAttemptAt: string | null): boolean {
-  return !!nextAttemptAt && new Date(nextAttemptAt).getUTCFullYear() >= 2999;
 }
 
 /** The cancel's question. */

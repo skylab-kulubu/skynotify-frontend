@@ -31,6 +31,7 @@ export function EditComparison({
   pinned,
   recipient,
   labels,
+  stacked = false,
 }: {
   before: Variables | null;
   after: Variables | null;
@@ -40,6 +41,8 @@ export function EditComparison({
   /** Whom the mails read as: the one recipient, or the submitter for a list. */
   recipient: Readonly<{ full_name: string; email: string }>;
   labels: readonly [before: string, after: string];
+  /** The two mails one under the other: in a half-width column (the request's page from lg up) side by side is too narrow to read. */
+  stacked?: boolean;
 }) {
   const [scheme, setScheme] = useState<MailScheme>('light');
   const changes = variableChanges(before, after, fields.map((field) => field.name));
@@ -129,7 +132,7 @@ export function EditComparison({
           <div className="flex justify-end">
             <SchemeToggle value={scheme} onChange={setScheme} />
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className={stacked ? 'grid gap-4' : 'grid gap-4 md:grid-cols-2'}>
             {([
               [labels[0], before],
               [labels[1], after],

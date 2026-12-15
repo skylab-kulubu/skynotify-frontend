@@ -12,8 +12,8 @@
  */
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Archive, FileWarning } from 'lucide-react';
-import { Badge, Button, Notice, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { Archive, FileWarning, RotateCcw } from 'lucide-react';
+import { Badge, Button, Notice, StateCard, Tab, Tabs, TabsList, TabsPanel } from '@skylab-kulubu/skylcn-ui';
 import { useCan, useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { ROLE } from '@/lib/access';
@@ -26,6 +26,7 @@ import { useRepoSample } from '@/lib/template-editor/use-repo-sample';
 import { versionLine } from '@/lib/template-history/history';
 import {
   AUTHORING_MODE_LABEL,
+  contentVisibility,
   fetchTemplate,
   fetchVersion,
   restoreTemplate,
@@ -34,7 +35,7 @@ import {
   type TemplateVersion,
 } from '@/lib/templates';
 import { PreviewPane, useSample } from './PreviewPane';
-import { RequiredVariablesPanel } from './RequiredVariablesPanel';
+import { RequiredCount, RequiredVariablesPanel, type RequiredStanding } from './RequiredVariablesPanel';
 import { ContentVisibilityPanel } from './ContentVisibilityPanel';
 import { SourcePanel, SourceTabs } from './SourcePane';
 import { TemplateLoadFailure } from './TemplateLoadFailure';
@@ -58,20 +59,29 @@ export function TemplateShow({ id }: { id: string }) {
   if (state.status === 'loading') return <StateCard loading title="Şablon yükleniyor" />;
   if (state.status === 'error') return <TemplateLoadFailure error={state.error} onRetry={() => void state.reload()} />;
   const { template, version } = state.data;
-  return (
+  const restorable = canWrite && template.archived_at !== null;
+  return version ? (
+    <Show template={template} version={version} restorable={restorable} />
+  ) : (
     <div className="space-y-5">
-      {template.archived_at ? <ArchivedNotice template={template} canRestore={canWrite} /> : null}
-      {version ? (
-        <Show template={template} version={version} />
-      ) : (
-        <StateCard icon={FileWarning} tone="warning" title="Bu şablonun yayımlanmış bir sürümü yok" />
-      )}
+      <PageHeader title={template.name} actions={restorable ? <RestoreButton template={template} /> : undefined} />
+      {template.archived_at ? <ArchivedNotice template={template} /> : null}
+      <StateCard icon={FileWarning} tone="warning" title="Bu şablonun yayımlanmış bir sürümü yok" />
     </div>
   );
 }
 
-/** Says the template is archived, and lets a writer bring it back; once restored it opens in the editor. */
-function ArchivedNotice({ template, canRestore }: { template: MailTemplate; canRestore: boolean }) {
+/** Says the template is archived: nothing is sent with it and nothing on it changes until it is restored. */
+function ArchivedNotice({ template }: { template: MailTemplate }) {
+  return (
+    <Notice tone="warning" icon={Archive} title={`Bu şablon arşivlendi · ${formatClubTime(template.archived_at!)}`}>
+      Onunla gönderim yapılamaz; geri alınana kadar değiştirilemez.
+    </Notice>
+  );
+}
+
+/** A writer brings an archived template back; once restored it opens in the editor. */
+function RestoreButton({ template }: { template: MailTemplate }) {
   const api = useApi();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -91,100 +101,138 @@ function ArchivedNotice({ template, canRestore }: { template: MailTemplate; canR
   }
 
   return (
-    <Notice
-      tone="warning"
-      icon={Archive}
-      title={`Bu şablon arşivlendi · ${formatClubTime(template.archived_at!)}`}
-      action={
-        canRestore ? (
-          <Button variant="outline" size="sm" onClick={() => void restore()} disabled={busy}>
-            {busy ? 'Geri alınıyor…' : 'Geri al'}
-          </Button>
-        ) : undefined
-      }
-    >
-      Onunla gönderim yapılamaz. Geri alınmadan değiştirilemez; burada olduğu gibi okunur.
-      {error ? <span className="mt-1 block text-destructive">{error}</span> : null}
-    </Notice>
+    <div className="flex flex-col items-end gap-1">
+      <Button variant="primary" size="sm" onClick={() => void restore()} disabled={busy}>
+        <RotateCcw className="h-4 w-4" aria-hidden />
+        {busy ? 'Geri alınıyor…' : 'Geri al'}
+      </Button>
+      {error ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
-function Show({ template, version }: { template: MailTemplate; version: TemplateVersion }) {
+type ShowTab = 'content' | 'variables' | 'visibility';
+
+function Show({ template, version, restorable }: { template: MailTemplate; version: TemplateVersion; restorable: boolean }) {
   const { user } = useConsole();
   const stored = storedFromVersion(version, template.name);
   const [active, setActive] = useState<EditableMode>(() => (isEditableMode(stored.mainMode) ? stored.mainMode : 'jsx'));
+  const [tab, setTab] = useState<ShowTab>('content');
   const repo = useRepoSample(template.key);
   const samples = useSample(undefined, stored.html, stored.subject, repo, template.id);
   const source = stored.sources[active];
+  const [standing, setStanding] = useState<RequiredStanding>({ count: 0, attention: null });
+  const recorded = contentVisibility(template)?.recorded ?? false;
 
   return (
     <div className="space-y-5">
       <PageHeader
         title={template.name}
-        description={`Gönderilen sürüm ${versionLine(version, user.sub ?? null)}`}
         meta={
           <>
             {template.system ? <Badge tone="brand" size="xs">Sistem</Badge> : null}
             {template.key ? <span className="font-mono text-xs break-all text-muted-foreground">{template.key}</span> : null}
             <HistoryLinks template={template} />
+            <span className="text-xs text-muted-foreground">Gönderilen sürüm {versionLine(version, user.sub ?? null)}</span>
           </>
         }
+        actions={restorable ? <RestoreButton template={template} /> : undefined}
       />
-      <div className="space-y-1.5">
-        <p className="text-xs font-medium text-secondary-foreground">Konu</p>
-        <p className="rounded-md border border-border-subtle bg-card px-3 py-1.5 font-mono text-xs break-words text-secondary-foreground">
-          {stored.subject}
-        </p>
-      </div>
-      <div className="grid items-start gap-3 lg:grid-cols-2">
-        <RequiredVariablesPanel template={template} />
-        <ContentVisibilityPanel template={template} readOnly />
-      </div>
-      <div className="grid gap-6 xl:grid-cols-2">
-        <section aria-label="Kaynak" className="min-w-0">
-          <SourceTabs
-            idPrefix="show"
-            active={active}
-            main={stored.mainMode}
-            present={(mode) => stored.sources[mode] !== undefined}
-            onSelect={setActive}
-          />
-          <div role="tabpanel" id="show-panel" aria-labelledby={`show-tab-${active}`} className="pt-3">
-            {source === undefined ? (
-              <p className="rounded-lg border border-dashed border-border-strong px-4 py-8 text-center text-sm text-muted-foreground">
-                Bu şablonun {AUTHORING_MODE_LABEL[active]} kaynağı yok.
-              </p>
-            ) : active === 'visual' ? (
-              <SourcePanel
-                idPrefix="show-visual"
-                mode="visual"
-                source={source}
-                onChange={() => {}}
-                empty={null}
-                underTabs={false}
-                labels={template.variable_labels}
-                readOnly
+      {template.archived_at ? <ArchivedNotice template={template} /> : null}
+
+      <dl className="grid gap-4 md:grid-cols-2">
+        <ReadField label="Şablon adı" value={template.name} />
+        <ReadField label="Konu" value={stored.subject} mono />
+      </dl>
+
+      <Tabs value={tab} onValueChange={(value) => setTab(value as ShowTab)}>
+        <TabsList aria-label="Şablonun bölümleri">
+          <Tab value="content">İçerik</Tab>
+          <Tab value="variables">
+            Değişkenler
+            <RequiredCount standing={standing} />
+          </Tab>
+          <Tab value="visibility">
+            Gönderilen içerik
+            {recorded ? <Badge tone="brand" size="xs">hassas</Badge> : null}
+          </Tab>
+        </TabsList>
+        <TabsPanel value="content" keepMounted>
+          <div className="grid gap-6 xl:grid-cols-2">
+            <section aria-label="Kaynak" className="min-w-0">
+              <SourceTabs
+                idPrefix="show"
+                active={active}
+                main={stored.mainMode}
+                present={(mode) => stored.sources[mode] !== undefined}
+                onSelect={setActive}
               />
-            ) : (
-              <pre
-                tabIndex={0}
-                aria-label={`${AUTHORING_MODE_LABEL[active]} kaynağı`}
-                className="h-[55vh] min-h-[360px] overflow-auto rounded-lg border border-border bg-card p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-secondary-foreground"
-              >
-                {source}
-              </pre>
-            )}
+              <div role="tabpanel" id="show-panel" aria-labelledby={`show-tab-${active}`} className="pt-3">
+                {source === undefined ? (
+                  <p className="rounded-lg border border-dashed border-border-strong px-4 py-8 text-center text-sm text-muted-foreground">
+                    Bu şablonun {AUTHORING_MODE_LABEL[active]} kaynağı yok.
+                  </p>
+                ) : active === 'visual' ? (
+                  <SourcePanel
+                    idPrefix="show-visual"
+                    mode="visual"
+                    source={source}
+                    onChange={() => {}}
+                    empty={null}
+                    underTabs={false}
+                    labels={template.variable_labels}
+                    readOnly
+                  />
+                ) : (
+                  <pre
+                    tabIndex={0}
+                    aria-label={`${AUTHORING_MODE_LABEL[active]} kaynağı`}
+                    className="h-[70vh] min-h-[420px] overflow-auto rounded-lg border border-border bg-card p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-secondary-foreground"
+                  >
+                    {source}
+                  </pre>
+                )}
+              </div>
+            </section>
+            <PreviewPane
+              html={stored.html}
+              pending={false}
+              failure={null}
+              subject={stored.subject}
+              samples={samples}
+              labels={template.variable_labels}
+            />
           </div>
-        </section>
-        <PreviewPane
-          html={stored.html}
-          pending={false}
-          failure={null}
-          subject={stored.subject}
-          samples={samples}
-          labels={template.variable_labels}
-        />
-      </div>
+        </TabsPanel>
+        <TabsPanel value="variables" keepMounted>
+          <div className="max-w-3xl">
+            <RequiredVariablesPanel template={template} onStanding={setStanding} />
+          </div>
+        </TabsPanel>
+        <TabsPanel value="visibility" keepMounted>
+          <div className="max-w-3xl">
+            <ContentVisibilityPanel template={template} readOnly />
+          </div>
+        </TabsPanel>
+      </Tabs>
+    </div>
+  );
+}
+
+/** A value the reader cannot change, where the editor has its field. */
+function ReadField({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <dt className="text-xs font-medium text-secondary-foreground">{label}</dt>
+      <dd
+        className={`rounded-md border border-border-subtle bg-card px-3 py-1.5 text-sm break-words text-secondary-foreground ${mono ? 'font-mono text-xs' : ''}`}
+      >
+        {value}
+      </dd>
     </div>
   );
 }

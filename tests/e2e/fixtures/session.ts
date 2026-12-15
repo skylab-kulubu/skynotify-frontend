@@ -41,13 +41,13 @@ export const ROLES = {
   personSender: ["skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:mails:send"],
   /** Reads sends, sends nothing. */
   watcher: ["skynotify:access", "skynotify:templates:read", "skynotify:mails:read"],
-  /** Reads sends, with the tracking role that opens nothing more since B8 (YK, DK, ADMIN; hub ticket 15b). */
+  /** Reads sends, with the tracking role that opens nothing more since B8 (YK, DK, ADMIN). */
   trackingReader: ["skynotify:access", "skynotify:templates:read", "skynotify:mails:read", "skynotify:mails:tracking:read"],
   /** Reads templates and lists and sends nothing: submits for approval (ticket 20). */
   member: ["skynotify:access", "skynotify:templates:read", "skynotify:lists:read"],
   /** SkyNotify's administrator: reads every send and its content (skynotify:system-mails:read opens nothing more since B8). */
   admin: ["skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:mails:read", "skynotify:system-mails:read"],
-  /** DK (Yusuf, 2026-11-22): reads every send, its content and who opened a sensitive send's content (skynotify:audit:read); writes nothing. */
+  /** DK: reads every send, its content and who opened a sensitive send's content (skynotify:audit:read); writes nothing. */
   dk: ["skynotify:access", "skynotify:mails:read", "skynotify:system-mails:read", "skynotify:mails:tracking:read", "skynotify:audit:read"],
   /** Keeps Engellenen adresler (removes a bounce) and reads no send. */
   bounceKeeper: ["skynotify:access", "skynotify:suppressions:manage"],
@@ -55,6 +55,35 @@ export const ROLES = {
   bounceReader: ["skynotify:access", "skynotify:mails:read", "skynotify:suppressions:manage"],
   /** Decides sends submitted for approval; reads templates and sends, sends nothing itself. */
   approver: ["skynotify:access", "skynotify:templates:read", "skynotify:mails:read", "skynotify:mails:approve"],
+  /**
+   * YK as Keycloak maps it (e-skylab-keycloak reconcile-account-center.sh SKYNOTIFY_PRIVILEGED_ROLE_DEFINITIONS):
+   * reads everything, sends directly, decides requests, keeps the blocked addresses. Writing templates or lists
+   * is a /ROLLER group of its own (writer).
+   */
+  yk: [
+    "skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:mails:read", "skynotify:mails:write",
+    "skynotify:mails:send", "skynotify:mails:approve", "skynotify:system-mails:read", "skynotify:suppressions:manage",
+    "skynotify:unsubscribes:reactivate",
+  ],
+  /** ADMIN as Keycloak maps it: YK's roles but mails:approve (sends directly, decides no request). */
+  adminGroup: [
+    "skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:mails:read", "skynotify:mails:write",
+    "skynotify:mails:send", "skynotify:system-mails:read", "skynotify:suppressions:manage", "skynotify:unsubscribes:reactivate",
+  ],
+  /** /ROLLER/SKYNOTIFY-LISTS-WRITE on top of a member: makes, renames and archives lists, adds and removes recipients. */
+  listWriter: ["skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:lists:write"],
+  /** A team's LIDERLER or KOORDINATORLER (the seed's access + templates:read): composes, every send goes for approval. */
+  leader: ["skynotify:access", "skynotify:templates:read"],
+  /** A Leader without skynotify:access (the team seat, ekip-postasi 06): no role; their Teams come from the mock's setTeamAudiences. */
+  teamSeat: [],
+  /** /ROLLER/SKYNOTIFY-MAILS-APPROVE on access alone: decides requests, reads and composes nothing (the home screen's lock with Onaylar). */
+  approverOnly: ["skynotify:access", "skynotify:mails:approve"],
+  /** /ROLLER/SKYNOTIFY-MAILS-WRITE and MAILS-READ without TEMPLATES-READ: prepares a News send (sending it takes mails:send too), opens no send form. */
+  newsPreparer: ["skynotify:access", "skynotify:mails:read", "skynotify:mails:write"],
+  /** /ROLLER/SKYNOTIFY-MAILS-WRITE alone: reads nothing; News sends are YK's and ADMIN's (mails:write + mails:send, 12-04). */
+  mailsWriteOnly: ["skynotify:access", "skynotify:mails:write"],
+  /** unsubscribes:reactivate alone: reverses an unsubscribe in Engellenen adresler, reads no send. Keycloak has no group with this role alone (ADMIN and YK hold it); an e2e profile only. */
+  reactivateOnly: ["skynotify:access", "skynotify:unsubscribes:reactivate"],
 } as const;
 
 export type Profile = keyof typeof ROLES;

@@ -1,7 +1,7 @@
 /**
- * The "Kim açtı" table of a send (hub ticket skymail-frontend-rewrite 32) as
- * the server renders it: newest first as the API gave it, the recipient's
- * name where the row was found, an erased opener. The data is made up.
+ * The "Kim açtı" table of a send as the server renders it: newest first
+ * as the API gave it, the recipient's name where the row was found, an
+ * erased opener. The data is made up.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";

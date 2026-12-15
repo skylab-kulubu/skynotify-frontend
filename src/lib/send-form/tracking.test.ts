@@ -1,6 +1,5 @@
 /**
- * Open and click tracking on the send form (hub ticket iletisim-servisi 15a,
- * skynotify-backend 14a/14b; people too): the box is offered
+ * Open and click tracking on the send form (people too): the box is offered
  * only while SkyNotify's tracking is on (`GET /mail_tasks/summary`
  * tracking_available) and only for a send the backend may track — to a list
  * or to people, of a template that is neither a System template (account and

@@ -129,9 +129,10 @@ const KVKK = "https://yildizskylab.com/kvkk-metni.pdf";
 const PREFERENCES = "https://my.yildizskylab.com/communication-preferences";
 /**
  * The recipient's own unsubscribe link, which SkyNotify passes to a mail of the
- * duyuru stream when the row has one (ADR 0072; abonelik-cikisi 05). Account
- * and transactional mails get none, so the footer shows the link only when
- * it is set. Not a Required variable: an empty one is the usual case.
+ * duyuru stream when the row has one (abonelik-cikisi 05). Account and
+ * transactional mails get none, so the footer shows the link only when it is
+ * set. Not a Required variable: an empty one is the usual case.
+ * Every bulk mail honours the person's own preference: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0072-every-bulk-mail-honours-the-central-preference-and-skymail-keeps-a-per-stream-block-list.md
  */
 const UNSUBSCRIBE_URL = "UnsubscribeUrl";
 
@@ -239,7 +240,7 @@ interface Credit {
 /**
  * Notify sends and renders every mail, so every mail ends with its line. It
  * is written as Forms writes its own: "SKY LAB Forms" there, "SKY LAB Notify"
- * here (Yusuf, 2026-12-01).
+ * here.
  */
 const SKYNOTIFY: Credit = {
   product: "SKY LAB Notify",
@@ -249,7 +250,7 @@ const SKYNOTIFY: Credit = {
 
 /**
  * The product a mail comes from: its name beside the logo and, for a product
- * with a credit of its own, a line above SkyNotify's (Yusuf, 2026-10-13).
+ * with a credit of its own, a line above SkyNotify's.
  *
  *  - account: the account product is e-skylab (Keycloak's sign-in pages and
  *    the account mails), in lower case as its sign-in pages write it.
@@ -304,7 +305,7 @@ const legacy = (attributes: Record<string, string>) => attributes as React.HTMLA
  * unsubscribe, preferences and credit links) are not the mail's: SkyNotify
  * does not track them (skynotify-backend internal/tracking/links.go
  * NoTrackAttribute), so a mail's click figures count only its own buttons
- * and links (hub spec skynotify-frontend-rewrite §4.3, ticket 20).
+ * and links.
  */
 export const FRAME_LINK = { "data-skynotify-notrack": "true" } as const;
 
@@ -506,7 +507,7 @@ export const ifArtlabTheme = `{{if and .${THEME} (eq .${THEME} \`artlab\`)}}`;
 const END_TRIMMED = "{{end -}}";
 
 /**
- * ARTLAB's palette: the poster's (Yusuf, 2026-11-26), on every surface of the
+ * ARTLAB's palette: the poster's, on every surface of the
  * theme. Navy ground, orange accent, electric blue second accent. On white
  * the orange is darkened for text: #b35600 is 4.9:1 on white (4.7:1 on the
  * button's #fafafa); #ff8a1f, 2.4:1 there, is for the dark ground (7.9:1).
@@ -642,8 +643,8 @@ export function Shell({
   /**
    * Why the reader got this mail, in one sentence; the footer opens with it.
    * Left out, the footer says the neutral sentence (operator-written mails);
-   * null leaves the line out, as the account and notice mails do (Yusuf,
-   * 2026-10-19: no explanatory sentences in those mails).
+   * null leaves the line out, as the account and notice mails do: those mails
+   * carry no explanatory sentences.
    */
   reason?: React.ReactNode | null;
   /**
@@ -1075,11 +1076,11 @@ export function ListHeader({ title, count }: { title: React.ReactNode; count?: R
  * event.waitlist-promoted, event.reminder): the event's WhatsApp group, say.
  * core sends TicketNote, the note as written (at most 500 characters, line
  * breaks kept), and TicketNoteParts, [{Text, Url}], the same text cut at its
- * https addresses, Url empty for plain text (core-backend docs/ticket-note.md;
- * Yusuf, 2026-11-26). An http address stays text. Empty, the section is not
+ * https addresses, Url empty for plain text (core-backend docs/ticket-note.md).
+ * An http address stays text. Empty, the section is not
  * there; a core that sends neither leaves it out too.
  *
- * It stands out (Kağan, 2026-11-26): a box, and under the note a button to
+ * It stands out: a box, and under the note a button to
  * TicketNoteLink, the note's first WhatsApp address (else its first https
  * one), "WhatsApp grubuna katıl" when TicketNoteWhatsApp is set. No address,
  * no button; a core of before sends neither and the box shows the note alone.

@@ -36,6 +36,8 @@ export type NavItem = Readonly<{
   menu?: Role | readonly Role[];
   /** The menu's Yönetim section: what sets Notify up, not the day's sends. */
   admin?: true;
+  /** Not in the menu: the top bar's button (as SkyMail's Yeni posta), for whoever may open it (`composeAction`). */
+  topBar?: true;
 }>;
 
 /**
@@ -47,22 +49,38 @@ export type NavItem = Readonly<{
  * one (`templates:read`, send-form/access.ts): a team leader holds only that
  * and access, and has no send list to reach it from.
  *
- * The menu (Fatih, Yusuf 2026-12-01): the day's work on top, then Yönetim —
- * templates, lists and blocked addresses — for whoever may change them.
- * Özet is in the menu of one who reads the sends; Şablonlar of one who
- * writes templates, though a reader still opens them by their address.
- * Kişi geçmişi (every mail to one address) is a reading of the sends, so it
- * sits with them, for whoever reads them.
+ * The menu: the day's work on top, then Yönetim:
+ * templates, lists and blocked addresses. Every section the viewer may open
+ * is in their menu, and none they may not: Şablonlar for a reader of the
+ * templates as well as their writer. Özet alone is narrower: it is in the
+ * menu of one who reads the sends, and anyone else's home screen leads on
+ * (homeScreen). Kişi geçmişi (every mail to one address) is a reading of
+ * the sends, so it sits with them.
+ *
+ * Who reads the sends (`mails:read`) also reads what they are made of and
+ * whom they skip (templates, lists, blocked addresses) and changes none of
+ * it (skynotify-backend #188): that is how DK, who holds `mails:read` and
+ * none of the other reading roles, reads everything in Notify and writes
+ * nothing. Each page decides its buttons by the write roles.
+ * DK reads everything and writes nothing: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0077-dk-reads-everything-and-writes-nothing.md
+ *
+ * Yeni gönderim is not in the menu: it is the top bar's button, where
+ * SkyMail has Yeni posta (`composeAction`).
  */
 export const NAVIGATION: readonly NavItem[] = [
   { href: "/", label: "Özet", menu: ROLE.mailsRead },
-  { href: "/mail-tasks/create", label: "Yeni gönderim", requires: ROLE.templatesRead },
+  { href: "/mail-tasks/create", label: "Yeni gönderim", requires: ROLE.templatesRead, topBar: true },
   { href: "/mail-tasks", label: "Gönderimler", requires: ROLE.mailsRead },
   { href: "/mail-approvals", label: "Onaylar" },
   { href: "/people", label: "Kişi geçmişi", requires: ROLE.mailsRead },
-  { href: "/templates", label: "Şablonlar", requires: ROLE.templatesRead, menu: ROLE.templatesWrite, admin: true },
-  { href: "/mailing-lists", label: "Listeler", requires: ROLE.listsRead, admin: true },
-  { href: "/suppressions", label: "Engellenen adresler", requires: [ROLE.suppressionsManage, ROLE.unsubscribesReactivate], admin: true },
+  { href: "/templates", label: "Şablonlar", requires: [ROLE.templatesRead, ROLE.mailsRead], admin: true },
+  { href: "/mailing-lists", label: "Listeler", requires: [ROLE.listsRead, ROLE.mailsRead], admin: true },
+  {
+    href: "/suppressions",
+    label: "Engellenen adresler",
+    requires: [ROLE.suppressionsManage, ROLE.unsubscribesReactivate, ROLE.mailsRead],
+    admin: true,
+  },
 ];
 
 /** The mail approvals' name for one who only submits: their own requests are all they see there. */
@@ -113,17 +131,44 @@ export function approvalsLabel(roles: readonly string[]): string {
 
 /**
  * The menu. A Leader without skynotify:access (`teamSeat`, ekip-postasi 06)
- * gets the send form (their Teams only) and their own requests: nothing else
- * of Notify answers them. The mail approvals carry the viewer's name for
- * them (approvalsLabel).
+ * gets their own requests, and the send form (their Teams only) in the top
+ * bar: nothing else of Notify answers them. The mail approvals carry the
+ * viewer's name for them (approvalsLabel).
  */
 export function visibleNavigation(roles: readonly string[], { teamSeat = false }: { teamSeat?: boolean } = {}): NavItem[] {
   const items = hasAccess(roles)
-    ? NAVIGATION.filter((item) => hasAnyRole(roles, menuRoles(item)))
+    ? NAVIGATION.filter((item) => !item.topBar && hasAnyRole(roles, menuRoles(item)))
     : teamSeat
       ? NAVIGATION.filter((item) => TEAM_SEAT_SECTIONS.includes(item.href))
       : [];
   return items.map((item) => (item.href === "/mail-approvals" ? { ...item, label: approvalsLabel(roles) } : item));
+}
+
+/** The top bar's name for the News send, for one who may prepare it and not compose a send. */
+export const NEWS_SEND_LABEL = "Haberden gönder";
+
+/** The team seat's name for the send form: their Teams are all it sends to. */
+export const TEAM_SEAT_COMPOSE_LABEL = "Ekibime gönder";
+
+/** The News send's form without a record (news-send.ts newsSendHref("")): the record's address is typed there. */
+const NEWS_SEND_START = "/mail-tasks/create?source=news";
+
+/**
+ * The top bar's button to the send form: for one who may compose a send
+ * (`templates:read`, send-form/access.ts sendAccess) and for the team seat,
+ * whose form sends to their Teams ("Ekibime gönder"). One who may prepare a
+ * News send (`mails:write`) but not compose one gets "Haberden gönder"
+ * instead (/ROLLER/SKYNOTIFY-MAILS-WRITE without TEMPLATES-READ; spec §6).
+ * Null for anyone else: DK, a reader of the sends alone, an approver alone.
+ */
+export function composeAction(roles: readonly string[], { teamSeat = false }: { teamSeat?: boolean } = {}): Readonly<{ href: string; label: string }> | null {
+  const compose = NAVIGATION.find((item) => item.topBar);
+  if (!compose) return null;
+  if (hasAccess(roles)) {
+    if (hasAnyRole(roles, sectionRoles(compose))) return { href: compose.href, label: compose.label };
+    return hasRole(roles, ROLE.mailsWrite) ? { href: NEWS_SEND_START, label: NEWS_SEND_LABEL } : null;
+  }
+  return teamSeat ? { href: compose.href, label: TEAM_SEAT_COMPOSE_LABEL } : null;
 }
 
 /** The menu in its two parts: the day's work, and Yönetim (empty for one who may change none of it). */
@@ -131,8 +176,8 @@ export function navigationSections(items: readonly NavItem[]): { main: NavItem[]
   return { main: items.filter((item) => !item.admin), admin: items.filter((item) => item.admin) };
 }
 
-/** What a Leader without skynotify:access reaches (skynotify-backend registerTeamMailRoutes); the home screen leads them on. */
-const TEAM_SEAT_SECTIONS: readonly string[] = ["/mail-tasks/create", "/mail-approvals"];
+/** The team seat's menu: their requests (the send form is in the top bar); the home screen leads them on. */
+const TEAM_SEAT_SECTIONS: readonly string[] = ["/mail-approvals"];
 
 /** Whether a Leader without skynotify:access may open `pathname`: the home screen, the send form, and their requests. */
 export function teamSeatAllows(pathname: string): boolean {
@@ -140,17 +185,17 @@ export function teamSeatAllows(pathname: string): boolean {
 }
 
 /**
- * The menu item the address sits under: the most specific one, so the send
- * form lights Yeni gönderim rather than Gönderimler as well. The home screen
- * only at `/`; none for an address no item covers.
+ * The menu item the address sits under: the most specific one. The home
+ * screen only at `/`; none for an address no item covers, nor for the send
+ * form, which is the top bar's and lights no item (not Gönderimler either).
  */
 export function activeNavHref(pathname: string, items: readonly NavItem[]): string | null {
   let active: string | null = null;
-  for (const { href } of items) {
+  for (const { href } of [...items, ...NAVIGATION.filter((item) => item.topBar)]) {
     const under = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
     if (under && (active === null || href.length > active.length)) active = href;
   }
-  return active;
+  return items.some((item) => item.href === active) ? active : null;
 }
 
 /**
@@ -187,11 +232,28 @@ export function isApprover(roles: readonly string[]): boolean {
 }
 
 /**
+ * Reading helpers for the rewrite's screens: who reads the sends (`mails:read`, DK among them) also reads what they are made of and whom they skip, and changes
+ * none of it (skynotify-backend #188). A screen uses these to make a list's or a template's name a link; its write buttons still go by the write roles. DK reads
+ * everything and writes nothing: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0077-dk-reads-everything-and-writes-nothing.md
+ */
+
+/** Whether the viewer reads the templates: with `templates:read`, or as one who reads the sends (DK). Reading opens no send form. */
+export function readsTemplates(roles: readonly string[]): boolean {
+  return hasRole(roles, ROLE.templatesRead) || hasRole(roles, ROLE.mailsRead);
+}
+
+/** Whether the viewer reads the mailing lists and their recipients: with `lists:read`, or as one who reads the sends (DK). */
+export function readsLists(roles: readonly string[]): boolean {
+  return hasRole(roles, ROLE.listsRead) || hasRole(roles, ROLE.mailsRead);
+}
+
+/**
  * Whether the viewer sends at once to everyone and controls every send: both
  * `mails:write` and `mails:send`, which Keycloak maps together to ADMIN and
- * YK only (e-skylab ADR-0067: YK sends directly). skynotify-backend
- * handlers.DirectSender asks the same, and a person besides. The old
- * `skynotify:announcements:send` left Keycloak's seed and opens nothing.
+ * YK only: YK sends directly, without a request for approval.
+ * skynotify-backend handlers.DirectSender asks the same, and a person
+ * besides. The old `skynotify:announcements:send` left Keycloak's seed and
+ * opens nothing. News and announcements go out through Notify: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0067-news-and-announcements-are-mailed-through-skymail-and-core-picks-the-audience.md
  */
 export function isDirectSender(roles: readonly string[]): boolean {
   return hasRole(roles, ROLE.mailsWrite) && hasRole(roles, ROLE.mailsSend);
