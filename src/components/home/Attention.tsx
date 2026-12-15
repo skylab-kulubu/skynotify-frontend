@@ -1,12 +1,11 @@
 'use client';
 
-// Dikkat isteyenler (hub spec skynotify-frontend-rewrite §8.1): what waits,
-// in one list. Requests waiting for the approver's decision (an approver
-// only), requests returned to the viewer, sends with a problem in the last
-// 30 days, and sends still going: at most three of each, the whole list a
-// row away when there are more. Each kind says its own failure in its own
-// row, so one that does not load leaves the rest. Nothing waiting is one
-// line: "Bekleyen iş yok."
+// Dikkat isteyenler: what waits, in one list. Requests waiting for the
+// approver's decision (an approver only), requests returned to the viewer,
+// sends with a problem in the last 30 days, and sends still going: at most
+// three of each, the whole list a row away when there are more. Each kind
+// says its own failure in its own row, so one that does not load leaves
+// the rest. Nothing waiting is one line: "Bekleyen iş yok."
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';

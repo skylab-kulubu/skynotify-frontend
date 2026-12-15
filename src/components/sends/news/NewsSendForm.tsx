@@ -1,18 +1,17 @@
 'use client';
 
-// "Haberden gönder" (hub ticket duyuru-haber 08; SPEC §5.7): a published News
-// record mailed to every member or to some teams. The panel and the site open
-// it as /mail-tasks/create?source=news&slug=<slug>; SkyNotify opens it with no
-// slug, to type one in. Every step reads skynotify-backend: the preview is the
+// "Haberden gönder": a published News record mailed to every member or to some
+// teams. The panel and the site open it as
+// /mail-tasks/create?source=news&slug=<slug>; SkyNotify opens it with no slug,
+// to type one in. Every step reads skynotify-backend: the preview is the
 // server's own rendering of club.news, the count is core's, a test mail goes
 // to the viewer's own address only, and the send is queued by the server. Only
 // a direct sender (mails:write and mails:send: ADMIN, YK) sends; a Mail onayı
 // path for news sends comes with a later backend version.
 //
-// In the send form's language (hub spec skynotify-frontend-rewrite §8.5): one
-// step at a time (Haber, Kitle, Biçim ve konu, Gözden geçir), Devam and Geri,
-// the mail's preview beside the form (behind "Önizle" on a phone). Going back
-// and forth keeps every value.
+// In the send form's language: one step at a time (Haber, Kitle, Biçim ve
+// konu, Gözden geçir), Devam and Geri, the mail's preview beside the form
+// (behind "Önizle" on a phone). Going back and forth keeps every value.
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

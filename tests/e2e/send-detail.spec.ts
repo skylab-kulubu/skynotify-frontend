@@ -1,10 +1,9 @@
 /**
- * A send's page in one (hub spec skynotify-frontend-rewrite §8.3, ticket 04):
- * each role's actions in the header and none it may not use, the recipients'
- * rows as links to each person's mail (Posta takibi) by mouse and keyboard,
- * the filter and the page kept on the way back, the Tıkladı column only for a
- * mail with buttons the backend names (B-2), and axe. Every person here is
- * made up.
+ * A send's page in one: each role's actions in the header and none it may not
+ * use, the recipients' rows as links to each person's mail (Posta takibi) by
+ * mouse and keyboard, the filter and the page kept on the way back, the
+ * Tıkladı column only for a mail with buttons the backend names (B-2), and
+ * axe. Every person here is made up.
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";

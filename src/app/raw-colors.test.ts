@@ -1,10 +1,10 @@
 /**
- * The panel's colours come from skylcn's tokens alone (hub spec
- * skynotify-frontend-rewrite §10): a token follows the theme, a raw colour
- * does not, and in the dark theme it is the one that goes unreadable. This
- * test finds raw colours in the panel's own code: an arbitrary colour class
- * (`bg-[#fff]`, `text-[rgb(…)]`), a class of Tailwind's own palette
- * (`text-red-500`, `bg-white`) and a colour literal in an inline style.
+ * The panel's colours come from skylcn's tokens alone: a token follows the
+ * theme, a raw colour does not, and in the dark theme it is the one that
+ * goes unreadable. This test finds raw colours in the panel's own code: an
+ * arbitrary colour class (`bg-[#fff]`, `text-[rgb(…)]`), a class of
+ * Tailwind's own palette (`text-red-500`, `bg-white`) and a colour literal
+ * in an inline style.
  *
  * Left out: the mails' own HTML (mail-render, template-seed, the editor's
  * starting document), whose colours are the mail's; the code editor's

@@ -35,8 +35,7 @@ type AudienceOption = Readonly<{ value: Audience | 'news'; label: string; descri
 
 /**
  * The audiences the form offers, in order, each a card with one line on what
- * it sends to (hub spec skynotify-frontend-rewrite §8.4): the Leader's Teams
- * (ekip-postasi 05), a list, people, a News record.
+ * it sends to: the Leader's Teams, a list, people, a News record.
  */
 function audienceOptions(access: SendAccess, teams: boolean, news: boolean): AudienceOption[] {
   return [

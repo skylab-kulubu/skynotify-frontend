@@ -1,9 +1,8 @@
 /**
- * Haberden gönder (hub spec skynotify-frontend-rewrite §8.5, ticket 07): one
- * step at a time, as the send form: Haber, Kitle, Biçim ve konu, Gözden geçir,
- * the server's own rendering of the mail beside it. A direct sender (YK,
- * ADMIN) sends; one who may only prepare (mails:write) previews, counts and
- * mails a test to themself, and has no send button.
+ * Haberden gönder: one step at a time, as the send form: Haber, Kitle, Biçim
+ * ve konu, Gözden geçir, the server's own rendering of the mail beside it. A
+ * direct sender (YK, ADMIN) sends; one who may only prepare (mails:write)
+ * previews, counts and mails a test to themself, and has no send button.
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";

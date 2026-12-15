@@ -1,6 +1,6 @@
 /**
- * The rewrite's small, compared figures (hub spec skynotify-frontend-rewrite
- * §2.2): each number beside its change against the previous period.
+ * The rewrite's small, compared figures: each number beside its
+ * change against the previous period.
  */
 
 /** The change from `before` to `now` in whole percent; null when there was nothing before, so no change is said. */

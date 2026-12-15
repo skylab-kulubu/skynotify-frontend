@@ -1,9 +1,8 @@
 /**
- * The menu, the top bar and the gates for each person Keycloak knows (hub spec
- * skynotify-frontend-rewrite §6, §7, §8.14, S1a and S1b):
- * every section the viewer may open is in their menu, and none they may not.
- * Yeni gönderim is not in the menu but at the top right, where SkyMail has
- * Yeni posta, for whoever may compose a send; the team seat's says Ekibime
+ * The menu, the top bar and the gates for each person Keycloak knows: every
+ * section the viewer may open is in their menu, and none they may not. Yeni
+ * gönderim is not in the menu but at the top right, where SkyMail has Yeni
+ * posta, for whoever may compose a send; the team seat's says Ekibime
  * gönder. A page opened by its address that the viewer may not use says so.
  */
 import AxeBuilder from "@axe-core/playwright";

@@ -1,8 +1,7 @@
-// The rewrite's figure strip (hub spec skynotify-frontend-rewrite §2.2, §12):
-// a page's figures in one row with dividers, each small, beside its change
-// and over what it compares with. No stack of cards. The panel's own part
-// until skylcn has a place for it (spec §12 K1: StatCard side by side, or a
-// StatStrip variant); then this file gives way to it.
+// The rewrite's figure strip: a page's figures in one row with dividers,
+// each small, beside its change and over what it compares with. No stack of
+// cards. The panel's own part until skylcn has a place for it (StatCard side
+// by side, or a StatStrip variant); then this file gives way to it.
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';

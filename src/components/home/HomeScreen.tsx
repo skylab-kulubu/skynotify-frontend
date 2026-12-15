@@ -1,15 +1,14 @@
 'use client';
 
-// Özet (hub spec skynotify-frontend-rewrite §8.1) answers "what should I
-// look at today?": four small figures, each against what it compares with;
-// Dikkat isteyenler, one list of what waits (requests for the approver's
-// decision, requests returned to the viewer, sends with a problem, sends
-// still going); and the last sends in the send list's own table. No big
-// chart: the month's trend is a small line beside its number.
-// One who may not read the sends but may compose one (a team leader, the
-// team seat) goes on to their own requests, Onaya sunduklarım, where their
-// menu starts; the lock only one who can do neither, after the token's roles
-// are read once more.
+// Özet answers "what should I look at today?": four small figures, each
+// against what it compares with; Dikkat isteyenler, one list of what waits
+// (requests for the approver's decision, requests returned to the viewer,
+// sends with a problem, sends still going); and the last sends in the send
+// list's own table. No big chart: the month's trend is a small line beside
+// its number. One who may not read the sends but may compose one (a team
+// leader, the team seat) goes on to their own requests, Onaya sunduklarım,
+// where their menu starts; the lock only one who can do neither, after the
+// token's roles are read once more.
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

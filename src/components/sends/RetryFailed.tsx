@@ -1,11 +1,10 @@
 'use client';
 
-// "Başarısızları yeniden dene (N)" among a send's header actions (hub ticket
-// skymail-motor-ve-kutu 11; skynotify-backend motor 05): asks first, saying how
-// many go back and what stays; to who oversees every send it also offers the
-// mails that may have gone out, apart and with a warning (MK5). The outcome is
-// said in the page's notice. The header lays the action out (OverflowActions),
-// so this gives the action and its dialog.
+// "Başarısızları yeniden dene (N)" among a send's header actions: asks first,
+// saying how many go back and what stays; to who oversees every send it also
+// offers the mails that may have gone out, apart and with a warning (MK5). The
+// outcome is said in the page's notice. The header lays the action out
+// (OverflowActions), so this gives the action and its dialog.
 
 import { useState, type ReactNode } from 'react';
 import { RotateCcw } from 'lucide-react';

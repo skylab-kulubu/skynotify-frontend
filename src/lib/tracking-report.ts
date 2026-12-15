@@ -1,7 +1,6 @@
 /**
- * A tracked send's opens and clicks (hub ticket iletisim-servisi 15b, design
- * note 07 §3.2 and §4.9), as skynotify-backend's read routes give them
- * (internal/handlers/tracking_read.go):
+ * A tracked send's opens and clicks, as skynotify-backend's read
+ * routes give them (internal/handlers/tracking_read.go):
  *
  *  - `GET /mail_tasks/{id}/tracking` (mails:read): counts, per-link counts and
  *    an hourly-then-daily series, with no person and no link address in it. A
@@ -35,10 +34,10 @@ export const TRACKING_EXPIRED_TEXT = "Kişi bazında kayıt 90 gün sonra silind
  * What the backend says of a tracked link beside its counts: its address
  * (`url`, emptied a year after the send or at an erasure, `url_cleared_reason`
  * says which; the API has had them since #157), and from skynotify-backend
- * B-2 on (hub ticket 22) its text in the mail (`label`, an image link's alt
- * text), where that came from (`label_source`) and whether the mail itself
- * has it (`role: content`) or its frame does (`system`). A backend before
- * B-2 gives none of the three; the panel then shows no link at all
+ * B-2 on its text in the mail (`label`, an image link's alt text), where
+ * that came from (`label_source`) and whether the mail itself has it
+ * (`role: content`) or its frame does (`system`). A backend before B-2
+ * gives none of the three; the panel then shows no link at all
  * (components/common/links.ts mailButtons).
  */
 export type TrackingLinkIdentity = Readonly<{
@@ -69,7 +68,8 @@ export type TrackingAggregate = Readonly<{
   unique_likely_human_opens: number;
   /** Recipients whose every event looked automatic; absent from retained totals. */
   automated_only_recipients?: number;
-  unique_clickers: number;
+  /** Null when the send's own links could not be told from the frame's: no click is counted then. */
+  unique_clickers: number | null;
   clicks_by_link: readonly TrackingLinkCounts[];
   /** Absent from retained totals; empty buckets are not written. */
   series?: readonly TrackingPoint[];

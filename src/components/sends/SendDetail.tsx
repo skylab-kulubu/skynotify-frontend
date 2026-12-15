@@ -1,13 +1,12 @@
 'use client';
 
-// One send, on one page (hub spec skynotify-frontend-rewrite §8.3, ticket 04).
-// The header says what went out, its status, to whom and when, and holds the
-// actions: the first recipient's mail, the failures' retry, pause, resume and
-// cancel; what does not fit goes under "⋯". On the left the recipients, each
-// row a link to that person's mail (Posta takibi). On the right Teslim, then
-// Ayrıntılar, Geçmiş and İçeriği açanlar. The old tab addresses
-// (`?tab=takip|icerik|gecmis`) open the same page at that part; the filter
-// and the page of the recipients live in the address.
+// One send, on one page. The header says what went out, its status, to whom
+// and when, and holds the actions: the first recipient's mail, the failures'
+// retry, pause, resume and cancel; what does not fit goes under "⋯". On the
+// left the recipients, each row a link to that person's mail (Posta takibi).
+// On the right Teslim, then Ayrıntılar, Geçmiş and İçeriği açanlar. The old
+// tab addresses (`?tab=takip|icerik|gecmis`) open the same page at that part;
+// the filter and the page of the recipients live in the address.
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';

@@ -1,7 +1,7 @@
 /**
- * A tracked send's opens and clicks (hub ticket iletisim-servisi 15b,
- * skynotify-backend 14b): who may see the recipients one by one, what the
- * section calls each thing, and the hourly-then-daily series.
+ * A tracked send's opens and clicks: who may see the recipients one by
+ * one, what the section calls each thing, and the hourly-then-daily
+ * series.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";

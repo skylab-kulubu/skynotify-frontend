@@ -1,16 +1,16 @@
 /**
- * Open and click tracking on the send form (hub ticket iletisim-servisi 15a;
- * people too). skynotify-backend takes `tracking: true` on
- * `POST /mail_tasks`, on a person's `POST /mail_tasks/single` and on a request
- * for approval to a list or to people, and answers whether the send got it.
- * It tracks only while `SKYNOTIFY_TRACKING=on` (`GET /mail_tasks/summary`
- * tracking_available) and never a System template (account and transaction
- * mails) or a sensitive one; to people, a template that says nothing of its
- * content counts as sensitive. Each recipient is then decided on their own:
- * a person typed in is tracked only if Keycloak has one enabled account with
- * that verified primary e-mail (the backend looks it up when the send is
- * queued); an internal list's addresses are not looked up (no_account). A
- * Forms send is not offered the box. The box starts unticked.
+ * Open and click tracking on the send form (people too). skynotify-backend
+ * takes `tracking: true` on `POST /mail_tasks`, on a person's `POST
+ * /mail_tasks/single` and on a request for approval to a list or to people,
+ * and answers whether the send got it. It tracks only while
+ * `SKYNOTIFY_TRACKING=on` (`GET /mail_tasks/summary` tracking_available) and
+ * never a System template (account and transaction mails) or a sensitive one;
+ * to people, a template that says nothing of its content counts as sensitive.
+ * Each recipient is then decided on their own: a person typed in is tracked
+ * only if Keycloak has one enabled account with that verified primary e-mail
+ * (the backend looks it up when the send is queued); an internal list's
+ * addresses are not looked up (no_account). A Forms send is not offered the
+ * box. The box starts unticked.
  *
  * While SkyNotify tracks every send a person makes (`SKYNOTIFY_TRACKING_OPERATOR`,
  * summary `tracking_always`: no box, no opting out per

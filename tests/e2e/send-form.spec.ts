@@ -267,8 +267,7 @@ test("a free announcement written in the Visual editor goes to a list as the all
   expect(errors).toEqual([]);
 });
 
-// A free announcement greets each recipient by name
-// (hub ticket skymail-serbest-duyuru-alici-adi 01). The mailer fills the tag
+// A free announcement greets each recipient by name. The mailer fills the tag
 // per recipient; the preview fills it with the sample recipient's name.
 test("a free announcement greets each recipient by name, in its subject and in its body", async ({ page, skynotify, signIn }) => {
   const errors: string[] = [];

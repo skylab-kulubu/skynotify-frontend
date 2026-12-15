@@ -1,10 +1,10 @@
 /**
- * Kişi geçmişi's box takes an address or a mail's id (hub spec
- * skynotify-frontend-rewrite §8.8): a Message-ID as SkyNotify writes it,
- * `<queue row id@SMTP_FQDN>` (as a mail client shows it, with its angle
- * brackets, maybe after "Message-ID:"), or the bare queue row id.
- * skynotify-backend B-1 (hub ticket 21) finds the row's send by
- * `GET /v1/mail_queue/{itemId}`.
+ * Kişi geçmişi's box takes an address or a mail's id: a Message-ID as
+ * SkyNotify writes it, `<queue row id@SMTP_FQDN>` (as a mail client
+ * shows it, with its angle brackets, maybe after "Message-ID:"), or the
+ * bare queue row id. skynotify-backend B-1
+ * finds the row's send by `GET
+ * /v1/mail_queue/{itemId}`.
  */
 
 /** A queue row id as the backend makes it: a UUID. */

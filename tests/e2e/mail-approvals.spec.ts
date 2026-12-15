@@ -407,8 +407,7 @@ test("a request to one person reads as one, and approving it opens one send", as
 
 // A team leader composes and submits for approval but does not read the
 // send list: their menu is their own requests, where the home screen leads
-// them (maket-07), and the templates they read; a new send is in the top bar
-// (hub spec skynotify-frontend-rewrite §6).
+// them, and the templates they read; a new send is in the top bar.
 test("one who may compose but not read the sends lands on their own requests, with a new send at hand", async ({ page, skynotify, signIn }) => {
   await signIn("member");
   submitted(skynotify);

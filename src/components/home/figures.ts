@@ -1,8 +1,8 @@
 /**
- * Özet's figures (hub spec skynotify-frontend-rewrite §8.1): four small
- * numbers, each beside what it compares with. Today against yesterday, the
- * last seven days against the seven before with the month's small line, the
- * mail still queued, and the sends with a problem in the last 30 days.
+ * Özet's figures: four small numbers, each beside what it compares with.
+ * Today against yesterday, the last seven days against the seven before
+ * with the month's small line, the mail still queued, and the sends with a
+ * problem in the last 30 days.
  */
 import type { StripFigure } from "@/components/common/FigureStrip";
 import { changeOf } from "@/components/common/figures";

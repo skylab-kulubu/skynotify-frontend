@@ -1,7 +1,7 @@
-// The rewrite's tight label–value list (hub spec skynotify-frontend-rewrite
-// §2.4, §12): in a detail page's narrow right column, the label on the left
-// and its value on the right. The panel's own part until skylcn's DescriptionList
-// gets an inline layout (spec §12 K2); then this file gives way to it.
+// The rewrite's tight label–value list: in a detail page's narrow right column,
+// the label on the left and its value on the right. The panel's own part until
+// skylcn's DescriptionList gets an inline layout; then this file gives way to
+// it.
 
 import type { ReactNode } from 'react';
 

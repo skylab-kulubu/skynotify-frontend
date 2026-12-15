@@ -1,8 +1,7 @@
 /**
- * A send's controls (hub ticket duyuru-haber 05 G4, 08): pause, resume and
- * cancel, through skynotify-backend's POST /mail_tasks/:id/{pause,resume,cancel},
- * and what the send's page and the home screen say about a paused or
- * cancelled send and about the bulk lane's hold.
+ * A send's controls: pause, resume and cancel, through skynotify-backend's POST
+ * /mail_tasks/:id/{pause,resume,cancel}, and what the send's page and the home
+ * screen say about a paused or cancelled send and about the bulk lane's hold.
  *
  * Only a send to many has them: a single mail goes at once. A direct sender
  * (mails:write and mails:send: ADMIN, YK; access.ts isDirectSender) controls

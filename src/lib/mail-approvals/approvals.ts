@@ -149,11 +149,10 @@ export type ApprovalPreview = Readonly<{
 
 /**
  * How an approved request's sends went, in totals only (skynotify-backend
- * `handlers.MailApprovalResult`, hub ticket ekip-postasi 09): its submitter
- * reads it without the send screens' role. No person is in it; a request to
- * people has one total. `tracking` sums the opens and clicks of its tracked
- * sends, null when none was tracked or when the backend could not read them in
- * time.
+ * `handlers.MailApprovalResult`): its submitter reads it without the send
+ * screens' role. No person is in it; a request to people has one total.
+ * `tracking` sums the opens and clicks of its tracked sends, null when none
+ * was tracked or when the backend could not read them in time.
  */
 export type ApprovalResult = Readonly<{
   sent: number;
@@ -210,9 +209,9 @@ export type ApprovalListView = Readonly<{ state: ApprovalFilter; mine: boolean; 
 /**
  * Who looks at the list. `reader`: one who reads the sends (`mails:read`)
  * and decides nothing (DK, ADMIN, /ROLLER/SKYNOTIFY-MAILS-READ). They read
- * everyone's requests too (S1b; skynotify-backend #196,
- * hub ticket 23): who reads a send reads what it was made from. What waits
- * for them is still only their own returned requests (mine=true).
+ * everyone's requests too (skynotify-backend #196): who reads a send reads
+ * what it was made from. What waits for them is still only their own
+ * returned requests (mine=true).
  */
 export type Viewer = Readonly<{ approver: boolean; reader?: boolean }>;
 

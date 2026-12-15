@@ -227,9 +227,8 @@ describe("a link not to be counted", () => {
   });
 });
 
-// The recipient's name in a free announcement (hub ticket
-// skymail-serbest-duyuru-alici-adi 01): the one variable its editor holds,
-// with or without a fallback, in text and in a heading.
+// The recipient's name in a free announcement: the one variable its editor
+// holds, with or without a fallback, in text and in a heading.
 describe("the recipient's name in the free body's editor", () => {
   const free = getSchema(visualSchemaExtensions(FREE_BODY_ALLOWANCE));
   const document: VisualDocument = {

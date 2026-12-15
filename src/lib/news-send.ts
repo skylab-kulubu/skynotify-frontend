@@ -1,7 +1,7 @@
 /**
- * "Haberden gönder" (hub ticket duyuru-haber 08): a published News record of
- * inscribed mailed to every member or to some teams, through skynotify-backend's
- * /news_sends routes (tickets 06 and 07).
+ * "Haberden gönder": a published News record of inscribed mailed to every member
+ * or to some teams, through skynotify-backend's /news_sends routes (tickets 06
+ * and 07).
  *
  * The panel, the site and SkyNotify's own "Yeni gönderim" open the same form:
  * `/mail-tasks/create?source=news&slug=<slug>`. The backend reads the record,

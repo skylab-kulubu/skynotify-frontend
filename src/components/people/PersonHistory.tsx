@@ -1,14 +1,13 @@
 'use client';
 
-// Kişi geçmişi (skymail-yeni-tasarim 13; rewrite, hub spec
-// skynotify-frontend-rewrite §8.8): every mail SkyNotify queued to one
-// address, newest first (src/lib/recipient-history.ts). The API records each
-// read, so the screen asks only when the operator searches, never as they type.
-// A row is a link to its mail's page (Posta takibi), where every fact of it and
-// the mail itself are; its send is a link of its own. The box also takes a
-// mail's id (a Message-ID or its queue row id): that opens the mail's page
-// straight away (B-1, GET /mail_queue/{itemId}). As in Forms, the list keeps to
-// the screen: its rows scroll, the paging stays at the foot (from md up).
+// Kişi geçmişi: every mail SkyNotify queued to one address, newest first
+// (src/lib/recipient-history.ts). The API records each read, so the screen asks
+// only when the operator searches, never as they type. A row is a link to its
+// mail's page (Posta takibi), where every fact of it and the mail itself are;
+// its send is a link of its own. The box also takes a mail's id (a Message-ID
+// or its queue row id): that opens the mail's page straight away (B-1, GET
+// /mail_queue/{itemId}). As in Forms, the list keeps to the screen: its rows
+// scroll, the paging stays at the foot (from md up).
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -68,9 +67,9 @@ function sendLine(item: HistoryItem): string {
 }
 
 /**
- * The list's columns. Tıklama waits for skynotify-backend B-2 (hub ticket 22):
- * until a mail's clicks are counted on its own buttons alone, the backend's
- * count holds clicks on the frame's links too, and is not shown.
+ * The list's columns. Tıklama waits for skynotify-backend B-2: until a
+ * mail's clicks are counted on its own buttons alone, the backend's count
+ * holds clicks on the frame's links too, and is not shown.
  */
 function columns(onLeave: () => void): DataListColumn<HistoryItem>[] {
   return [

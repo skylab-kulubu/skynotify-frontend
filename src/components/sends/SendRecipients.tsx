@@ -1,18 +1,17 @@
 'use client';
 
-// A send's recipients (hub spec skynotify-frontend-rewrite §8.3, tickets 04
-// and 05): one table, each person once. The whole row is a link to that
-// person's mail (Posta takibi, §8.3b), where everything about it is:
+// A send's recipients: one table, each person once. The whole row is a link to
+// that person's mail (Posta takibi), where everything about it is:
 // attempts, the error, opens and clicks, the mail as sent, Kişi geçmişi.
-// Columns: who, whether the mail reached them, why not (a send with
-// failures), and for a tracked send whether they opened it and which of the
-// mail's buttons they pressed (only a mail with buttons, and only once the
-// backend names them, B-2). A tracked send small enough is joined with its
-// tracking rows and every filter runs here; a bigger one asks the API: the
-// queue for Ulaşmayan and Sırada, the tracking rows for Açılma görüldü, Açmayan,
-// Yalnız otomatik and Tıklayan. 90 days after the last mail the tracking rows
-// are gone (410): the open filters go and one line says so. The filter and
-// the page live in the address, so coming back from a person's mail keeps them.
+// Columns: who, whether the mail reached them, why not (a send with failures),
+// and for a tracked send whether they opened it and which of the mail's buttons
+// they pressed (only a mail with buttons, and only once the backend names them,
+// B-2). A tracked send small enough is joined with its tracking rows and every
+// filter runs here; a bigger one asks the API: the queue for Ulaşmayan and
+// Sırada, the tracking rows for Açılma görüldü, Açmayan, Yalnız otomatik and
+// Tıklayan. 90 days after the last mail the tracking rows are gone (410): the
+// open filters go and one line says so. The filter and the page live in the
+// address, so coming back from a person's mail keeps them.
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';

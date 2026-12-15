@@ -1,10 +1,9 @@
 /**
- * Özet (hub spec skynotify-frontend-rewrite §8.1, ticket 02): four small
- * figures against what they compare with, Dikkat isteyenler (requests for
- * the approver's decision, requests returned to the viewer, sends with a
- * problem, sends still going; three of each at most) and the last sends.
- * Each role's way through it: YK, ADMIN (no decisions), DK (reads only),
- * the Leader (sent on to their requests) and one with nothing to read (the lock).
+ * Özet: four small figures against what they compare with, Dikkat isteyenler
+ * (requests for the approver's decision, requests returned to the viewer, sends
+ * with a problem, sends still going; three of each at most) and the last sends.
+ * Each role's way through it: YK, ADMIN (no decisions), DK (reads only), the
+ * Leader (sent on to their requests) and one with nothing to read (the lock).
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";

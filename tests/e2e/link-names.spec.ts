@@ -1,11 +1,10 @@
 /**
- * A mail's buttons by name, never by place (hub spec skynotify-frontend-rewrite
- * §2.7; ticket 05). Three sends: one
- * whose buttons the backend names (B-2), one whose only links are the
- * frame's, and one from a backend before B-2. Only the first has Tıklayan,
- * Düğmeler, the click columns and the Tıkladı column; a year on, its buttons'
- * names are gone but Tıklayan stays. No text on any of them reads "1.
- * bağlantı". Every person here is made up.
+ * A mail's buttons by name, never by place. Three sends: one whose buttons
+ * the backend names (B-2), one whose only links are the frame's, and one from
+ * a backend before B-2. Only the first has Tıklayan, Düğmeler, the click
+ * columns and the Tıkladı column; a year on, its buttons' names are gone but
+ * Tıklayan stays. No text on any of them reads "1. bağlantı". Every person
+ * here is made up.
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";

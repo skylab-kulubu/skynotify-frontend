@@ -32,9 +32,9 @@ const labels = (roles: string[]) => visibleNavigation(roles).map((item) => item.
 const EVERY_ROLE = Object.values(ROLE);
 
 /**
- * The people as Keycloak maps them (hub spec skynotify-frontend-rewrite §5;
- * e-skylab-keycloak reconcile-account-center.sh, role-groups.json), as the
- * browser tests' profiles have them (tests/e2e/fixtures/session.ts).
+ * The people as Keycloak maps them (e-skylab-keycloak
+ * reconcile-account-center.sh, role-groups.json), as the browser tests'
+ * profiles have them (tests/e2e/fixtures/session.ts).
  */
 const PEOPLE = {
   yk: [

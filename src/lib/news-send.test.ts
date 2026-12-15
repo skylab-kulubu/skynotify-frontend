@@ -1,7 +1,7 @@
 /**
- * "Haberden gönder" (hub ticket duyuru-haber 08): the address the panel and
- * the site open, what the form sends to skynotify-backend's /news_sends routes
- * (06, 07), the live count's breakdown and what stops a send.
+ * "Haberden gönder": the address the panel and the site open, what the form
+ * sends to skynotify-backend's /news_sends routes (06, 07), the live count's
+ * breakdown and what stops a send.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";

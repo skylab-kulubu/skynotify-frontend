@@ -1,8 +1,7 @@
 /**
- * The rules of a send's page (hub spec skynotify-frontend-rewrite §8.3, ticket
- * 04) that are not drawing: which filters the recipients have, whether the
- * table has a Neden or a Tıkladı column, what a Tıkladı cell says, and which
- * part of the page an old tab address asks for.
+ * The rules of a send's page that are not drawing: which filters the
+ * recipients have, whether the table has a Neden or a Tıkladı column, what a
+ * Tıkladı cell says, and which part of the page an old tab address asks for.
  */
 import { linkNames, mailButtons, type LinkFacts } from "@/components/common/links";
 import {

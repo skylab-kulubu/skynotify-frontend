@@ -73,9 +73,9 @@ function SidebarCredit() {
 /**
  * "SKY LAB / Notify" at the top: with the apps core says the person may open
  * (shell-apps.ts) the club's app launcher, ⌃⌄ and a row per app, Notify
- * ticked (hub notes/urun-gecisi-ve-profil-fotografi-2026-12-06.md). With
- * Notify alone, the plain brand. Without core's answer (none yet, 401 until
- * the token carries core's audience) the configured consoles, as before.
+ * ticked. With Notify alone, the plain brand. Without core's answer (none
+ * yet, 401 until the token carries core's audience) the configured
+ * consoles, as before.
  */
 export function Sidebar({ apps = [] }: { apps?: readonly ShellApp[] }) {
   const pathname = usePathname() || '/';

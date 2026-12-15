@@ -1,10 +1,9 @@
 /**
- * A tracked send's opens and clicks (hub ticket iletisim-servisi 15b; rewrite
- * ticket 05) against the mock of skynotify-backend's read routes (14b): the
- * counts in the right column, the series as a table that opens, the mail's
- * buttons by name; the recipients with their opens in the one recipients
- * table, filtered here for a small send and by the API for a big one; to
- * whoever reads sends, without another role (B8); a
+ * A tracked send's opens and clicks against the mock of skynotify-backend's
+ * read routes (14b): the counts in the right column, the series as a table
+ * that opens, the mail's buttons by name; the recipients with their opens
+ * in the one recipients table, filtered here for a small send and by the
+ * API for a big one; to whoever reads sends, without another role (B8); a
  * year-old send's kept totals; the 90 days after which the people are gone;
  * and no block at all for a send that was not tracked. Every person here is
  * made up.

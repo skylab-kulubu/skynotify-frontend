@@ -305,7 +305,7 @@ const legacy = (attributes: Record<string, string>) => attributes as React.HTMLA
  * unsubscribe, preferences and credit links) are not the mail's: SkyNotify
  * does not track them (skynotify-backend internal/tracking/links.go
  * NoTrackAttribute), so a mail's click figures count only its own buttons
- * and links (hub spec skynotify-frontend-rewrite §4.3, ticket 20).
+ * and links.
  */
 export const FRAME_LINK = { "data-skynotify-notrack": "true" } as const;
 

@@ -1,7 +1,7 @@
 /**
- * The send form on a 320 px phone (hub spec skynotify-frontend-rewrite §8.4,
- * §10): the three steps fit the width, the preview waits behind "Önizle" in a
- * drawer from the bottom, and the confirmation fits the screen.
+ * The send form on a 320 px phone: the three steps fit the width, the preview
+ * waits behind "Önizle" in a drawer from the bottom, and the confirmation
+ * fits the screen.
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";

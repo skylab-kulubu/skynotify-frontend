@@ -1,10 +1,10 @@
 'use client';
 
-// Posta takibi (hub spec skynotify-frontend-rewrite §8.3b): one recipient's
-// mail of a send. Opened from the send's recipient row, from Kişi geçmişi
-// and from a Message-ID searched there. Left, what happened to it, oldest
-// first; right, its delivery, its tracking, its content and its Message-ID.
-// Data: skynotify-backend B-1, GET /mail_tasks/{id}/queue/{itemId}.
+// Posta takibi: one recipient's mail of a send. Opened from the send's
+// recipient row, from Kişi geçmişi and from a Message-ID searched there.
+// Left, what happened to it, oldest first; right, its delivery, its
+// tracking, its content and its Message-ID. Data: skynotify-backend B-1,
+// GET /mail_tasks/{id}/queue/{itemId}.
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

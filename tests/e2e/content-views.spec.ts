@@ -1,8 +1,7 @@
 /**
- * "İçeriği açanlar" in a send's right column, folded until opened (hub ticket
- * skymail-frontend-rewrite 32; rewrite ticket 04) against
- * the mock of skynotify-backend's GET /mail_tasks/{id}/content-views (#135):
- * DK (skynotify:audit:read) sees who opened a sensitive send's content, newest
+ * "İçeriği açanlar" in a send's right column, folded until opened against the
+ * mock of skynotify-backend's GET /mail_tasks/{id}/content-views (#135): DK
+ * (skynotify:audit:read) sees who opened a sensitive send's content, newest
  * first, with the recipient whose mail was opened, and the section stands
  * before anyone opened it; SkyNotify's administrator, who opens the content
  * without the audit role, sees no section and the page never asks. Every

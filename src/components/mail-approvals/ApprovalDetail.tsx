@@ -442,9 +442,9 @@ function headerLine(approval: MailApproval, audience: ReturnType<typeof approval
 }
 
 /**
- * How the approved request's sends went, in numbers only (hub ticket
- * ekip-postasi 09): what its submitter sees without the send screens. Nothing
- * when the backend gives no result (not approved, or an older backend).
+ * How the approved request's sends went, in numbers only: what its submitter
+ * sees without the send screens. Nothing when the backend gives no result
+ * (not approved, or an older backend).
  */
 function Result({ approval }: { approval: MailApproval }) {
   const facts = approvalResultFacts(approval.result);

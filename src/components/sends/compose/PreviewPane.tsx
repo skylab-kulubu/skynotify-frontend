@@ -5,10 +5,10 @@ import { Eye } from 'lucide-react';
 import { Button, Drawer, DrawerBody, DrawerContent, DrawerTitle } from '@skylab-kulubu/skylcn-ui';
 
 /**
- * The send form's two columns (hub spec skynotify-frontend-rewrite §8.4): the
- * step's form on the left, the mail's preview held beside it on a wide
- * screen. On a narrower one the preview waits behind "Önizle", in a drawer
- * from the bottom, so the form keeps the whole width.
+ * The send form's two columns: the step's form on the left, the mail's
+ * preview held beside it on a wide screen. On a narrower one the preview
+ * waits behind "Önizle", in a drawer from the bottom, so the form keeps
+ * the whole width.
  */
 export function WithPreview({ form, preview }: { form: ReactNode; preview: ReactNode }) {
   const [open, setOpen] = useState(false);

@@ -1,5 +1,5 @@
-// The rewrite's send table (hub spec skynotify-frontend-rewrite §8.1, §8.2):
-// the same columns on Özet and in Gönderimler, and the Teslim cell.
+// The rewrite's send table: the same columns on Özet and in
+// Gönderimler, and the Teslim cell.
 
 // An inline type import: theme-sources.test.ts reads `import type { … }` as components.
 import Link from 'next/link';
