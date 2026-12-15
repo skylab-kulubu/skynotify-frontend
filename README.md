@@ -13,7 +13,7 @@
     <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5.9">
     <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
     <img src="https://img.shields.io/badge/Auth.js-v5-7C3AED" alt="Auth.js v5">
-    <img src="https://img.shields.io/badge/Node.js-22-5FA04E?logo=nodedotjs&logoColor=white" alt="Node.js 22">
+    <img src="https://img.shields.io/badge/Node.js-26-5FA04E?logo=nodedotjs&logoColor=white" alt="Node.js 26">
     <img src="https://img.shields.io/badge/ghcr.io-skynotify--frontend-2496ED?logo=docker&logoColor=white" alt="GHCR imajı">
     <a href="https://github.com/skylab-kulubu/skynotify-frontend/actions/workflows/checks.yml"><img src="https://github.com/skylab-kulubu/skynotify-frontend/actions/workflows/checks.yml/badge.svg?branch=main" alt="Checks"></a>
     <img src="https://img.shields.io/badge/lisans-MIT-blue.svg" alt="MIT">
@@ -162,7 +162,7 @@ flowchart LR
 | Posta şablonları | React Email (`@react-email/components`, `@react-email/render`) |
 | Test | Node test koşucusu (`tsx --test`), Playwright 1.63 (Chromium) |
 | Paket yöneticisi | Yarn 4.14.1 (`.yarn/releases`, `nodeLinker: node-modules`) |
-| Çalışma | Node.js 22 (`node:22-alpine`), GHCR, Dokploy (Docker Swarm) |
+| Çalışma | Node.js 26 (`node:26-alpine`, `.nvmrc`, `engines >=26`), GHCR, Dokploy (Docker Swarm) |
 
 ## Mimari
 
@@ -262,7 +262,8 @@ Panel RabbitMQ'ya bağlanmaz, olay yayımlamaz ya da tüketmez.
 
 ## Yerel geliştirme
 
-Gerekenler: Node.js 22, Corepack (Yarn 4.14.1 depoda, `.yarn/releases`).
+Gerekenler: Node.js 26, Corepack (`npm install -g corepack@0.37.0 && corepack enable`; Node 26
+Corepack'le gelmez). Yarn 4.14.1 depodadır (`.yarn/releases`).
 
 ```sh
 cp .env.example .env.local   # AUTH_SECRET'ı doldur: openssl rand -base64 33
