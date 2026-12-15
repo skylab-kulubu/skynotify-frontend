@@ -1,11 +1,12 @@
 /**
- * "Başarısızları yeniden dene" on a send's page (hub ticket
+ * "Başarısızları yeniden dene" among a send's header actions (hub ticket
  * skymail-motor-ve-kutu 11) against a send answered as skynotify-backend
  * motor 04/05 answer it (fixtures/retry-send.ts): the button and its N to who
  * may retry, the dialog's count and what stays, the mails that may have gone
  * out only to who oversees every send, the outcome in the page's notice with
- * the figures, the rows and the history read again, a refusal said in the
- * dialog, and a paused send. Every person here is made up.
+ * Teslim, the rows and the history read again, a refusal said in the dialog,
+ * a paused send, and on a phone the action under "⋯". Every person here is
+ * made up.
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
@@ -28,7 +29,7 @@ test("who oversees every send retries the failures, the mails that may have gone
   await signIn("approver");
   const fixture = await open(page);
 
-  const figures = page.getByRole("region", { name: "Sayılar" });
+  const figures = page.getByRole("region", { name: "Teslim" });
   await expect(figures).toContainText("1 engellenen adres · 1 gitmiş olabilir");
   await expect(rows(page).filter({ hasText: "Deneme Sekiz" })).toContainText("Kalıcı ret");
   await expect(rows(page).filter({ hasText: "Deneme On" })).toContainText("Gitmiş olabilir");
@@ -49,16 +50,18 @@ test("who oversees every send retries the failures, the mails that may have gone
   expect(fixture.retries).toEqual([{ include_uncertain: true }]);
   await expect(page.getByText("3 alıcı yeniden sıraya alındı. Denenmeyen: 1 kalıcı ret · 1 engellenen adres · 1 deneme hakkı bitti.")).toBeVisible();
 
-  // The figures, the rows and the button are read again: nothing is left to retry.
-  await expect(figures).toContainText(/Ulaşmayan\s*3/);
+  // Teslim, the rows and the button are read again: nothing is left to retry.
+  await expect(figures).toContainText(/Ulaşmadı\s*3/);
   await expect(figures).not.toContainText("gitmiş olabilir");
   await expect(button(page)).toHaveCount(0);
   await expect(rows(page).filter({ hasText: "Deneme Altı" })).toContainText("Sırada");
   await expect(rows(page).filter({ hasText: "Deneme Altı" })).toContainText("Yeniden denendi (2)");
-  await rows(page).filter({ hasText: "Deneme Altı" }).click();
-  await expect(page.getByText("Önceki hata")).toBeVisible();
+  // The row's earlier error is on the person's mail (Posta takibi), where the row leads.
+  await expect(rows(page).filter({ hasText: "Deneme Altı" }).getByRole("link", { name: "Deneme Altı" })).toHaveAttribute(
+    "href",
+    `/mail-tasks/show/${RETRY_SEND_ID}/recipients/${RETRY_SEND_ID}-5`,
+  );
 
-  await page.getByRole("navigation", { name: "Gönderim bölümleri" }).getByRole("link", { name: "Geçmiş" }).click();
   const last = page.getByRole("region", { name: "Geçmiş" }).getByRole("listitem").last();
   await expect(last).toContainText("Zeynep Arslan gitmiş olabilecekler dahil başarısızları yeniden denedi");
   await expect(last).toContainText("3 alıcı yeniden sıraya alındı");
@@ -156,17 +159,18 @@ test("on a paused send the rows wait until it is resumed, and the page says so",
   await expect(page.getByText("2 alıcı yeniden sıraya alındı.", { exact: false })).toContainText("Gönderim duraklatılmış; sürdürünce gider.");
 });
 
-test("on a 320 px phone the title keeps its place, the button fits the screen and the reasons are in the row's panel", async ({ page, skynotify, signIn }) => {
+test("on a 320 px phone the actions go under ⋯, the page does not scroll sideways and the reasons sit under the names", async ({ page, skynotify, signIn }) => {
   void skynotify;
   await page.setViewportSize({ width: 320, height: 720 });
   await signIn("approver");
   await open(page);
-  await expect(button(page)).toBeInViewport({ ratio: 1 });
+  const more = page.getByRole("toolbar", { name: "Gönderim eylemleri" }).getByRole("button", { name: "Diğer eylemler" });
+  await expect(more).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
-  await rows(page).filter({ hasText: "Deneme Sekiz" }).click();
-  // The Neden column waits for a wider screen; the row's panel says it.
-  await expect(page.getByRole("definition").filter({ hasText: "Kalıcı ret" })).toBeVisible();
-  await button(page).click();
+  // The Neden column waits for a wider screen; the reason sits under the name.
+  await expect(rows(page).filter({ hasText: "Deneme Sekiz" }).getByText("Kalıcı ret").filter({ visible: true })).toBeVisible();
+  await more.click();
+  await page.getByRole("menuitem", { name: "Başarısızları yeniden dene (2)" }).click();
   await expect(dialog(page).getByRole("checkbox")).toBeInViewport();
 });

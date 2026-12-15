@@ -1,0 +1,172 @@
+/**
+ * The rules of a send's page (hub spec skynotify-frontend-rewrite §8.3, ticket
+ * 04) that are not drawing: which filters the recipients have, whether the
+ * table has a Neden or a Tıkladı column, what a Tıkladı cell says, and which
+ * part of the page an old tab address asks for.
+ */
+import { linkNames, mailButtons, type LinkFacts } from "@/components/common/links";
+import {
+  formatCount,
+  readRecipientView,
+  recipientNotReached,
+  recipientStatus,
+  RECIPIENT_SHOWN_LABEL,
+  sendHref,
+  type RecipientRow,
+  type RecipientFilter,
+  type Send,
+  type SendRecipientCounts,
+  type SendTab,
+} from "@/lib/sends";
+
+/** A tracked send's filters by its opens and clicks (ticket 05), beside the queue's. */
+export type TrackingDetailFilter = "opened" | "clicked" | "automated_only";
+export type DetailFilter = RecipientFilter | TrackingDetailFilter;
+export type DetailView = Readonly<{ status: DetailFilter; page: number }>;
+
+const TRACKING_DETAIL_FILTERS: readonly TrackingDetailFilter[] = ["opened", "clicked", "automated_only"];
+
+/** Whether a filter needs the tracking rows: Açan, Açmayan, Tıklayan, Yalnız otomatik. */
+export function tracksOpens(filter: DetailFilter): filter is TrackingDetailFilter | "not_opened" {
+  return filter === "not_opened" || (TRACKING_DETAIL_FILTERS as readonly string[]).includes(filter);
+}
+
+/** The recipients an address asks for: a queue status, an open or click filter, and a page. */
+export function readDetailView(params: URLSearchParams): DetailView {
+  const raw = params.get("status")?.trim().toLowerCase() ?? "";
+  const view = readRecipientView(params);
+  const tracking = TRACKING_DETAIL_FILTERS.find((filter) => filter === raw);
+  return tracking ? { status: tracking, page: view.page } : view;
+}
+
+/** The send's address with a filter and a page: the queue's through sendHref, an open or click filter beside it. */
+export function detailHref(id: string, view: Partial<DetailView>): string {
+  if (!view.status || !(TRACKING_DETAIL_FILTERS as readonly string[]).includes(view.status)) {
+    return sendHref(id, view as Partial<{ status: RecipientFilter; page: number }>);
+  }
+  const params = new URLSearchParams({ status: view.status });
+  if (view.page && view.page > 1) params.set("page", String(view.page));
+  return `${sendHref(id)}?${params.toString()}`;
+}
+
+export type FilterOption = Readonly<{ value: DetailFilter; label: string; count?: number }>;
+
+/** How many of a joined list each open filter keeps; null for a send whose opens are not at hand. */
+export type OpenCounts = Readonly<{ opened: number; notOpened: number; automatedOnly: number; clicked: number }>;
+
+/**
+ * Tümü, Ulaşmayan, Sırada; for a tracked send whose people the viewer reads,
+ * Açılma görüldü, Açmayan, Yalnız otomatik and — only for a mail with buttons the
+ * backend names — Tıklayan. A joined list counts them (`opens`); a list too
+ * big to join asks the API for each (`byServer`), uncounted. An older link's
+ * Gönderiliyor or Ulaştı still filters, so it is offered while asked for.
+ * Ulaşmayan counts the returned mail only where the list shows it too (a
+ * joined list): the queue's own filter cannot find a mail that went out.
+ */
+export function detailFilters(
+  counts: SendRecipientCounts,
+  current: DetailFilter,
+  { opens = null, byServer = false, buttons = false }: { opens?: OpenCounts | null; byServer?: boolean; buttons?: boolean } = {},
+): FilterOption[] {
+  const total = counts.pending + counts.processing + counts.sent + counts.failed;
+  const filters: FilterOption[] = [
+    { value: "all", label: "Tümü", count: total },
+    { value: "failed", label: "Ulaşmayan", count: opens ? counts.failed + (counts.undelivered ?? 0) : counts.failed },
+    { value: "pending", label: RECIPIENT_SHOWN_LABEL.pending, count: counts.pending },
+  ];
+  if (opens || byServer) {
+    const count = (value: number) => (opens ? { count: value } : {});
+    // "opened" is any open seen, automatic ones too (the API's filter): not the right column's Açan, the likely real ones.
+    filters.push({ value: "opened", label: "Açılma görüldü", ...count(opens?.opened ?? 0) });
+    filters.push({ value: "not_opened", label: "Açmayan", ...count(opens?.notOpened ?? 0) });
+    filters.push({ value: "automated_only", label: "Yalnız otomatik", ...count(opens?.automatedOnly ?? 0) });
+    if (buttons) filters.push({ value: "clicked", label: "Tıklayan", ...count(opens?.clicked ?? 0) });
+  }
+  if (current === "processing" || current === "sent") {
+    filters.push({ value: current, label: RECIPIENT_SHOWN_LABEL[current], count: counts[current] });
+  }
+  return filters;
+}
+
+/** Whether the list has a Neden column: a send with failures, or one retried by hand. */
+export function showsReasons(send: Pick<Send, "failures" | "recipient_counts" | "retry_rounds">): boolean {
+  return send.failures !== undefined && (send.recipient_counts.failed > 0 || (send.retry_rounds ?? 0) > 0);
+}
+
+export type ClickedLink = Readonly<{ link_id: number }>;
+
+/**
+ * The mail's own buttons (B-2's `content` rows) and each one's name, from
+ * the send's whole link list. None for a mail without buttons, a send before
+ * B-2, a backend without it: then the table has no Tıkladı column at all.
+ */
+export function mailButtonNames<T extends LinkFacts>(links: readonly T[] | null | undefined): ReadonlyMap<number, string> {
+  const all = [...(links ?? [])];
+  const names = linkNames(all);
+  const buttons = new Map<number, string>();
+  for (const link of mailButtons(all)) {
+    const name = names.get(link);
+    if (link.id !== undefined && name) buttons.set(link.id, name);
+  }
+  return buttons;
+}
+
+/** "Haberi oku, Etkinlik sayfası": the mail's buttons a recipient pressed, by name, in the mail's order; a dash for none. */
+export function clickedButtonsText(clicked: readonly ClickedLink[], buttons: ReadonlyMap<number, string>): string {
+  const pressed = new Set(clicked.map((link) => link.link_id));
+  const names = [...buttons.entries()].filter(([id]) => pressed.has(id)).map(([, name]) => name);
+  return names.length > 0 ? names.join(", ") : "—";
+}
+
+/** The page's parts an old tab address scrolls to: `?tab=takip|icerik|gecmis` opens the one page. */
+export const SECTION_ID: Readonly<Record<Exclude<SendTab, "recipients">, string>> = {
+  tracking: "acilma-ve-tiklama",
+  content: "ayrintilar",
+  history: "gecmis",
+};
+
+/** "12 kişiden 1–12": the footer's line, empty while nothing is shown. */
+export function shownRange(total: number | null, page: number, shown: number, pageSize: number): string {
+  if (total === null || shown === 0) return "";
+  const first = (page - 1) * pageSize + 1;
+  return `${formatCount(total)} kişiden ${formatCount(first)}–${formatCount(first + shown - 1)}`;
+}
+
+type JoinedTracking = Readonly<{
+  tracked: boolean;
+  first_open_at: string | null;
+  first_likely_human_open_at: string | null;
+  automated_only: boolean;
+  clicked_links: readonly ClickedLink[];
+}>;
+type JoinedItem = Readonly<{ row: Pick<RecipientRow, "status" | "undelivered">; tracking: JoinedTracking | null }>;
+
+const opened = (tracking: JoinedTracking | null) => Boolean(tracking && (tracking.first_open_at || tracking.first_likely_human_open_at));
+
+/** Whether a joined recipient is kept by a filter; Tıklayan counts only the mail's own buttons (`buttons`, by link id). */
+export function keptBy(filter: DetailFilter, item: JoinedItem, buttons: ReadonlyMap<number, string>): boolean {
+  const { row, tracking } = item;
+  switch (filter) {
+    case "all":
+      return true;
+    case "failed":
+      return recipientNotReached(row);
+    case "opened":
+      return opened(tracking);
+    case "not_opened":
+      return Boolean(tracking?.tracked) && !opened(tracking);
+    case "automated_only":
+      // As the API counts it: every event automatic, an open or a scanner's click (false with no event at all).
+      return Boolean(tracking?.automated_only);
+    case "clicked":
+      return Boolean(tracking?.clicked_links.some((link) => buttons.has(link.link_id)));
+    default:
+      return recipientStatus(row.status) === filter;
+  }
+}
+
+/** How many of a joined list each open filter keeps. */
+export function openCounts(items: readonly JoinedItem[], buttons: ReadonlyMap<number, string>): OpenCounts {
+  const count = (filter: DetailFilter) => items.filter((item) => keptBy(filter, item, buttons)).length;
+  return { opened: count("opened"), notOpened: count("not_opened"), automatedOnly: count("automated_only"), clicked: count("clicked") };
+}

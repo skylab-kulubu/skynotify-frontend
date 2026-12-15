@@ -1,11 +1,13 @@
 'use client';
 
 // A send's controls (hub ticket duyuru-haber 05 G4, 08): pause, resume and
-// cancel at the top of its page, and what the page says while it is paused
-// or once it was cancelled. A cancel asks first: it cannot be undone.
+// cancel among the actions at the top of its page, and what the page says
+// while it is paused or once it was cancelled. A cancel asks first: it cannot
+// be undone. The page's header lays the actions out (OverflowActions), so
+// this gives them as actions plus the dialog and the error line they need.
 
-import { useState } from 'react';
-import { Button, ConfirmDialog, Notice } from '@skylab-kulubu/skylcn-ui';
+import { useState, type ReactNode } from 'react';
+import { ConfirmDialog, Notice, type OverflowAction } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { ToneBadge } from '@/components/common/ToneBadge';
 import { apiErrorMessage } from '@/lib/api/errors';
@@ -30,15 +32,26 @@ export function SendControlNotice({ send }: { send: Send }) {
   );
 }
 
-/** The buttons the viewer may use on the send; nothing when there are none. */
-export function SendControls({ send, onChanged }: { send: Send; onChanged: () => Promise<void> }) {
+const BUSY_LABEL: Readonly<Record<SendControl, string>> = {
+  pause: 'Duraklatılıyor…',
+  resume: 'Sürdürülüyor…',
+  cancel: 'İptal ediliyor…',
+};
+
+/**
+ * The controls the viewer may use on the send, as header actions (none when
+ * there are none), the cancel's confirmation and a refusal's line.
+ */
+export function useSendControls(
+  send: Send,
+  onChanged: () => Promise<void>,
+): { actions: OverflowAction[]; dialog: ReactNode; problem: string | null; busy: boolean } {
   const api = useApi();
   const { roles, user } = useConsole();
   const [busy, setBusy] = useState<SendControl | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const controls = sendControls(send, { roles, sub: user.sub });
-  if (controls.length === 0) return null;
 
   async function run(control: SendControl) {
     setBusy(control);
@@ -54,21 +67,17 @@ export function SendControls({ send, onChanged }: { send: Send; onChanged: () =>
     }
   }
 
-  return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex flex-wrap gap-2">
-        {controls.map((control) =>
-          control === 'cancel' ? (
-            <Button key={control} variant="outline" disabled={busy !== null} onClick={() => setConfirming(true)}>
-              {CONTROL_LABEL.cancel}
-            </Button>
-          ) : (
-            <Button key={control} variant="outline" pending={busy === control} disabled={busy !== null} onClick={() => void run(control)}>
-              {CONTROL_LABEL[control]}
-            </Button>
-          ),
-        )}
-      </div>
+  const actions = controls.map(
+    (control): OverflowAction => ({
+      key: control,
+      label: busy === control ? BUSY_LABEL[control] : CONTROL_LABEL[control],
+      disabled: busy !== null,
+      onSelect: control === 'cancel' ? () => setConfirming(true) : () => void run(control),
+    }),
+  );
+
+  const dialog =
+    controls.length > 0 ? (
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
@@ -80,11 +89,7 @@ export function SendControls({ send, onChanged }: { send: Send; onChanged: () =>
         pending={busy === 'cancel'}
         onAction={() => void run('cancel')}
       />
-      {problem ? (
-        <p role="alert" className="text-xs text-destructive">
-          {problem}
-        </p>
-      ) : null}
-    </div>
-  );
+    ) : null;
+
+  return { actions, dialog, problem, busy: busy !== null };
 }

@@ -16,7 +16,6 @@ import { useRouter } from 'next/navigation';
 import { FormField } from '@/components/common/FormField';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { RoleGate } from '@/components/layout/RoleGate';
-import { FormActions } from '@/components/common/FormActions';
 import { ROLE } from '@/lib/access';
 import { useApi } from '@/lib/api/react';
 import { flashNotice } from '@/lib/notice';
@@ -28,20 +27,20 @@ import { AUTHORING_MODE_LABEL, createTemplate, templateHref } from '@/lib/templa
 import { RefusalNotice, type Refusal } from './EditorParts';
 import { PreviewPane, useSample } from './PreviewPane';
 import { SourcePanel } from './SourcePane';
-import { Button, FilterPills } from '@skylab-kulubu/skylcn-ui';
+import { Button, RadioCard, RadioGroup } from '@skylab-kulubu/skylcn-ui';
 import { NavButton } from '@/components/common/NavButton';
 
 /** The modes a template can be created in: the ones `POST /templates` takes. */
-const CREATE_MODES = ['jsx', 'html'] as const;
-
-type CreateMode = (typeof CREATE_MODES)[number];
+type CreateMode = 'jsx' | 'html';
 
 /** How the page starts a template: in a mode it can create, or in Visual by way of the HTML starter. */
 type Start = CreateMode | 'visual';
 
-const START_OPTIONS: ReadonlyArray<{ value: Start; label: string }> = [
-  ...CREATE_MODES.map((mode) => ({ value: mode, label: AUTHORING_MODE_LABEL[mode] })),
-  { value: 'visual', label: `${AUTHORING_MODE_LABEL.visual} ile başla` },
+/** The first source's choices, in the editor's tab order: JSX, Görsel, HTML. */
+const START_OPTIONS: ReadonlyArray<{ value: Start; label: string; description: string }> = [
+  { value: 'jsx', label: AUTHORING_MODE_LABEL.jsx, description: 'Kulübün posta bileşenleriyle.' },
+  { value: 'visual', label: AUTHORING_MODE_LABEL.visual, description: 'Kod yazmadan; ilk sürüm sade HTML.' },
+  { value: 'html', label: AUTHORING_MODE_LABEL.html, description: 'Elle yazılan HTML.' },
 ];
 
 const NO_REPO_SAMPLE = {};
@@ -103,6 +102,16 @@ function CreateForm() {
       <PageHeader
         title="Yeni şablon"
         description="Oluşturunca ilk sürüm hemen yayımlanır."
+        actions={
+          <div className="flex items-center gap-2">
+            <NavButton variant="outline" size="sm" href={templateHref.index} disabled={saving}>
+              İptal
+            </NavButton>
+            <Button variant="primary" size="sm" onClick={() => void create()} disabled={saving}>
+              {saving ? 'Oluşturuluyor…' : 'Oluştur ve yayımla'}
+            </Button>
+          </div>
+        }
       />
       {refusal ? <RefusalNotice refusal={refusal} /> : null}
       <div className="grid gap-4 md:grid-cols-2">
@@ -115,19 +124,28 @@ function CreateForm() {
           autoComplete="off"
         />
       </div>
+      <section aria-labelledby="create-start-heading" className="space-y-2">
+        <h2 id="create-start-heading" className="text-xs font-medium text-secondary-foreground">
+          İlk kaynak
+        </h2>
+        <RadioGroup
+          value={start}
+          onValueChange={(value) => setStart(value as Start)}
+          aria-labelledby="create-start-heading"
+          className="grid gap-2 sm:grid-cols-3"
+        >
+          {START_OPTIONS.map((option) => (
+            <RadioCard key={option.value} value={option.value} label={option.label} description={option.description} />
+          ))}
+        </RadioGroup>
+      </section>
       <div className="grid gap-6 xl:grid-cols-2">
-        <section aria-label="İlk kaynak" className="min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-            <p className="text-sm font-medium text-secondary-foreground">İlk kaynak</p>
-            <FilterPills value={start} onValueChange={setStart} options={START_OPTIONS} aria-label="İlk kaynağın düzenleme biçimi" />
-          </div>
+        <section aria-label="Kaynak" className="min-w-0">
           {start === 'visual' ? (
-            <div className="space-y-2 pt-3 text-sm text-secondary-foreground">
-              <p>
-                İlk sürüm sade bir HTML başlangıcı olarak yayımlanır (yandaki önizleme). Düzenleyici boş bir görsel
-                belgeyle açılır; yazıp kaydedince “Gönderilen kaynak yap” de.
-              </p>
-            </div>
+            <p className="rounded-lg border border-dashed border-border-strong px-4 py-8 text-sm text-secondary-foreground">
+              İlk sürüm sade bir HTML başlangıcı olarak yayımlanır. Düzenleyici boş bir görsel belgeyle açılır; yazıp
+              kaydedince “Gönderilen kaynak yap” de.
+            </p>
           ) : (
             <SourcePanel
               idPrefix="create"
@@ -147,18 +165,6 @@ function CreateForm() {
           samples={samples}
         />
       </div>
-      <FormActions
-        cancel={
-          <NavButton variant="outline" href={templateHref.index} disabled={saving}>
-            İptal
-          </NavButton>
-        }
-        submit={
-          <Button variant="primary" onClick={() => void create()} disabled={saving}>
-            {saving ? 'Oluşturuluyor…' : 'Oluştur ve yayımla'}
-          </Button>
-        }
-      />
     </div>
   );
 }

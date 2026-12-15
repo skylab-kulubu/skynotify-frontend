@@ -4,12 +4,9 @@ import { ApiError } from "./api/errors";
 import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
 import {
   addressProblem,
-  clickedText,
   LAST_SEARCH_KEY,
-  failureReason,
   forgetSearch,
   fetchHistoryPage,
-  historyFacts,
   historyFailure,
   historyStatus,
   isReturn,
@@ -96,51 +93,6 @@ describe("Kişi geçmişi", () => {
     assert.equal(openedText({ tracked: true }), "Görülmedi");
     assert.equal(openedText({ tracked: false }), "—");
     assert.equal(openedText(null), "—");
-    assert.equal(clickedText({ tracked: true, clicks: 2 }), "2");
-    assert.equal(clickedText({ tracked: true, clicks: 0 }), "—");
-    assert.equal(clickedText({ tracked: false, clicks: 3 }), "—");
-  });
-
-  it("says why a mail did not go in a few words", () => {
-    assert.equal(failureReason("suppressed: dsn 5.1.10"), "Engellenen adres · dsn 5.1.10");
-    assert.equal(failureReason("preference: opted_out"), "Duyuruları almak istemiyor");
-    assert.equal(failureReason("preference: inactive"), "Hesap etkin değil");
-    assert.equal(failureReason("reserved_domain: not sent, the address is in a domain reserved by RFC 2606/6761"), "Ayrılmış alan adı");
-    assert.equal(failureReason("cancelled"), "Gönderim iptal edildi");
-    assert.equal(failureReason("550 5.1.1 user unknown"), null);
-    assert.equal(failureReason(null), null);
-  });
-
-  it("lists every fact of a mail its row opens to", () => {
-    const facts = new Map(
-      historyFacts(
-        item({
-          attempts: 3,
-          send: { kind: "bulk", purpose: "duyuru", template_name: "Kasım bülteni", template_key: "kasim", mail_list_name: "GECEKODU üyeleri", category: "gecekodu" },
-          tracking: { tracked: true, first_likely_human_open_at: "2026-11-24T07:31:00Z", opens: 4, clicks: 2, last_clicked_at: "2026-11-24T08:00:00Z" },
-          content: "deleted",
-        }),
-      ),
-    );
-    assert.equal(facts.get("Gönderim"), "Kasım bülteni · Toplu · duyuru");
-    assert.equal(facts.get("Liste"), "GECEKODU üyeleri");
-    assert.equal(facts.get("Şablon kimliği"), "kasim");
-    assert.equal(facts.get("Kategori"), "gecekodu");
-    assert.equal(facts.get("Deneme"), "3");
-    assert.equal(facts.get("Açılma sayısı"), "4");
-    assert.match(facts.get("Tıklama") ?? "", /^2 · son: /);
-    assert.equal(facts.get("İçerik"), "Silindi");
-    assert.ok(facts.has("Sıraya alındı") && facts.has("Gönderildi"));
-  });
-
-  it("says why a skipped mail did not go, and why an untracked one was not followed", () => {
-    const facts = new Map(
-      historyFacts(item({ status: "failed", skipped: true, sent_at: null, error: "suppressed: dsn 5.1.1", tracking: { tracked: false, skip_reason: "not_delivered" } })),
-    );
-    assert.equal(facts.get("Neden"), "Engellenen adres · dsn 5.1.1");
-    assert.equal(facts.get("Takip"), "Posta gitmedi");
-    assert.ok(!facts.has("Gönderildi"));
-    assert.ok(!facts.has("Açılma"));
   });
 
   it("names the person as the newest mail did, else by the address", () => {

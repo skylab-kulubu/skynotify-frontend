@@ -41,11 +41,42 @@ type TypeScriptApi = {
 };
 
 /**
+ * Monaco's own themes with the token colours that miss WCAG AA at the
+ * editor's 13 px raised. vs-dark on #1E1E1E: comments (#608B4E, 4.2:1),
+ * HTML tag delimiters (#808080, 4.2:1), regular expressions (#B46695,
+ * 4.2:1). vs on white: HTML attribute names (#FF0000, 4.0:1) and the
+ * doctype (#808080, 3.95:1). The other colours pass already.
+ */
+const DARK_THEME = 'skynotify-dark';
+const LIGHT_THEME = 'skynotify-light';
+
+/**
  * JSX parses as TSX with the automatic runtime, as the render module compiles
  * it. Only syntax errors are marked: the editor has no types for the club's
  * mail components, and the render tells what does not compile.
  */
 const configure: BeforeMount = (monaco) => {
+  monaco.editor.defineTheme(DARK_THEME, {
+    base: 'vs-dark',
+    inherit: true,
+    rules: [
+      { token: 'comment', foreground: '7FB06E' },
+      { token: 'delimiter.html', foreground: '9E9E9E' },
+      { token: 'delimiter.xml', foreground: '9E9E9E' },
+      { token: 'regexp', foreground: 'D08BB5' },
+    ],
+    colors: {},
+  });
+  monaco.editor.defineTheme(LIGHT_THEME, {
+    base: 'vs',
+    inherit: true,
+    rules: [
+      { token: 'attribute.name', foreground: 'C00000' },
+      { token: 'metatag.html', foreground: '6B6B6B' },
+      { token: 'metatag.content.html', foreground: 'C00000' },
+    ],
+    colors: {},
+  });
   const withTop = monaco as unknown as { typescript?: TypeScriptApi; languages: { typescript?: TypeScriptApi } };
   const typescript = withTop.typescript?.typescriptDefaults ? withTop.typescript : withTop.languages.typescript;
   if (!typescript?.typescriptDefaults) return;
@@ -93,7 +124,7 @@ export default function CodeEditor({
       language={LANGUAGE[mode]}
       value={value}
       onChange={(next) => onChange(next ?? '')}
-      theme={theme === 'light' ? 'vs' : 'vs-dark'}
+      theme={theme === 'light' ? LIGHT_THEME : DARK_THEME}
       beforeMount={configure}
       onMount={keepLf}
       loading={<p className="p-4 text-xs text-subtle-foreground">Kod düzenleyici yükleniyor…</p>}

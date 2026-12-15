@@ -1,6 +1,6 @@
 'use client';
 
-import { FilterPills, Notice } from '@skylab-kulubu/skylcn-ui';
+import { Notice, RadioCard, RadioGroup } from '@skylab-kulubu/skylcn-ui';
 import { FormField } from '@/components/common/FormField';
 import type { ListRow } from '@/lib/mailing-lists';
 import { formatCount } from '@/lib/sends';
@@ -9,7 +9,7 @@ import type { PeopleCheck } from '@/lib/send-form/audience';
 import { ChoiceList, type Choice } from './ChoiceList';
 import { PeopleEditor, type PersonEntry } from './PeopleEditor';
 import type { FormSource } from '@/lib/form-mail-source';
-import { FormSourceCard } from '../FormSourceCard';
+import { FormAudienceCard } from './FormAudienceCard';
 import type { TeamAudience } from '@/lib/send-form/teams';
 import { TeamPicker } from './TeamPicker';
 
@@ -28,12 +28,22 @@ export type NewsChoice = Readonly<{
   problem: string | null;
 }>;
 
-/** The audiences the form offers, in order: the Leader's Teams (ekip-postasi 05), a list, people. */
-function audienceOptions(access: SendAccess, teams: boolean): Array<{ value: Audience; label: string }> {
+/** The cards on one row on a wide screen, however many there are (spec §8.4: "tek satırda"). */
+const ONE_ROW: Record<number, string> = { 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' };
+
+type AudienceOption = Readonly<{ value: Audience | 'news'; label: string; description: string }>;
+
+/**
+ * The audiences the form offers, in order, each a card with one line on what
+ * it sends to (hub spec skynotify-frontend-rewrite §8.4): the Leader's Teams
+ * (ekip-postasi 05), a list, people, a News record.
+ */
+function audienceOptions(access: SendAccess, teams: boolean, news: boolean): AudienceOption[] {
   return [
-    ...(teams ? [{ value: 'team' as const, label: 'Ekibim' }] : []),
-    ...(access.list ? [{ value: 'list' as const, label: 'Liste' }] : []),
-    ...(access.people ? [{ value: 'people' as const, label: 'Kişiler' }] : []),
+    ...(teams ? [{ value: 'team' as const, label: 'Ekiplerim', description: 'Lideri olduğun ekipler' }] : []),
+    ...(access.list ? [{ value: 'list' as const, label: 'Liste', description: 'Bir liste ya da kulüp grubu' }] : []),
+    ...(access.people ? [{ value: 'people' as const, label: 'Kişiler', description: 'Ad ve e-posta, en çok 100' }] : []),
+    ...(news ? [{ value: 'news' as const, label: 'Haber', description: 'Sitedeki bir haber' }] : []),
   ];
 }
 
@@ -99,25 +109,28 @@ export function AudiencePart({
   disabled?: boolean;
 }) {
   if (audience === 'form') return formSource
-    ? <FormSourceCard source={formSource} />
+    ? <FormAudienceCard source={formSource} />
     : <Notice tone="danger">Forms kaynağı kullanılamıyor. Forms'tan yeniden hazırla.</Notice>;
-  const options: Array<{ value: Audience | 'news'; label: string }> = [
-    ...audienceOptions(access, teams.length > 0),
-    ...(news ? [{ value: 'news' as const, label: 'Haber' }] : []),
-  ];
+  const options = audienceOptions(access, teams.length > 0, news !== null);
   const shown = news?.picked ? 'news' : audience;
   return (
     <>
       {options.length > 1 ? (
-        <FilterPills
-          aria-label="Kime"
+        <RadioGroup
+          aria-label="Kime gidecek"
           value={shown}
           onValueChange={(value) => {
-            news?.onPicked(value === 'news');
-            if (value !== 'news') onAudience(value);
+            const picked = value as Audience | 'news';
+            news?.onPicked(picked === 'news');
+            if (picked !== 'news') onAudience(picked);
           }}
-          options={options}
-        />
+          disabled={disabled}
+          className={`grid grid-cols-1 gap-2 sm:grid-cols-2 ${ONE_ROW[options.length] ?? ''}`}
+        >
+          {options.map((option) => (
+            <RadioCard key={option.value} value={option.value} label={option.label} description={option.description} />
+          ))}
+        </RadioGroup>
       ) : null}
       {!access.list && teams.length === 0 && access.listNote && shown !== 'news' ? <Notice tone="info">{access.listNote}</Notice> : null}
       {news && shown === 'news' ? (

@@ -9,8 +9,7 @@
 // both, a way to try again and the sign-out "Erişimin yok" has.
 
 import { useState, type ReactNode } from 'react';
-import { AlertTriangle } from 'lucide-react';
-import { Button, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { Button, StateCard, UnavailableScene } from '@skylab-kulubu/skylcn-ui';
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import { ConsoleShell } from '@/components/layout/ConsoleShell';
 import type { ConsoleUser, RefreshRoles } from '@/components/layout/ConsoleContext';
@@ -18,12 +17,15 @@ import { ApiProvider, useApiLoad } from '@/lib/api/react';
 import type { PublicConfig } from '@/lib/runtime-config';
 import { signOutOfKeycloak } from '@/lib/auth/actions';
 import { fetchTeamAudiences, teamsOf } from '@/lib/send-form/teams';
+import type { Shell } from '@/lib/shell-apps';
 
 type Props = Readonly<{
   roles: readonly string[];
   user: ConsoleUser;
   config: PublicConfig;
   refreshRoles: RefreshRoles;
+  /** core's app launcher and photo, for the team seat's shell. */
+  shell: Shell;
   /** "Erişimin yok", rendered by the layout. */
   denied: ReactNode;
   children: ReactNode;
@@ -41,7 +43,7 @@ export function TeamSeatGate(props: Props) {
   );
 }
 
-function Seat({ roles, user, config, refreshRoles, denied, children }: Props) {
+function Seat({ roles, user, config, refreshRoles, shell, denied, children }: Props) {
   // Keyed by the person: a sign-in as someone else asks again.
   const [round, setRound] = useState(0);
   const answer = useApiLoad((api, signal) => fetchTeamAudiences(api, signal), `team-seat:${user.sub ?? ''}:${round}`);
@@ -50,7 +52,7 @@ function Seat({ roles, user, config, refreshRoles, denied, children }: Props) {
   if (answer.status === 'error' || answer.data.status === 'unavailable') {
     return (
       <AuthScreen
-        Icon={AlertTriangle}
+        top={<UnavailableScene variant="A" />}
         tone="warning"
         title="Erişimin şu an doğrulanamadı"
         description={TEAM_SEAT_UNKNOWN}
@@ -72,7 +74,7 @@ function Seat({ roles, user, config, refreshRoles, denied, children }: Props) {
   const teams = teamsOf(answer.data);
   if (teams.length === 0) return <>{denied}</>;
   return (
-    <ConsoleShell roles={roles} user={user} config={config} refreshRoles={refreshRoles} teamSeat={teams}>
+    <ConsoleShell roles={roles} user={user} config={config} refreshRoles={refreshRoles} teamSeat={teams} shell={shell}>
       {children}
     </ConsoleShell>
   );

@@ -18,7 +18,6 @@ import {
   approvalAudience,
   approvalHref,
   approvalListHref,
-  approvalPreviewHref,
   approvalResultFacts,
   approvalSubject,
   approvalTabOf,
@@ -54,9 +53,8 @@ const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 
 describe("where a request lives", () => {
-  it("is the address the approval mails link to, with #preview for its preview", () => {
+  it("is the address the approval mails link to", () => {
     assert.equal(approvalHref(ID), `/mail-approvals/show/${ID}`);
-    assert.equal(approvalPreviewHref(ID), `/mail-approvals/show/${ID}#preview`);
     assert.equal(resubmitHref(ID), `/mail-approvals/edit/${ID}`);
     assert.equal(copyApprovalHref(ID), `/mail-tasks/create?from_approval=${ID}`);
   });
@@ -126,6 +124,33 @@ describe("the list's view", () => {
     }
     assert.equal(approvalListHref(approvalTabView("waiting", approver), approver), "/mail-approvals");
     assert.equal(approvalListHref(approvalTabView("all", own), own), "/mail-approvals");
+  });
+
+  // S1b: one who reads the sends reads everyone's requests too, and decides none.
+  it("offers one who reads the sends İsteklerim · Tümü, everyone's by default, and asks the API for everyone's", async () => {
+    const reader = { approver: false, reader: true };
+    assert.deepEqual(
+      approvalTabs(reader).map((tab) => [tab.value, tab.label]),
+      [
+        ["mine", "İsteklerim"],
+        ["all", "Tümü"],
+      ],
+    );
+    assert.deepEqual(readApprovalListView(new URLSearchParams(""), reader), { state: "all", mine: false, page: 1 });
+    assert.deepEqual(readApprovalListView(new URLSearchParams("state=all&mine=true"), reader), { state: "all", mine: true, page: 1 });
+    assert.deepEqual(approvalTabView("mine", reader), { state: "all", mine: true, page: 1 });
+    assert.deepEqual(approvalTabView("all", reader), { state: "all", mine: false, page: 1 });
+    for (const tab of ["mine", "all"] as const) assert.equal(approvalTabOf(approvalTabView(tab, reader), reader), tab);
+    assert.equal(approvalListHref(approvalTabView("all", reader), reader), "/mail-approvals");
+    assert.equal(approvalListHref(approvalTabView("mine", reader), reader), "/mail-approvals?mine=true");
+    // Their own returned requests are a state of İsteklerim, not a tab.
+    assert.equal(approvalTabOf({ state: "returned", mine: true, page: 1 }, reader), null);
+
+    const { api, calls } = scriptedClient(json(200, [], { "X-Total-Count": "3" }), json(200, []));
+    await fetchApprovalPage(api, { state: "all", mine: false, page: 1 }, reader);
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_approvals?_start=0&_end=${APPROVAL_PAGE_SIZE}`);
+    await fetchApprovalPage(api, { state: "all", mine: true, page: 1 }, reader);
+    assert.equal(calls[1].url, `${TEST_BASE_URL}/mail_approvals?mine=true&_start=0&_end=${APPROVAL_PAGE_SIZE}`);
   });
 
   // An older link to one state still narrows the list; no tab is it.

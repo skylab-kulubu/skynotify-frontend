@@ -1,9 +1,10 @@
 /**
- * A send's Geçmiş tab against the mock of skynotify-backend's
- * GET /mail_tasks/{id}/events (B3): what happened, oldest first, who did it
- * and the numbers; an erased account as Silinmiş kullanıcı; no history, and a
- * refusal; the tab fits a phone's row. The tab lives in the address
- * (`?tab=gecmis`). Every person here is made up.
+ * A send's Geçmiş, in its page's right column, against the mock of
+ * skynotify-backend's GET /mail_tasks/{id}/events (B3): what happened, oldest
+ * first, who did it and the numbers; an erased account as Silinmiş
+ * kullanıcı; no history, and a refusal; the old tab address (`?tab=gecmis`)
+ * opens the same page; on a phone Geçmiş comes after the recipients. Every
+ * person here is made up.
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
@@ -25,7 +26,6 @@ function listSend(skynotify: MockSkyNotify): string {
 }
 
 const history = (page: Page) => page.getByRole("region", { name: "Geçmiş" });
-const tab = (page: Page) => page.getByRole("navigation", { name: "Gönderim bölümleri" }).getByRole("link", { name: "Geçmiş" });
 
 test("Geçmiş tells what happened, oldest first: who, when, why and the numbers", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
@@ -43,8 +43,9 @@ test("Geçmiş tells what happened, oldest first: who, when, why and the numbers
   ]);
 
   await page.goto(`/mail-tasks/show/${id}`);
-  await tab(page).click();
-  await expect(page).toHaveURL(`/mail-tasks/show/${id}?tab=gecmis`);
+  // One page: the history stands beside the recipients, and names who made the send.
+  await expect(page.getByRole("table", { name: "Alıcılar" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Ayrıntılar" })).toContainText(/Gönderen\s*Ayşe Yılmaz/);
 
   const items = history(page).getByRole("listitem");
   await expect(items).toHaveCount(9);
@@ -63,10 +64,10 @@ test("Geçmiş tells what happened, oldest first: who, when, why and the numbers
   await expect(items.nth(7)).toContainText("1.500 gönderildi · 12 başarısız · 20 atlandı · 3 alıcı yeniden denendi");
   await expect(items.nth(8)).toContainText("2 alıcı: adres yok");
 
-  // The address opens the tab directly, and the back button returns to the recipients.
-  await page.goBack();
-  await expect(page).toHaveURL(`/mail-tasks/show/${id}`);
-  await expect(page.getByRole("table", { name: "Alıcılar" })).toBeVisible();
+  // The old tab address opens the same page, the history in view.
+  await page.goto(`/mail-tasks/show/${id}?tab=gecmis`);
+  await expect(page.getByRole("table", { name: "Alıcılar" })).toBeAttached();
+  await expect(history(page).getByRole("heading", { name: "Geçmiş", exact: true })).toBeInViewport();
 });
 
 test("a send with no history says so", async ({ page, skynotify, signIn }) => {
@@ -83,15 +84,21 @@ test("a refusal says the history is not theirs to see, and offers no retry", asy
   await page.goto(`/mail-tasks/show/${id}?tab=gecmis`);
   await expect(history(page).getByText("Geçmişi görme yetkin yok")).toBeVisible();
   await expect(history(page).getByRole("button", { name: "Tekrar dene" })).toHaveCount(0);
+  // Without the history the send's maker is not named.
+  await expect(page.getByRole("region", { name: "Ayrıntılar" })).not.toContainText("Gönderen");
 });
 
-test("on a phone a tracked send's four tabs fit the row, Geçmiş included", async ({ page, skynotify, signIn }) => {
+test("on a phone the page has no tabs: Teslim, then the recipients, then Ayrıntılar and Geçmiş", async ({ page, skynotify, signIn }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await signIn("watcher");
   const id = listSend(skynotify);
-  skynotify.trackSend(id, { summary: { retained: false, report: null }, recipients: [] });
   await page.goto(`/mail-tasks/show/${id}`);
-  const tabs = page.getByRole("navigation", { name: "Gönderim bölümleri" });
-  await expect(tabs.getByRole("link")).toHaveText([/Alıcılar/, "Takip", "İçerik", "Geçmiş"]);
-  await expect(tab(page)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("navigation", { name: "Gönderim bölümleri" })).toHaveCount(0);
+  const top = async (name: string) => (await page.getByRole("region", { name }).boundingBox())!.y;
+  await expect(history(page)).toBeAttached();
+  const [delivery, recipients, facts, past] = [await top("Teslim"), await top("Alıcılar"), await top("Ayrıntılar"), await top("Geçmiş")];
+  expect(delivery).toBeLessThan(recipients);
+  expect(recipients).toBeLessThan(facts);
+  expect(facts).toBeLessThan(past);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });

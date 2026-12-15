@@ -81,6 +81,10 @@
  *    single for one person, with the fields for one filled, people for
  *    several;
  *  - an approver (`mails:approve`) lists and reads everyone's requests,
+ *    and so does one who reads the sends (`mails:read`; skynotify-backend
+ *    #196, hub ticket 23 / S1b), deciding none (403 on approve, return,
+ *    reject; 403 mail_approval.not_submitter on another's accept, decline,
+ *    resubmit);
  *    anyone else only their own (404 for another's); a request past its
  *    deadline reads as expired; an action on it records the expiry and
  *    answers 409 mail_approval.expired;
@@ -246,7 +250,12 @@ type SendRecord = {
   contentViews?: ContentViewFixture[];
   /** Its history (`setEvents`): the events, or the answer the route gives instead. */
   events?: unknown[] | Answer;
+  /** A Forms form's respondents it went to (`addSend({ form })`): its audience is the form's. */
+  form?: FormAudienceFixture;
 };
+
+/** A send's Forms audience, as `audience` gives it for `kind: "form"`. */
+export type FormAudienceFixture = { form_source_id: string; form_id: string; name: string; recipient_count: number; prepared_at: string };
 
 /** One opening of a sensitive send's mail, as `GET /mail_tasks/:id/content-views` gives it. */
 export type ContentViewFixture = {
@@ -262,6 +271,20 @@ export type ContentViewFixture = {
 export type TrackingFixture = {
   summary: { retained: boolean; report: Record<string, unknown> | null };
   recipients: Array<Record<string, unknown> & { first_open_at: string | null; first_likely_human_open_at: string | null; last_clicked_at: string | null; automated_only: boolean; open_count: number; recipient_full_name: string }>;
+};
+
+/** One blocked address, as `GET /suppressions` gives it. */
+export type SuppressionFixture = {
+  id: string;
+  address: string;
+  reason: "bounce" | "unsubscribed";
+  stream: "all" | "duyuru";
+  source: "dsn" | "smtp" | "link";
+  reason_code?: string | null;
+  count: number;
+  first_seen: string;
+  last_seen: string;
+  exempt_flagged_at?: string | null;
 };
 
 /** Who asks a send route: what decides whether they read its tracked people. */
@@ -394,6 +417,14 @@ export class MockSkyNotify {
   private readonly approvalRefusals = new Map<string, Answer>();
   private notificationProblem: string | null = null;
   private senderPaused = false;
+  private readonly recipientDetails = new Map<string, Record<string, unknown>>();
+  private teamAudiences: unknown[] | null = null;
+  private newsAvailability: Record<string, unknown> | null = null;
+  /** Engellenen adresler (skynotify-backend registerSuppressionRoutes): what the suppression routes answer. */
+  private suppressionRows: SuppressionFixture[] = [];
+  private softBounceRows: Record<string, unknown>[] = [];
+  private reactivationRows: Record<string, unknown>[] = [];
+  private bounceSummary: Record<string, unknown> = { days: 30, sent: 0, hard: 0, soft: 0, delay: 0, hard_rate: 0, reader: [] };
   private clock = Date.parse("2026-09-23T06:00:00Z");
   private ids = 0;
 
@@ -533,6 +564,8 @@ export class MockSkyNotify {
     masked?: boolean;
     /** When it was made, instead of the mock's next minute. */
     createdAt?: string;
+    /** To a Forms form's respondents (`recipients` are theirs): the audience is the form's. */
+    form?: FormAudienceFixture;
   }): string {
     const list = input.listId ? this.lists.get(input.listId) ?? null : null;
     const recipients = list ? list.recipients : input.recipients ?? [];
@@ -544,6 +577,7 @@ export class MockSkyNotify {
     this.sends.get(id)!.cleared = input.cleared ?? false;
     this.sends.get(id)!.masked = input.masked ?? false;
     if (input.createdAt) this.sends.get(id)!.created_at = input.createdAt;
+    if (input.form) this.sends.get(id)!.form = input.form;
     return id;
   }
 
@@ -575,6 +609,44 @@ export class MockSkyNotify {
   /** The send's history, as `GET /mail_tasks/:id/events` gives it, or the answer the route gives instead (a 403). */
   setEvents(id: string, events: unknown[] | Answer) {
     this.sends.get(id)!.events = events;
+  }
+
+  /** What a test says of one recipient's mail beyond its queue row (row ids are `${sendId}-${index}`): B-1's fields and events. */
+  setRecipient(rowId: string, detail: Record<string, unknown>) {
+    this.recipientDetails.set(rowId, detail);
+  }
+
+  /**
+   * Engellenen adresler: the blocked addresses (newest first as given), the
+   * addresses with repeated soft bounces, the reversed unsubscribes and the
+   * last 30 days' bounce summary, as skynotify-backend's suppression routes
+   * give them.
+   */
+  setSuppressions(input: {
+    rows?: SuppressionFixture[];
+    softBounces?: Record<string, unknown>[];
+    reactivations?: Record<string, unknown>[];
+    bounces?: Record<string, unknown>;
+  }) {
+    if (input.rows) this.suppressionRows = input.rows.map((row) => ({ ...row }));
+    if (input.softBounces) this.softBounceRows = input.softBounces;
+    if (input.reactivations) this.reactivationRows = input.reactivations;
+    if (input.bounces) this.bounceSummary = input.bounces;
+  }
+
+  /** The blocked addresses as they now stand (after a removal or a reversal). */
+  suppressionList(): readonly SuppressionFixture[] {
+    return this.suppressionRows;
+  }
+
+  /** Turns Ekip postası on: `GET /me/team_audiences` lists these Teams (TeamAudience rows); null turns it off again (404). */
+  setTeamAudiences(teams: unknown[] | null) {
+    this.teamAudiences = teams;
+  }
+
+  /** What `GET /news_sends/availability` answers; null (the default) leaves it unanswered, as before (404). */
+  setNewsAvailability(answer: Record<string, unknown> | null) {
+    this.newsAvailability = answer;
   }
 
   /** The requests for who opened a send's content. */
@@ -873,8 +945,14 @@ export class MockSkyNotify {
       return this.approvalRoute(method, path, body, query, personOf(profile), can);
     }
 
-    // Ekip postası (skynotify-backend #128): off unless a test turns it on, as SKYNOTIFY_TEAM_SEND is.
-    if (method === "GET" && path === "/me/team_audiences") return refuse(404, "team_mail.off");
+    if (method === "GET" && path === "/news_sends/availability" && this.newsAvailability) {
+      return { status: 200, body: this.newsAvailability };
+    }
+
+    // Ekip postası (skynotify-backend #128): off unless a test turns it on (setTeamAudiences), as SKYNOTIFY_TEAM_SEND is.
+    if (method === "GET" && path === "/me/team_audiences") {
+      return this.teamAudiences ? { status: 200, body: { teams: this.teamAudiences } } : refuse(404, "team_mail.off");
+    }
 
     const templateMatch = /^\/templates\/([^/]+)$/.exec(path);
     const requiredMatch = /^\/templates\/([^/]+)\/required-variables(?:\/([^/]+))?$/.exec(path);
@@ -884,6 +962,16 @@ export class MockSkyNotify {
     const draftsMatch = /^\/templates\/([^/]+)\/drafts$/.exec(path);
 
     if (method === "GET" && path === "/templates") return this.templateList(query);
+    // A template by its key (skynotify-backend main.go): templates:read or mails:read, and free.basic for a Leader
+    // without access (the team seat, freeTemplateOrTemplatesRead): what their send form fills in.
+    const byKeyMatch = /^\/templates\/by-key\/([^/]+)$/.exec(path);
+    if (method === "GET" && byKeyMatch) {
+      const key = decodeURIComponent(byKeyMatch[1]);
+      const seat = key === "free.basic" && (this.teamAudiences?.length ?? 0) > 0;
+      if (!seat && !can("skynotify:templates:read", "skynotify:mails:read")) return refuse(403, "server.forbidden");
+      const row = [...this.rows.values()].find((candidate) => candidate.key === key);
+      return row ? { status: 200, body: this.served(row) } : refuse(404, "server.not_found");
+    }
     if (method === "GET" && path === "/notification_types") {
       return can("skynotify:templates:read") ? { status: 200, body: this.notificationTypes } : refuse(403, "server.forbidden");
     }
@@ -898,6 +986,51 @@ export class MockSkyNotify {
     }
     const listMatch = /^\/mailing_lists\/([^/]+)(\/recipients)?$/.exec(path);
     if (method === "GET" && listMatch) return this.listOrRecipients(listMatch[1], Boolean(listMatch[2]), query);
+    // Writing lists (skynotify-backend lists handlers): lists:write, internal and current lists only.
+    if (method === "POST" && path === "/mailing_lists") {
+      if (!can("skynotify:lists:write")) return refuse(403, "server.forbidden");
+      const name = String(asFields(body).name ?? "").trim();
+      if (name === "") return refuse(400, "validation.error", { name: "required" });
+      return { status: 201, body: this.listOut(this.addList({ name })) };
+    }
+    const listWriteMatch = /^\/mailing_lists\/([^/]+)(?:\/recipients(?:\/([^/]+))?)?$/.exec(path);
+    if (listWriteMatch && ["PATCH", "DELETE", "POST"].includes(method)) {
+      if (!can("skynotify:lists:write")) return refuse(403, "server.forbidden");
+      const list = this.lists.get(listWriteMatch[1]);
+      const isRecipients = path.includes("/recipients");
+      // Archiving again and removing a recipient answer 204 whatever the list's state, as the API does.
+      if (method === "DELETE" && (isRecipients || list?.archived_at)) {
+        if (list && isRecipients && list.source === "internal") {
+          list.recipients = list.recipients.filter((recipient) => recipient.id !== listWriteMatch[2]);
+        }
+        return { status: 204, body: null };
+      }
+      // A club group is not a row the API writes: it is not found.
+      if (!list || list.archived_at !== null || list.source !== "internal") return refuse(404, "server.not_found");
+      if (method === "PATCH" && !isRecipients) {
+        list.name = String(asFields(body).name ?? "").trim();
+        list.updated_at = this.now();
+        return { status: 200, body: this.listOut(list.id) };
+      }
+      if (method === "DELETE" && !isRecipients) {
+        list.archived_at = this.now();
+        return { status: 204, body: null };
+      }
+      if (method === "POST" && isRecipients && !listWriteMatch[2]) {
+        const fields = asFields(body);
+        const email = String(fields.email ?? "").trim();
+        const existing = list.recipients.find((recipient) => recipient.email === email);
+        if (existing) {
+          // Already on the list: the API answers 201 and keeps the name it was sent.
+          existing.full_name = String(fields.full_name ?? "").trim() || existing.full_name;
+          return { status: 201, body: existing };
+        }
+        const at = this.now();
+        const recipient = { id: this.nextId("5e1d7c00"), created_at: at, updated_at: at, full_name: String(fields.full_name ?? "").trim(), email };
+        list.recipients.push(recipient);
+        return { status: 201, body: recipient };
+      }
+    }
     if (method === "POST" && path === "/mail_tasks") {
       return can("skynotify:mails:write") ? this.openListSend(asFields(body)) : refuse(403, "server.forbidden");
     }
@@ -937,6 +1070,8 @@ export class MockSkyNotify {
         .filter((send) => from === null || Date.parse(send.created_at) >= from)
         .filter((send) => to === null || Date.parse(send.created_at) <= to)
         .filter((send) => sentBy === null || send.sent_by === sentBy)
+        // status: the send's own (sent, sending, failed), as readSend works it out.
+        .filter((send) => !query.get("status") || (this.readSend(send.id, false).body as { status?: string }).status === query.get("status"))
         .filter(
           (send) =>
             !search ||
@@ -959,6 +1094,10 @@ export class MockSkyNotify {
     if (method === "GET" && path === "/mail_tasks/summary") {
       return can("skynotify:mails:read") ? this.sendSummary(query) : refuse(403, "server.forbidden");
     }
+    if (path === "/suppressions" || path.startsWith("/suppressions/")) {
+      const answer = this.suppressionRoute(method, path, body, query, profile, can);
+      if (answer) return answer;
+    }
     // Kişi geçmişi (skynotify-backend #151): every mail to one address, newest first.
     if (method === "GET" && path === "/recipients/history") {
       return can("skynotify:mails:read") ? this.recipientHistory(query) : refuse(403, "server.forbidden");
@@ -966,6 +1105,20 @@ export class MockSkyNotify {
     const contentMatch = /^\/mail_tasks\/([^/]+)\/queue\/([^/]+)\/content$/.exec(path);
     if (method === "GET" && contentMatch) {
       return can("skynotify:mails:read") ? this.sentContent(contentMatch[1], contentMatch[2]) : refuse(403, "server.forbidden");
+    }
+    // Posta takibi (the rewrite; skynotify-backend #194, hub ticket 21 / B-1): one recipient's mail and everything
+    // that happened to it, oldest first. An event carries only its own kind's fields.
+    const recipientMatch = /^\/mail_tasks\/([^/]+)\/queue\/([^/]+)$/.exec(path);
+    if (method === "GET" && recipientMatch) {
+      return can("skynotify:mails:read") ? this.recipientMail(recipientMatch[1], recipientMatch[2], can("skynotify:audit:read")) : refuse(403, "server.forbidden");
+    }
+    // Finding a mail by its queue id (skynotify-backend #194, hub ticket 21 / B-1; Kişi geçmişi pulls it out of a Message-ID): its send.
+    const queueItemMatch = /^\/mail_queue\/([^/]+)$/.exec(path);
+    if (method === "GET" && queueItemMatch) {
+      if (!can("skynotify:mails:read")) return refuse(403, "server.forbidden");
+      const rowId = queueItemMatch[1];
+      const send = [...this.sends.values()].find((candidate) => rowId.startsWith(`${candidate.id}-`) && candidate.recipients[Number(rowId.slice(candidate.id.length + 1))]);
+      return send ? { status: 200, body: { id: rowId, task_id: send.id } } : refuse(404, "server.not_found");
     }
     // Who opened a sensitive send's content (skynotify-backend #135): skynotify:audit:read alone, newest first, paged.
     const viewsMatch = /^\/mail_tasks\/([^/]+)\/content-views$/.exec(path);
@@ -1124,6 +1277,11 @@ export class MockSkyNotify {
     };
   }
 
+  /** A list as the API answers it: without its recipients. */
+  private listOut(id: string) {
+    return { ...this.lists.get(id)!, recipients: undefined };
+  }
+
   private listOrRecipients(id: string, recipients: boolean, query: URLSearchParams): Answer {
     const list = this.lists.get(id);
     // An archived list answers 404 unless lifecycle=all asks for it (skynotify-backend GetList, GetRecipients).
@@ -1209,8 +1367,11 @@ export class MockSkyNotify {
     if (days === null) return refuse(400, "validation.error", { days: "must be a whole number from 1 to 90" });
     if (recent === null) return refuse(400, "validation.error", { recent: "must be a whole number from 1 to 20" });
 
-    const sends = [...this.sends.values()];
-    const rows = sends.flatMap((send) => send.recipients);
+    // kind narrows send_counts, daily_sent and recent_sends, as the list's kind does; queue_counts stays the whole queue's.
+    const kinds = (query.get("kind") ?? "").split(",").map((kind) => kind.trim()).filter(Boolean);
+    const all = [...this.sends.values()];
+    const sends = all.filter((send) => kinds.length === 0 || kinds.includes(sendKind(send)));
+    const rows = all.flatMap((send) => send.recipients);
     const rowsIn = (status: QueueStatus) => rows.filter((row) => row.status === status).length;
     const views = sends.map((send) => this.readSend(send.id, false).body as { status: "failed" | "sending" | "sent" });
     const sendsIn = (status: "failed" | "sending" | "sent") => views.filter((view) => view.status === status).length;
@@ -1231,7 +1392,7 @@ export class MockSkyNotify {
         sender_paused: this.senderPaused,
         send_counts: { failed: sendsIn("failed"), sending: sendsIn("sending"), sent: sendsIn("sent") },
         daily_sent: daily,
-        recent_sends: [...this.sends.keys()].reverse().slice(0, recent).map((id) => this.readSend(id, false).body),
+        recent_sends: sends.map((send) => send.id).reverse().slice(0, recent).map((id) => this.readSend(id, false).body),
       },
     };
   }
@@ -1252,6 +1413,110 @@ export class MockSkyNotify {
     if (send.cleared) return { access: this.sensitive(send) ? "not_kept" : "expired", expires_at: null };
     const expires_at = new Date(Date.parse(send.created_at) + CONTENT_RETENTION_DAYS * 86_400_000).toISOString();
     return { access: send.masked ? "masked" : "available", expires_at };
+  }
+
+  /**
+   * Engellenen adresler, as skynotify-backend main.go registerSuppressionRoutes
+   * gates it: the list for either write role or a reader of the sends (DK); the
+   * bounce rate and the soft bounces for manage or a reader; the reversals for
+   * reactivate or a reader; a bounce removed with manage alone, an unsubscribe
+   * reversed with reactivate alone and a reason of 10–500 characters.
+   */
+  private suppressionRoute(method: string, path: string, body: unknown, query: URLSearchParams, profile: Profile, can: (...roles: string[]) => boolean): Answer | null {
+    const MANAGE = "skynotify:suppressions:manage";
+    const REACTIVATE = "skynotify:unsubscribes:reactivate";
+    const READ = "skynotify:mails:read";
+    const search = (query.get("q") ?? "").trim().toLowerCase();
+    if (method === "GET" && path === "/suppressions") {
+      if (!can(MANAGE, REACTIVATE, READ)) return refuse(403, "server.forbidden");
+      const reason = query.get("reason");
+      const rows = this.suppressionRows.filter((row) => (!reason || row.reason === reason) && (!search || row.address.includes(search)));
+      return this.page(rows, query);
+    }
+    if (method === "GET" && path === "/suppressions/bounces") {
+      return can(MANAGE, READ) ? { status: 200, body: this.bounceSummary } : refuse(403, "server.forbidden");
+    }
+    if (method === "GET" && path === "/suppressions/soft-bounces") {
+      if (!can(MANAGE, READ)) return refuse(403, "server.forbidden");
+      return this.page(this.softBounceRows.filter((row) => !search || String(row.address).includes(search)), query);
+    }
+    if (method === "GET" && path === "/suppressions/reactivations") {
+      return can(REACTIVATE, READ) ? this.page(this.reactivationRows, query) : refuse(403, "server.forbidden");
+    }
+    const removeMatch = /^\/suppressions\/([^/]+)$/.exec(path);
+    if (method === "DELETE" && removeMatch) {
+      if (!can(MANAGE)) return refuse(403, "server.forbidden");
+      const row = this.suppressionRows.find((candidate) => candidate.id === decodeURIComponent(removeMatch[1]));
+      if (!row) return refuse(404, "server.not_found");
+      if (row.reason !== "bounce") return refuse(409, "suppression.use_reactivate");
+      this.suppressionRows = this.suppressionRows.filter((candidate) => candidate !== row);
+      return { status: 204 };
+    }
+    const reactivateMatch = /^\/suppressions\/([^/]+)\/reactivate$/.exec(path);
+    if (method === "POST" && reactivateMatch) {
+      if (!can(REACTIVATE)) return refuse(403, "server.forbidden");
+      // The reason is checked first, by characters: its length, then any address in it.
+      const reason = String((body as { reason?: unknown } | null)?.reason ?? "").trim();
+      if ([...reason].length < 10 || [...reason].length > 500) return refuse(400, "suppression.reason_required");
+      const row = this.suppressionRows.find((candidate) => candidate.id === decodeURIComponent(reactivateMatch[1]));
+      if (reason.includes("@") || (row && reason.toLowerCase().includes(row.address.toLowerCase()))) return refuse(400, "suppression.reason_has_address");
+      if (!row) return refuse(404, "server.not_found");
+      if (row.reason !== "unsubscribed") return refuse(409, "suppression.use_delete");
+      this.suppressionRows = this.suppressionRows.filter((candidate) => candidate !== row);
+      this.reactivationRows = [
+        { id: this.reactivationRows.length + 1, actor: "operator", actor_sub: personOf(profile).sub, reason, stream: "duyuru", source: "link", unsubscribed_at: row.first_seen, reactivated_at: this.now() },
+        ...this.reactivationRows,
+      ];
+      return { status: 204 };
+    }
+    return null;
+  }
+
+  /**
+   * `GET /mail_tasks/:id/queue/:rowId` (skynotify-backend #194, hub ticket 21 / B-1): one recipient's mail, its facts and its
+   * events oldest first, `sent_at` among them; setRecipient overrides any of it. Its `content_viewed` events go to
+   * skynotify:audit:read alone, as the backend gives them.
+   */
+  private recipientMail(sendId: string, rowId: string, auditor = false): Answer {
+    const send = this.sends.get(sendId);
+    if (!send) return refuse(404, "server.not_found");
+    const recipient = rowId.startsWith(`${sendId}-`) ? send.recipients[Number(rowId.slice(sendId.length + 1))] : undefined;
+    if (!recipient) return refuse(404, "server.not_found");
+    const content = this.contentAccess(send);
+    const answer: Answer = {
+      status: 200,
+      body: {
+        id: rowId,
+        task_id: send.id,
+        message_id: `<${rowId}@notify.example.test>`,
+        recipient_full_name: recipient.full_name,
+        recipient_email: recipient.email,
+        recipient_sub: null,
+        status: recipient.status,
+        failure_class: null,
+        error: null,
+        last_failure: null,
+        attempts: recipient.status === "pending" ? 0 : 1,
+        next_attempt_at: null,
+        manual_retries: 0,
+        skipped: false,
+        queued_at: send.created_at,
+        sent_at: recipient.status === "sent" ? send.created_at : null,
+        undelivered: false,
+        suppressed_but_sent: false,
+        tracked: send.tracking !== undefined,
+        tracking_skip_reason: null,
+        tracking_expired: false,
+        content: content.access,
+        content_expires_at: content.expires_at,
+        attachments: [],
+        events: [{ kind: "queued", at: send.created_at }, ...(recipient.status === "sent" ? [{ kind: "sent", at: send.created_at }] : [])],
+        ...this.recipientDetails.get(rowId),
+      },
+    };
+    const body = answer.body as { events: { kind: string }[] };
+    if (!auditor) body.events = body.events.filter((event) => event.kind !== "content_viewed");
+    return answer;
   }
 
   /** `GET /mail_tasks/:id/queue/:rowId/content`: the template filled in for the recipient, as the mailer renders it. */
@@ -1374,14 +1639,16 @@ export class MockSkyNotify {
         template_key: send.template.key,
         mail_list_id: send.list?.id ?? null,
         mail_list_name: send.list?.name ?? null,
-        audience: {
-          kind: send.list ? "mailing_list" : "single",
-          mail_list_id: send.list?.id ?? null,
-          name: send.list?.name ?? null,
-          source: send.list?.source ?? null,
-          recipient_full_name: single?.full_name ?? null,
-          recipient_email: single?.email ?? null,
-        },
+        audience: send.form
+          ? { kind: "form", mail_list_id: null, source: null, recipient_full_name: null, recipient_email: null, ...send.form }
+          : {
+              kind: send.list ? "mailing_list" : "single",
+              mail_list_id: send.list?.id ?? null,
+              name: send.list?.name ?? null,
+              source: send.list?.source ?? null,
+              recipient_full_name: single?.full_name ?? null,
+              recipient_email: single?.email ?? null,
+            },
         status: counts.failed > 0 ? "failed" : counts.pending > 0 || counts.sent === 0 ? "sending" : "sent",
         recipient_counts: counts,
         kind: sendKind(send),
@@ -1613,6 +1880,8 @@ export class MockSkyNotify {
     can: (...roles: string[]) => boolean,
   ): Answer {
     const approver = can("skynotify:mails:approve");
+    // skynotify-backend #196 (hub ticket 23, S1b): who reads the sends reads everyone's requests; deciding stays the approver's.
+    const readsAll = approver || can("skynotify:mails:read");
     const fields = asFields(body);
     const refused = (action: string) => {
       const answer = this.approvalRefusals.get(action);
@@ -1653,7 +1922,7 @@ export class MockSkyNotify {
       if (state && !["pending", "returned", "approved", "rejected", "declined", "expired"].includes(state)) {
         return refuse(400, "validation.error", { errors: [{ field: "state", code: "oneof" }] });
       }
-      const own = !approver || query.get("mine") === "true";
+      const own = !readsAll || query.get("mine") === "true";
       const listed = [...this.approvals.values()]
         .filter((record) => !own || record.submitter.sub === caller.sub)
         .filter((record) => !state || this.stateOf(record) === state)
@@ -1671,7 +1940,7 @@ export class MockSkyNotify {
     if (!match) return refuse(404, "server.not_found");
     const [, id, action] = match;
     const record = this.approvals.get(id);
-    if (!record || (!approver && record.submitter.sub !== caller.sub)) return refuse(404, "server.not_found");
+    if (!record || (!readsAll && record.submitter.sub !== caller.sub)) return refuse(404, "server.not_found");
     if (method === "GET" && !action) return { status: 200, body: this.approvalView(record, true) };
     if (method !== "POST" || !action) return refuse(405, "server.method_not_allowed");
 

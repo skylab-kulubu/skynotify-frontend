@@ -1,14 +1,15 @@
 'use client';
 
-// "Başarısızları yeniden dene (N)" by a send's figures (hub ticket
+// "Başarısızları yeniden dene (N)" among a send's header actions (hub ticket
 // skymail-motor-ve-kutu 11; skynotify-backend motor 05): asks first, saying how
 // many go back and what stays; to who oversees every send it also offers the
 // mails that may have gone out, apart and with a warning (MK5). The outcome is
-// said in the page's notice.
+// said in the page's notice. The header lays the action out (OverflowActions),
+// so this gives the action and its dialog.
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { Button, CheckboxCard } from '@skylab-kulubu/skylcn-ui';
+import { CheckboxCard, type OverflowAction } from '@skylab-kulubu/skylcn-ui';
 import { PanelDialog, PrimaryActions } from '@/components/common/PanelDialog';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { asApiError } from '@/lib/api/errors';
@@ -25,15 +26,11 @@ import {
 } from '@/lib/send-retry';
 import { formatCount, type Send } from '@/lib/sends';
 
-export function RetryFailed({
-  send,
-  onChanged,
-  onNotice,
-}: {
-  send: Send;
-  onChanged: () => Promise<void>;
-  onNotice: (notice: NoticeData) => void;
-}) {
+export function useRetryFailed(
+  send: Send,
+  onChanged: () => Promise<void>,
+  onNotice: (notice: NoticeData) => void,
+): { action: OverflowAction | null; dialog: ReactNode } {
   const api = useApi();
   const { roles, user } = useConsole();
   // The send as the dialog opened on it: a refusal reads the send again, and the dialog keeps saying what was asked.
@@ -44,7 +41,6 @@ export function RetryFailed({
   // Refused for what the send holds (409) or for the viewer's role (403): asking again would get the same answer.
   const [refused, setRefused] = useState(false);
   const button = retryButton(send, { roles, sub: user.sub });
-  if (!button && !opened) return null;
 
   const shown = opened ?? send;
   const offers = offersUncertain(shown, roles);
@@ -79,14 +75,12 @@ export function RetryFailed({
     }
   }
 
-  return (
-    <>
-      {button ? (
-        <Button variant="outline" size="sm" onClick={start}>
-          <RotateCcw aria-hidden />
-          {button.label}
-        </Button>
-      ) : null}
+  const action: OverflowAction | null = button ? { key: 'retry', label: button.label, icon: RotateCcw, onSelect: start } : null;
+  if (!button && !opened) return { action: null, dialog: null };
+
+  return {
+    action,
+    dialog: (
       <PanelDialog isOpen={opened !== null} onClose={busy ? () => {} : () => setOpened(null)} title="Başarısızlar yeniden denensin mi?">
         <p className="text-foreground">{formatCount(plan.count)} alıcıya yeniden denenecek.</p>
         {plan.stays ? <p className="mt-1 text-xs text-muted-foreground">Denenmeyecek: {plan.stays}</p> : null}
@@ -116,6 +110,6 @@ export function RetryFailed({
           confirmDisabled={refused}
         />
       </PanelDialog>
-    </>
-  );
+    ),
+  };
 }
