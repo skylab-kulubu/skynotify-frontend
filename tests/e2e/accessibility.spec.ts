@@ -2,23 +2,23 @@
  * One axe check per main screen, role and theme, against WCAG 2.2 AA (the
  * tags account-center uses), with the mock API's made-up data: a template, a
  * list, a send to it with each recipient's mail, an approval waiting on it,
- * and one blocked address (hub ticket skynotify-frontend-rewrite 16, spec
- * §10).
+ * and one blocked address.
  *
  * Left out, one place: the mail preview frames (MailPreview, `sandbox=""`).
  * They hold the mail's own HTML, not the panel's, and their sandbox runs no
  * script, so axe cannot enter them (the run stalls). Each frame element
  * carries its title.
  *
- * The screens are in three blocks: B and C (ticket 16's two authors) and the
- * last round, which adds the pages the blocks left out (a new list, a list's
- * edit, a request submitted again, a send to a Forms form, the gates and the
- * missing page) and the people they did not open them as (YK, ADMIN, the
- * team leader on Şablonlar, the approver who reads the sends).
+ * The screens are in three blocks: B, C and the last round, which adds the
+ * pages the first two left out (a new list, a list's edit, a request
+ * submitted again, a send to a Forms form, the gates and the missing page)
+ * and the people they did not open them as (YK, ADMIN, the team leader on
+ * Şablonlar, the approver who reads the sends).
  */
 import AxeBuilder from "@axe-core/playwright";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { E2E_API_URL } from "./fixtures/env";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { APPROVER, MEMBER, type Profile } from "./fixtures/session";
 import { TEAMS } from "./ekran/veri";
@@ -91,9 +91,14 @@ type Screen = Readonly<{
 
 const BOTH: readonly Theme[] = ["light", "dark"];
 
+/** A list's first row: its rows come after the page's heading, with their own data, and fade in. */
+const firstRow = (page: Page, table: string) => page.getByRole("table", { name: table }).locator('[data-slot="data-list-row"]').first();
+/** A send's page is drawn once its recipients are: they load after the send. */
+const sendReady = (page: Page) => firstRow(page, "Alıcılar");
+
 const SCREENS: readonly Screen[] = [
   // --- B: gönderim, posta takibi, kişi geçmişi, engellenen adresler ---
-  { name: "Gönderim", profiles: ["sender", "dk"], path: (ids) => `/mail-tasks/show/${ids.send}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }), themes: BOTH },
+  { name: "Gönderim", profiles: ["sender", "dk"], path: (ids) => `/mail-tasks/show/${ids.send}`, ready: sendReady, themes: BOTH },
   {
     name: "Posta takibi",
     profiles: ["sender", "dk"],
@@ -129,7 +134,8 @@ const SCREENS: readonly Screen[] = [
     name: "Sürüm geçmişi",
     profiles: ["writer", "dk"],
     path: (ids) => `/templates/history/${ids.template}`,
-    ready: (page) => page.getByRole("heading", { name: "Sürüm geçmişi", level: 1 }),
+    // The versions load after the template the heading needs.
+    ready: (page) => firstRow(page, "Sürümler"),
     themes: ["light", "dark"],
   },
   { name: "Listeler", profiles: ["sender", "dk", "listWriter"], path: () => "/mailing-lists", ready: (page) => page.getByRole("main").getByText(LIST).first(), themes: ["light", "dark"] },
@@ -181,12 +187,12 @@ const SCREENS: readonly Screen[] = [
   // --- C sonu ---
 
   // --- Son tur: eksik sayfalar ve kişiler ---
-  { name: "Gönderim (YK ve ADMIN)", profiles: ["yk", "adminGroup"], path: (ids) => `/mail-tasks/show/${ids.send}`, ready: (page) => page.getByRole("heading", { name: TEMPLATE }), themes: BOTH },
+  { name: "Gönderim (YK ve ADMIN)", profiles: ["yk", "adminGroup"], path: (ids) => `/mail-tasks/show/${ids.send}`, ready: sendReady, themes: BOTH },
   {
     name: "Gönderim (Forms formunun yanıtlayanlarına)",
     profiles: ["yk", "dk"],
     path: (ids) => `/mail-tasks/show/${ids.formSend}`,
-    ready: (page) => page.getByRole("link", { name: "Forma git" }),
+    ready: sendReady,
     themes: BOTH,
   },
   {
@@ -240,6 +246,36 @@ const SCREENS: readonly Screen[] = [
   // --- Son tur sonu ---
 ];
 
+/** The mock API's calls not yet answered, counted from now on. */
+function openCalls(page: Page): () => number {
+  const open = new Set<Request>();
+  page.on("request", (request) => {
+    if (request.url().startsWith(E2E_API_URL)) open.add(request);
+  });
+  const answered = (request: Request) => void open.delete(request);
+  page.on("requestfinished", answered);
+  page.on("requestfailed", answered);
+  return () => open.size;
+}
+
+/**
+ * Waits for the screen to come to rest before its colours are judged: every
+ * API call answered and skylcn's entrance animations over (a list's rows fade
+ * in after their data; a half-faded row reads as low contrast), and both
+ * still so two frames on. A scene's drawing moves for ever and is not waited for.
+ */
+async function settled(page: Page, open: () => number) {
+  await expect(async () => {
+    expect(open()).toBe(0);
+    const moving = await page.evaluate(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return document.getAnimations().filter((animation) => animation.playState === "running" && animation.effect?.getComputedTiming().endTime !== Infinity).length;
+    });
+    expect(moving).toBe(0);
+    expect(open()).toBe(0);
+  }).toPass({ intervals: [50, 100, 250] });
+}
+
 for (const screen of SCREENS) {
   const pattern = screen.path({ template: ":template", list: ":list", send: ":send", approval: ":approval", rejected: ":rejected", formSend: ":formSend" });
   for (const profile of screen.profiles) {
@@ -247,14 +283,12 @@ for (const screen of SCREENS) {
       test(`${screen.name} (${pattern}, ${profile ?? "girişsiz"}, ${theme}) passes axe's WCAG 2.2 AA checks`, async ({ page, skynotify, signIn }) => {
         const ids = seed(skynotify);
         screen.before?.(skynotify);
+        const open = openCalls(page);
         await page.emulateMedia({ colorScheme: theme });
         if (profile) await signIn(profile);
         await page.goto(screen.path(ids));
         await expect(screen.ready(page)).toBeVisible();
-        // Colours are judged once skylcn's entrance animations have settled; a scene's drawing moves for ever and is not waited for.
-        await page.waitForFunction(() =>
-          document.getAnimations().every((animation) => animation.playState !== "running" || animation.effect?.getComputedTiming().endTime === Infinity),
-        );
+        await settled(page, open);
         const accessibility = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
           .exclude('iframe[sandbox=""]')
