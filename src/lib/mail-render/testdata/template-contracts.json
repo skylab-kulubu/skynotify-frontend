@@ -492,6 +492,7 @@
     "system": true,
     "contentSensitive": false,
     "variables": [
+      "EventId",
       "EventName",
       "EventStart",
       "CancelReason",
@@ -506,6 +507,7 @@
     "sampleKeys": [
       "CancelReason",
       "EventBannerUrl",
+      "EventId",
       "EventName",
       "EventStart",
       "FirstName",
@@ -541,6 +543,7 @@
     "system": true,
     "contentSensitive": false,
     "variables": [
+      "EventId",
       "EventName",
       "EventStart",
       "FirstName",
@@ -553,6 +556,7 @@
     "sensitiveVariables": null,
     "sampleKeys": [
       "EventBannerUrl",
+      "EventId",
       "EventName",
       "EventStart",
       "FirstName",

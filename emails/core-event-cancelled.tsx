@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Context, Note, Paragraph, Shell, Strong, Title } from "./theme";
-import { end, ifSet, v } from "./go";
+import { cond, end, ifSet, v } from "./go";
 import type { TemplateMeta } from "./types";
 
 export const meta: TemplateMeta = {
@@ -11,11 +11,24 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "skylab",
   trigger:
-    "core-backend, etkinlik iptal edilirken \"Bilet sahiplerine bildir\" seçiliyse, bilet sahiplerinin her birine bir kez (internal/eventstatusmail).",
-  // core-backend/internal/eventstatusmail/service.go vars.
-  variables: ["EventName", "EventStart", "CancelReason", "FirstName", "Theme", "EventBannerUrl"],
+    "core-backend, etkinlik iptal edilirken \"Bilet sahiplerine bildir\" seçiliyse, bilet sahiplerinin her birine bir kez (internal/eventstatusmail; docs/event-cancel.md). Misafire yalnız bu e-posta (POST /v1/mail_tasks/single); EVENT_STATUS_NOTIFICATION=on iken üyeye bildirim olarak (POST /v1/notifications: kutu + e-posta). EventId yalnız bildirimde gelir ve yalnız kutu bağlantısı içindir.",
+  // core-backend/internal/eventstatusmail/service.go vars; EventId from internal/mail/event_status.go.
+  variables: ["EventId", "EventName", "EventStart", "CancelReason", "FirstName", "Theme", "EventBannerUrl"],
   requiredVariables: [{ name: "EventName", reason: "Hangi etkinliğin iptal edildiğini söyleyen tek alan; kaldırılırsa posta etkinliği adlandırmaz." }],
+  notification: {
+    category: null,
+    required: true,
+    defaultChannels: ["email", "inbox"],
+    lane: "system",
+    inbox: {
+      title: `${v("EventName")} iptal edildi`,
+      // Both are always sent, empty when the Event has none.
+      summary: cond("CancelReason", v("CancelReason"), v("EventStart")),
+      link: `/events/${v("EventId")}`,
+    },
+  },
   sample: {
+    EventId: "6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19",
     EventName: "GECEKODU 2026",
     EventStart: "14.03.2026 19:00",
     CancelReason: "Salon bakımda olduğu için.",
