@@ -1175,6 +1175,58 @@
       "{{range .TicketNoteParts}}"
     ]
   },
+  "event.message": {
+    "subject": "{{.EventName}}: {{.Title}}",
+    "system": false,
+    "contentSensitive": true,
+    "variables": [
+      "EventId",
+      "EventName",
+      "Title",
+      "Message",
+      "Paragraphs",
+      "OrganizerName",
+      "TicketUrl",
+      "PreferencesUrl"
+    ],
+    "requiredVariables": [],
+    "sensitiveVariables": [
+      "TicketUrl"
+    ],
+    "sampleKeys": [
+      "EventId",
+      "EventName",
+      "Message",
+      "OrganizerName",
+      "Paragraphs",
+      "PreferencesUrl",
+      "TicketUrl",
+      "Title"
+    ],
+    "referenced": [
+      "EventName",
+      "OrganizerName",
+      "Paragraphs",
+      "PreferencesUrl",
+      "TicketUrl",
+      "Title",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.EventName}}",
+      "{{.OrganizerName}}",
+      "{{.PreferencesUrl}}",
+      "{{.TicketUrl}}",
+      "{{.Title}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.}}",
+      "{{if .OrganizerName}}",
+      "{{if .PreferencesUrl}}",
+      "{{if .TicketUrl}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{range .Paragraphs}}"
+    ]
+  },
   "event.updated": {
     "subject": "{{.EventName}} etkinliğinde değişiklik var",
     "system": false,
