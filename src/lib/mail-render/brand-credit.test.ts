@@ -32,6 +32,7 @@ const BRAND_OF: Record<string, Brand> = {
   "core.feedback-reminder": "skylab",
   "core.contact-consent-confirm": "skylab",
   "core.team-page-consent-notice": "skylab",
+  "app.problem-answered": "skylab",
   "account.security-alert": "account",
   "account.primary-email-changed": "account",
   "account.deletion-requested": "account",

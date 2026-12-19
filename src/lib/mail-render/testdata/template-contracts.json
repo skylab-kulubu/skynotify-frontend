@@ -859,6 +859,38 @@
       "{{if .UnsubscribeUrl}}"
     ]
   },
+  "app.problem-answered": {
+    "subject": "{{.AppName}}: Sorun bildirimin yanıtlandı",
+    "system": true,
+    "contentSensitive": true,
+    "variables": [
+      "AppName",
+      "ReportDate",
+      "Answer",
+      "ReportId"
+    ],
+    "requiredVariables": [],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Answer",
+      "AppName",
+      "ReportDate",
+      "ReportId"
+    ],
+    "referenced": [
+      "Answer",
+      "AppName",
+      "ReportDate",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.Answer}}",
+      "{{.AppName}}",
+      "{{.ReportDate}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
   "account.security-alert": {
     "subject": "SKY LAB hesabında: {{.EventTitle}}",
     "system": true,

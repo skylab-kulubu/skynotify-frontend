@@ -32,6 +32,8 @@ import CoreFeedbackReminder, { meta as coreFeedbackReminder } from "./core-feedb
 import CoreContactConsentConfirm, { meta as coreContactConsentConfirm } from "./core-contact-consent-confirm";
 import CoreTeamPageConsentNotice, { meta as coreTeamPageConsentNotice } from "./core-team-page-consent-notice";
 
+import AppProblemAnswered, { meta as appProblemAnswered } from "./app-problem-answered";
+
 import AccountSecurityAlert, { meta as accountSecurityAlert } from "./account-security-alert";
 import AccountPrimaryEmailChanged, { meta as accountPrimaryEmailChanged } from "./account-primary-email-changed";
 import AccountDeletionRequested, { meta as accountDeletionRequested } from "./account-deletion-requested";
@@ -102,6 +104,8 @@ export const templates: EmailTemplate[] = [
   { meta: coreFeedbackReminder, Component: CoreFeedbackReminder },
   { meta: coreContactConsentConfirm, Component: CoreContactConsentConfirm },
   { meta: coreTeamPageConsentNotice, Component: CoreTeamPageConsentNotice },
+
+  { meta: appProblemAnswered, Component: AppProblemAnswered },
 
   { meta: accountSecurityAlert, Component: AccountSecurityAlert },
   { meta: accountPrimaryEmailChanged, Component: AccountPrimaryEmailChanged },
