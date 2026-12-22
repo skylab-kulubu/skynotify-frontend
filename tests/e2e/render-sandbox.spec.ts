@@ -87,14 +87,15 @@ test("a template's code cannot reach the operator's session", async ({ page, con
   expect(fromSandbox.length).toBeGreaterThan(0);
   for (const request of fromSandbox) expect(request.cookie ?? "").not.toContain(SESSION_COOKIE);
 
-  // It ran in the sandbox: a frame with scripts and an origin of its own, and
-  // the preview a frame with no scripts at all.
+  // It ran in the sandbox: a frame with scripts and an origin of its own. The
+  // preview is on the site a frame with no scripts at all; in the panel its own
+  // page, whose policy lets only that page's script run (the next test).
   const sandboxes = page.locator("iframe[data-render-sandbox]");
   expect(await sandboxes.count()).toBeGreaterThan(0);
   for (const flags of await sandboxes.evaluateAll((frames) => frames.map((frame) => frame.getAttribute("sandbox")))) {
     expect(flags).toBe("allow-scripts");
   }
-  await expect(page.locator('iframe[title="Posta önizlemesi"]')).toHaveAttribute("sandbox", "");
+  await expect(page.locator('iframe[title="Posta önizlemesi"]')).toHaveAttribute("sandbox", place === "site" ? "" : "allow-scripts");
 
   // The editor's session is untouched: same page, the same session in its
   // cookie (Auth.js re-encrypts it as it extends it, so compare what it holds),
