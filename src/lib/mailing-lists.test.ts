@@ -275,14 +275,12 @@ describe("one list", () => {
     assert.equal(list.name, "WEBLAB");
   });
 
-  // The API answers a malformed id with a 500; a link with a broken id is a
-  // missing list, not a server error, and needs no request.
-  it("is not found, without asking the API, when the id is not one", async () => {
+  it("is a broken link, without asking the API, when the id is not one", async () => {
     const { api, calls } = scriptedClient();
 
     const error = await fetchList(api, "not-a-list").catch((reason: unknown) => reason);
 
-    assert.equal((error as { status?: number }).status, 404);
+    assert.equal((error as { code?: string }).code, "request.id_invalid");
     assert.equal(calls.length, 0);
   });
 

@@ -26,6 +26,7 @@
  * preview.
  */
 import type { ApiClient, ApiPage } from "../api/client";
+import { ApiError } from "../api/errors";
 import { pageRange, readPage, readSearch, viewHref } from "../list-view";
 import { isErasedSubject, personLabel, recipientLabel, samePerson } from "../people";
 import { RECIPIENT_STATUS_LABEL, SEND_LIST_PATH, audienceLabel, formatCount, type AudienceLabel, type SendAudience } from "../sends";
@@ -341,8 +342,12 @@ export async function pendingCount(api: ApiClient, signal?: AbortSignal): Promis
   return page.total;
 }
 
-export function fetchApproval(api: ApiClient, id: string, signal?: AbortSignal): Promise<MailApproval> {
-  return api.get<MailApproval>(`/mail_approvals/${encodeURIComponent(id)}`, { signal });
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A request by id. The API answers 404 for an id that is not a UUID; the panel says the link is broken, without a request. */
+export async function fetchApproval(api: ApiClient, id: string, signal?: AbortSignal): Promise<MailApproval> {
+  if (!UUID.test(id)) throw new ApiError(400, "request.id_invalid");
+  return api.get<MailApproval>(`/mail_approvals/${id}`, { signal });
 }
 
 // ---------------------------------------------------------------------------

@@ -163,8 +163,8 @@ export function isListId(id: string): boolean {
 /**
  * One current list by id — an internal list or a Keycloak group. An archived
  * list answers 404 unless `archived` asks for it too (`lifecycle=all`): its
- * page reads it as it was. A malformed id would make the API answer 500, so it
- * is reported as the missing list it is, without a request.
+ * page reads it as it was. An id that is not a UUID is refused as the API
+ * would, without a request.
  */
 export async function fetchList(
   api: ApiClient,
@@ -172,7 +172,7 @@ export async function fetchList(
   signal?: AbortSignal,
   { archived = false }: { archived?: boolean } = {},
 ): Promise<MailingList> {
-  if (!isListId(id)) throw new ApiError(404, "server.not_found");
+  if (!isListId(id)) throw new ApiError(400, "request.id_invalid");
   return api.get<MailingList>(`/mailing_lists/${id}`, { signal, query: archived ? { lifecycle: "all" } : undefined });
 }
 

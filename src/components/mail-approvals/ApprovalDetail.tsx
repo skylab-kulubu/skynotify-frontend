@@ -23,6 +23,7 @@ import { Audience } from '@/components/sends/Audience';
 import { SectionTitle } from '@/components/sends/SectionTitle';
 import { VariableFields } from '@/components/sends/compose/VariableFields';
 import { hasAnyRole, readsLists, readsTemplates, requiredRolesFor, ROLE } from '@/lib/access';
+import { isBrokenLink } from '@/lib/api/errors';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { approvalViewer, viewerActions, type ViewerActions } from '@/lib/mail-approvals/actions';
 import { formatClubTime } from '@/lib/format';
@@ -89,8 +90,8 @@ export function ApprovalDetail({ id }: { id: string }) {
 
   if (approval.status === 'loading') return <StateCard loading title="İstek yükleniyor" />;
   if (approval.status === 'error') {
-    return approval.error.status === 404 ? (
-      <StateCard icon={SearchX} title="İstek bulunamadı" description="Bu adreste bir istek yok ya da görme yetkin yok.">
+    return isBrokenLink(approval.error) || approval.error.status === 404 ? (
+      <StateCard icon={SearchX} title="İstek bulunamadı" description={isBrokenLink(approval.error) ? approval.error.message : 'Bu adreste bir istek yok ya da görme yetkin yok.'}>
         <Link href={APPROVAL_LIST_PATH} className="text-skylab-300 text-sm hover:underline">
           Onaylara dön
         </Link>

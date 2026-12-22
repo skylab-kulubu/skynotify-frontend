@@ -26,7 +26,7 @@ import { useConsole } from '@/components/layout/ConsoleContext';
 import { RoleGate } from '@/components/layout/RoleGate';
 import { ROLE, hasAccess, hasRole } from '@/lib/access';
 import { useApi, useApiLoad } from '@/lib/api/react';
-import { apiErrorMessage } from '@/lib/api/errors';
+import { apiErrorMessage, isBrokenLink } from '@/lib/api/errors';
 import { approvalViewer, viewerActions } from '@/lib/mail-approvals/actions';
 import { APPROVAL_LIST_PATH, APPROVAL_PEOPLE_LIMIT, APPROVAL_STATE_LABEL, approvalHref, fetchApproval } from '@/lib/mail-approvals/approvals';
 import { composePrefill, resubmission } from '@/lib/mail-approvals/edit';
@@ -222,9 +222,9 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
     return <StateCard loading title="Şablonlar ve listeler yükleniyor" />;
   }
   if (catalog.status === 'error') {
-    if (from && catalog.error.status === 404) {
+    if (from && (isBrokenLink(catalog.error) || catalog.error.status === 404)) {
       return (
-        <StateCard icon={SearchX} title="İstek bulunamadı" description="Bu adreste bir onay isteği yok ya da görme yetkin yok.">
+        <StateCard icon={SearchX} title="İstek bulunamadı" description={isBrokenLink(catalog.error) ? catalog.error.message : 'Bu adreste bir onay isteği yok ya da görme yetkin yok.'}>
           <Link href={APPROVAL_LIST_PATH} className="text-skylab-300 text-sm hover:underline">
             Onaylara dön
           </Link>

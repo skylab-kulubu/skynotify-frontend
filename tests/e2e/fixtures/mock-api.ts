@@ -381,6 +381,9 @@ const matches = (query: URLSearchParams, ...texts: (string | null | undefined)[]
   return !q || texts.some((text) => (text ?? "").toLocaleLowerCase("tr-TR").includes(q));
 };
 
+/** An id as the backend makes it; `handlers.pathID` refuses any other. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const refuse = (status: number, code: string, params?: Record<string, unknown>): Answer => ({
   status,
   body: { code, message: code, ...(params ? { params } : {}) },
@@ -1145,6 +1148,7 @@ export class MockSkyNotify {
     if (method === "GET" && sendMatch) return this.readSend(sendMatch[1], Boolean(sendMatch[2]));
 
     if (method === "GET" && templateMatch) {
+      if (!UUID.test(templateMatch[1])) return refuse(400, "request.id_invalid", { field: "id" });
       // An archived template answers 404 unless lifecycle=all asks for it (skynotify-backend GetTemplate).
       const row = this.rows.get(templateMatch[1]);
       const archivedToo = query.get("lifecycle") === "all";
