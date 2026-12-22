@@ -25,9 +25,10 @@ const ENVIRONMENT = /[\w-]+\.(?:yildizskylab\.com|skyl\.app)/g;
 const MAIL_PICTURES = 'cdn.yildizskylab.com';
 /**
  * A setting of a server's or of Next.js's build, neither of which the module has: the page that reads
- * one breaks. Monaco and Module Federation, which have settings of their own, ask first whether there are any.
+ * one breaks. Monaco and Module Federation, which have settings of their own, ask first whether there
+ * are any; only the ways they write it pass.
  */
-const SETTING = /process\.env\.(?!VSCODE_|FEDERATION_)\w+/;
+const SETTING = /(?<!get env\(\)\{return )process\??\.env\b(?!(?:&&process\.env)?\.(?:VSCODE_|FEDERATION_))(?:\.\w+|\[[^\]]*\])?/;
 
 export const integrityOf = (bytes: Uint8Array): string => `sha384-${createHash('sha384').update(bytes).digest('base64')}`;
 
