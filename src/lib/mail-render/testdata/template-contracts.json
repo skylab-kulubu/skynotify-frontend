@@ -872,7 +872,9 @@
       "Location",
       "SecureAccountUrl"
     ],
-    "requiredVariables": [],
+    "requiredVariables": [
+      "EventTitle"
+    ],
     "sensitiveVariables": [
       "SecureAccountUrl"
     ],
@@ -903,9 +905,12 @@
       "{{.OccurredAt}}",
       "{{.SecureAccountUrl}}",
       "{{if .DeviceLabel}}",
+      "{{if .EventDetail}}",
       "{{if .IpAddress}}",
       "{{if .Location}}",
-      "{{if .OccurredAt}}"
+      "{{if .OccurredAt}}",
+      "{{if .SecureAccountUrl}}",
+      "{{if eq .EventTitle `Bir yönetici hesabını değiştirdi`}}"
     ]
   },
   "account.primary-email-changed": {
@@ -914,7 +919,6 @@
     "contentSensitive": true,
     "variables": [
       "OldEmail",
-      "NewEmail",
       "OccurredAt",
       "SecureAccountUrl"
     ],
@@ -923,22 +927,22 @@
       "SecureAccountUrl"
     ],
     "sampleKeys": [
-      "NewEmail",
       "OccurredAt",
       "OldEmail",
       "SecureAccountUrl"
     ],
     "referenced": [
-      "NewEmail",
       "OccurredAt",
       "OldEmail",
       "SecureAccountUrl"
     ],
     "actions": [
-      "{{.NewEmail}}",
       "{{.OccurredAt}}",
       "{{.OldEmail}}",
-      "{{.SecureAccountUrl}}"
+      "{{.SecureAccountUrl}}",
+      "{{if .OccurredAt}}",
+      "{{if .OldEmail}}",
+      "{{if .SecureAccountUrl}}"
     ]
   },
   "account.deletion-requested": {

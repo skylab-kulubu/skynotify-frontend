@@ -23,8 +23,8 @@ const REASON_LIMIT = 300;
  * the sender always passes it and the mail cannot work without it: the
  * Keycloak provider sends keycloak.generic's link as "" for event mails, so it
  * has none; core's welcome has no action; core's deletion notice always passes its
- * Deadline (core-backend internal/account/deletion_notices.go); nothing sends
- * the other account mails yet.
+ * Deadline (core-backend internal/account/deletion_notices.go); the
+ * old address's notice says what happened without any variable.
  * Changing a contract is changing this list, deliberately.
  */
 const CONTRACTS: Record<string, string[]> = {
@@ -56,7 +56,8 @@ const CONTRACTS: Record<string, string[]> = {
   // skymail-backend internal/notices: ClubAddress on every notice (ticket 35).
   "skymail.club-address-added": ["ClubAddress"],
   "skymail.club-address-removed": ["ClubAddress"],
-  "account.security-alert": [],
+  // What happened: the one thing every sender knows.
+  "account.security-alert": ["EventTitle"],
   "account.primary-email-changed": [],
   "account.deletion-requested": ["Deadline"],
   "account.deletion-completed": [],
