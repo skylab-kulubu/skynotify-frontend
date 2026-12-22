@@ -41,7 +41,7 @@ export function TypeHistory({
   canWrite: boolean;
   /** What is typed and not saved keeps a restore waiting: it would be lost. */
   waiting: boolean;
-  onRestored: (changed: ChangedType, from: number) => void;
+  onRestored: (changed: ChangedType, from: TypeRevision) => void;
   /** Someone else wrote the type first. */
   onConflict: () => void;
 }) {
@@ -51,37 +51,36 @@ export function TypeHistory({
   const [page, setPage] = useState(1);
   const [picked, setPicked] = useState<Picked[]>([]);
   const [comparing, setComparing] = useState(false);
-  const [restoring, setRestoring] = useState<{ revision: number; problem: TypeProblem | null } | null>(null);
+  const [restoring, setRestoring] = useState<{ row: TypeRevision; problem: TypeProblem | null } | null>(null);
   const [busy, setBusy] = useState(false);
 
   // A change is a new revision: the list is read again with it.
   const state = useApiLoad((client, signal) => fetchTypeRevisions(client, type.key, page, signal), `${type.key}:${type.revision}:${page}`);
   const lastPage = state.status === 'success' ? knownPageCount({ total: state.data.total, rows: state.data.revisions.length }, page, REVISION_PAGE_SIZE) : null;
 
-  async function restore(revision: number) {
+  async function restore(row: TypeRevision) {
     setBusy(true);
     try {
-      const changed = await restoreTypeRevision(api, type.key, revision, type.revision);
+      const changed = await restoreTypeRevision(api, type.key, row.revision, type.revision);
       setRestoring(null);
       setComparing(false);
       setPicked([]);
       setPage(1);
-      onRestored(changed, revision);
+      onRestored(changed, row);
     } catch (error) {
       const problem = typeProblem(error);
       if (problem.conflict) {
         setRestoring(null);
         setComparing(false);
         onConflict();
-      } else setRestoring({ revision, problem });
+      } else setRestoring({ row, problem });
     } finally {
       setBusy(false);
     }
   }
 
   const mayRestore = (row: TypeRevision) => canWrite && row.revision !== type.revision;
-  const askRestore = (row: TypeRevision) => setRestoring({ revision: row.revision, problem: null });
-  const waitingNote = waiting ? 'Önce değişiklikleri kaydet ya da geri al.' : undefined;
+  const askRestore = (row: TypeRevision) => setRestoring({ row, problem: null });
 
   const columns: readonly DataListColumn<TypeRevision>[] = [
     {
@@ -120,19 +119,18 @@ export function TypeHistory({
     },
     {
       id: 'actions',
-      width: { base: '2.5rem', sm: '9rem' },
+      width: { base: canWrite ? '5.5rem' : '2.5rem', sm: '9rem' },
       label: 'İşlemler',
       align: 'end',
       interactive: true,
       cell: (row) =>
         mayRestore(row) ? (
-          <>
+          <div className="flex flex-col items-end gap-0.5">
             <Button
               variant="ghost"
               size="sm"
               className="max-sm:hidden"
               disabled={waiting}
-              title={waitingNote}
               aria-label={`Bu sürüme dön: #${row.revision}`}
               onClick={() => askRestore(row)}
             >
@@ -149,7 +147,8 @@ export function TypeHistory({
                 onClick={() => askRestore(row)}
               />
             </span>
-          </>
+            {waiting ? <p className="text-xs text-muted-foreground">Önce kaydet.</p> : null}
+          </div>
         ) : null,
     },
   ];
@@ -202,7 +201,7 @@ export function TypeHistory({
           </table>
           <div className="mt-4 flex flex-wrap justify-end gap-2">
             {[older, newer].filter(mayRestore).map((row) => (
-              <Button key={row.revision} variant="outline" disabled={waiting} title={waitingNote} onClick={() => askRestore(row)}>
+              <Button key={row.revision} variant="outline" disabled={waiting} onClick={() => askRestore(row)}>
                 #{row.revision} sürümüne dön
               </Button>
             ))}
@@ -210,11 +209,15 @@ export function TypeHistory({
               Kapat
             </Button>
           </div>
+          {waiting && canWrite ? <p className="mt-2 text-right text-xs text-muted-foreground">Dönmek için önce değişiklikleri kaydet ya da geri al.</p> : null}
         </PanelDialog>
       ) : null}
       {restoring ? (
-        <PanelDialog isOpen onClose={() => (busy ? undefined : setRestoring(null))} title={`#${restoring.revision} sürümüne dön`}>
-          <p>Kanallar ve kutu metni o sürümdeki hâline döner. Bundan sonraki bildirimler onu kullanır.</p>
+        <PanelDialog isOpen onClose={() => (busy ? undefined : setRestoring(null))} title={`#${restoring.row.revision} sürümüne dön`}>
+          <p>
+            {restoring.row.snapshot.inbox ? 'Kanallar ve kutu metni o sürümdeki hâline döner.' : 'Kanallar o sürümdeki hâline döner, kutu metni değişmez.'} Bundan
+            sonraki bildirimler onu kullanır.
+          </p>
           {restoring.problem ? (
             <div className="mt-3">
               <Notice tone="danger">
@@ -232,7 +235,7 @@ export function TypeHistory({
           ) : null}
           <PrimaryActions
             onCancel={() => setRestoring(null)}
-            onConfirm={() => void restore(restoring.revision)}
+            onConfirm={() => void restore(restoring.row)}
             confirmLabel="Bu sürüme dön"
             pendingLabel="Dönülüyor…"
             isPending={busy}

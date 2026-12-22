@@ -111,8 +111,24 @@ export function InboxTextPanel({
   );
 }
 
+/** What stands in the card's place while there is nothing to show. */
+const NO_PREVIEW = {
+  untitled: 'Başlık yazınca burada görünür.',
+  faulty: 'Metin düzelince burada görünür.',
+  fine: 'Önizleme yükleniyor.',
+};
+
 /** The item as it stands in the phone's Bildirimlerim, filled with the type's sample values. */
-export function InboxPreviewPanel({ preview, sampled }: { preview: InboxPreview; sampled: boolean }) {
+export function InboxPreviewPanel({
+  preview,
+  text,
+  sampled,
+}: {
+  preview: InboxPreview;
+  /** What the text in hand is like: without a title, with a mistake in it, or neither. */
+  text: keyof typeof NO_PREVIEW;
+  sampled: boolean;
+}) {
   const { shown, failure } = preview;
   return (
     <section aria-labelledby="inbox-preview-heading">
@@ -124,8 +140,9 @@ export function InboxPreviewPanel({ preview, sampled }: { preview: InboxPreview;
             <p className="mt-1.5 font-mono text-xs break-all text-subtle-foreground">{shown.link || 'Bağlantı yok'}</p>
           </div>
         ) : failure ? null : (
-          <p className="text-xs text-subtle-foreground">Başlık yazınca burada görünür.</p>
+          <p className="text-xs text-subtle-foreground">{NO_PREVIEW[text]}</p>
         )}
+        {shown && text === 'faulty' ? <p className="text-xs text-warning">Metin hatalı; son geçerli hâli görünüyor.</p> : null}
         {failure ? <p className="text-xs text-warning">Önizleme alınamadı. {failure}</p> : null}
         {sampled ? null : <p className="text-xs text-subtle-foreground">Bu türün örnek değerleri yok; değişken adları denetlenmez.</p>}
       </Panel>

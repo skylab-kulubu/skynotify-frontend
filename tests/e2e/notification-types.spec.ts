@@ -107,7 +107,7 @@ test("a new title is previewed, saved, found in the history and taken back", asy
 
   await save(page).click();
   await expect(page.getByText("Kaydedildi. Bundan sonraki bildirimler bunu kullanır.")).toBeVisible();
-  await expect(page.getByText(/Bir sonraki seed bu türü değiştirmeyecek/)).toBeVisible();
+  await expect(page.getByText(/Depodaki sürüm bunun üzerine yazılmaz/)).toBeVisible();
   const sent = skynotify.requests.find((request) => request.method === "PATCH");
   expect(sent?.body).toEqual({ revision: 1, inbox: { ...INBOX, title: "Biletin hazır: {{.EventName}}" } });
   await expect(revision(page, 2)).toContainText("Şu anki");
@@ -159,23 +159,83 @@ test("what is wrong with the text is said at its field, and nothing is saved", a
   seedTicket(skynotify);
   await page.goto(TYPE_PAGE);
 
+  await expect(card(page)).toBeVisible();
   await field(page, "Özet").fill("{{.Salon}} salonunda");
   await field(page, "Bağlantı").fill("https://ornek.com/x");
   await expect(page.getByText("Bu türde “Salon” değişkeni yok.")).toBeVisible();
   await expect(page.getByText(/Tek \/ ile başlayan/)).toBeVisible();
   await save(page).click();
   await expect(page.getByText("Kaydedilmedi", { exact: true })).toBeVisible();
+  await expect(page.getByText("Metin hatalı; son geçerli hâli görünüyor.")).toBeVisible();
   // What was typed stays.
   await expect(field(page, "Özet")).toHaveValue("{{.Salon}} salonunda");
 
   await field(page, "Başlık").fill("");
   await expect(page.getByText("Başlık boş olamaz.")).toBeVisible();
+  await expect(page.getByText("Başlık yazınca burada görünür.")).toBeVisible();
   const patches = () => skynotify.requests.filter((request) => request.method === "PATCH").length;
   const before = patches();
   await save(page).click();
   await page.getByRole("button", { name: "Geri al", exact: true }).click();
   await expect(field(page, "Başlık")).toHaveValue(INBOX.title);
   expect(patches()).toBe(before);
+});
+
+test("a save the person has no permission for says so and keeps what was typed", async ({ page, skynotify, signIn }) => {
+  await signIn("writer");
+  seedTicket(skynotify);
+  await page.goto(TYPE_PAGE);
+  await field(page, "Başlık").fill("Biletin geldi");
+  // Taken away while the page was open.
+  await page.route(
+    (url) => url.pathname.endsWith(`/notification_types/${KEY}`),
+    (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({ status: 403, contentType: "application/problem+json", body: JSON.stringify({ status: 403, code: "server.forbidden", title: "Forbidden" }) })
+        : route.fallback(),
+  );
+  await save(page).click();
+  await expect(page.getByText("Kaydedilmedi", { exact: true })).toBeVisible();
+  await expect(page.getByText("Bu işlem için yetkin yok.")).toBeVisible();
+  await expect(field(page, "Başlık")).toHaveValue("Biletin geldi");
+  await expect(save(page)).toBeEnabled();
+  await expect(revision(page, 2)).toHaveCount(0);
+});
+
+test("unsaved work is asked for before a link leaves the type", async ({ page, skynotify, signIn }) => {
+  await signIn("writer");
+  seedTicket(skynotify);
+  const question = page.getByRole("alertdialog", { name: "Kaydedilmemiş değişiklikler silinsin mi?" });
+  const away = page.getByRole("link", { name: "Onaya sunduklarım" });
+  await page.goto(TYPE_PAGE);
+  await field(page, "Başlık").fill("Biletin geldi");
+
+  await away.click();
+  await question.getByRole("button", { name: "Vazgeç" }).click();
+  await expect(question).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`${TYPE_PAGE}$`));
+  await expect(field(page, "Başlık")).toHaveValue("Biletin geldi");
+
+  await away.click();
+  await question.getByRole("button", { name: "Değişiklikleri sil" }).click();
+  await expect(page).toHaveURL(/\/mail-approvals$/);
+  expect(skynotify.requests.filter((request) => request.method === "PATCH")).toEqual([]);
+});
+
+test("a revision without an inbox text gives back the channels alone, and says so", async ({ page, skynotify, signIn }) => {
+  await signIn("writer");
+  seedTicket(skynotify);
+  skynotify.addNotificationType({ key: "event.old", default_channels: ["email"], inbox: null, sample_variables: {} });
+  skynotify.addTemplate({ name: "Eski", key: "event.old", subject: "Eski", mainMode: "html", html: "<p>Eski</p>", htmlContent: "<p>Eski</p>", plainText: "Eski" });
+  skynotify.changeNotificationType("event.old", { inbox: { title: "Yeni metin", summary: "", link: "" } });
+  await page.goto("/templates/types/event.old");
+
+  await page.getByRole("button", { name: "Bu sürüme dön: #1" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/Kanallar o sürümdeki hâline döner, kutu metni değişmez\./)).toBeVisible();
+  await dialog.getByRole("button", { name: "Bu sürüme dön", exact: true }).click();
+  await expect(page.getByText("Kanallar zaten #1 sürümündeki gibi. Kutu metni değişmedi.")).toBeVisible();
+  await expect(field(page, "Başlık")).toHaveValue("Yeni metin");
 });
 
 test("a change made from an old revision is refused, and the type is read again", async ({ page, skynotify, signIn }) => {
@@ -247,6 +307,15 @@ test("the type and the list of types fit a 320 px screen", async ({ page, skynot
   await page.goto(TYPE_PAGE);
   await expect(card(page)).toContainText("GECEKODU 2026");
   await expect(revision(page, 1)).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
+
+  // Why going back waits is said beside it, on a phone too.
+  skynotify.changeNotificationType(KEY, { inbox: { ...INBOX, title: "Biletin geldi" } });
+  await page.goto(TYPE_PAGE);
+  await expect(page.getByRole("button", { name: "Bu sürüme dön: #1" })).toBeEnabled();
+  await field(page, "Başlık").fill("Benim başlığım");
+  await expect(page.getByRole("button", { name: "Bu sürüme dön: #1" })).toBeDisabled();
+  await expect(revision(page, 1).getByText("Önce kaydet.")).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(0);
   await page.goto("/templates/types");
   await expect(page.getByText("1 tür", { exact: true })).toBeVisible();

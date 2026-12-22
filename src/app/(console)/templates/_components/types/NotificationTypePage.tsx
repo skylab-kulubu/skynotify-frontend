@@ -107,10 +107,12 @@ function TypeEditor({
   const leaving = useUnsavedChanges(dirty);
 
   const { title } = draft.inbox;
+  const titled = title.trim() !== '';
   const own = textProblems(type, draft);
   // An empty title is said once one was taken out or a save was tried, not while the field waits for its first word.
-  const said = tried || title.trim() !== '' || title !== draftOf(type).inbox.title ? own : {};
-  const preview = useInboxPreview(type, draft.inbox, revision !== null && title.trim() !== '' && Object.keys(own).length === 0);
+  const said = tried || titled || title !== draftOf(type).inbox.title ? own : {};
+  const preview = useInboxPreview(type, draft.inbox, revision !== null && titled && Object.keys(own).length === 0);
+  const faulty = Object.keys(own).length > 0 || Object.keys(preview.fields).length > 0;
 
   function edit(next: Partial<TypeDraft>) {
     setDraft((current) => ({ ...current, ...next }));
@@ -202,8 +204,7 @@ function TypeEditor({
       ) : null}
       {type.changedAt ? (
         <EditorNote>
-          Son değişiklik: {type.changedBy ?? UNKNOWN_AUTHOR}, {formatClubTime(type.changedAt)}. Bir sonraki seed bu türü değiştirmeyecek; geliştirici
-          zorlarsa sürümün geçmişte kalır.
+          Son değişiklik: {type.changedBy ?? UNKNOWN_AUTHOR}, {formatClubTime(type.changedAt)}. Depodaki sürüm bunun üzerine yazılmaz.
         </EditorNote>
       ) : null}
       {revision === null && can['template.write'] ? <EditorNote>Bu tür şimdilik buradan değiştirilemiyor.</EditorNote> : null}
@@ -240,9 +241,11 @@ function TypeEditor({
           ) : null}
         </div>
         <div className="min-w-0 space-y-4">
-          {revision !== null && (canWrite || type.inbox) ? <InboxPreviewPanel preview={preview} sampled={type.sample !== null} /> : null}
+          {revision !== null && (canWrite || type.inbox) ? (
+            <InboxPreviewPanel preview={preview} text={!titled ? 'untitled' : faulty ? 'faulty' : 'fine'} sampled={type.sample !== null} />
+          ) : null}
           <section aria-labelledby="type-facts-heading">
-            <Panel title="Tür" headingId="type-facts-heading" summary="Core ile sözleşme; seed değiştirir.">
+            <Panel title="Tür" headingId="type-facts-heading" summary="Bunları depodaki sürüm belirler.">
               <Facts
                 items={[
                   { label: 'Zorunlu', value: type.required ? 'Evet' : 'Hayır' },
@@ -263,7 +266,10 @@ function TypeEditor({
           waiting={dirty || busy}
           onRestored={(changed, from) => {
             setDraft(draftOf(changed.type));
-            landed(changed, changed.type.revision === revision ? `Tür zaten #${from} sürümündeki gibi.` : `#${from} sürümüne dönüldü.`);
+            const what = from.snapshot.inbox ? 'Kanallar ve kutu metni' : 'Kanallar';
+            const kept = from.snapshot.inbox ? '' : ' Kutu metni değişmedi.';
+            const same = changed.type.revision === revision;
+            landed(changed, (same ? `${what} zaten #${from.revision} sürümündeki gibi.` : `#${from.revision} sürümüne dönüldü.`) + kept);
           }}
           onConflict={() => setConflict(true)}
         />
