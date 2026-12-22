@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "types": ["node", "@rsbuild/core/types"],
+    "paths": {
+      "@/*": ["../src/*"],
+      "next/link": ["./node_modules/@skylab-kulubu/panel-modul/dist/next-shim/link.d.ts"],
+      "next/navigation": ["./node_modules/@skylab-kulubu/panel-modul/dist/next-shim/navigation.d.ts"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules", "dist"]
+}
