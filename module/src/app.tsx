@@ -1,26 +1,50 @@
 import { useEffect } from 'react';
-import type { PanelModuleApp } from '@skylab-kulubu/panel-modul';
-import { SkylcnProvider, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { useModuleTitle, type PanelModuleApp } from '@skylab-kulubu/panel-modul';
+import { ErrorScenePage, SkylcnProvider, TooltipProvider } from '@skylab-kulubu/skylcn-ui';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { PermissionGate } from '@/components/layout/PermissionGate';
+import { RecordTitleProvider, useRecordTitleFor } from '@/components/layout/RecordTitle';
 import { listHref } from '@/lib/mailing-lists';
-import { MailingLists } from './mailing-lists';
+import { ModuleConsole } from './console';
+import { hasPage, pageAt } from './pages';
 
-/** `linkComponent`: skylcn-ui's own links must know the module's prefix; the panel's link does not. */
+/** What src/app/providers.tsx and ConsoleShell put around a page of SkyNotify's own site. */
 const App: PanelModuleApp = ({ path }) => (
-  <SkylcnProvider linkComponent={Link}>
-    <Page address={`/${path.join('/')}`} />
+  // `linkComponent`: skylcn-ui's own links must know the module's prefix; the panel's link does not
+  <SkylcnProvider locale="tr" linkComponent={Link}>
+    <TooltipProvider>
+      <ModuleConsole>
+        <RecordTitleProvider>
+          <Page path={path} />
+        </RecordTitleProvider>
+      </ModuleConsole>
+    </TooltipProvider>
   </SkylcnProvider>
 );
 export default App;
 
-function Page({ address }: { address: string }) {
-  if (address === '/') return <Home />;
-  if (address === listHref.index) return <MailingLists />;
-  return <StateCard title="Sayfa bulunamadı" description="Adres değişmiş ya da hatalı olabilir." />;
+function Page({ path }: { path: string[] }) {
+  if (path.length === 0 && !hasPage('/')) return <Home />;
+  const page = pageAt(path);
+  if (!page) return <ErrorScenePage kind="notFound" href="/" as="div" />;
+  return (
+    // A page of its own for each address, as Next.js draws them: nothing typed on one record stays for the next
+    <PermissionGate key={path.join('/')}>
+      <Title of={page.title} />
+      {page.content}
+    </PermissionGate>
+  );
 }
 
-/** The module's only page so far is the lists. */
+/** Before the page, so that a name the page gives itself (setTabTitle) comes after this one. */
+function Title({ of: title }: { of: string }) {
+  const heading = useRecordTitleFor(usePathname());
+  useModuleTitle(heading ?? title);
+  return null;
+}
+
+/** Until the module has the home screen, it opens on the lists. */
 function Home() {
   const { replace } = useRouter();
   useEffect(() => replace(listHref.index), [replace]);

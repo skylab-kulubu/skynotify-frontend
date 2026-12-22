@@ -11,8 +11,8 @@ on:
     paths:
       - module/**
       - "!module/**/*.md"
-      - src/lib/**
-      - "!src/lib/**/*.test.ts"
+      - src/**
+      - "!src/**/*.test.ts"
       - emails/**
       - .yarnrc.yml
       - .yarn/releases/**

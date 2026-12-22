@@ -55,7 +55,7 @@ export function PermissionGate({ permission, children }: { permission?: Permissi
         description={
           seat
             ? 'Buradan yalnız ekiplerine duyuru hazırlayabilir ve onaya sunduklarını izleyebilirsin.'
-            : `${missing(required)} Erişime ihtiyacın varsa kulüp yönetimine başvur.`
+            : [missing(required), 'Erişime ihtiyacın varsa kulüp yönetimine başvur.'].filter(Boolean).join(' ')
         }
       />
     );

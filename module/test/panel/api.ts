@@ -12,7 +12,6 @@ const lists = Array.from({ length: 30 }, (_, n) => ({
 const group = { ...lists[0], id: '00000000-0000-4000-8000-0000000000ff', name: 'Örnek ekip', description: '/UYELER/ORNEK', source: 'keycloak' };
 
 const access = (can: Record<string, boolean>) => ({ entry: 'roles', can, team_seat: null });
-const reader = access({ 'list.read': true });
 
 /** One page as the API gives it: internal lists sliced, every group after them, the count in a header. */
 function page(path: string) {
@@ -23,22 +22,26 @@ function page(path: string) {
 
 const unavailable = () => Response.json({ title: 'Service Unavailable', status: 503 }, { status: 503 });
 
-const isAccess = (path: string) => path === '/v1/me/access';
-const isLists = (path: string) => path.startsWith('/v1/mailing_lists?');
+const RECORD = /^\/v1\/mailing_lists\/([0-9a-f-]+)(\/recipients)?(?:\?|$)/;
+
+/** Who may read the lists, and the lists with nobody on them. */
+const full: TestApi = (path) => {
+  if (path === '/v1/me/access') return access({ 'list.read': true });
+  if (path.startsWith('/v1/mailing_lists?')) return page(path);
+  const [, id, recipients] = RECORD.exec(path) ?? [];
+  return recipients ? [] : lists.find((list) => list.id === id);
+};
 
 export const ANSWERS: Record<string, () => TestApi> = {
-  full: () => (path) => (isAccess(path) ? reader : isLists(path) ? page(path) : undefined),
-  empty: () => (path) => (isAccess(path) ? reader : isLists(path) ? Response.json(null, { headers: { 'X-Total-Count': '0' } }) : undefined),
-  closed: () => (path) => (isAccess(path) ? access({ 'list.read': false }) : undefined),
-  // Each address fails once, then answers
+  full: () => full,
+  closed: () => (path) => (path === '/v1/me/access' ? access({}) : undefined),
+  // The first question fails, whatever it is; then it answers
   flaky: () => {
-    const asked = new Set<string>();
-    return (path) => {
-      if (!asked.has(path)) {
-        asked.add(path);
-        return unavailable();
-      }
-      return ANSWERS.full()(path, {});
+    let failed = false;
+    return (path, init) => {
+      if (failed) return full(path, init);
+      failed = true;
+      return unavailable();
     };
   },
 };

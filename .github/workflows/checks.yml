@@ -8,7 +8,8 @@ name: Checks
 #   ghcr.yml and the tested mode read only main's push runs.
 # - fast: pull requests into main. verify and e2e run unless only documentation changed
 #   (docs/, examples/, *.md, LICENSE) or the panel module (module/). The module's own job runs only
-#   for module/, for the part of src/ the module is built from (src/lib/, and emails/ which it reads) and for its workflows.
+#   for module/, for what the module is built from (src/, and emails/ which src/lib reads), for the
+#   browser tests it shares with the site and for its workflows.
 # - tested: pull requests into production (the release squash) whose tree a push to main has
 #   already tested green. Nothing runs again; ghcr.yml promotes that tree's main image.
 # The required check is the job named checks (the gate), as the branch protection rules ask.
@@ -102,7 +103,7 @@ jobs:
             case $path in
               docs/* | examples/* | *.md | LICENSE) ;;
               module/*) module=true ;;
-              src/lib/* | emails/* | .yarnrc.yml | .yarn/* | .github/workflows/checks.yml | .github/workflows/module-ghcr.yml) code=true module=true ;;
+              src/* | emails/* | tests/e2e/* | playwright*.config.ts | .yarnrc.yml | .yarn/* | .github/workflows/checks.yml | .github/workflows/module-ghcr.yml) code=true module=true ;;
               *) code=true ;;
             esac
           done <<<"$changed"
@@ -268,7 +269,9 @@ jobs:
           node-version: 26
           check-latest: true
           cache: yarn
-          cache-dependency-path: module/yarn.lock
+          cache-dependency-path: |
+            module/yarn.lock
+            yarn.lock
 
       - name: Install dependencies
         id: install
@@ -310,6 +313,16 @@ jobs:
       - name: yarn test:e2e
         run: yarn test:e2e
 
+      # The site's browser tests of the screens the module has, on the module. They need the app's
+      # packages, which come only now: everything above must do without them, as the image does.
+      - name: Install the app's dependencies
+        working-directory: .
+        run: yarn install --immutable
+
+      - name: yarn test:e2e:panel
+        working-directory: .
+        run: yarn test:e2e:panel
+
       - name: Build the image
         working-directory: .
         run: docker build -f module/Dockerfile --build-arg MODULE_COMMIT="$(git rev-parse HEAD)" -t "$IMAGE" .
@@ -322,7 +335,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: module-test-results
-          path: module/dist-test/results/
+          path: |
+            module/dist-test/results/
+            test-results/panel/
           if-no-files-found: ignore
           retention-days: 7
 
