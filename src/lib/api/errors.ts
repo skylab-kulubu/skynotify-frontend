@@ -7,9 +7,9 @@
  * chosen by the HTTP status for codes it does not know yet. The server's own
  * message stays on the error for logs and support.
  *
- * The codes below are every one skynotify-backend `origin/main` raises
- * (2026-09-23); a new code the backend adds falls back to its status until it
- * gets a sentence here.
+ * The codes below are those a screen can meet of the ones skynotify-backend
+ * `origin/main` raises (2026-12-22); the rest are for services and the app
+ * alone. A code without a sentence here falls back to its status.
  */
 
 const TEXT = {
@@ -19,6 +19,8 @@ const TEXT = {
   invalid: "Gönderilen bilgiler geçersiz. Alanları kontrol edip tekrar dene.",
   conflict: "Bu kayıt mevcut bir kayıtla çakışıyor.",
   tooMany: "Kısa sürede çok fazla istek gönderildi. Biraz bekleyip tekrar dene.",
+  tooLarge: "Gönderilen içerik çok büyük. İçeriği kısaltıp tekrar dene.",
+  headersTooLarge: "İstek çok uzun. Arama yaptıysan kısalt; sürerse çıkış yapıp yeniden giriş yap.",
   unavailable: "Notify şu anda yanıt vermiyor. Biraz sonra tekrar dene.",
   serverError: "Sunucuda beklenmeyen bir hata oluştu. Tekrar dene; sürerse yöneticine haber ver.",
   unreachable: "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.",
@@ -39,7 +41,11 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["server.too_many_requests", TEXT.tooMany],
   ["server.service_unavailable", TEXT.unavailable],
   ["server.internal_server_error", TEXT.serverError],
-  ["server.unknown_error", TEXT.serverError],
+  // server.unknown_error is left out: an older backend raises it for a 400, a
+  // 413 and a 431 as well as a 500, so its status says more than the code.
+  ["request.malformed", "Sunucu isteği okuyamadı. Tekrar dene; sürerse sayfayı yenile."],
+  ["request.too_large", TEXT.tooLarge],
+  ["request.headers_too_large", TEXT.headersTooLarge],
   ["server.conflict", TEXT.conflict],
   ["validation.error", TEXT.invalid],
   [
@@ -51,6 +57,13 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
     "template.invalid_key",
     "Şablon kimliği geçersiz: 3–64 karakter olmalı; küçük harf, rakam, nokta ve tire içerebilir, harf ya da rakamla başlayıp bitmeli.",
   ],
+  ["template.key_taken", "Bu şablon kimliği kullanılıyor; arşivlenmiş bir şablonda da olabilir. Başka bir kimlik yaz."],
+  [
+    "template.content_sensitive_locked",
+    "Bu şablonun postasında kod ya da tek kullanımlık bağlantı var; kayıt kapatılamaz.",
+  ],
+  ["mail.audience_unavailable", "Liste arşivlenmiş ya da kulüp grubu artık yok; gönderilemez."],
+  ["mail.tracking_expired", "Kişi bazında takip kaydı 90 gün sonra silindi."],
   ["mail.template_target_missing", "Gönderim için bir şablon seçmelisin."],
   ["form_source.expired", "Forms alıcı kaynağının süresi doldu. Formun yanıtlarından yeniden hazırla."],
   ["form_source.changed", "Forms alıcı kaynağı artık kullanılamıyor. Formun yanıtlarından yeni bir istek hazırla."],
@@ -115,6 +128,10 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["suppression.reason_has_address", "Gerekçeye adres yazma."],
   ["suppression.use_delete", "Bu kayıt kalıcı ret; geri alınmaz, kaldırılır."],
   ["suppression.use_reactivate", "Bu kayıt abonelikten çıkış; kaldırılmaz, geri alınır."],
+  ["suppression.query_too_long", "Arama çok uzun. Adresin daha kısa bir bölümünü yaz."],
+  ["suppression.reason_invalid", "Bu süzgeç tanınmadı. Sayfayı yenileyip tekrar dene."],
+  ["suppression.id_invalid", "Bu kayıt tanınmadı. Sayfayı yenileyip tekrar dene."],
+  ["suppression.days_invalid", "Gün sayısı 1–90 arasında olmalı. Sayfayı yenileyip tekrar dene."],
   // Haberden gönderim (duyuru-haber 06, 07, 08).
   ["news_send.not_enabled", "Haberden gönderim şu an kapalı."],
   ["news_send.not_found", "Bu adreste yayımlanmış bir haber yok: adres (slug) yanlış ya da kayıt arşivlenmiş."],
@@ -153,6 +170,8 @@ function byStatus(status: number): string {
   if (status === 403) return TEXT.forbidden;
   if (status === 404) return TEXT.notFound;
   if (status === 409) return TEXT.conflict;
+  if (status === 413) return TEXT.tooLarge;
+  if (status === 431) return TEXT.headersTooLarge;
   if (status === 429) return TEXT.tooMany;
   if (status === 502 || status === 503 || status === 504) return TEXT.unavailable;
   if (status >= 500) return TEXT.serverError;
