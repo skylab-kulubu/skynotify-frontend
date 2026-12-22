@@ -28,7 +28,7 @@ export const meta: TemplateMeta = {
     // phone's lock screen would show.
     inbox: {
       title: `${v("TeamName")} ${ifEq("Action", "added")}${ifEq("Role", "leader")}ekibinin lideri oldun${elseIfEq("Role", "coordinator")}ekibinin koordinatörü oldun${elseBranch}ekibine eklendin${end}${elseBranch}${ifEq("Role", "leader")}ekibindeki liderliğin bitti${elseIfEq("Role", "coordinator")}ekibindeki koordinatörlüğün bitti${elseBranch}ekibinden çıkarıldın${end}${end}`,
-      summary: `${ifEq("Role", "leader", "coordinator")}Yönetim yetkilerin ${ifEq("Action", "added")}tanımlandı${elseBranch}kaldırıldı${end}${end}`,
+      summary: `${ifEq("Role", "leader", "coordinator")}${ifEq("Action", "added")}Yönetim yetkilerin tanımlandı${elseBranch}Bu ekipten gelen yönetim yetkilerin kaldırıldı${end}${end}`,
       link: "https://my.yildizskylab.com/permissions",
     },
   },

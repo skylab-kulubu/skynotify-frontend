@@ -33,7 +33,7 @@ export const meta: TemplateMeta = {
     // Who made the change stays in the e-mail.
     inbox: {
       title: `${v("GroupName")} ${ifEq("Action", "added")}grubuna eklendin${elseBranch}grubundan çıkarıldın${end}`,
-      summary: `Yönetim yetkilerin ${ifEq("Action", "added")}tanımlandı${elseBranch}kaldırıldı${end}`,
+      summary: `${ifEq("Action", "added")}Yönetim yetkilerin tanımlandı${elseBranch}Bu gruptan gelen yönetim yetkilerin kaldırıldı${end}`,
       link: "https://my.yildizskylab.com/permissions",
     },
   },
