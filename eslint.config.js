@@ -64,7 +64,7 @@ export default tseslint.config(
           patterns: [
             {
               regex:
-                "^(next-auth(/.*)?|next/headers|server-only|@/auth|@/lib/auth/.*|@/lib/roles|@/lib/shell-apps-server|@/components/auth/.*|@/components/layout/(ConsoleShell|SessionConsole|SessionEndedDialog|Sidebar|UserMenu))$",
+                "^(next-auth(/.*)?|next/headers|server-only|@/auth|@/lib/auth/.*|@/lib/roles|(\\.{1,2}/)+(lib/)?roles|@/lib/shell-apps-server|@/components/auth/.*|@/components/layout/(ConsoleShell|SessionConsole|SessionEndedDialog|Sidebar|UserMenu))$",
               message: "A screen also runs in the admin panel's module, without a session or roles: take it from useConsole() or useApi().",
             },
           ],
