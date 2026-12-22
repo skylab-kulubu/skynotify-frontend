@@ -17,16 +17,18 @@ export function panelApi(bff: Bff): ApiClient {
   });
 }
 
-const known = new WeakMap<Bff, Promise<Access>>();
+/** An answer to `GET /v1/me/access`, and when it came. */
+export type Known = Readonly<{ access: Access; readAt: number }>;
+
+const known = new WeakMap<Bff, Promise<Known>>();
 
 /**
  * What the person may do in SkyNotify (`GET /v1/me/access`): named permissions, never roles. The
- * menu and the pages ask once between them; `again` asks anew, and so does the next call after one
- * that failed.
+ * menu and the pages ask once between them, and the next call asks anew after one that failed.
  */
-export function fetchAccess(bff: Bff, { again = false }: { again?: boolean } = {}): Promise<Access> {
+export function fetchAccess(bff: Bff): Promise<Known> {
   const held = known.get(bff);
-  if (held && !again) return held;
+  if (held) return held;
   const asked = readAccess(bff);
   known.set(bff, asked);
   asked.catch(() => {
@@ -35,9 +37,16 @@ export function fetchAccess(bff: Bff, { again = false }: { again?: boolean } = {
   return asked;
 }
 
-async function readAccess(bff: Bff): Promise<Access> {
+/** Asks anew, for the menu too once it comes; when it fails, what was known stays. */
+export async function fetchAccessAgain(bff: Bff): Promise<Access> {
+  const answer = await readAccess(bff);
+  known.set(bff, Promise.resolve(answer));
+  return answer.access;
+}
+
+async function readAccess(bff: Bff): Promise<Known> {
   const access = await panelApi(bff).get<Access>('/me/access');
   // Without this answer nobody can be told what they may open: the panel offers to try again
   if (!access || typeof access.can !== 'object') throw new TypeError('me/access: no permissions in the answer');
-  return access;
+  return { access, readAt: Date.now() };
 }

@@ -4,7 +4,7 @@ Yönetim paneli Notify'ın ekranlarını kendi sayfasında, çalışırken yükl
 
 Ekranlar burada yazılmaz. `notify.` sitesinin ekranları (`src/`) burada da derlenir; modül yalnız çevrelerini verir:
 
-- [`src/console.tsx`](src/console.tsx): kişi ve adresler panelden, yetkiler SkyNotify'dan (`GET /v1/me/access`), API panelin sunucusundan. Sitede aynı işi oturum yapar (`src/components/layout/SessionConsole.tsx`).
+- [`src/console.tsx`](src/console.tsx): kişi ve adresler panelden, yetkiler SkyNotify'dan (`GET /v1/me/access`), API panelin sunucusundan. Sitede aynı işi oturum yapar (`src/components/layout/SessionConsole.tsx`). Yetkiler iki yerde de aynı kuralla tazelenir (`src/components/layout/use-live.ts`): pencereye dönünce, sayfa değişince ve açık duran sayfada beş dakikada bir. Değişen yetki panelin menüsünü de yeniler.
 - [`src/pages.tsx`](src/pages.tsx): adres ile ekranın eşlemesi; sitede `src/app/(console)`'daki `page.tsx` dosyaları.
 - [`src/menu.ts`](src/menu.ts): panelin menüsündeki bağlantılar.
 
