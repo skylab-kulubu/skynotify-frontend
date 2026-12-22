@@ -1,15 +1,12 @@
-import {
-  RECIPIENT_SHOWN_LABEL,
-  SEND_STATUS_LABEL,
-  type RecipientStatus,
-  type SendStatus,
-} from '@/lib/sends';
+import { RECIPIENT_SHOWN_LABEL, SEND_STATUS_LABEL, sendState, type RecipientStatus, type Send, type SendStatus } from '@/lib/sends';
 import { ToneBadge, type Tone } from '@/components/common/ToneBadge';
 
 const SEND_TONE: Readonly<Record<SendStatus, Tone>> = {
   sent: 'good',
   sending: 'busy',
   failed: 'bad',
+  scheduled: 'idle',
+  fire_failed: 'bad',
 };
 
 const RECIPIENT_TONE: Readonly<Record<RecipientStatus, Tone>> = {
@@ -19,8 +16,10 @@ const RECIPIENT_TONE: Readonly<Record<RecipientStatus, Tone>> = {
   failed: 'bad',
 };
 
-export function SendStatusBadge({ status }: { status: SendStatus }) {
-  return <ToneBadge tone={SEND_TONE[status]} label={SEND_STATUS_LABEL[status]} />;
+export function SendStatusBadge({ send }: { send: Pick<Send, 'status' | 'schedule'> }) {
+  const state = sendState(send);
+  if (state === 'cancelled') return <ToneBadge tone="idle" label="İptal edildi" />;
+  return <ToneBadge tone={SEND_TONE[state]} label={SEND_STATUS_LABEL[state]} />;
 }
 
 export function RecipientStatusBadge({ status }: { status: RecipientStatus }) {

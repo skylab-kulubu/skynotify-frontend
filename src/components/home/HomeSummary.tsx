@@ -25,6 +25,7 @@ import {
   readSendListView,
   SEND_LIST_PATH,
   sendHref,
+  sendListHref,
   senderPaused,
   templateLabel,
   type Send,
@@ -51,6 +52,12 @@ export function HomeSummary() {
     (api, signal) => (from ? fetchSendPage(api, { ...BASE_VIEW, status: 'failed', from }, null, signal) : Promise.resolve(null)),
     `home-failed:${from ?? ''}`,
   );
+  // The scheduled ones that could not go: asked only when the summary counts any (an older backend does not know the status).
+  const anyNotStarted = (summary?.send_counts.fire_failed ?? 0) > 0;
+  const notStarted = useApiLoad(
+    (api, signal) => (from && anyNotStarted ? fetchSendPage(api, { ...BASE_VIEW, status: 'fire_failed', from }, null, signal) : Promise.resolve(null)),
+    `home-fire-failed:${from ?? ''}:${anyNotStarted}`,
+  );
   const canCompose = sendAccess(can).people;
 
   const failedCount = failed.status === 'success' && failed.data ? (failed.data.total ?? failed.data.items.length) : failed.status === 'error' ? 'error' : null;
@@ -71,7 +78,12 @@ export function HomeSummary() {
       {summary && senderPaused(summary) ? <SenderPausedNotice /> : null}
       {summary && bulkHeldText(summary) ? <Notice tone="warning">{bulkHeldText(summary)}</Notice> : null}
       {figures ? <FigureStrip figures={figures} /> : <div className="shimmer-block h-[4.5rem] w-full rounded-lg" aria-hidden />}
-      <Attention failed={failed} failedHref={from ? failedListHref(from) : null} />
+      <Attention
+        failed={failed}
+        failedHref={from ? failedListHref(from) : null}
+        notStarted={notStarted}
+        notStartedHref={sendListHref({ status: 'fire_failed', from: from ?? '' })}
+      />
       <Section
         title="Son gönderimler"
         action={

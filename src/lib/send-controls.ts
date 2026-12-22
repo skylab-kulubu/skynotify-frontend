@@ -3,13 +3,16 @@
  * /mail_tasks/:id/{pause,resume,cancel}, and what the send's page and the home
  * screen say about a paused or cancelled send and about the bulk lane's hold.
  *
- * Only a send to many has them: a single mail goes at once. A direct sender
- * (ADMIN, YK) controls any send (`send.control_any`); who sends to a list
- * controls their own (`send.control_own`), as the backend checks.
+ * Only a send to many has them: a single mail goes at once. A scheduled send,
+ * a single mail too, is cancelled until it goes and changed until 2 minutes
+ * before (send-schedule.ts). A direct sender (ADMIN, YK) controls any send
+ * (`send.control_any`); who sends to a list controls their own
+ * (`send.control_own`), as the backend checks.
  */
 import type { Can } from "./access";
 import type { ApiClient } from "./api/client";
 import { formatClubTime } from "./format";
+import { neverWentOut } from "./send-schedule";
 import { formatCount, type Send, type SendSummary } from "./sends";
 
 export type SendControl = "pause" | "resume" | "cancel";
@@ -20,11 +23,20 @@ export const CONTROL_LABEL: Readonly<Record<SendControl, string>> = {
   cancel: "İptal et",
 };
 
+type Viewer = Readonly<{ can: Can; sub: string | null | undefined }>;
+
+const mayControl = (send: Send, viewer: Viewer) =>
+  viewer.can["send.control_any"] || (viewer.can["send.control_own"] && !!viewer.sub && send.sent_by === viewer.sub);
+
+/** Whether the viewer may change a scheduled send that waits: its time and its values. */
+export function changesSchedule(send: Send, viewer: Viewer): boolean {
+  return send.schedule?.state === "scheduled" && mayControl(send, viewer);
+}
+
 /** What the viewer may do to a send now, in the order the page shows them. */
-export function sendControls(send: Send, viewer: { can: Can; sub: string | null | undefined }): SendControl[] {
-  if (send.audience.kind === "single" || send.cancelled_at) return [];
-  const mayControl = viewer.can["send.control_any"] || (viewer.can["send.control_own"] && !!viewer.sub && send.sent_by === viewer.sub);
-  if (!mayControl) return [];
+export function sendControls(send: Send, viewer: Viewer): SendControl[] {
+  if (neverWentOut(send)) return changesSchedule(send, viewer) ? ["cancel"] : [];
+  if (send.audience.kind === "single" || send.cancelled_at || !mayControl(send, viewer)) return [];
   const unfinished = send.recipient_counts.pending + send.recipient_counts.processing > 0;
   if (send.paused_at) return unfinished ? ["resume", "cancel"] : ["resume"];
   return unfinished ? ["pause", "cancel"] : [];
@@ -38,6 +50,7 @@ export type ControlNotice = Readonly<{ tone: "warning" | "danger" | "info"; titl
 
 /** What a paused or cancelled send's page says above its recipients; null for any other. */
 export function controlNotice(send: Send): ControlNotice | null {
+  if (neverWentOut(send)) return null;
   if (send.cancelled_at) {
     const skipped = send.recipient_counts.cancelled ?? 0;
     return {
@@ -63,6 +76,7 @@ export function controlNotice(send: Send): ControlNotice | null {
 
 /** The cancel's question. */
 export function cancelConfirmText(send: Send): string {
+  if (neverWentOut(send)) return "Kimseye posta gitmeyecek. İptal geri alınamaz.";
   const waiting = send.recipient_counts.pending;
   return `Bekleyen ${formatCount(waiting)} alıcıya posta gitmeyecek. Şu an gönderilmekte olanlar tamamlanır. İptal geri alınamaz.`;
 }

@@ -5,17 +5,22 @@
 // whether the send opened, holds the same send back until a re-send is
 // confirmed. People are sent to one by one, and their outcomes kept for the
 // summary and for a confirmed retry of those who have not got the mail for
-// sure. The rules are send.ts's; this is their state.
+// sure. Scheduling a send (Zamanla) keeps the same state, through functions of
+// its own that only ever schedule. The rules are send.ts's and schedule.ts's;
+// this is their state.
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { asApiError, apiErrorMessage } from '@/lib/api/errors';
+import { useRef, useState } from 'react';
+import { asApiError, apiErrorMessage, type ApiError } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/react';
 import { flashNotice } from '@/lib/notice';
+import { scheduleWords, timeRefusal } from '@/lib/send-schedule';
 import { sendHref } from '@/lib/sends';
+import { scheduleFailure, scheduleToList, scheduleToPeople } from '@/lib/send-form/schedule';
 import {
   categoryRefused,
   mergeOutcomes,
+  missingPart,
   sendFailure,
   sendToList,
   sendToPeople,
@@ -33,20 +38,25 @@ import { trackingDropped } from '@/lib/send-form/tracking';
 
 export type Progress = Readonly<{ done: number; total: number }>;
 
-/** How a send to people went, and what it sent. */
-export type PeopleResult = Readonly<{ what: string; requests: readonly SingleSendRequest[]; outcomes: readonly PersonOutcome[] }>;
+/** How a send to people went, and what it sent; `later`: it was scheduled. */
+export type PeopleResult = Readonly<{ what: string; requests: readonly SingleSendRequest[]; outcomes: readonly PersonOutcome[]; later: boolean }>;
+
+const QUEUED = 'Gönderime alındı';
+const SCHEDULED = 'Zamanlandı';
 
 export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
   const api = useApi();
   const router = useRouter();
   const [progress, setProgress] = useState<Progress | null>(null);
-  /** Why the last send to a list or a Forms source did not open, or may not have; a people send's refused category too. */
-  const [listFailure, setListFailure] = useState<SendFailure | null>(null);
+  /** Why the last send to a list or a Forms source did not open, or may not have; a people send's refusal for all of them too. `later`: it was to be scheduled. */
+  const [listFailure, setListFailure] = useState<(SendFailure & { later?: boolean }) | null>(null);
   /** A send to a list that may be open: the same one waits for a confirmed re-send. */
   const [uncertain, setUncertain] = useState<UncertainListSend | null>(null);
-  /** A list send that opened, for a sender who cannot open its page. */
-  const [queued, setQueued] = useState<string | null>(null);
+  /** A list send that opened or was scheduled, for a sender who cannot open its page. */
+  const [queued, setQueued] = useState<{ title: string; text: string } | null>(null);
   const [people, setPeople] = useState<PeopleResult | null>(null);
+  /** A schedule is on its way: a second press asks for nothing. */
+  const underway = useRef(false);
 
   async function toList(request: ListSendRequest, list: ChosenList, what: string) {
     setProgress({ done: 0, total: 1 });
@@ -61,7 +71,7 @@ export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
         router.push(sendHref(id));
         return;
       }
-      setQueued(text);
+      setQueued({ title: QUEUED, text });
     } catch (error) {
       // A 404 is final either way; asking for the template and the list says which of them is gone.
       const failure: SendFailure =
@@ -86,7 +96,7 @@ export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
     // A refused category sent to nobody: the form stays, the refusal under the category.
     const refused = categoryRefused(outcomes);
     if (refused) setListFailure(refused);
-    else setPeople({ what, requests, outcomes });
+    else setPeople({ what, requests, outcomes, later: false });
   }
 
   async function toFormSource(request: FormSourceSendRequest, title: string, what: string) {
@@ -100,7 +110,7 @@ export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
         router.push(sendHref(id));
         return;
       }
-      setQueued(text);
+      setQueued({ title: QUEUED, text });
     } catch (error) {
       const refusal = asApiError(error);
       const failure = refusal.code.startsWith('form_source.') || refusal.status === 404
@@ -125,6 +135,89 @@ export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
     setPeople({ ...people, outcomes: mergeOutcomes(people.outcomes, again) });
   }
 
+  /** A refused schedule that left nothing behind: what is wrong with the time, for the open window; null for anything else, kept for the form. */
+  async function scheduleRefused(refusal: ApiError, parts: { templateId: string; list: ChosenList | null }): Promise<string | null> {
+    const time = timeRefusal(refusal);
+    if (time) return time;
+    // A 404 is a server that cannot schedule, unless the template or the list is gone.
+    const missing = refusal.status === 404 ? await missingPart(api, parts) : null;
+    setListFailure({ ...(missing ? { kind: 'final' as const, reason: missing } : scheduleFailure(refusal, 'list', { canSeeSends })), later: true });
+    return null;
+  }
+
+  /** Runs one schedule at a time; one that leaves for the send's page (`leave`) stays the last. */
+  async function once(total: number, run: (leave: () => void) => Promise<string | null>): Promise<string | null> {
+    if (underway.current) return null;
+    underway.current = true;
+    let left = false;
+    setProgress({ done: 0, total });
+    try {
+      return await run(() => {
+        left = true;
+      });
+    } finally {
+      if (!left) {
+        underway.current = false;
+        setProgress(null);
+      }
+    }
+  }
+
+  /** Schedules a send to a list for `at`; what is wrong with the time, or null. */
+  function scheduleList(request: ListSendRequest, at: string, list: ChosenList, what: string): Promise<string | null> {
+    return once(1, async (leave) => {
+      setListFailure(null);
+      try {
+        const { id, tracking } = await scheduleToList(api, request, at);
+        const dropped = trackingDropped(request.tracking, tracking);
+        const text = `${what}, “${list.name}” listesine ${scheduleWords(at)} gidecek.${dropped ? ` ${dropped}` : ''}`;
+        setUncertain(null);
+        if (canSeeSends) {
+          flashNotice(sendHref(id), { tone: dropped ? 'warning' : 'success', text: `${SCHEDULED}: ${text}` });
+          leave();
+          router.push(sendHref(id));
+        } else setQueued({ title: SCHEDULED, text });
+        return null;
+      } catch (error) {
+        const refusal = asApiError(error);
+        const failure = scheduleFailure(refusal, 'list', { canSeeSends });
+        if (failure.kind !== 'uncertain') return scheduleRefused(refusal, { templateId: request.template_id, list });
+        setListFailure({ ...failure, later: true });
+        setUncertain({ templateId: request.template_id, listId: list.id, listName: list.name, later: true });
+        return null;
+      }
+    });
+  }
+
+  /** Schedules a mail to each person for `at`; what is wrong with the time, or null. */
+  function schedulePeople(requests: readonly SingleSendRequest[], at: string, what: string): Promise<string | null> {
+    return once(requests.length, async () => {
+      setListFailure(null);
+      const { outcomes, refused } = await scheduleToPeople(api, requests, at, {
+        canSeeSends,
+        onEach: (done) => setProgress({ done, total: requests.length }),
+      });
+      if (refused) return scheduleRefused(refused, { templateId: requests[0].template_id, list: null });
+      setPeople({ what, requests, outcomes, later: true });
+      return null;
+    });
+  }
+
+  /** Schedules again for some of the people scheduled for; the sender has confirmed who. What is wrong, or null. */
+  function reschedulePeople(requests: readonly SingleSendRequest[], at: string): Promise<string | null> {
+    return once(requests.length, async () => {
+      if (!people) return null;
+      const { outcomes, refused } = await scheduleToPeople(api, requests, at, {
+        canSeeSends,
+        onEach: (done) => setProgress({ done, total: requests.length }),
+      });
+      // Refused for the first, it is refused for all of them: what became of them before still stands.
+      if (refused) return timeRefusal(refused) ?? scheduleFailure(refused, 'list', { canSeeSends }).reason;
+      setPeople({ ...people, outcomes: mergeOutcomes(people.outcomes, outcomes) });
+      return null;
+    });
+  }
+
   function reset() {
     setPeople(null);
     setQueued(null);
@@ -132,5 +225,19 @@ export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
     setUncertain(null);
   }
 
-  return { progress, listFailure, uncertain, queued, people, toList, toPeople, toFormSource, retryPeople, reset };
+  return {
+    progress,
+    listFailure,
+    uncertain,
+    queued,
+    people,
+    toList,
+    toPeople,
+    toFormSource,
+    retryPeople,
+    scheduleList,
+    schedulePeople,
+    reschedulePeople,
+    reset,
+  };
 }

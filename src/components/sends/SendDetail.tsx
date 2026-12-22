@@ -2,7 +2,8 @@
 
 // One send, on one page. The header says what went out, its status, to whom
 // and when, and holds the actions: the first recipient's mail, the failures'
-// retry, pause, resume and cancel; what does not fit goes under "⋯". On the
+// retry, a scheduled send's change, pause, resume and cancel; what does not fit
+// goes under "⋯". On the
 // left the recipients, each row a link to that person's mail (Posta takibi).
 // On the right Teslim, then Ayrıntılar, Geçmiş and İçeriği açanlar. The old
 // tab addresses (`?tab=takip|icerik|gecmis`) open the same page at that part;
@@ -11,7 +12,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Eye, Inbox, SearchX } from 'lucide-react';
+import { CalendarClock, Eye, Inbox, Pencil, SearchX } from 'lucide-react';
 import { Button, OverflowActions, Section, StateCard, type OverflowAction } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useConsole } from '@/components/layout/ConsoleContext';
@@ -20,6 +21,8 @@ import { useApiLoad } from '@/lib/api/react';
 import { listHref } from '@/lib/mailing-lists';
 import { useFlashNotice, type NoticeData } from '@/lib/notice';
 import { mailRecipientLabel } from '@/lib/people';
+import { changesSchedule } from '@/lib/send-controls';
+import { editableUntil, neverWentOut, sendWaits } from '@/lib/send-schedule';
 import {
   audienceLabel,
   contentOpens,
@@ -44,6 +47,7 @@ import { SendStatusBadge } from './StatusBadge';
 import { SentContentDialog } from './SentContentDialog';
 import { SendControlBadge, SendControlNotice, useSendControls } from './SendControls';
 import { useRetryFailed } from './RetryFailed';
+import { ScheduleEdit } from './ScheduleEdit';
 import { TrackingBlock } from '@/components/send/tracking/TrackingBlock';
 import { DeliveryBlock, SendAsideRest } from './SendAside';
 import { SendRecipients } from './SendRecipients';
@@ -87,7 +91,8 @@ function SendView({
   onChanged: () => Promise<void>;
 }) {
   const { access: { can }, user } = useConsole();
-  const tracked = sendTracked(send);
+  const unsent = neverWentOut(send);
+  const tracked = !unsent && sendTracked(send);
   // One summary for the recipients' opens and clicks; an untracked send asks for none.
   const summary = useApiLoad<TrackingSummary | null>(
     (api, signal) => (tracked ? fetchTrackingSummary(api, send.id, signal) : Promise.resolve(null)),
@@ -102,6 +107,13 @@ function SendView({
   const [mailProblem, setMailProblem] = useState<string | null>(null);
   const retry = useRetryFailed(send, onChanged, onNotice);
   const controls = useSendControls(send, onChanged);
+  // A scheduled send changes until 2 minutes before it goes: the page says so when that passes while it is open.
+  const changes = changesSchedule(send, { can, sub: user.sub });
+  const late = usePassed(changes ? editableUntil(send) : null);
+  const [editing, setEditing] = useState(false);
+  /** How many times it was changed here: its history is read again after each. */
+  const [saves, setSaves] = useState(0);
+  const schedule = editing && changes ? send.schedule : null;
   const actions: OverflowAction[] = [
     ...(contentOpens(send.content_access) && figures.total > 0
       ? [{ key: 'mail', label: 'Postayı gör', icon: Eye, onSelect: () => {
@@ -111,6 +123,7 @@ function SendView({
       : []),
     // While a pause, a resume or a cancel runs, the retry waits for its answer too.
     ...(retry.action ? [{ ...retry.action, disabled: controls.busy }] : []),
+    ...(changes ? [{ key: 'edit', label: 'Düzenle', icon: Pencil, disabled: late || editing || controls.busy, onSelect: () => setEditing(true) }] : []),
     ...controls.actions,
   ];
 
@@ -122,7 +135,7 @@ function SendView({
         title={templateLabel(send)}
         badge={
           <span className="flex items-center gap-1.5">
-            <SendStatusBadge status={send.status} />
+            <SendStatusBadge send={send} />
             <SendControlBadge send={send} />
           </span>
         }
@@ -147,32 +160,51 @@ function SendView({
 
       {notice ? <OutcomeNotice notice={notice} onDismiss={onDismiss} /> : null}
       <SendControlNotice send={send} />
+      {late ? <p className="text-xs text-muted-foreground">Gidişine 2 dakikadan az kaldı; artık değiştirilemez.</p> : null}
 
       {/* On a phone: Teslim and the opens, the recipients, then the rest of the column. */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
         <div className="space-y-6 lg:col-start-2 lg:row-start-1">
-          <DeliveryBlock send={send} />
+          {unsent ? null : <DeliveryBlock send={send} />}
           {tracked ? <TrackingBlock summary={summary} /> : null}
         </div>
-        <Section
-          aria-label="Alıcılar"
-          title={
-            <>
-              Alıcılar <span className="font-normal text-subtle-foreground tabular-nums">{formatCount(figures.total)}</span>
-            </>
-          }
-          level={2}
-          action={can['send.read'] && figures.total > 0 ? <DownloadCsv source={recipientsCsv(send.id)} label="Bütün alıcıları indir" /> : undefined}
-          className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1"
-        >
-          {figures.total === 0 ? (
-            <StateCard icon={Inbox} title="Alıcı yok" description={noRecipientsNote(send.created_at)} />
-          ) : (
-            <SendRecipients send={send} people={people === 'people'} total={figures.total} buttons={buttons} />
-          )}
-        </Section>
+        {schedule ? (
+          <ScheduleEdit
+            send={send}
+            schedule={schedule}
+            onClose={() => setEditing(false)}
+            onDone={(notice) => {
+              setEditing(false);
+              setSaves((count) => count + 1);
+              onNotice(notice);
+              void onChanged();
+            }}
+          />
+        ) : (
+          <Section
+            aria-label="Alıcılar"
+            title={
+              <>
+                Alıcılar {unsent ? null : <span className="font-normal text-subtle-foreground tabular-nums">{formatCount(figures.total)}</span>}
+              </>
+            }
+            level={2}
+            action={can['send.read'] && figures.total > 0 ? <DownloadCsv source={recipientsCsv(send.id)} label="Bütün alıcıları indir" /> : undefined}
+            className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1"
+          >
+            {figures.total === 0 ? (
+              <StateCard
+                icon={sendWaits(send) ? CalendarClock : Inbox}
+                title={sendWaits(send) ? 'Daha gitmedi' : unsent ? 'Kimseye gitmedi' : 'Alıcı yok'}
+                description={noRecipientsNote(send)}
+              />
+            ) : (
+              <SendRecipients send={send} people={people === 'people'} total={figures.total} buttons={buttons} />
+            )}
+          </Section>
+        )}
         <div className="lg:col-start-2 lg:row-start-2">
-          <SendAsideRest send={send} />
+          <SendAsideRest key={saves} send={send} />
         </div>
       </div>
 
@@ -190,6 +222,18 @@ function SendView({
       ) : null}
     </div>
   );
+}
+
+/** Whether a moment has passed, drawn again when it does; null for none. */
+function usePassed(moment: number | null): boolean {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (moment === null || Number.isNaN(moment) || now >= moment) return;
+    // At most a day ahead: a longer wait than setTimeout holds would end at once.
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(Math.max(moment - Date.now(), 0), 86_400_000));
+    return () => window.clearTimeout(timer);
+  }, [moment, now]);
+  return moment !== null && now >= moment;
 }
 
 /** An old tab address (`?tab=takip|icerik|gecmis`) opens this page at that part, once it is drawn. */
@@ -225,7 +269,9 @@ function SendLine({ send }: { send: Send }) {
       )}
       {audience.kind === 'person' && audience.detail && audience.detail !== audience.name ? ` (${audience.detail})` : null}
       {' · '}
-      <span className="tabular-nums">{formatSendTime(send.created_at)}</span>
+      <span className="tabular-nums">
+        {neverWentOut(send) ? `${formatSendTime(send.created_at)} tarihinde zamanlandı` : formatSendTime(send.schedule?.fired_at ?? send.created_at)}
+      </span>
     </p>
   );
 }

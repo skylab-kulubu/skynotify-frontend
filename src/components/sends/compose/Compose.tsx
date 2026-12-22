@@ -16,7 +16,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Check, CheckCircle2, ChevronRight, ClipboardCheck, Send as SendIcon } from 'lucide-react';
+import { CalendarClock, Check, CheckCircle2, ChevronRight, ClipboardCheck, Send as SendIcon } from 'lucide-react';
 import { Button, Notice, StateCard, Stepper } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { FormActions } from '@/components/common/FormActions';
@@ -32,6 +32,8 @@ import type { ListRow } from '@/lib/mailing-lists';
 import { SEND_LIST_PATH, formatCount } from '@/lib/sends';
 import { approvalNote, directSend, formAudience, pinAudience, type SendAccess } from '@/lib/send-form/access';
 import { fieldValues, variableFields } from '@/lib/send-form/fields';
+import { scheduleOffered } from '@/lib/send-form/schedule';
+import { NO_TIME, type ScheduleInput } from '@/lib/send-schedule';
 import {
   audienceSize,
   freeTemplate,
@@ -89,6 +91,7 @@ import { ConfirmSend, confirmedSend, type Confirming } from './ConfirmSend';
 import { PeopleSummary } from './PeopleSummary';
 import { PurposePart } from './PurposePart';
 import { ReviewPart } from './ReviewPart';
+import { ScheduleSend, type Scheduling } from './ScheduleSend';
 import { personEntry, type PersonEntry } from './PeopleEditor';
 import { SendPreview } from './SendPreview';
 import { WithPreview } from './PreviewPane';
@@ -211,6 +214,9 @@ export function Compose({
   /** Whether the sender last asked to send, or to submit for approval. */
   const [intent, setIntent] = useState<'send' | 'submit'>('send');
   const [confirming, setConfirming] = useState<Confirming | null>(null);
+  /** "Zamanla…": its own window, and the time picked in it, kept when it closes. */
+  const [scheduling, setScheduling] = useState<Scheduling | null>(null);
+  const [when, setWhen] = useState<ScheduleInput>(NO_TIME);
   const sending = useSending({ canSeeSends: access.detail });
   const submitting = useSubmitting();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -269,6 +275,7 @@ export function Compose({
   const held = repeatsUncertainSend(draft, sending.uncertain);
   // A resubmission only goes for approval; anything else goes at once where the viewer may send it.
   const direct = !resubmit && directSend(access, audience, { legacyForms });
+  const schedules = scheduleOffered({ can, direct, audience, legacyForms, serverSchedules: trackingMode.schedules, templates });
   // More people than a request for approval takes are held on Kime when the send can only go for approval.
   const crowd = audience === 'people' && !direct ? approvalCrowd(sentRowIndexes(people).length, { lists: access.list }) : null;
 
@@ -357,7 +364,7 @@ export function Compose({
     if (moreProblem) setMoreOpen(true);
   }, [moreProblem]);
   // Why the actions do not go, beside them as well as on hover.
-  const sendBlock = held ? 'Önce yeniden göndermeyi onayla.' : purposeBlock;
+  const sendBlock = held ? (sending.uncertain?.later ? 'Önce yeniden zamanlamayı onayla.' : 'Önce yeniden göndermeyi onayla.') : purposeBlock;
 
   /** To another step; what was written stays. */
   function goTo(to: SendStep) {
@@ -403,6 +410,27 @@ export function Compose({
     if (check.ok && !purposeBlock) setConfirming({ kind: 'send', plan: check.plan, list, what: whatLabel });
   }
 
+  /** "Zamanla…": the same checks, and a window that only schedules. */
+  function schedule() {
+    if (busy || held) return;
+    setIntent('send');
+    setAttempts((count) => count + 1);
+    if (!ready() || !check.ok || purposeBlock) return;
+    if (check.plan.kind === 'list' && list) setScheduling({ kind: 'list', request: check.plan.request, list, what: whatLabel, again: false });
+    if (check.plan.kind === 'people') setScheduling({ kind: 'people', requests: check.plan.requests, what: whatLabel });
+  }
+
+  async function confirmSchedule(chosen: Scheduling, at: string): Promise<string | null> {
+    const problem =
+      chosen.kind === 'list'
+        ? await sending.scheduleList(chosen.request, at, chosen.list, chosen.what)
+        : chosen.kind === 'people'
+          ? await sending.schedulePeople(chosen.requests, at, chosen.what)
+          : await sending.reschedulePeople(chosen.retry.requests, at);
+    if (!problem) setScheduling(null);
+    return problem;
+  }
+
   function submitForApproval() {
     if (busy) return;
     setIntent('submit');
@@ -426,7 +454,9 @@ export function Compose({
 
   function resendList() {
     setAttempts((count) => count + 1);
-    if (check.ok && check.plan.kind === 'list' && list) setConfirming({ kind: 'resendList', plan: check.plan, list, what: whatLabel });
+    if (!check.ok || check.plan.kind !== 'list' || !list) return;
+    if (sending.uncertain?.later) setScheduling({ kind: 'list', request: check.plan.request, list, what: whatLabel, again: true });
+    else setConfirming({ kind: 'resendList', plan: check.plan, list, what: whatLabel });
   }
 
   async function confirm(chosen: Confirming) {
@@ -460,18 +490,32 @@ export function Compose({
   }
 
   const dialog = (
-    <ConfirmSend
-      confirming={confirming}
-      what={whatLabel}
-      list={list}
-      size={size.status === 'success' ? size.data : null}
-      draftNote={draftNote}
-      progress={sending.progress}
-      submitting={submitting.busy}
-      teamsText={confirming && 'plan' in confirming && confirming.plan.kind === 'team' ? teamsWords(confirming.plan.teams) : null}
-      onCancel={() => setConfirming(null)}
-      onConfirm={(chosen) => void confirm(chosen)}
-    />
+    <>
+      <ConfirmSend
+        confirming={confirming}
+        what={whatLabel}
+        list={list}
+        size={size.status === 'success' ? size.data : null}
+        draftNote={draftNote}
+        progress={sending.progress}
+        submitting={submitting.busy}
+        teamsText={confirming && 'plan' in confirming && confirming.plan.kind === 'team' ? teamsWords(confirming.plan.teams) : null}
+        onCancel={() => setConfirming(null)}
+        onConfirm={(chosen) => void confirm(chosen)}
+      />
+      {scheduling ? (
+        <ScheduleSend
+          scheduling={scheduling}
+          when={when}
+          onWhen={setWhen}
+          size={scheduling.kind === 'list' && scheduling.list.id === list?.id && size.status === 'success' ? size.data : null}
+          draftNote={draftNote}
+          progress={sending.progress}
+          onCancel={() => setScheduling(null)}
+          onSchedule={confirmSchedule}
+        />
+      ) : null}
+    </>
   );
 
   if (sending.people && retry) {
@@ -480,12 +524,13 @@ export function Compose({
         <PageHeader title={SEND_FORM_TITLE} />
         <PeopleSummary
           what={sending.people.what}
+          later={sending.people.later}
           outcomes={sending.people.outcomes}
           canOpen={access.detail}
           canRetry={retry.requests.length > 0}
           busy={busy}
           trackingNote={peopleTrackingDropped(sending.people.requests, sending.people.outcomes)}
-          onRetry={() => setConfirming({ kind: 'retryPeople', retry })}
+          onRetry={() => (sending.people?.later ? setScheduling({ kind: 'retry', retry, what: sending.people.what }) : setConfirming({ kind: 'retryPeople', retry }))}
           onNew={startOver}
         />
         {dialog}
@@ -498,7 +543,7 @@ export function Compose({
     return (
       <div className="space-y-6">
         <PageHeader title={SEND_FORM_TITLE} />
-        <StateCard icon={CheckCircle2} tone="brand" title="Gönderime alındı" description={sending.queued}>
+        <StateCard icon={CheckCircle2} tone="brand" title={sending.queued.title} description={sending.queued.text}>
           <Button variant="outline" onClick={startOver}>
             Yeni gönderim
           </Button>
@@ -757,11 +802,11 @@ export function Compose({
               {refusalNotice}
               {failure && held ? (
                 <Notice tone="warning">
-                  <p className="font-medium">Bu listeye gönderim açılmış olabilir.</p>
+                  <p className="font-medium">{failure.later ? 'Bu listeye gönderim zamanlanmış olabilir.' : 'Bu listeye gönderim açılmış olabilir.'}</p>
                   <p className="mt-1">{failure.reason}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-3">
                     <Button variant="outline" onClick={resendList} disabled={busy}>
-                      Yine de yeniden gönder…
+                      {sending.uncertain?.later ? 'Yine de yeniden zamanla…' : 'Yine de yeniden gönder…'}
                     </Button>
                     {access.detail ? (
                       <a href={pageAddress(SEND_LIST_PATH)} target="_blank" rel="noopener" className="text-skylab-300 text-xs hover:underline">
@@ -774,7 +819,7 @@ export function Compose({
                 <Notice tone="warning"><p className="font-medium">Gönderimin sonucu henüz bilinmiyor.</p><p className="mt-1">{failure.reason}</p></Notice>
               ) : failure && failure.kind !== 'uncertain' ? (
                 <Notice tone={failure.kind === 'final' ? 'danger' : 'warning'}>
-                  <p className="font-medium">Gönderim açılmadı.</p>
+                  <p className="font-medium">{failure.later ? 'Gönderim zamanlanmadı.' : 'Gönderim açılmadı.'}</p>
                   <p className="mt-1">{failure.reason}</p>
                 </Notice>
               ) : null}
@@ -798,6 +843,18 @@ export function Compose({
                       <ClipboardCheck className="h-4 w-4" aria-hidden />
                       {resubmit ? 'Yeniden onaya sun…' : 'Onaya sun…'}
                     </Button>
+                    {schedules ? (
+                      <Button
+                        variant="outline"
+                        onClick={schedule}
+                        disabled={busy || held || purposeBlock !== null}
+                        title={sendBlock ?? undefined}
+                        aria-describedby={sendBlock ? 'send-blocked' : undefined}
+                      >
+                        <CalendarClock className="h-4 w-4" aria-hidden />
+                        Zamanla…
+                      </Button>
+                    ) : null}
                     {direct ? (
                       <Button
                         variant="primary"

@@ -156,6 +156,17 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["mail_task.not_bulk", "Tekil posta hemen gider; duraklatılamaz ya da iptal edilemez."],
   ["mail_task.cancelled", "Gönderim iptal edildi; duraklatılamaz ya da sürdürülemez."],
   ["mail_task.finished", "Gönderimin bütün alıcıları bitti; duraklatacak ya da iptal edecek bir şey kalmadı."],
+  ["mail_task.not_started", "Gönderim daha başlamadı; duraklatılamaz ya da sürdürülemez."],
+  // A scheduled send; send-schedule.ts adds the time or the reason the API names.
+  ["schedule.too_soon", "Seçilen saat çok yakın; en az 10 dakika sonrası seçilebilir."],
+  ["schedule.too_far", "Seçilen gün çok uzak; en geç 30 gün sonrası seçilebilir."],
+  ["schedule.not_allowed", "Zamanlama yetkin yok."],
+  ["schedule.not_supported", "Bu gönderim zamanlanamaz."],
+  ["schedule.wrong_endpoint", "Zamanlama şu an kullanılamıyor."],
+  ["schedule.content_invalid", "Posta bu içerikle oluşturulamıyor."],
+  ["schedule.not_scheduled", "Gönderim artık zamanlanmış değil. Sayfayı yenile."],
+  ["schedule.firing_soon", "Gidişine 2 dakikadan az kaldı; artık değiştirilemez."],
+  ["schedule.firing", "Gönderim sıraya alınıyor; artık değiştirilemez ya da iptal edilemez."],
   // Retrying a send's failures (motor 05); send-retry.ts says not_bulk and cancelled in its own words.
   ["mail_task.retry_window_passed", "Gönderimin üzerinden 7 günden çok geçti; yeniden denenemez."],
   ["mail_task.nothing_to_retry", "Yeniden denenecek alıcı kalmadı."],

@@ -225,9 +225,12 @@ export type FailureKind = "final" | "notSent" | "uncertain";
 /** `code`: the API's, when it named one (the form puts a category's refusal under the category). */
 export type SendFailure = Readonly<{ kind: FailureKind; reason: string; code?: string }>;
 
-/** How a send to one person went; a sent one says whether it got the tracking it asked for (absent from a backend before tracking). */
+/**
+ * How a send to one person went; a sent one says whether it got the tracking it asked for (absent from a
+ * backend before tracking), and `at`, when it goes, if it was scheduled (schedule.ts).
+ */
 export type PersonOutcome = Readonly<
-  { name: string; email: string } & ({ status: "sent"; sendId: string; tracking?: boolean } | { status: FailureKind; reason: string; code?: string })
+  { name: string; email: string } & ({ status: "sent"; sendId: string; tracking?: boolean; at?: string } | { status: FailureKind; reason: string; code?: string })
 >;
 
 /** Who the send's outcome can be checked by: the viewer, if they read sends (`mails:read`). */
@@ -292,8 +295,8 @@ export function mergeOutcomes(previous: readonly PersonOutcome[], again: readonl
   return previous.map((outcome) => again.find((next) => next.email === outcome.email) ?? outcome);
 }
 
-/** A list send that may already be open: the same template to the same list waits for a confirmed re-send. */
-export type UncertainListSend = Readonly<{ templateId: string; listId: string; listName: string }>;
+/** A list send that may already be open, or scheduled (`later`): the same template to the same list waits for a confirmed re-send. */
+export type UncertainListSend = Readonly<{ templateId: string; listId: string; listName: string; later?: boolean }>;
 
 export function repeatsUncertainSend(draft: Pick<SendDraft, "audience" | "template" | "list">, uncertain: UncertainListSend | null): boolean {
   return (
@@ -348,11 +351,16 @@ export function sendFailure(error: unknown, to: "list" | "person" | "form", chec
           : "Şablon arşivlenmiş ya da artık yok; arşivlenmiş bir şablon gönderilmez.",
     };
   }
-  if (refusal.code === "validation.error" && invalidField(refusal) === "recipient_email") {
+  if (invalidAddress(refusal)) {
     return { kind: "final", reason: "Notify bu adresi geçerli bir e-posta adresi saymadı." };
   }
   if (PURPOSE_REFUSALS.has(refusal.code)) return { kind: "final", reason: refusal.message, code: refusal.code };
   return { kind: "final", reason: `Notify gönderimi reddetti: ${apiErrorMessage(refusal)}` };
+}
+
+/** Whether the API refused the recipient's address. */
+export function invalidAddress(refusal: ApiError): boolean {
+  return refusal.code === "validation.error" && invalidField(refusal) === "recipient_email";
 }
 
 /** The first field a validation error names (`params.errors[].field`). */
@@ -365,28 +373,38 @@ function invalidField(error: ApiError): string | null {
 
 const isNotFound = (error: unknown) => asApiError(error).status === 404;
 
+type SendParts = { templateId: string; list: ChosenList | null };
+
 /**
- * Why a send to a list answered 404, found out by asking for its parts: the
- * template is archived (every read of an archived template answers 404),
- * the list is gone, or a Keycloak group has no members (the API refuses
- * those with 404 too).
+ * Which part of a send answered 404 is gone, found out by asking for them:
+ * the template is archived (every read of an archived template answers 404)
+ * or the list is gone. Null when both are there; undefined when that could
+ * not be read.
  */
-export async function whyNotFound(api: ApiClient, { templateId, list }: { templateId: string; list: ChosenList | null }): Promise<string> {
-  const fallback = sendFailure(new ApiError(404, "server.not_found"), list ? "list" : "person", { canSeeSends: false }).reason;
+export async function missingPart(api: ApiClient, { templateId, list }: SendParts): Promise<string | null | undefined> {
   try {
     await fetchTemplate(api, templateId);
   } catch (error) {
     return isNotFound(error)
       ? "Bu şablon arşivlenmiş; arşivlenmiş bir şablon gönderilmez. Başka bir şablon seç ya da şablonu geri getir."
-      : fallback;
+      : undefined;
   }
-  if (!list) return fallback;
+  if (!list) return null;
   try {
     await fetchList(api, list.id);
   } catch (error) {
-    return isNotFound(error) ? "Bu liste arşivlenmiş ya da artık yok. Başka bir liste seç." : fallback;
+    return isNotFound(error) ? "Bu liste arşivlenmiş ya da artık yok. Başka bir liste seç." : undefined;
   }
-  return list.external ? "Kulüp grubunda üye yok; boş bir gruba gönderim açılmaz." : fallback;
+  return null;
+}
+
+/** Why a send to a list answered 404: a part of it is gone (missingPart), or a Keycloak group has no members (the API refuses those with 404 too). */
+export async function whyNotFound(api: ApiClient, parts: SendParts): Promise<string> {
+  const { list } = parts;
+  const missing = await missingPart(api, parts);
+  if (missing) return missing;
+  if (missing === null && list?.external) return "Kulüp grubunda üye yok; boş bir gruba gönderim açılmaz.";
+  return sendFailure(new ApiError(404, "server.not_found"), list ? "list" : "person", { canSeeSends: false }).reason;
 }
 
 const PICKER_PAGE = 100;
