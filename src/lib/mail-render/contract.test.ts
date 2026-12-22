@@ -53,6 +53,7 @@ const CONTRACTS: Record<string, string[]> = {
   // skymail-backend internal/notices: ClubAddress on every notice (ticket 35).
   "skymail.club-address-added": ["ClubAddress"],
   "skymail.club-address-removed": ["ClubAddress"],
+  "app.problem-answered": [],
   "account.security-alert": [],
   "account.primary-email-changed": [],
   "account.deletion-requested": ["Deadline"],

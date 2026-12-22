@@ -108,6 +108,12 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   DoorUrl: { label: "Kapı bağlantısı" },
   Items: { label: "Öğeler" },
 
+  // App problem reports.
+  AppName: { label: "Uygulama adı" },
+  ReportDate: { label: "Sorun bildirimi tarihi" },
+  Answer: { label: "Yanıt" },
+  ReportId: { label: "Sorun bildirimi kimliği" },
+
   // Tickets.
   TicketCode: { label: "Bilet kodu" },
   TicketUrl: { label: "Bilet bağlantısı" },
