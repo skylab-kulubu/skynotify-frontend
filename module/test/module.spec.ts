@@ -94,6 +94,15 @@ test('the menu offers what the person may open, and only their own requests to a
   await expect(page.getByText(/skynotify:/)).toHaveCount(0);
 });
 
+test('a list fills the panel’s page and scrolls inside it, with controls of the site’s size', async ({ page }) => {
+  await serve(page);
+  await page.goto('/mailing-lists');
+  await expect(page.getByRole('link', { name: 'Örnek liste 1', exact: true })).toBeVisible();
+  const beyond = await page.getByRole('main').evaluate((main) => main.scrollHeight - main.clientHeight);
+  expect(beyond).toBeLessThanOrEqual(1);
+  await expect(page.getByRole('searchbox')).toHaveCSS('height', '36px');
+});
+
 test('the closed page leads to the home screen, which says what is missing', async ({ page }) => {
   await serve(page);
   await page.goto('/mailing-lists?api=closed');
