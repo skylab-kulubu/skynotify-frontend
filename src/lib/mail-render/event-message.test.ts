@@ -59,17 +59,21 @@ describe("event.message", () => {
       const fill = (vars: Record<string, unknown>) =>
         fillSampleValues(body, { ...meta.sample, PreferencesUrl: preferences, ...vars }, { as }).replace(/\s+/g, " ");
       const member = fill({});
-      assert.match(member, /Bu postayı GECEKODU 2026 etkinliğine kayıtlı olduğun için aldın\./);
+      const reason = "Bu postayı GECEKODU 2026 etkinliğinde kaydın ya da bekleme listesinde yerin olduğu için aldın.";
+      assert.ok(member.includes(reason));
       assert.ok(member.includes(preferences));
       assert.match(member, /Etkinlik mesajı postalarını kapat/);
-      assert.doesNotMatch(member, /Kaydımı iptal et/);
+      assert.doesNotMatch(member, /Kaydını görüntüle/);
       assert.ok(!member.includes(String(meta.sample.TicketUrl)));
       const guest = fill({ PreferencesUrl: "" });
-      assert.match(guest, /Kaydımı iptal et/);
+      assert.ok(guest.includes(reason));
+      assert.match(guest, /Kaydını görüntüle/);
+      // The registration can no longer be cancelled once the event has started; the message can still come.
+      assert.doesNotMatch(guest, /[iİ]ptal/);
       assert.ok(guest.includes(String(meta.sample.TicketUrl)));
       assert.ok(!guest.includes(preferences));
       assert.doesNotMatch(guest, /Etkinlik mesajı postalarını kapat/);
-      assert.doesNotMatch(fill({ PreferencesUrl: "", TicketUrl: "" }), /Kaydımı iptal et|Etkinlik mesajı postalarını kapat/);
+      assert.doesNotMatch(fill({ PreferencesUrl: "", TicketUrl: "" }), /Kaydını görüntüle|Etkinlik mesajı postalarını kapat/);
     }
   });
 });

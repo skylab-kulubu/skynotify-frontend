@@ -43,7 +43,7 @@ export default function EventMessage() {
     <Shell
       preview={v("Title")}
       brand="skylab"
-      reason={`Bu postayı ${v("EventName")} etkinliğine kayıtlı olduğun için aldın.`}
+      reason={`Bu postayı ${v("EventName")} etkinliğinde kaydın ya da bekleme listesinde yerin olduğu için aldın.`}
     >
       <Context>{v("EventName")}{ifSet("OrganizerName")} · {v("OrganizerName")}{end}</Context>
       <Title>{v("Title")}</Title>
@@ -56,7 +56,7 @@ export default function EventMessage() {
       <Small><TextLink href={v("PreferencesUrl")}>Etkinlik mesajı postalarını kapat</TextLink></Small>
       {elseBranch}
       {ifSet("TicketUrl")}
-      <Small><TextLink href={v("TicketUrl")}>Kaydımı iptal et</TextLink></Small>
+      <Small><TextLink href={v("TicketUrl")}>Kaydını görüntüle</TextLink></Small>
       {end}
       {end}
     </Shell>
