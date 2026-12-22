@@ -30,7 +30,7 @@ function newsletter(skynotify: MockSkyNotify) {
     subject: "{{.Heading}}",
     mainMode: "html",
     html: "<p>…</p>",
-    htmlContent: `<!DOCTYPE html><html><head><style>p{color:#222}</style></head><body><p>Merhaba {{.FullName}}, {{.Heading}}</p><img alt="logo" src="https://${PIXEL_HOST}/p.gif?to={{.Email}}"></body></html>`,
+    htmlContent: `<!DOCTYPE html><html><head><style>p{color:#222}</style></head><body><p>Merhaba {{.FullName}}, {{.Heading}}</p><img alt="logo" src="https://${PIXEL_HOST}/p.gif?to={{.Email}}"><script>document.body.dataset.ran = "1"</script></body></html>`,
     plainText: "Merhaba {{.FullName}}, {{.Heading}}",
   });
 }
@@ -61,7 +61,7 @@ function watchPixel(page: Page) {
   return seen;
 }
 
-test("the sender opens a recipient's mail as sent, with remote images held back until asked for", async ({ page, skynotify, signIn }) => {
+test("the sender opens a recipient's mail as sent, with remote images held back until asked for", async ({ page, skynotify, signIn, place }) => {
   await signIn("sender");
   const pixel = watchPixel(page);
   const { id: templateId } = newsletter(skynotify);
@@ -77,17 +77,19 @@ test("the sender opens a recipient's mail as sent, with remote images held back 
   await expect(dialog.getByText("Ekim buluşması", { exact: true })).toBeVisible();
 
   const frame = dialog.locator("iframe");
-  await expect(frame).toHaveAttribute("sandbox", "");
-  const srcdoc = await frame.getAttribute("srcdoc");
-  expect(srcdoc).toMatch(/^<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:;/);
+  // In the panel the mail is written into the module's own page (module/public/mail-frame.html), which keeps it as still
+  await expect(frame).toHaveAttribute("sandbox", place === "site" ? "" : "allow-scripts");
+  if (place === "site") await expect(frame).toHaveAttribute("srcdoc", /^<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:;/);
   await expect(frame.contentFrame().getByText("Merhaba Ali Can, Ekim buluşması")).toBeVisible();
+  // Nothing written in the mail runs
+  await expect(frame.contentFrame().locator("body")).not.toHaveAttribute("data-ran");
   await expect(dialog.getByText(/Resimler ve dış içerik engellendi/)).toBeVisible();
   // The frame tries the image and its policy stops it in the browser: nothing goes out.
   await expect.poll(() => pixel.blocked).toBeGreaterThan(0);
   expect(pixel.sent).toBe(0);
 
   await dialog.getByRole("button", { name: "Resimleri göster" }).click();
-  await expect(frame).toHaveAttribute("srcdoc", /img-src data: https:/);
+  if (place === "site") await expect(frame).toHaveAttribute("srcdoc", /img-src data: https:/);
   await expect.poll(() => pixel.sent).toBeGreaterThan(0);
   await expect(dialog.getByRole("button", { name: "Resimleri gizle" })).toBeVisible();
 
@@ -204,7 +206,7 @@ test("someone who only reads sends opens another's single mail and a list send, 
   await expect(page.getByText(/göremezsin/)).toHaveCount(0);
 });
 
-test("a mail that starts with a byte-order mark is held back all the same", async ({ page, skynotify, signIn }) => {
+test("a mail that starts with a byte-order mark is held back all the same", async ({ page, skynotify, signIn, place }) => {
   await signIn("sender");
   const pixel = watchPixel(page);
   const { id: templateId } = skynotify.addTemplate({
@@ -220,13 +222,14 @@ test("a mail that starts with a byte-order mark is held back all the same", asyn
   await page.goto(`/mail-tasks/show/${sendId}`);
   await openMail(page, "Ali Can");
   const frame = page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" }).locator("iframe");
-  await expect(frame).toHaveAttribute("srcdoc", /^<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:;[^"]*"><meta name="referrer" content="no-referrer">\uFEFF<!DOCTYPE html>/);
+  if (place === "site") await expect(frame).toHaveAttribute("srcdoc", /^<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:;[^"]*"><meta name="referrer" content="no-referrer">\uFEFF<!DOCTYPE html>/);
   await expect(frame.contentFrame().getByText("Merhaba Ali Can")).toBeVisible();
   await expect.poll(() => pixel.blocked).toBeGreaterThan(0);
   expect(pixel.sent).toBe(0);
 });
 
-test("the template editor's switch records who opens a template's content, after asking; a credential template's stays on", async ({ page, skynotify, signIn }) => {
+test("the template editor's switch records who opens a template's content, after asking; a credential template's stays on", async ({ page, skynotify, signIn, place }) => {
+  test.skip(place === "panel", "the module has no templates yet");
   await signIn("writer");
   const { id: welcomeId } = skynotify.addTemplate({
     name: "Hoş Geldin",
@@ -300,7 +303,8 @@ test("the template editor's switch records who opens a template's content, after
   await expect(lockedToggle).toBeDisabled();
 });
 
-test("a reader sees the content switch and its changes on the read-only page, and cannot change it", async ({ page, skynotify, signIn }) => {
+test("a reader sees the content switch and its changes on the read-only page, and cannot change it", async ({ page, skynotify, signIn, place }) => {
+  test.skip(place === "panel", "the module has no templates yet");
   await signIn("reader");
   const { id } = skynotify.addTemplate({
     name: "Hoş geldin",

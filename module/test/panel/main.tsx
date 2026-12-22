@@ -128,19 +128,22 @@ function TestPanel({ app: App, menu }: Module) {
 function Menu({ menu, ctx }: { menu: PanelModuleMenu; ctx: PanelContext }) {
   const state = useModuleMenu(menu, ctx);
   return (
-    <nav aria-label={menu.section.label} aria-busy={state.status === 'loading'}>
-      {state.status === 'failed' ? <button onClick={state.retry}>Yeniden dene</button> : null}
-      <ul className="flex flex-wrap gap-4 p-4">
-        {state.status === 'ready' &&
-          state.links.map(({ path, label, badge }) => (
-            <li key={path}>
-              <contract.Link to={path}>
-                {label} {badge}
-              </contract.Link>
-            </li>
-          ))}
-      </ul>
-    </nav>
+    // Named as the sidebar of SkyNotify's own site, where its browser tests look for the menu
+    <aside aria-label="Gezinme">
+      <nav aria-label={menu.section.label} aria-busy={state.status === 'loading'}>
+        {state.status === 'failed' ? <button onClick={state.retry}>Yeniden dene</button> : null}
+        <ul className="flex flex-wrap gap-4 p-4">
+          {state.status === 'ready' &&
+            state.links.map(({ path, label, badge }) => (
+              <li key={path}>
+                <contract.Link to={path}>
+                  {label} {badge}
+                </contract.Link>
+              </li>
+            ))}
+        </ul>
+      </nav>
+    </aside>
   );
 }
 

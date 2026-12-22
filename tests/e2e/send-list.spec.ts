@@ -241,7 +241,7 @@ test("YK presses the list in Kime to its page, and Kime's person to the send", a
   await expect(page).toHaveURL(/\/mail-tasks\/show\//);
 });
 
-test("DK reads the list and every filter and has nothing to send from it", async ({ page, skynotify, signIn }) => {
+test("DK reads the list and every filter and has nothing to send from it", async ({ page, skynotify, signIn, linkTo }) => {
   await signIn("dk");
   seed(skynotify);
   await page.goto("/mail-tasks?status=failed");
@@ -254,7 +254,7 @@ test("DK reads the list and every filter and has nothing to send from it", async
   await expect(page).toHaveURL("/mail-tasks");
   await expect(rows(page)).toHaveCount(3);
   // DK reads the lists and their pages open for DK: the list's name is a link.
-  await expect(rows(page).filter({ hasText: "GECEKODU üyeleri" }).getByRole("link", { name: "GECEKODU üyeleri" })).toHaveAttribute("href", /^\/mailing-lists\/show\//);
+  await expect(rows(page).filter({ hasText: "GECEKODU üyeleri" }).getByRole("link", { name: "GECEKODU üyeleri" })).toHaveAttribute("href", new RegExp(`^${linkTo("/mailing-lists/show/")}`));
 });
 
 test("YK sends from the header, and an empty list offers the first send", async ({ page, skynotify, signIn }) => {

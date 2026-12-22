@@ -4,7 +4,7 @@ import { APPROVAL_LIST_PATH, pendingCount } from '@/lib/mail-approvals/approvals
 import { fetchAccess, panelApi } from './api';
 
 /** The sections whose pages the module has (pages.tsx). Not read from there: the menu must not bring the pages with it. */
-const DRAWN: ReadonlySet<string> = new Set(['/mailing-lists']);
+const DRAWN: ReadonlySet<string> = new Set(['/', '/mail-tasks', '/people', '/mailing-lists', '/suppressions']);
 
 /** The panel's names for the icons SkyNotify's own menu has (src/components/layout/Sidebar.tsx). */
 const ICON: Readonly<Record<string, string>> = {

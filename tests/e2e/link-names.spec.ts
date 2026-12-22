@@ -106,7 +106,7 @@ test("a mail with buttons: Tıklayan, each button by its text and target, the cl
   await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const accessibility = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .exclude('iframe[sandbox=""]')
+    .exclude("iframe")
     .analyze();
   expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
 });
