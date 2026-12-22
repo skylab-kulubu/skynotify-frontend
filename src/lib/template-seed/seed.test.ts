@@ -14,6 +14,7 @@ import { templates as repoTemplates } from "../../../emails";
 import { inboxTypes } from "../../../emails/inbox-types";
 import type { TemplateMeta } from "../../../emails/types";
 import { json, scriptedFetch, type RecordedCall } from "../api/testing";
+import { referencedVariables } from "../mail-render/go-template";
 import { parseSeedArgs, runSeed, templateSources, type SeedRun, type RepoTemplate } from ".";
 
 const BASE_URL = "https://skynotify.example.test";
@@ -431,6 +432,7 @@ describe("the Template seed", () => {
 describe("the Template seed's Notification types", () => {
   const ticket = () =>
     template("event.ticket-created", "Biletin hazır", {
+      sample: { EventName: "Kodlama Gecesi", Venue: "Davutpaşa", EventId: "evt-1", FullName: "Ayşe Kaya" },
       notification: {
         category: null,
         required: true,
@@ -461,6 +463,8 @@ describe("the Template seed's Notification types", () => {
       default_channels: ["email", "inbox"],
       lane: "system",
       inbox: { title: "{{.EventName}} biletin hazır", summary: "{{.Venue}}", link: "/events/{{.EventId}}" },
+      // Without the recipient's own name: an inbox text cannot read it.
+      sample_variables: { EventName: "Kodlama Gecesi", Venue: "Davutpaşa", EventId: "evt-1" },
     });
     assert.match(output, /2 şablon ve 1 bildirim türü/);
   });
@@ -494,6 +498,7 @@ describe("the Template seed's Notification types", () => {
     key,
     trigger: "test",
     variables: ["Count"],
+    sample: { Count: 2 },
     notification: { category: null, required: true, defaultChannels: ["inbox"] as ["inbox"], lane: "system" as const, inbox: inboxText },
   });
 
@@ -504,7 +509,7 @@ describe("the Template seed's Notification types", () => {
 
     assert.equal(exitCode, 0, output);
     assert.deepEqual(calls.map(({ url }) => url), [`${BASE_URL}/v1/templates/by-key/core.welcome`, `${BASE_URL}/v1/notification_types/core.linked`]);
-    assert.deepEqual(bodyOf(calls[1]), { category: null, required: true, default_channels: ["inbox"], lane: "system", inbox: inboxText });
+    assert.deepEqual(bodyOf(calls[1]), { category: null, required: true, default_channels: ["inbox"], lane: "system", inbox: inboxText, sample_variables: { Count: 2 } });
     assert.match(output, /1 şablon ve 1 bildirim türü/);
   });
 
@@ -521,6 +526,67 @@ describe("the Template seed's Notification types", () => {
     assert.equal(second.exitCode, 1, second.output);
     assert.equal(failedTemplate.calls.length, 1);
     assert.match(second.output, /denenmeyenler: core\.linked, core\.later/);
+  });
+
+  const typeConflict = (params: Record<string, unknown> = {}) =>
+    json(409, {
+      code: "notification_type.seed_conflict",
+      message: "An operator changed this notification type since the last Template seed, so nothing was written.",
+      params: { changed_by_name: "Deniz Operatör", changed_at: "2026-12-20T09:00:00Z", fields: ["default_channels", "inbox.title"], ...params },
+    });
+
+  it("goes on past a type an operator changed, lists it and fails at the end", async () => {
+    const { fetch, calls } = scriptedFetch(
+      seeded("event.ticket-created"),
+      typeConflict(),
+      seeded("core.welcome"),
+      typeConflict({ fields: ["inbox.link"] }),
+      json(200, {}),
+    );
+
+    const { exitCode, output } = await run({
+      templates: [ticket(), template("core.welcome", "Hoş geldin")],
+      inboxTypes: [inboxOnly("core.linked"), inboxOnly("core.later")],
+      fetch,
+    });
+
+    assert.equal(exitCode, 1, output);
+    assert.equal(calls.length, 5);
+    assert.ok(calls.every(({ url }) => !url.includes("force")));
+    assert.match(output, /2 şablon ve 1 bildirim türü/);
+    assert.match(output, /2 bildirim türü reddedildi/);
+    assert.match(output, /event\.ticket-created\n\s+Deniz Operatör, 20 Ara; repodan farklı: kanallar, kutu başlığı\n.*--force=event\.ticket-created/);
+    assert.match(output, /core\.linked\n.*repodan farklı: kutu bağlantısı\n.*--force=core\.linked/);
+    assert.doesNotMatch(output, /Seed durdu/);
+
+    const hidden = scriptedFetch(typeConflict());
+    const inPublic = await run({ templates: [], inboxTypes: [inboxOnly("core.linked")], fetch: hidden.fetch, hideNames: true });
+    assert.match(inPublic.output, /bir operatör, 20 Ara/);
+    assert.doesNotMatch(inPublic.output, /Deniz/);
+  });
+
+  it("forces a type with its key, one without a template too", async () => {
+    const { fetch, calls } = scriptedFetch(seeded("event.ticket-created"), json(200, {}), json(200, {}), json(200, {}));
+    const { exitCode, output } = await run({
+      templates: [ticket()],
+      inboxTypes: [inboxOnly("core.linked"), inboxOnly("core.later")],
+      fetch,
+      force: { all: false, keys: ["event.ticket-created", "core.linked"] },
+    });
+    assert.equal(exitCode, 0, output);
+    assert.deepEqual(calls.map(({ url }) => url.endsWith("?force=true")), [true, true, true, false]);
+  });
+
+  it("have a sample for every variable their inbox text reads", () => {
+    const typed = [
+      ...repoTemplates.map(({ meta }) => ({ key: meta.key, sample: meta.sample, inbox: meta.notification?.inbox })),
+      ...inboxTypes.map(({ key, sample, notification }) => ({ key, sample, inbox: notification.inbox })),
+    ];
+    for (const { key, sample, inbox } of typed) {
+      for (const text of inbox ? [inbox.title, inbox.summary, inbox.link] : []) {
+        for (const name of referencedVariables(text)) assert.ok(name in sample, `${key}: ${name}`);
+      }
+    }
   });
 
   it("have no template for the types that go to the inbox alone, and list them in a dry run", async () => {

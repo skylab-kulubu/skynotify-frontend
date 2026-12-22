@@ -389,8 +389,9 @@ gh workflow run seed-templates.yml --ref main -f environment=sandbox -f dry_run=
   kapalıysa çalışma production'a da hemen yazar.
 * `dry_run` (varsayılan açık): hiçbir şablon yazılmaz, ama servis hesabı yine denenir
   (token + Notify'dan 200).
-* `force`: operatörün değiştirdiği şablonun üstüne yazmak için: boş, `all`, ya da
-  `anahtar[,anahtar]`.
+* `force`: operatörün değiştirdiği şablonun ya da bildirim türünün üstüne yazmak için:
+  boş, `all`, ya da `anahtar[,anahtar]`. Zorlanmayan ve operatörün değiştirdiği şablon ya
+  da tür atlanır; ötekiler yazılır, çalışma sonunda atlananları sayar ve kırmızı biter.
 
 Yalnız `main`'den koşar. Çıktı çalışmanın Summary sayfasındadır. Seed, Keycloak'taki
 `skynotify-seed` servis hesabıyla yazar (`skynotify:access` + `skynotify:templates:write`).
