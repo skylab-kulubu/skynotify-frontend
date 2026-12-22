@@ -119,6 +119,7 @@ test('the output check passes pinned files and names everything else', () => {
     // As Monaco and Module Federation read their own settings
     'const own = { get env(){return process.env}, cwd(){return process.env.VSCODE_CWD||process.cwd()} };',
     'const debug = "u">typeof process&&process.env&&process.env.FEDERATION_DEBUG;',
+    'const settings = "u">typeof process&&process.env?process.env:{};',
   ].join('');
   // The render sandbox runs without an origin, with React's code of its own; a font runs nothing
   const unpinned = { 'render-sandbox/worker.js': 'Symbol.for("react.transitional.element")', 'font/codicon.0a1b2c3d.ttf': '' };
