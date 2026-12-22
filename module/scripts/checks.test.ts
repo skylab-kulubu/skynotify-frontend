@@ -117,7 +117,8 @@ test('the output check passes pinned files and names everything else', () => {
   const chunk = [
     'export const list = 1, pictures = "cdn.yildizskylab.com";',
     // As Monaco and Module Federation read their own settings
-    'const own = {get env(){return process.env},cwd(){return process.env.VSCODE_CWD||process.cwd()}};',
+    'const own = {get env(){return process.env},cwd:()=>process.env.VSCODE_CWD||process.cwd()};',
+    'const written = {get env(){return process.env},cwd(){return process.env.VSCODE_CWD||process.cwd()}};',
     'const debug = "u">typeof process&&process.env&&process.env.FEDERATION_DEBUG;',
   ].join('');
   const runtime = 'const settings = "u">typeof process&&process.env?process.env:{};';
