@@ -9,7 +9,7 @@
   other script, no other page, no form, no base address. A sent mail's own policy, which comes with it,
   keeps its pictures off until they are asked for.
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sfFsRatX/g9FUWJZ8XSjdlm4ehcJxOF8TQ8cbAAV7nk='; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: https:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7SlypScz5coOX6B7kbEN24C81n/MQ0cqMRufxdx0MSo='; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: https:; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Posta önizlemesi</title>
 <style>
@@ -20,8 +20,10 @@
   // nothing of it runs, sends a form, opens a window or moves on to another page by itself.
   // Only in a sandboxed frame: on the panel's own origin nobody may put a page together here.
   if (origin === 'null') {
-    addEventListener('message', ({ source, data }) => {
+    addEventListener('message', function show({ source, data }) {
+      // A browser extension's message, say
       if (source !== parent || typeof data?.html !== 'string') return;
+      removeEventListener('message', show);
       const mail = document.createElement('iframe');
       mail.setAttribute('sandbox', '');
       mail.title = document.title;
@@ -30,7 +32,7 @@
       // A frame of another scheme than its page would be drawn on white
       document.documentElement.style.colorScheme = mail.style.colorScheme = data.scheme;
       document.body.replaceChildren(mail);
-    }, { once: true });
+    });
   }
 </script>
 </head>

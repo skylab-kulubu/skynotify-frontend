@@ -117,13 +117,13 @@ test('the output check passes pinned files and names everything else', () => {
   const chunk = [
     'export const list = 1, pictures = "cdn.yildizskylab.com";',
     // As Monaco and Module Federation read their own settings
-    'const own = { get env(){return process.env}, cwd(){return process.env.VSCODE_CWD||process.cwd()} };',
+    'const own = {get env(){return process.env},cwd(){return process.env.VSCODE_CWD||process.cwd()}};',
     'const debug = "u">typeof process&&process.env&&process.env.FEDERATION_DEBUG;',
-    'const settings = "u">typeof process&&process.env?process.env:{};',
   ].join('');
+  const runtime = 'const settings = "u">typeof process&&process.env?process.env:{};';
   // The render sandbox runs without an origin, with React's code of its own; a font runs nothing
   const unpinned = { 'render-sandbox/worker.js': 'Symbol.for("react.transitional.element")', 'font/codicon.0a1b2c3d.ttf': '' };
-  assert.deepEqual(problems(output('pinned', { [ENTRY]: digestOf(chunk), 'js/a.js': chunk, ...unpinned })), []);
+  assert.deepEqual(problems(output('pinned', { [ENTRY]: runtime + digestOf(chunk), 'js/a.js': chunk, ...unpinned })), []);
 
   const cases: Array<[string, Record<string, string>, RegExp]> = [
     ['no-entry', { 'js/a.js': chunk }, /remoteEntry\.js is missing/],
@@ -135,6 +135,9 @@ test('the output check passes pinned files and names everything else', () => {
     ['setting', { [ENTRY]: 'fetch(process.env.NEXT_PUBLIC_API_URL)' }, /reads process\.env\.NEXT_PUBLIC_API_URL/],
     ['setting-by-name', { [ENTRY]: 'const read=e=>process.env[e]?.trim()' }, /reads process\.env\[e\]/],
     ['settings', { [ENTRY]: 'const url=(e=process.env)=>e.API_URL' }, /reads process\.env,/],
+    ['settings-asked-first', { [ENTRY]: digestOf(runtime), 'js/a.js': runtime }, /^js\/a\.js: reads process\.env,/],
+    ['settings-twice', { [ENTRY]: runtime + runtime }, /reads process\.env,/],
+    ['settings-as-env', { [ENTRY]: 'const own={get env(){return process.env}}' }, /reads process\.env,/],
     ['host', { [ENTRY]: 'fetch("https://sandbox-api.yildizskylab.com/v1")' }, /names sandbox-api\.yildizskylab\.com/],
   ];
   for (const [name, files, expected] of cases) {
