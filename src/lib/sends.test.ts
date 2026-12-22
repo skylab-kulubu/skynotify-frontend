@@ -31,7 +31,10 @@ import {
   readSendTab,
   recipientNotReached,
   recipientShownStatus,
+  returnedCount,
   sendFigures,
+  sendsCsv,
+  recipientsCsv,
   readSendListView,
   RECIPIENT_PAGE_SIZE,
   recipientStatus,
@@ -320,6 +323,17 @@ describe("a page of sends", () => {
     assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks?kind=bulk%2Csingle&_order=asc&_start=0&_end=${SEND_PAGE_SIZE}`);
   });
 
+  it("asks for the same sends as a file: every filter, no page and no order", () => {
+    const view = listView({ type: "single", status: "failed", q: " bülten ", from: "2026-11-01", to: "2026-11-30", mine: true, sort: { field: "open_rate", direction: "asc" }, page: 3 });
+    assert.deepEqual(sendsCsv(view, "viewer-sub"), {
+      path: "/mail_tasks.csv",
+      query: { kind: "single", status: "failed", q: "bülten", from: "2026-11-01", to: "2026-11-30", sent_by: "viewer-sub" },
+      name: "gonderimler.csv",
+    });
+    assert.deepEqual(sendsCsv(listView(), null).query, { kind: "bulk,single" });
+    assert.equal(recipientsCsv(SEND_ID).path, `/mail_tasks/${SEND_ID}/recipients.csv`);
+  });
+
   it("counts the other tab with one row", async () => {
     const { api, calls } = scriptedClient(json(200, [], { "X-Total-Count": "1204" }));
 
@@ -396,6 +410,26 @@ describe("a send's figures", () => {
       reachedHint: "3 sırada · 1 engellenen adrese gitti",
       notReachedHint: "4 geri döndü · 3 engellenen adres · 1 iptal edildi",
     });
+  });
+
+  it("counts a refused mail once: it is in failed already, and never came back", () => {
+    const figures = sendFigures({ pending: 0, processing: 0, sent: 90, failed: 10, undelivered: 7, refused: 4 });
+    assert.equal(figures.reached, 87);
+    assert.equal(figures.notReached, 13);
+    assert.equal(figures.notReachedHint, "3 geri döndü · 4 gönderilirken reddedildi");
+  });
+
+  it("says the returned mail is not known, never zero of it, and still how many were refused", () => {
+    const counts = { pending: 0, processing: 0, sent: 90, failed: 10 };
+    const unknown = sendFigures({ ...counts, undelivered: null, refused: 4 });
+    assert.equal(returnedCount({ ...counts, undelivered: null, refused: 4 }), null);
+    assert.equal(unknown.reached, 90);
+    assert.equal(unknown.notReached, 10);
+    assert.equal(unknown.notReachedHint, "geri dönen bilinmiyor · 4 gönderilirken reddedildi");
+    assert.equal(sendFigures({ ...counts, undelivered: null, refused: null }).notReachedHint, "geri dönen bilinmiyor");
+    assert.equal(sendFigures({ ...counts, undelivered: 0, refused: 0 }).notReachedHint, undefined);
+    // Nothing went out yet: nothing can come back.
+    assert.equal(sendFigures({ pending: 5, processing: 0, sent: 0, failed: 0, undelivered: null, refused: null }).notReachedHint, undefined);
   });
 
   it("shows a returned mail as not reached", () => {

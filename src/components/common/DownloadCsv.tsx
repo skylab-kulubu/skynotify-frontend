@@ -1,0 +1,45 @@
+'use client';
+
+import { useState } from 'react';
+import { Download } from 'lucide-react';
+import { Button } from '@skylab-kulubu/skylcn-ui';
+import { useApi } from '@/lib/api/react';
+import { csvProblem, downloadCsv, type CsvSource } from '@/lib/csv-download';
+
+/**
+ * "CSV indir": the list on the page, with its filters, as a file. It waits
+ * while the file comes, and says beside itself what went wrong; other filters
+ * take that away. A page left meanwhile does not stop the file.
+ */
+export function DownloadCsv({ source, disabled }: { source: CsvSource; disabled?: boolean }) {
+  const api = useApi();
+  const asked = JSON.stringify(source);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<{ asked: string; text: string } | null>(null);
+
+  async function download() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await downloadCsv(api, source);
+    } catch (error) {
+      setProblem({ asked, text: csvProblem(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      <Button variant="outline" size="xs" pending={busy} disabled={disabled} onClick={() => void download()}>
+        <Download aria-hidden />
+        CSV indir
+      </Button>
+      {problem?.asked === asked ? (
+        <span role="alert" className="text-xs text-destructive">
+          {problem.text}
+        </span>
+      ) : null}
+    </span>
+  );
+}

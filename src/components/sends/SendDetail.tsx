@@ -29,6 +29,7 @@ import {
   formatSendTime,
   noRecipientsNote,
   readSendTab,
+  recipientsCsv,
   SEND_LIST_PATH,
   sendFigures,
   sendHref,
@@ -36,6 +37,7 @@ import {
   type Send,
 } from '@/lib/sends';
 import { fetchTrackingSummary, sendTracked, trackingPeopleView, type TrackingSummary } from '@/lib/tracking-report';
+import { DownloadCsv } from '@/components/common/DownloadCsv';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { loadFailureArt } from '@/components/common/load-failure';
 import { SendStatusBadge } from './StatusBadge';
@@ -160,6 +162,7 @@ function SendView({
             </>
           }
           level={2}
+          action={can['send.read'] && figures.total > 0 ? <DownloadCsv source={recipientsCsv(send.id)} /> : undefined}
           className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1"
         >
           {figures.total === 0 ? (

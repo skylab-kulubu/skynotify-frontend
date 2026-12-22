@@ -244,6 +244,8 @@ type SendRecord = {
   cleared: boolean;
   /** An older release masked its content (before B8): it stays masked. */
   masked: boolean;
+  /** What a test says its counts are beyond its rows' status (`setCounts`). */
+  counts?: Record<string, number | null>;
   /** Its opens and clicks, when a test tracked it (`trackSend`). */
   tracking?: TrackingFixture;
   /** Who opened its masked content, newest first (`recordContentViews`). */
@@ -374,7 +376,15 @@ const CONTENT_FIELDS = ["name", "subject", "main_mode", "jsx_source", "visual_so
 const hasCode = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "").trim() !== "";
 
 /** What an API route answers: a status, a JSON body if any, and headers such as X-Total-Count. */
-export type Answer = { status: number; body?: unknown; headers?: Record<string, string> };
+/** `csv`: the answer is a file with this text, not JSON. */
+export type Answer = { status: number; body?: unknown; headers?: Record<string, string>; csv?: string };
+
+/** A CSV file as skynotify-backend writes it (internal/csvfile): a byte order mark, semicolons, Turkish headers; its name has the day and the hour. */
+const csvFile = (name: string, rows: string[][]): Answer => ({
+  status: 200,
+  csv: `\uFEFF${rows.map((cells) => cells.join(";")).join("\r\n")}\r\n`,
+  headers: { "Content-Disposition": `attachment; filename="${name}-20261223-1504.csv"`, "Cache-Control": "no-store" },
+});
 
 /** Whether any of `texts` holds the API's `q` (any case, as skynotify_search_fold compares them); every row without one. */
 const matches = (query: URLSearchParams, ...texts: (string | null | undefined)[]): boolean => {
@@ -420,6 +430,7 @@ export class MockSkyNotify {
   private readonly approvalRefusals = new Map<string, Answer>();
   private notificationProblem: string | null = null;
   private senderPaused = false;
+  private csv: "open" | "busy" | "absent" = "open";
   private readonly recipientDetails = new Map<string, Record<string, unknown>>();
   private teamAudiences: unknown[] | null = null;
   private newsAvailability: Record<string, unknown> | null = null;
@@ -597,6 +608,16 @@ export class MockSkyNotify {
   /** SkyNotify runs with MAIL_SENDER=paused, or no longer does: what the summary's `sender_paused` says. */
   pauseSender(paused = true) {
     this.senderPaused = paused;
+  }
+
+  /** What the CSV routes do: answer, say another download runs (429), or are not there (a backend before them). */
+  setCsv(state: "open" | "busy" | "absent") {
+    this.csv = state;
+  }
+
+  /** The send's counts beyond its rows' status: what came back (`undelivered`, null when not known), what was refused. */
+  setCounts(id: string, counts: Record<string, number | null>) {
+    this.sends.get(id)!.counts = counts;
   }
 
   /** The send asked for tracking and got it; its read routes answer `fixture`. */
@@ -914,9 +935,9 @@ export class MockSkyNotify {
     if (held?.stage === "answer") await held.gate;
     await route.fulfill({
       status: answer.status,
-      contentType: "application/json",
+      contentType: answer.csv === undefined ? "application/json" : "text/csv; charset=utf-8",
       headers: answer.headers,
-      body: answer.body === undefined ? "" : JSON.stringify(answer.body),
+      body: answer.csv ?? (answer.body === undefined ? "" : JSON.stringify(answer.body)),
     });
   }
 
@@ -970,6 +991,9 @@ export class MockSkyNotify {
     const versionMatch = /^\/templates\/([^/]+)\/versions\/([^/]+)(?:\/(publish|discard|restore))?$/.exec(path);
     const historyMatch = /^\/templates\/([^/]+)\/versions$/.exec(path);
     const draftsMatch = /^\/templates\/([^/]+)\/drafts$/.exec(path);
+
+    if (path.endsWith(".csv") && this.csv === "absent") return refuse(404, "server.not_found");
+    if (path.endsWith(".csv") && this.csv === "busy") return { ...refuse(429, "csv.download_limit"), headers: { "Retry-After": "10" } };
 
     if (method === "GET" && path === "/templates") return this.templateList(query);
     // A template by its key (skynotify-backend main.go): templates:read or mails:read, and free.basic for a Leader
@@ -1048,7 +1072,9 @@ export class MockSkyNotify {
       return can("skynotify:mails:send", "skynotify:mails:write") ? this.openSingleSend(asFields(body)) : refuse(403, "server.forbidden");
     }
     const viewer: Viewer = { sub: personOf(profile).sub, can };
-    if (method === "GET" && path === "/mail_tasks") {
+    // The same sends as a file: the same filters, no paging and no order.
+    if (method === "GET" && (path === "/mail_tasks" || path === "/mail_tasks.csv")) {
+      if (path.endsWith(".csv") && !can("skynotify:mails:read")) return refuse(403, "server.forbidden");
       // kind takes one value or several, comma separated (skynotify-backend feat/kind-coklu); q matches the template and the list;
       // from/to are calendar days in Europe/Istanbul; sent_by a subject; _sort created_at or open_rate, _order asc or desc (B1).
       const kinds = (query.get("kind") ?? "").split(",").map((kind) => kind.trim()).filter(Boolean);
@@ -1099,12 +1125,15 @@ export class MockSkyNotify {
         }
         return (Date.parse(a.created_at) - Date.parse(b.created_at)) * (sort === "open_rate" ? -1 : direction);
       });
+      if (path.endsWith(".csv")) {
+        return csvFile("gonderimler", [["Tarih", "Şablon", "Alıcı"], ...sends.map((send) => [send.created_at, send.template.name, String(send.recipients.length)])]);
+      }
       return this.page(sends.map((send) => this.readSend(send.id, false).body), query);
     }
     if (method === "GET" && path === "/mail_tasks/summary") {
       return can("skynotify:mails:read") ? this.sendSummary(query) : refuse(403, "server.forbidden");
     }
-    if (path === "/suppressions" || path.startsWith("/suppressions/")) {
+    if (path === "/suppressions" || path === "/suppressions.csv" || path.startsWith("/suppressions/")) {
       const answer = this.suppressionRoute(method, path, body, query, profile, can);
       if (answer) return answer;
     }
@@ -1152,6 +1181,13 @@ export class MockSkyNotify {
     }
     const trackingMatch = /^\/mail_tasks\/([^/]+)\/tracking(\/recipients)?$/.exec(path);
     if (method === "GET" && trackingMatch) return this.trackingRead(trackingMatch[1], Boolean(trackingMatch[2]), query, viewer);
+    const recipientsCsvMatch = /^\/mail_tasks\/([^/]+)\/recipients\.csv$/.exec(path);
+    if (method === "GET" && recipientsCsvMatch) {
+      if (!can("skynotify:mails:read")) return refuse(403, "server.forbidden");
+      const send = this.sends.get(recipientsCsvMatch[1]);
+      if (!send) return refuse(404, "server.not_found");
+      return csvFile("gonderim-alicilari", [["Ad", "E-posta", "Teslim"], ...send.recipients.map((recipient) => [recipient.full_name, recipient.email, recipient.status])]);
+    }
     const sendMatch = /^\/mail_tasks\/([^/]+)(\/queue)?$/.exec(path);
     if (method === "GET" && sendMatch) return this.readSend(sendMatch[1], Boolean(sendMatch[2]));
 
@@ -1440,11 +1476,12 @@ export class MockSkyNotify {
     const search = (query.get("q") ?? "").trim().toLowerCase();
     // Counted in bytes, as the API counts it.
     const tooLong = Buffer.byteLength((query.get("q") ?? "").trim()) > 254;
-    if (method === "GET" && path === "/suppressions") {
+    if (method === "GET" && (path === "/suppressions" || path === "/suppressions.csv")) {
       if (!can(MANAGE, REACTIVATE, READ)) return refuse(403, "server.forbidden");
       if (tooLong) return refuse(400, "suppression.query_too_long");
       const reason = query.get("reason");
       const rows = this.suppressionRows.filter((row) => (!reason || row.reason === reason) && (!search || row.address.includes(search)));
+      if (path.endsWith(".csv")) return csvFile("engellenen-adresler", [["E-posta", "Neden"], ...rows.map((row) => [row.address, row.reason])]);
       return this.page(rows, query);
     }
     if (method === "GET" && path === "/suppressions/bounces") {
@@ -1642,7 +1679,7 @@ export class MockSkyNotify {
     const content = this.contentAccess(send);
     const single = send.list === null ? send.recipients[0] : null;
     const count = (status: QueueStatus) => send.recipients.filter((recipient) => recipient.status === status).length;
-    const counts = { pending: count("pending"), processing: 0, sent: count("sent"), failed: count("failed") };
+    const counts = { pending: count("pending"), processing: 0, sent: count("sent"), failed: count("failed"), ...send.counts };
     return {
       status: 200,
       body: {

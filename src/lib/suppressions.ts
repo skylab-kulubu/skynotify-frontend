@@ -24,6 +24,7 @@
 import type { Can } from "./access";
 import type { ApiClient } from "./api/client";
 import { ApiError, apiErrorMessage, asApiError } from "./api/errors";
+import type { CsvSource } from "./csv-download";
 import { formatDateTime } from "./format";
 import { pageRange } from "./list-view";
 import { ERASED_PERSON, isErasedSubject } from "./people";
@@ -124,13 +125,24 @@ export function searchRefusal(error: unknown): string | null {
 
 export type Page<T> = Readonly<{ rows: T[]; total: number }>;
 
+type SuppressionView = { reason: ReasonFilter; q?: string };
+
+function suppressionQuery({ reason, q = "" }: SuppressionView): Record<string, string> {
+  const search = q.trim();
+  return { ...(reason === "all" ? {} : { reason }), ...(search ? { q: search } : {}) };
+}
+
+/** The blocked addresses a reason and a search list, every page of them, as a CSV file. */
+export function suppressionsCsv(view: SuppressionView): CsvSource {
+  return { path: "/suppressions.csv", query: suppressionQuery(view), name: "engellenen-adresler.csv" };
+}
+
 export async function fetchSuppressionPage(
   api: ApiClient,
-  { reason, page, q = "" }: { reason: ReasonFilter; page: number; q?: string },
+  { page, ...view }: SuppressionView & { page: number },
   signal?: AbortSignal,
 ): Promise<Page<Suppression>> {
-  const search = q.trim();
-  const query = { ...(reason === "all" ? {} : { reason }), ...(search ? { q: search } : {}), ...pageRange(page, SUPPRESSION_PAGE_SIZE) };
+  const query = { ...suppressionQuery(view), ...pageRange(page, SUPPRESSION_PAGE_SIZE) };
   const answer = await api.getPage<Suppression>("/suppressions", { query, signal });
   return { rows: answer.items, total: answer.total ?? answer.items.length };
 }

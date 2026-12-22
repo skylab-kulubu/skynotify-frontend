@@ -33,7 +33,10 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["session.ended", TEXT.sessionEnded],
   // Raised by the client itself: a success that carried something other than JSON.
   ["response.not_json", "Sunucudan beklenmeyen bir yanıt geldi. Sayfayı yenileyip tekrar dene."],
+  // Raised by the client itself: a file whose connection broke before its end.
+  ["download.interrupted", "İndirme yarıda kesildi, dosya kaydedilmedi. Tekrar dene."],
 
+  ["csv.download_limit", "Şu an başka bir indirme sürüyor. Biraz sonra tekrar dene."],
   ["server.unauthorized", TEXT.sessionEnded],
   ["server.forbidden", TEXT.forbidden],
   ["server.not_found", TEXT.notFound],
