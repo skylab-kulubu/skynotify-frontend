@@ -738,10 +738,10 @@ __metadata:
 
 "@skylab-kulubu/panel-modul@file:./vendor/skylab-kulubu-panel-modul-1.0.0.tgz::locator=skynotify-panel-modulu%40workspace%3A.":
   version: 1.0.0
-  resolution: "@skylab-kulubu/panel-modul@file:./vendor/skylab-kulubu-panel-modul-1.0.0.tgz#./vendor/skylab-kulubu-panel-modul-1.0.0.tgz::hash=24e755&locator=skynotify-panel-modulu%40workspace%3A."
+  resolution: "@skylab-kulubu/panel-modul@file:./vendor/skylab-kulubu-panel-modul-1.0.0.tgz#./vendor/skylab-kulubu-panel-modul-1.0.0.tgz::hash=02cb54&locator=skynotify-panel-modulu%40workspace%3A."
   peerDependencies:
     react: ^19.0.0
-  checksum: 10c0/440d565c5c73f1a9198f2aae4e28a7bde9e4e1f5e6a2c8fa8789595c4cf81de779c3e4de78b58b19e79f821e4ea84445a6e3b4ed1bec7e9fc9789c29fca6bb4a
+  checksum: 10c0/b064ab3620266702ab6b4e1535b423309e92b00ea345ce0ca83d4d5ac0cb7b013cd5b4701cfa7db837bb452056d746073b32d49158bd03359cebfefa01d7f2f3
   languageName: node
   linkType: hard
 

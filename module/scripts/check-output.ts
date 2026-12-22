@@ -23,6 +23,11 @@ const REACT = /react\.transitional\.element|__(?:CLIENT_INTERNALS|DOM_INTERNALS)
 const ENVIRONMENT = /[\w-]+\.(?:yildizskylab\.com|skyl\.app)/g;
 /** Where a mail's pictures are, whichever environment it is written in (src/lib/mail-render/visual-document.ts). */
 const MAIL_PICTURES = 'cdn.yildizskylab.com';
+/**
+ * A setting of a server's or of Next.js's build, neither of which the module has: the page that reads
+ * one breaks. Monaco and Module Federation, which have settings of their own, ask first whether there are any.
+ */
+const SETTING = /process\.env\.(?!VSCODE_|FEDERATION_)\w+/;
 
 export const integrityOf = (bytes: Uint8Array): string => `sha384-${createHash('sha384').update(bytes).digest('base64')}`;
 
@@ -75,6 +80,8 @@ export function problems(dir: string): string[] {
     if (REACT.test(code)) found.push(`${file}: React's own code is in it; the panel gives React`);
     const host = code.match(ENVIRONMENT)?.find((name) => name !== MAIL_PICTURES);
     if (host) found.push(`${file}: names ${host}; one build serves sandbox and production`);
+    const setting = SETTING.exec(code)?.[0];
+    if (setting) found.push(`${file}: reads ${setting}, which no browser has`);
     if (file !== ENTRY && !entry.includes(integrityOf(bytes))) found.push(`${file}: ${ENTRY} does not carry its digest`);
   }
   return found;
