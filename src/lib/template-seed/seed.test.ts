@@ -565,10 +565,10 @@ describe("the Template seed's Notification types", () => {
     for (const key of keys) assert.match(output, new RegExp(`${key.replace(".", "\\.")}.*\\[bildirim türü\\]`));
   });
 
-  it("register the certificate, club address and management mails as required, system lane types by e-mail and the inbox", () => {
+  it("register the certificate, club address, management and account security mails as required, system lane types by e-mail and the inbox", () => {
     const keys = [
       "core.certificate", "skymail.club-address-added", "skymail.club-address-removed",
-      "club.management-term", "club.privilege-change",
+      "club.management-term", "club.privilege-change", "account.security-alert",
     ];
     for (const key of keys) {
       const n = repoTemplates.find(({ meta }) => meta.key === key)?.meta.notification;
@@ -578,6 +578,11 @@ describe("the Template seed's Notification types", () => {
         key,
       );
     }
+  });
+
+  it("registers the old address's notice of a changed primary address by e-mail only: its reader may have lost the inbox", () => {
+    const n = repoTemplates.find(({ meta }) => meta.key === "account.primary-email-changed")?.meta.notification;
+    assert.deepEqual(n, { category: null, required: true, defaultChannels: ["email"], lane: "system" });
   });
 });
 

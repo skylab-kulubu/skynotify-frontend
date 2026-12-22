@@ -872,7 +872,9 @@
       "Location",
       "SecureAccountUrl"
     ],
-    "requiredVariables": [],
+    "requiredVariables": [
+      "EventTitle"
+    ],
     "sensitiveVariables": [
       "SecureAccountUrl"
     ],
@@ -903,9 +905,11 @@
       "{{.OccurredAt}}",
       "{{.SecureAccountUrl}}",
       "{{if .DeviceLabel}}",
+      "{{if .EventDetail}}",
       "{{if .IpAddress}}",
       "{{if .Location}}",
-      "{{if .OccurredAt}}"
+      "{{if .OccurredAt}}",
+      "{{if .SecureAccountUrl}}"
     ]
   },
   "account.primary-email-changed": {
@@ -938,7 +942,11 @@
       "{{.NewEmail}}",
       "{{.OccurredAt}}",
       "{{.OldEmail}}",
-      "{{.SecureAccountUrl}}"
+      "{{.SecureAccountUrl}}",
+      "{{if .NewEmail}}",
+      "{{if .OccurredAt}}",
+      "{{if .OldEmail}}",
+      "{{if .SecureAccountUrl}}"
     ]
   },
   "account.deletion-requested": {
