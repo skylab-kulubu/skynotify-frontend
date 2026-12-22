@@ -12,6 +12,8 @@
  * person (`recipients[i].email`). The form puts that on the person's row
  * and keeps it there while the row still has the address refused.
  */
+// The API names the roles a refused submission lacks (`params.missing_roles`); nobody's own roles are read here.
+// eslint-disable-next-line no-restricted-imports
 import { ROLE } from "../roles";
 import { asApiError, type ApiError } from "../api/errors";
 import { EMAIL_MISSING, repeatedAddress, sentRowIndexes, type PeopleCheck, type PersonRow, type RowProblems } from "../send-form/audience";

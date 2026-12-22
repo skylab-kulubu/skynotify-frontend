@@ -19,13 +19,13 @@ export const ROLE = {
   mailsRead: "skynotify:mails:read",
   mailsWrite: "skynotify:mails:write",
   mailsSend: "skynotify:mails:send",
-  /** Mail onayı (ticket 18): decides sends submitted for approval; apart from sending. */
+  /** Mail onayı: decides sends submitted for approval; apart from sending. */
   mailsApprove: "skynotify:mails:approve",
-  /** Reverses an address's unsubscribe at the person's request, with a reason (abonelik-cikisi 04, Keycloak ticket 10). */
+  /** Reverses an address's unsubscribe at the person's request, with a reason. */
   unsubscribesReactivate: "skynotify:unsubscribes:reactivate",
-  /** Removes a bounce from the suppression list and reads the bounce rate (skymail-bounce-isleme 08, Keycloak ticket 06). */
+  /** Removes a bounce from the suppression list and reads the bounce rate. */
   suppressionsManage: "skynotify:suppressions:manage",
-  /** Who opened a sensitive send's content (ticket 32; DK alone): not the roles that open it. */
+  /** Who opened a sensitive send's content (DK alone): not the roles that open it. */
   auditRead: "skynotify:audit:read",
 } as const;
 

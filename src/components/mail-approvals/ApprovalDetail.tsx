@@ -31,7 +31,7 @@ import { fetchTrackingMode } from '@/lib/send-form/tracking';
 import { approvalPurposeText, categoryTeam, ownEventText, statementText } from '@/lib/send-form/purpose';
 import { fetchList, listHref } from '@/lib/mailing-lists';
 import { TEAM_PURPOSE_TEXT, droppedTeamIds, namedTeams } from '@/lib/send-form/teams';
-import { fetchTeamNames, teamNamesOf } from '@/lib/mail-approvals/team-names';
+import { fetchTeamNames, readsTeams, teamNamesOf } from '@/lib/mail-approvals/team-names';
 import {
   APPROVAL_LIST_PATH,
   approvalAudience,
@@ -154,10 +154,10 @@ function ApprovalView({
     `tracking-mode:${canReadSummary}`,
   );
 
-  // A team category names its group by id; the request's own group is named already, any other is read, for one who may submit to lists.
+  // A team category names its group by id; the request's own group is named already, any other is read, for one who reads the lists.
   const groupId = approval.audience.source === 'keycloak' ? approval.audience.mail_list_id?.toLowerCase() : null;
-  const canReadLists = can['approval.submit_to_list'];
-  const otherTeam = canReadLists ? categoryTeam(approval.category, groupId) : null;
+  const namesTeams = readsTeams(can);
+  const otherTeam = namesTeams ? categoryTeam(approval.category, groupId) : null;
   const team = useApiLoad(
     (client, signal) => (otherTeam ? fetchList(client, otherTeam, signal) : Promise.resolve(null)),
     `team:${otherTeam}`,
@@ -171,8 +171,8 @@ function ApprovalView({
   const firstTeam = teamIds.length > 0 ? approval.audience.mail_list_id : null;
   const teamNames = useApiLoad(
     (client, signal) =>
-      fetchTeamNames(client, [...teamIds, ...dropped], { known: firstTeam ? { [firstTeam]: approval.audience.name } : {}, canReadLists }, signal),
-    `team-names:${canReadLists}:${teamIds.join(',')}:${dropped.join(',')}:${approval.audience.name ?? ''}`,
+      fetchTeamNames(client, [...teamIds, ...dropped], { known: firstTeam ? { [firstTeam]: approval.audience.name } : {}, can }, signal),
+    `team-names:${namesTeams}:${teamIds.join(',')}:${dropped.join(',')}:${approval.audience.name ?? ''}`,
   );
   const nameOfTeam = teamNamesOf(teamNames.status === 'success' ? teamNames.data : null);
 
@@ -406,8 +406,7 @@ function ApprovalView({
 
 /**
  * Kime in the details: the request's audience as the list shows it, with a
- * list or group a link for one who reads the lists (`list.read`, DK too). The
- * shared Audience links only for one who may submit to lists.
+ * list or group a link for one who reads the lists (`list.read`, DK too).
  */
 function DetailAudience({ audience, linkLists }: { audience: ReturnType<typeof approvalAudience>; linkLists: boolean }) {
   if (!audience.listId || !linkLists) return <Audience audience={audience} />;
