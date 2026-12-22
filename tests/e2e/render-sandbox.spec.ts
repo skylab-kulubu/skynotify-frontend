@@ -45,7 +45,7 @@ export default function Probe() {
 }
 `;
 
-test("a template's code cannot reach the operator's session", async ({ page, context, skynotify, signIn }) => {
+test("a template's code cannot reach the operator's session", async ({ page, context, skynotify, signIn, place }) => {
   await signIn("writer");
   const { id } = skynotify.addTemplate({
     name: "Zararsız görünen template",
@@ -98,14 +98,16 @@ test("a template's code cannot reach the operator's session", async ({ page, con
 
   // The editor's session is untouched: same page, the same session in its
   // cookie (Auth.js re-encrypts it as it extends it, so compare what it holds),
-  // still signed in.
+  // still signed in. The admin panel's session is its server's.
   expect(page.url()).toContain(`/templates/edit/${id}`);
-  const cookie = (await context.cookies()).find((candidate) => candidate.name === SESSION_COOKIE);
-  const session = await readSession(cookie?.value ?? "");
-  expect(session?.accessToken).toBe(accessToken("writer"));
-  expect(session?.error).toBeUndefined();
-  const own = await page.evaluate(() => fetch("/api/auth/session").then((response) => response.json()));
-  expect(own.user?.name).toBe("DENEME OPERATÖR");
+  if (place === "site") {
+    const cookie = (await context.cookies()).find((candidate) => candidate.name === SESSION_COOKIE);
+    const session = await readSession(cookie?.value ?? "");
+    expect(session?.accessToken).toBe(accessToken("writer"));
+    expect(session?.error).toBeUndefined();
+    const own = await page.evaluate(() => fetch("/api/auth/session").then((response) => response.json()));
+    expect(own.user?.name).toBe("DENEME OPERATÖR");
+  }
   expect(skynotify.requests.every((request) => request.authorized && !request.frameUrl.includes("/render-sandbox/"))).toBe(true);
   await page.getByLabel("Konu").fill("Merhaba, oturum hâlâ yerinde");
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();

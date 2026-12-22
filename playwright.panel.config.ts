@@ -29,6 +29,7 @@ export default defineConfig<{ place: "site" | "panel" }>({
     "notification-types.spec.ts",
     "person-history.spec.ts",
     "recipient-mail.spec.ts",
+    "render-sandbox.spec.ts",
     "render-warnings.spec.ts",
     "required-variables.spec.ts",
     "retry-failed.spec.ts",
