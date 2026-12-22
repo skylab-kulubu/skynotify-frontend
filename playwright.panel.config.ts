@@ -11,7 +11,22 @@ import site from "./playwright.config";
  */
 export default defineConfig<{ place: "site" | "panel" }>({
   ...site,
-  testMatch: ["mailing-lists.spec.ts"],
+  testMatch: [
+    "content-views.spec.ts",
+    "link-names.spec.ts",
+    "mailing-lists.spec.ts",
+    "person-history.spec.ts",
+    "recipient-mail.spec.ts",
+    "retry-failed.spec.ts",
+    "send-detail.spec.ts",
+    "send-history.spec.ts",
+    "send-list.spec.ts",
+    "sender-paused.spec.ts",
+    "sent-content.spec.ts",
+    "soft-bounces.spec.ts",
+    "suppressions.spec.ts",
+    "tracking-report.spec.ts",
+  ],
   // The files are answered by the tests themselves (tests/e2e/fixtures/panel.ts)
   webServer: undefined,
   outputDir: "test-results/panel",

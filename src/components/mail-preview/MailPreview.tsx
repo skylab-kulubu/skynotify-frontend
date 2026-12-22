@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useRef, type ComponentProps } from 'react';
 import { Loader2 } from 'lucide-react';
 import { fillSampleValues, type FillOptions, type SampleValues } from '@/lib/mail-render/preview';
+import { useConsole } from '@/components/layout/ConsoleContext';
 import { previewDocument, type MailScheme, type RemoteContent } from './preview-document';
 import { FilterPills } from '@skylab-kulubu/skylcn-ui';
 
@@ -17,9 +18,31 @@ export function SchemeToggle({ value, onChange }: { value: MailScheme; onChange:
 }
 
 /**
+ * The mail written into a page that is there for it (module/public/mail-frame.html), whose content
+ * policy runs that page's one script and none of the mail's. Written once: `key` makes a new frame
+ * for a new mail, and a page a link opened in the frame is sent nothing.
+ */
+function WrittenFrame({ html, ...frame }: { html: string } & ComponentProps<'iframe'>) {
+  const written = useRef(false);
+  return (
+    <iframe
+      {...frame}
+      sandbox="allow-scripts"
+      onLoad={({ currentTarget }) => {
+        if (written.current) return;
+        written.current = true;
+        // A sandboxed frame has no origin to name
+        currentTarget.contentWindow?.postMessage(html, '*');
+      }}
+    />
+  );
+}
+
+/**
  * A mail as a recipient sees it. The frame is sandboxed with no flags at all:
  * a body is markup someone wrote, and nothing in it — a script, a form, a
- * link that opens a window — runs or reaches the panel.
+ * link that opens a window — runs or reaches the panel. In the admin panel
+ * WrittenFrame keeps the same.
  */
 export function MailFrame({
   title,
@@ -49,6 +72,7 @@ export function MailFrame({
   /** The template's variable labels: a field with no value shows as «its label». */
   labels?: FillOptions['labels'];
 }) {
+  const { mailFrameUrl } = useConsole();
   const srcDoc = useMemo(
     () => (html === null ? null : previewDocument(html, { scheme, sample, remote, labels })),
     [html, scheme, sample, remote, labels],
@@ -68,17 +92,14 @@ export function MailFrame({
       </div>
     );
   }
-  return (
-    <iframe
-      title={title}
-      sandbox=""
-      referrerPolicy="no-referrer"
-      srcDoc={srcDoc}
-      style={{ colorScheme: scheme }}
-      // Literal colours: the light theme redefines "white" as its ink.
-      className={`block w-full rounded-lg border border-border ${scheme === 'dark' ? 'bg-[#08070b]' : 'bg-[#ffffff]'} ${className}`}
-    />
-  );
+  const frame = {
+    title,
+    referrerPolicy: 'no-referrer',
+    style: { colorScheme: scheme },
+    // Literal colours: the light theme redefines "white" as its ink.
+    className: `block w-full rounded-lg border border-border ${scheme === 'dark' ? 'bg-[#08070b]' : 'bg-[#ffffff]'} ${className}`,
+  } as const;
+  return mailFrameUrl ? <WrittenFrame key={srcDoc} {...frame} src={mailFrameUrl} html={srcDoc} /> : <iframe {...frame} sandbox="" srcDoc={srcDoc} />;
 }
 
 /** The subject as it reaches an inbox: variables filled, as text. */

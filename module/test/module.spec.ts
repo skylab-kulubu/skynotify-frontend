@@ -34,9 +34,9 @@ const test = base.extend<{ errors: string[] }>({
   ],
 });
 
-test('the module opens on the lists, with the panel’s React, skylcn-ui and contract', async ({ page, errors }) => {
+test('a page is drawn with the panel’s React, skylcn-ui and contract', async ({ page, errors }) => {
   await serve(page);
-  await page.goto('/');
+  await page.goto('/mailing-lists');
   await expect(page.getByRole('heading', { name: 'Listeler' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Örnek liste 1', exact: true })).toBeVisible();
   await expect(page.locator('body')).toHaveAttribute('data-address', '/notify/mailing-lists');
@@ -60,7 +60,7 @@ test('every file of the module is pinned to its digest', async ({ page }) => {
     }).observe(document, { childList: true, subtree: true });
   });
   await serve(page);
-  await page.goto('/');
+  await page.goto('/mailing-lists');
   await expect(page.getByRole('heading', { name: 'Listeler' })).toBeVisible();
   expect(scripts).toContain(line.entry);
   expect(scripts.length).toBeGreaterThan(1);
@@ -81,8 +81,8 @@ for (const [name, tampered] of [
 test('the menu offers what the person may open, and nothing to anyone else', async ({ page }) => {
   await serve(page);
   await page.goto('/yok');
-  // The heading is one of several, drawn by lot
-  await expect(page.getByText('404', { exact: true })).toBeVisible();
+  // The heading and the picture are drawn by lot; one of the pictures says 404 too
+  await expect(page.getByRole('paragraph').filter({ hasText: /^404$/ })).toBeVisible();
   await page.getByRole('navigation', { name: 'Notify' }).getByRole('link', { name: 'Listeler' }).click();
   await expect(page.getByRole('heading', { name: 'Listeler' })).toBeVisible();
 
@@ -92,6 +92,25 @@ test('the menu offers what the person may open, and nothing to anyone else', asy
   await expect(menu.getByRole('link')).toHaveCount(0);
   await expect(page.getByText('Bu sayfayı görme yetkin yok')).toBeVisible();
   await expect(page.getByText(/skynotify:/)).toHaveCount(0);
+});
+
+test('a list fills the panel’s page and scrolls inside it, with controls of the site’s size', async ({ page }) => {
+  await serve(page);
+  await page.goto('/mailing-lists');
+  await expect(page.getByRole('link', { name: 'Örnek liste 1', exact: true })).toBeVisible();
+  const beyond = await page.getByRole('main').evaluate((main) => main.scrollHeight - main.clientHeight);
+  expect(beyond).toBeLessThanOrEqual(1);
+  await expect(page.getByRole('searchbox')).toHaveCSS('height', '36px');
+});
+
+test('the closed page leads to the home screen, which says what is missing', async ({ page }) => {
+  await serve(page);
+  await page.goto('/mailing-lists?api=closed');
+  await page.getByRole('main').getByRole('link').click();
+  await expect(page.getByRole('heading', { name: 'Özet' })).toBeVisible();
+  await expect(page.getByText('Gönderim yetkin yok')).toBeVisible();
+  await expect(page.locator('body')).toHaveAttribute('data-address', '/notify');
+  await expect(page.getByText('Bu sayfayı görme yetkin yok')).toHaveCount(0);
 });
 
 test('a permission given or taken shows while the page stays open, in the menu too', async ({ page }) => {

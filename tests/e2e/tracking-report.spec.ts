@@ -97,14 +97,16 @@ const block = (page: Page) => page.getByRole("region", { name: "Açılma ve tık
 const recipients = (page: Page) => page.getByRole("table", { name: "Alıcılar" });
 const pill = (page: Page, name: RegExp) => page.getByRole("group", { name: "Gösterilen alıcılar" }).getByRole("button", { name });
 
-test("a tracking reader sees the counts, the mail's buttons by name, the series as a table and every recipient's opens and clicks", async ({ page, skynotify, signIn }) => {
+test("a tracking reader sees the counts, the mail's buttons by name, the series as a table and every recipient's opens and clicks", async ({ page, skynotify, signIn, place }) => {
   await signIn("trackingReader");
   const id = trackedSend(skynotify);
   await page.goto(`/mail-tasks/show/${id}`);
 
-  // The trail ends in the send's name, not in the page kind.
-  await expect(page.getByRole("navigation", { name: "Sayfa yolu" })).toContainText("Ekim bülteni");
-  await expect(page.getByRole("navigation", { name: "Sayfa yolu" })).not.toContainText("Detay");
+  // The trail ends in the send's name, not in the page kind; the panel draws its own.
+  if (place === "site") {
+    await expect(page.getByRole("navigation", { name: "Sayfa yolu" })).toContainText("Ekim bülteni");
+    await expect(page.getByRole("navigation", { name: "Sayfa yolu" })).not.toContainText("Detay");
+  }
 
   // The right column: the counts, how many were tracked, the caveat in one line.
   await expect(block(page)).toContainText(/Açan\s*1\s*%33/);

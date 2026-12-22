@@ -6,6 +6,8 @@ import { isOwnRule, SCOPE } from './own-styles.ts';
 
 export const ENTRY = 'remoteEntry.js';
 export const LICENSES = 'LICENSES.txt';
+/** module/public: the one page the module serves. */
+const MAIL_FRAME = 'mail-frame.html';
 
 /** Strings only React's own code has. */
 const REACT = /react\.transitional\.element|__(?:CLIENT_INTERNALS|DOM_INTERNALS)_DO_NOT_USE/;
@@ -31,6 +33,14 @@ export function looseSelectors(css: string): string[] {
   return loose;
 }
 
+/** A page without its script's digest in its policy would run nothing, one with a looser policy a mail's own scripts. */
+function framePolicy(html: string): string | null {
+  const [, script] = /<script>([\s\S]*?)<\/script>/.exec(html) ?? [];
+  const allowed = /script-src ([^;"]*)/.exec(html)?.[1];
+  const digest = script === undefined ? '' : createHash('sha256').update(script).digest('base64');
+  return allowed === `'sha256-${digest}'` ? null : `its policy must allow 'sha256-${digest}' and no other script; it allows ${allowed}`;
+}
+
 /** Everything that keeps the built files in `dir` from being served as a module; empty when they may be. */
 export function problems(dir: string): string[] {
   const files = filesUnder(dir);
@@ -39,8 +49,13 @@ export function problems(dir: string): string[] {
   const found: string[] = [];
   for (const file of files) {
     if (file === LICENSES) continue;
+    if (file === MAIL_FRAME) {
+      const problem = framePolicy(readFileSync(join(dir, file), 'utf8'));
+      if (problem) found.push(`${file}: ${problem}`);
+      continue;
+    }
     if (!/\.(?:js|css)$/.test(file)) {
-      found.push(`${file}: only JavaScript and stylesheets are served`);
+      found.push(`${file}: only JavaScript, stylesheets and ${MAIL_FRAME} are served`);
       continue;
     }
     const bytes = readFileSync(join(dir, file));

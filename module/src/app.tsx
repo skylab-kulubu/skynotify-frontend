@@ -1,27 +1,29 @@
-import { useEffect } from 'react';
 import { useModuleTitle, type PanelModuleApp } from '@skylab-kulubu/panel-modul';
-import { ErrorScenePage, SkylcnProvider, TooltipProvider } from '@skylab-kulubu/skylcn-ui';
+import { ControlSizeProvider, ErrorScenePage, SkylcnProvider, TooltipProvider } from '@skylab-kulubu/skylcn-ui';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { PermissionGate } from '@/components/layout/PermissionGate';
 import { RecordTitleProvider, useRecordTitleFor } from '@/components/layout/RecordTitle';
-import { listHref } from '@/lib/mailing-lists';
 import { ModuleConsole } from './console';
-import { hasPage, pageAt } from './pages';
+import { pageAt } from './pages';
 import './styles.css';
 
 /** What src/app/providers.tsx and ConsoleShell put around a page of SkyNotify's own site. */
 const App: PanelModuleApp = ({ path }) => (
-  // Where the module's styles reach (scripts/own-styles.ts)
-  <div data-panel-modul="notify">
+  // Where the module's styles reach (scripts/own-styles.ts). As high as the place the panel gives it: a list
+  // that fills the page (AppShellFill) scrolls inside it
+  <div data-panel-modul="notify" style={{ height: '100%' }}>
     {/* `linkComponent`: skylcn-ui's own links must know the module's prefix; the panel's link does not */}
     <SkylcnProvider locale="tr" linkComponent={Link}>
       <TooltipProvider>
-        <ModuleConsole>
-          <RecordTitleProvider>
-            <Page path={path} />
-          </RecordTitleProvider>
-        </ModuleConsole>
+        {/* skylcn-ui's own size, which the screens are laid out in; the panel's pages have it larger */}
+        <ControlSizeProvider size="md">
+          <ModuleConsole>
+            <RecordTitleProvider>
+              <Page path={path} />
+            </RecordTitleProvider>
+          </ModuleConsole>
+        </ControlSizeProvider>
       </TooltipProvider>
     </SkylcnProvider>
   </div>
@@ -29,7 +31,6 @@ const App: PanelModuleApp = ({ path }) => (
 export default App;
 
 function Page({ path }: { path: string[] }) {
-  if (path.length === 0 && !hasPage('/')) return <Home />;
   const page = pageAt(path);
   if (!page) return <ErrorScenePage kind="notFound" href="/" as="div" />;
   return (
@@ -45,12 +46,5 @@ function Page({ path }: { path: string[] }) {
 function Title({ of: title }: { of: string }) {
   const heading = useRecordTitleFor(usePathname());
   useModuleTitle(heading ?? title);
-  return null;
-}
-
-/** Until the module has the home screen, it opens on the lists. */
-function Home() {
-  const { replace } = useRouter();
-  useEffect(() => replace(listHref.index), [replace]);
   return null;
 }
