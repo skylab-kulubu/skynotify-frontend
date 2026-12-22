@@ -4,9 +4,12 @@ import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createRsbuild } from '@rsbuild/core';
+import postcss from 'postcss';
 import { moduleConfig } from '../rsbuild.config.ts';
-import { ENTRY, integrityOf, problems } from './check-output.ts';
+import { ENTRY, filesUnder, integrityOf, looseSelectors, problems } from './check-output.ts';
+import { classesOf, missingClasses } from './missing-classes.ts';
 import { OwnCopyPlugin } from './own-copy.ts';
+import { ownStyles, SCOPE } from './own-styles.ts';
 import { versionOf } from './panel.ts';
 
 // Inside the module, so that a trial screen finds the module's packages
@@ -35,6 +38,43 @@ test('a screen made of what the panel gives builds', async () => {
   assert.deepEqual(problems(join(dir, 'good-dist')), []);
 });
 
+test('the module’s stylesheet is pinned to its digest and stays in the module', async () => {
+  assert.deepEqual(await tryBuild('styled', "import '../src/styles.css';\nexport default 1;"), { built: true, refused: [] });
+  const styled = join(dir, 'styled-dist');
+  assert.equal(filesUnder(styled).filter((file) => file.endsWith('.css')).length, 1);
+  assert.deepEqual(problems(styled), []);
+});
+
+test('a style is kept to the module, and what the panel has already is left out', () => {
+  const styles = (css: string) => postcss([ownStyles('/sheet.css')]).process(css, { from: '/sheet.css' }).css.replace(/\s+/g, ' ').trim();
+  assert.equal(styles('.a, .b:hover { x: y }'), `${SCOPE} .a, ${SCOPE} .b:hover { x: y }`);
+  assert.equal(styles('@media (x) { .a { x: y } }'), `@media (x) { ${SCOPE} .a { x: y } }`);
+  // A nested rule goes where its parent does
+  assert.equal(styles('.a { &:hover { x: y } }'), `${SCOPE} .a { &:hover { x: y } }`);
+  assert.equal(styles('@layer theme { :root, :host { --a: 1 } }'), `@layer theme { ${SCOPE} { --a: 1 } }`);
+  assert.equal(styles('@keyframes k { from { x: y } }'), '@keyframes k { from { x: y } }');
+  // The page's: its tokens, its base styles, its theme switch
+  for (const css of [":root, [data-theme='dark'] { --a: 1 }", '@layer base { * { x: y } }', 'html:has(.a) { x: y }', ':root.t::view-transition-new(root) { x: y }']) {
+    assert.equal(styles(css), '', css);
+  }
+  // What the page says of itself still counts for the module's own
+  assert.equal(styles("[data-motion='reduced'] .a path { x: y }"), `[data-motion='reduced'] ${SCOPE} .a path { x: y }`);
+  assert.equal(styles("body:has([x], [y]) .a { x: y }"), `body:has([x], [y]) ${SCOPE} .a { x: y }`);
+  // Another sheet of the build (the test panel's) is left alone
+  assert.equal(postcss([ownStyles('/sheet.css')]).process('.a { x: y }', { from: '/other.css' }).css, '.a { x: y }');
+  assert.deepEqual(looseSelectors(`${SCOPE} .a, .b { x: y } @keyframes k { from { x: y } }`), ['.b']);
+});
+
+test('a class the screens use and the module’s stylesheet does not have is named', async () => {
+  const screen = join(dir, 'screen.tsx');
+  writeFileSync(screen, `export default () => <p className="flex w-[137px] sm:hover:top-73.5 not-a-class" />;`);
+  assert.deepEqual(classesOf(`${SCOPE} .w-\\[137px\\]{x:y}@media (x){.sm\\:hover\\:top-73\\.5:hover{x:y}}.\\31 0{x:y}`), new Set(['w-[137px]', 'sm:hover:top-73.5', '10']));
+  // skylcn-ui's own classes are measured too, and these sheets have none of them
+  const missing = async (css: string) => (await missingClasses([screen], css)).filter((name) => /137|73|^flex$|not-a-class/.test(name));
+  assert.deepEqual(await missing('.flex{x:y}'), ['sm:hover:top-73.5', 'w-[137px]']);
+  assert.deepEqual(await missing('.flex{x:y}.w-\\[137px\\]{x:y}.sm\\:hover\\:top-73\\.5{x:y}'), []);
+});
+
 for (const [request, owner] of [
   ['react-dom/client', 'react-dom'],
   ['@skylab-kulubu/skylcn-ui/charts', '@skylab-kulubu/skylcn-ui'],
@@ -57,15 +97,15 @@ function output(name: string, files: Record<string, string>): string {
 }
 const digestOf = (code: string) => integrityOf(Buffer.from(code));
 
-test('the output check passes pinned JavaScript and names everything else', () => {
+test('the output check passes pinned files and names everything else', () => {
   const chunk = 'export const list = 1;';
   assert.deepEqual(problems(output('pinned', { [ENTRY]: digestOf(chunk), 'js/a.js': chunk })), []);
 
   const cases: Array<[string, Record<string, string>, RegExp]> = [
     ['no-entry', { 'js/a.js': chunk }, /remoteEntry\.js is missing/],
     ['unpinned', { [ENTRY]: '', 'js/a.js': chunk }, /does not carry its digest/],
-    ['css', { [ENTRY]: '', 'css/a.css': 'body{}' }, /stylesheet reaches the whole panel/],
-    ['map', { [ENTRY]: '', 'js/a.js.map': '{}' }, /only JavaScript is served/],
+    ['css', { [ENTRY]: digestOf('body{}'), 'css/a.css': 'body{}' }, /reaches the whole panel \(body\)/],
+    ['map', { [ENTRY]: '', 'js/a.js.map': '{}' }, /only JavaScript and stylesheets are served/],
     ['react', { [ENTRY]: 'Symbol.for("react.transitional.element")' }, /React's own code/],
     ['host', { [ENTRY]: 'fetch("https://sandbox-api.yildizskylab.com/v1")' }, /names sandbox-api\.yildizskylab\.com/],
   ];

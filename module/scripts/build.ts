@@ -10,6 +10,7 @@ import { gzipSync } from 'node:zlib';
 import { createRsbuild } from '@rsbuild/core';
 import { moduleConfig } from '../rsbuild.config.ts';
 import { ENTRY, filesUnder, integrityOf, LICENSES, problems } from './check-output.ts';
+import { missingClasses } from './missing-classes.ts';
 import { OwnCopyPlugin } from './own-copy.ts';
 import { MODULE_ID, pathOf, versionOf } from './panel.ts';
 
@@ -26,11 +27,16 @@ const rsbuild = await createRsbuild({ config });
 await (await rsbuild.build()).close();
 
 const found = problems(served);
+const styles = filesUnder(served).filter((file) => file.endsWith('.css'));
+const missing = await missingClasses(ownCopy.sources, styles.map((file) => readFileSync(join(served, file), 'utf8')).join('\n'));
+if (missing.length > 0) found.push(`the module's stylesheet has no rule for ${missing.join(' ')}: src/styles.css scans no folder with them`);
 if (found.length > 0) {
   console.error(`The build is refused:\n${found.map((line) => `  ${line}`).join('\n')}`);
   process.exit(1);
 }
 
+// What the stylesheet is made of comes by @import, which the bundler does not see
+for (const name of ['tailwindcss', 'tw-animate-css']) ownCopy.packages.set(name, join(import.meta.dirname, '../node_modules', name));
 writeFileSync(join(served, LICENSES), licenses(ownCopy.packages));
 const integrity = integrityOf(readFileSync(join(served, ENTRY)));
 const line = { id: MODULE_ID, version, entry: `${pathOf(version)}${ENTRY}`, integrity };

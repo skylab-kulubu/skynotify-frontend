@@ -8,19 +8,23 @@ import { RecordTitleProvider, useRecordTitleFor } from '@/components/layout/Reco
 import { listHref } from '@/lib/mailing-lists';
 import { ModuleConsole } from './console';
 import { hasPage, pageAt } from './pages';
+import './styles.css';
 
 /** What src/app/providers.tsx and ConsoleShell put around a page of SkyNotify's own site. */
 const App: PanelModuleApp = ({ path }) => (
-  // `linkComponent`: skylcn-ui's own links must know the module's prefix; the panel's link does not
-  <SkylcnProvider locale="tr" linkComponent={Link}>
-    <TooltipProvider>
-      <ModuleConsole>
-        <RecordTitleProvider>
-          <Page path={path} />
-        </RecordTitleProvider>
-      </ModuleConsole>
-    </TooltipProvider>
-  </SkylcnProvider>
+  // Where the module's styles reach (scripts/own-styles.ts)
+  <div data-panel-modul="notify">
+    {/* `linkComponent`: skylcn-ui's own links must know the module's prefix; the panel's link does not */}
+    <SkylcnProvider locale="tr" linkComponent={Link}>
+      <TooltipProvider>
+        <ModuleConsole>
+          <RecordTitleProvider>
+            <Page path={path} />
+          </RecordTitleProvider>
+        </ModuleConsole>
+      </TooltipProvider>
+    </SkylcnProvider>
+  </div>
 );
 export default App;
 
