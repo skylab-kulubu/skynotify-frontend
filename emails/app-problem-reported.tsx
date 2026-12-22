@@ -48,7 +48,7 @@ export default function AppProblemReported() {
         <Strong>{v("AppName")}</Strong> için {v("Count")} yeni sorun bildirimi var.
       </Paragraph>
 
-      <Cta href={v("PanelUrl")}>Bildirimleri Aç</Cta>
+      <Cta href={v("PanelUrl")}>Sorun Bildirimlerini Aç</Cta>
     </Shell>
   );
 }

@@ -6,14 +6,16 @@ import type { TemplateMeta } from "./types";
 export const meta: TemplateMeta = {
   key: "club.app-role",
   name: "Kulüp · Uygulama Yetkisi Değişti",
-  subject: `${v("AppName")} uygulamasında yetkin değişti`,
+  subject: "Uygulama yetkin değişti",
   system: true,
   contentSensitive: false,
   brand: "account",
   trigger:
     "core-backend, bir uygulamanın rolü kişiye doğrudan verilince ya da kişiden kaldırılınca o kişiye; bir grubun rolü değişince üyelerine gitmez, kendi yetkisini değiştirene gitmez. Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): POST /v1/notifications ile gider. Her değişken her zaman gelir; ActorName boş olabilir.",
   // Action: `added` ise verildi, değilse kaldırıldı. AppName ve RoleName
-  // paneldeki okunur adlardır, kod değil. ActorName boş gelebilir.
+  // paneldeki okunur adlardır, kod değil. AppName açıklama taşıyabilir
+  // ("Panel: kısa link ve sertifika"), bu yüzden cümle içinde ek almaz.
+  // ActorName boş gelebilir.
   variables: ["AppName", "RoleName", "Action", "EffectiveAt", "ActorName"],
   requiredVariables: [
     { name: "AppName", reason: "Yetkinin hangi uygulamada değiştiğini söyleyen tek alan." },
@@ -26,14 +28,14 @@ export const meta: TemplateMeta = {
     lane: "system",
     // Who made the change stays in the e-mail.
     inbox: {
-      title: `${v("AppName")} uygulamasında yetkin değişti`,
-      summary: `${v("RoleName")} rolü ${ifEq("Action", "added")}verildi${elseBranch}kaldırıldı${end}`,
+      title: "Uygulama yetkin değişti",
+      summary: `${v("AppName")} · ${v("RoleName")} rolü ${ifEq("Action", "added")}verildi${elseBranch}kaldırıldı${end}`,
       link: "https://my.yildizskylab.com/permissions",
     },
   },
   sample: {
-    AppName: "SkyForms",
-    RoleName: "Form yöneticisi",
+    AppName: "Panel: kısa link ve sertifika",
+    RoleName: "Sertifika verme",
     Action: "added",
     EffectiveAt: "22.12.2026",
     ActorName: "Ada Lovelace",
@@ -44,7 +46,7 @@ export default function ClubAppRole() {
   const added = ifEq("Action", "added");
 
   return (
-    <Shell preview={`${v("AppName")} uygulamasında yetkin değişti.`} brand="account" reason={null}>
+    <Shell preview={`${v("AppName")} · ${v("RoleName")} rolü ${added}verildi${elseBranch}kaldırıldı${end}`} brand="account" reason={null}>
       {added}
       <Context tone="ok">{v("AppName")}</Context>
       {elseBranch}
@@ -55,7 +57,7 @@ export default function ClubAppRole() {
       </Title>
 
       <Paragraph>
-        <Strong>{v("AppName")}</Strong> uygulamasındaki <Strong>{v("RoleName")}</Strong> rolü
+        <Strong>{v("RoleName")}</Strong> rolü
         {added} sana verildi.{elseBranch} senden kaldırıldı.{end}
       </Paragraph>
 

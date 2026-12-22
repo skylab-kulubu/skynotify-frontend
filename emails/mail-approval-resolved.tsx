@@ -22,7 +22,7 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "mail",
   trigger:
-    "SkyNotify, bir onay isteği sonuçlandığında. approved/rejected/returned/expired talebi açana, declined onaycılara gider (ADR-0031, ticket 19). Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): SKYNOTIFY_APPROVAL_INBOX=on iken SkyNotify talebi açanın kutusuna da yazar; kararı kendisi verdiyse yazmaz.",
+    "SkyNotify, bir onay isteği sonuçlandığında. approved/rejected/returned/expired talebi açana, declined onaycılara gider. Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): SKYNOTIFY_APPROVAL_INBOX=on iken SkyNotify talebi açanın kutusuna da yazar; kararı kendisi verdiyse yazmaz.",
   // AudienceKind is the request's audience.kind: mailing_list, single or
   // people. RecipientCount is in digits: once approved, how many it was sent
   // to; before that, how many it would reach ("?" when Keycloak did not name a

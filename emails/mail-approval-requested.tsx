@@ -11,7 +11,7 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "mail",
   trigger:
-    "SkyNotify, gönderme yetkisi olmayan biri taslak gönderdiğinde onaycılara (ADR-0031, CONTEXT.md \"Mail onayı\", ticket 19). Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): SKYNOTIFY_APPROVAL_INBOX=on iken SkyNotify kutuya da yazar, istek karara bağlanınca kutudan kalkar.",
+    "SkyNotify, gönderme yetkisi olmayan biri taslak gönderdiğinde onaycılara. Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): SKYNOTIFY_APPROVAL_INBOX=on iken SkyNotify kutuya da yazar, istek karara bağlanınca kutudan kalkar.",
   // AudienceKind is the request's audience.kind: mailing_list, single or
   // people. RecipientCount is in digits, or "?" when Keycloak did not name a
   // group's members in time.

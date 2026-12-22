@@ -6,7 +6,7 @@ import type { TemplateMeta } from "./types";
 export const meta: TemplateMeta = {
   key: "competition.entry-removed",
   name: "Yarışma · Kaydın Kaldırıldı",
-  subject: `${v("EventName")} yarışma kaydın kaldırıldı`,
+  subject: `${v("EventName")}: yarışma kaydın kaldırıldı`,
   system: true,
   contentSensitive: false,
   brand: "skylab",
@@ -20,7 +20,7 @@ export const meta: TemplateMeta = {
     defaultChannels: ["email", "inbox"],
     lane: "system",
     inbox: {
-      title: `${v("EventName")} yarışma kaydın kaldırıldı`,
+      title: `${v("EventName")}: yarışma kaydın kaldırıldı`,
       summary: "",
       link: `/events/${v("EventId")}`,
     },
@@ -39,12 +39,12 @@ export const meta: TemplateMeta = {
 
 export default function CompetitionEntryRemoved() {
   return (
-    <Shell preview={`${v("EventName")} yarışma kaydın kaldırıldı.`} brand="skylab" reason={null} themed>
+    <Shell preview={`${v("EventName")}: yarışma kaydın kaldırıldı.`} brand="skylab" reason={null} themed>
       <Context tone="bad">{v("EventName")}</Context>
       <Title>Yarışma Kaydın Kaldırıldı</Title>
 
       <Paragraph>
-        <Strong>{v("EventName")}</Strong> yarışmasındaki kaydın kaldırıldı. Bir yanlışlık varsa info@yildizskylab.com
+        <Strong>{v("EventName")}</Strong> kaydın kaldırıldı. Bir yanlışlık varsa info@yildizskylab.com
         adresine yaz.
       </Paragraph>
 

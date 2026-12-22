@@ -51,15 +51,18 @@ describe("the team task mails", () => {
 
 describe("club.app-role", () => {
   it("says which role was given, and when it works", async () => {
-    const { shown } = await received("club.app-role");
-    assert.match(shown, /SkyForms uygulamasındaki Form yöneticisi rolü sana verildi\. Yeni yetkilerin en geç 5 dakika/);
+    // An app's name in core's catalogue may carry an explanation after a colon.
+    const { subject, shown } = await received("club.app-role", { AppName: "Panel: kısa link ve sertifika", RoleName: "Sertifika verme" });
+    assert.equal(subject, "Uygulama yetkin değişti");
+    assert.match(shown, /Uygulama Panel: kısa link ve sertifika Rol Sertifika verme/);
+    assert.match(shown, /Sertifika verme rolü sana verildi\. Yeni yetkilerin en geç 5 dakika/);
     assert.match(shown, /İşlemi yapan Ada Lovelace/);
     assert.doesNotMatch(shown, /kaldırıldı/i);
   });
 
   it("says which role was removed, without an empty row for who did it", async () => {
     const { shown } = await received("club.app-role", { Action: "removed", ActorName: "" });
-    assert.match(shown, /SkyForms uygulamasındaki Form yöneticisi rolü senden kaldırıldı\./);
+    assert.match(shown, /Sertifika verme rolü senden kaldırıldı\./);
     assert.doesNotMatch(shown, /verildi|5 dakika|İşlemi yapan/i);
   });
 });
@@ -67,9 +70,9 @@ describe("club.app-role", () => {
 describe("the competition entry mails", () => {
   it("name the competition, with its date and place only on an entry", async () => {
     const added = await received("competition.entry-added");
-    assert.match(added.shown, /GECEKODU 2027 yarışmasına kaydedildin\..*Tarih 12\.04\.2027 10:00 Yer YTÜ/);
+    assert.match(added.shown, /GECEKODU 2027 kaydın yapıldı\..*Tarih 12\.04\.2027 10:00 Yer YTÜ/);
     const removed = await received("competition.entry-removed");
-    assert.match(removed.shown, /GECEKODU 2027 yarışmasındaki kaydın kaldırıldı\. Bir yanlışlık varsa info@yildizskylab\.com adresine yaz\./);
+    assert.match(removed.shown, /GECEKODU 2027 kaydın kaldırıldı\. Bir yanlışlık varsa info@yildizskylab\.com adresine yaz\./);
     assert.doesNotMatch(removed.shown, /Tarih|Davutpaşa/);
   });
 

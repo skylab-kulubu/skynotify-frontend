@@ -18,7 +18,7 @@ export const inboxTypes: InboxTypeMeta[] = [
       defaultChannels: ["inbox"],
       lane: "system",
       // No page lists a person's Tickets yet.
-      inbox: { title: "Misafir biletlerin hesabına eklendi", summary: `${v("Count")} kayıt`, link: "" },
+      inbox: { title: "Misafir kayıtların hesabına eklendi", summary: `${v("Count")} kayıt`, link: "" },
     },
   },
 ];

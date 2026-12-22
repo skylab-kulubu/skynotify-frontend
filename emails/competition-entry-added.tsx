@@ -6,7 +6,7 @@ import type { TemplateMeta } from "./types";
 export const meta: TemplateMeta = {
   key: "competition.entry-added",
   name: "Yarışma · Kaydın Yapıldı",
-  subject: `${v("EventName")} yarışmasına kaydedildin`,
+  subject: `${v("EventName")}: yarışma kaydın yapıldı`,
   system: true,
   contentSensitive: false,
   brand: "skylab",
@@ -21,7 +21,7 @@ export const meta: TemplateMeta = {
     defaultChannels: ["email", "inbox"],
     lane: "system",
     inbox: {
-      title: `${v("EventName")} yarışmasına kaydedildin`,
+      title: `${v("EventName")}: yarışma kaydın yapıldı`,
       summary: "",
       link: `/events/${v("EventId")}`,
     },
@@ -40,12 +40,12 @@ export const meta: TemplateMeta = {
 
 export default function CompetitionEntryAdded() {
   return (
-    <Shell preview={`${v("EventName")} yarışmasına kaydedildin.`} brand="skylab" reason={null} themed>
+    <Shell preview={`${v("EventName")}: yarışma kaydın yapıldı.`} brand="skylab" reason={null} themed>
       <Context tone="ok">{v("EventName")}</Context>
-      <Title>Yarışmaya Kaydedildin</Title>
+      <Title>Yarışma Kaydın Yapıldı</Title>
 
       <Paragraph>
-        <Strong>{v("EventName")}</Strong> yarışmasına kaydedildin.
+        <Strong>{v("EventName")}</Strong> kaydın yapıldı.
       </Paragraph>
 
       <Rows>

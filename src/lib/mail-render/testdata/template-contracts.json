@@ -2232,7 +2232,7 @@
     ]
   },
   "club.app-role": {
-    "subject": "{{.AppName}} uygulamasında yetkin değişti",
+    "subject": "Uygulama yetkin değişti",
     "system": true,
     "contentSensitive": false,
     "variables": [
@@ -2769,7 +2769,7 @@
     ]
   },
   "competition.entry-added": {
-    "subject": "{{.EventName}} yarışmasına kaydedildin",
+    "subject": "{{.EventName}}: yarışma kaydın yapıldı",
     "system": true,
     "contentSensitive": false,
     "variables": [
@@ -2820,7 +2820,7 @@
     ]
   },
   "competition.entry-removed": {
-    "subject": "{{.EventName}} yarışma kaydın kaldırıldı",
+    "subject": "{{.EventName}}: yarışma kaydın kaldırıldı",
     "system": true,
     "contentSensitive": false,
     "variables": [
