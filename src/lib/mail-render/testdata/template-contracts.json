@@ -2322,7 +2322,7 @@
       "{{.NoticeUrl}}",
       "{{.TeamName}}",
       "{{if .InviterName}}",
-      "{{if .YtuLogin}}"
+      "{{if eq .YtuLogin `yes`}}"
     ]
   },
   "club.access-request": {

@@ -2,8 +2,8 @@
  * The mails about who gets into a team and who stays: club.team-invitation,
  * club.access-request and club.access-review. core-backend sends every
  * variable below on every mail, empty (or 0, or an empty list) when it does
- * not apply; Notice says which mail it is. Counts are JSON numbers, YtuLogin a
- * JSON boolean, Items a list; dates are "dd.MM.yyyy" in Istanbul.
+ * not apply; Notice says which mail it is. Counts are JSON numbers, YtuLogin the
+ * text yes or no, Items a list; dates are "dd.MM.yyyy" in Istanbul.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -103,7 +103,7 @@ const invitation = {
   ExpiresAt: "05.01.2027",
   InvitationsUrl: "https://my.example.com/davetler",
   DeclineUrl: "https://my.example.com/davet/reddet#t=q8Zr2LkV0xNw4TfH6yPa1cHn3Ks7Qw9L",
-  YtuLogin: false,
+  YtuLogin: "no",
   NoticeUrl: "https://example.com/aydinlatma-metni.pdf",
 };
 
@@ -129,15 +129,24 @@ describe("the team invitation", () => {
   });
 
   it("sends a YTÜ address to the YTÜ sign-in", async () => {
-    says(await send({ YtuLogin: true }), ["Katılmak için YTÜ hesabınla giriş yap ve daveti 05.01.2027 tarihine kadar kabul et."], ["bu adresle devam et"]);
+    says(await send({ YtuLogin: "yes" }), ["Katılmak için YTÜ hesabınla giriş yap ve daveti 05.01.2027 tarihine kadar kabul et."], ["bu adresle devam et"]);
   });
+
+  for (const YtuLogin of ["no", "false", "", undefined]) {
+    it(`sends any other address on with itself: YtuLogin ${YtuLogin === undefined ? "missing" : `"${YtuLogin}"`}`, async () => {
+      const vars: SampleValues = { ...invitation, YtuLogin };
+      if (YtuLogin === undefined) delete vars.YtuLogin;
+      const mail = await received("club.team-invitation", vars);
+      says(mail, ["Katılmak için bu adresle devam et ve daveti 05.01.2027 tarihine kadar kabul et."], ["YTÜ"]);
+    });
+  }
 
   it("does without the inviter's name", async () => {
     says(
       await send({ InviterName: "" }),
       [
         "SKY LAB'de WEBLAB · Web Geliştirme ekibine davet edildin.",
-        "Bu postayı, adresin SKY LAB'de WEBLAB · Web Geliştirme ekibine davet edildiği için aldın. Katılmazsan adresin 05.01.2027 tarihinde silinir. Aydınlatma metni",
+        "Bu postayı, bu adres SKY LAB'de WEBLAB · Web Geliştirme ekibine davet edildiği için aldın. Katılmazsan davet 05.01.2027 tarihinde sona erer ve adresin davet kaydından silinir. Aydınlatma metni",
       ],
       ["Davet eden", "davet etti"],
     );
@@ -146,7 +155,7 @@ describe("the team invitation", () => {
   it("gives the information sentence once, with the privacy notice, and nothing beside it", async () => {
     const mail = await send();
     const sentence =
-      "Bu postayı, Ada Lovelace adresini SKY LAB'de WEBLAB · Web Geliştirme ekibine davet ettiği için aldın. Katılmazsan adresin 05.01.2027 tarihinde silinir. Aydınlatma metni";
+      "Bu postayı, Ada Lovelace bu adresi SKY LAB'de WEBLAB · Web Geliştirme ekibine davet ettiği için aldın. Katılmazsan davet 05.01.2027 tarihinde sona erer ve adresin davet kaydından silinir. Aydınlatma metni";
     for (const body of [mail.html, mail.plainText]) {
       assert.equal(body.split(sentence).length - 1, 1, body);
       assert.equal(body.split("Aydınlatma metni").length - 1, 1);
@@ -318,6 +327,18 @@ describe("the access review mail", () => {
       ["kaldı", "çıkarıldı"],
     );
   });
+
+  for (const Notice of ["opened", "reminder", "escalated", "closing"]) {
+    it(`${Notice}: records of teams and of something else together are only counted`, async () => {
+      const mail = await send({
+        Notice,
+        PendingCount: 14,
+        TeamCount: 0,
+        Items: [{ Name: "WEBLAB · Web Geliştirme", Pending: 11 }, { Name: "Uygulama atamaları", Pending: 3 }],
+      });
+      says(mail, ["14 erişim kaydı"], ["ekipte"]);
+    });
+  }
 
   it("summary: the period's counts, then each team's", async () => {
     const mail = await send({

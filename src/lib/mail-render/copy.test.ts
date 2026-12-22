@@ -27,8 +27,8 @@ const ANNOUNCEMENTS = new Set(["club.news"]);
 
 /**
  * The mail to an address whose owner may have no account: its footer says in
- * one sentence who gave the address, when it is deleted, and links the privacy
- * notice (club-access.test.ts holds the wording).
+ * one sentence who gave the address and when the invitation ends, and links the
+ * privacy notice (club-access.test.ts holds the wording).
  */
 const INVITATIONS = new Set(["club.team-invitation"]);
 

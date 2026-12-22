@@ -13,7 +13,7 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "account",
   trigger:
-    "core-backend, erişim gözden geçirme döneminde (Notice): `opened` dönem açılınca, `reminder` arada ve `closing` kapanmadan hemen önce, karar vermediği kaydı olan gözden geçirene; `escalated` yanıtsız kalan kayıtların yedek gözden geçirenine; `summary` dönem kapanınca ADMIN ve YK'ya. Zorunlu bildirim türü, yalnız e-posta, system şeridi. Yalnız sayı ve ekip adı taşır, kişi adı taşımaz. Her değişken her zaman gelir: sayılar JSON sayısıdır (uymayan 0), Items listedir (uymayan boş liste), ClosesAt \"dd.MM.yyyy\" (İstanbul), ReviewUrl boşsa düğme görünmez. PendingCount alıcının karar bekleyen, `summary`'de dönemin yanıtsız kalan kaydı; TeamCount bu kayıtların, `summary`'de dönemin ekip sayısı (0 ise ekip sayısı yazılmaz). KeptCount, RemovedCount ve NotAppliedCount yalnız `summary`'de okunur. Items öğesi: Name, Pending ve yalnız `summary`'de Kept, Removed, NotApplied (sayı), PendingTwice (boolean: önceki dönemde de yanıtsızdı); `escalated` ve `summary` okur.",
+    "core-backend, erişim gözden geçirme döneminde (Notice): `opened` dönem açılınca, `reminder` arada ve `closing` kapanmadan hemen önce, karar vermediği kaydı olan gözden geçirene; `escalated` yanıtsız kalan kayıtların yedek gözden geçirenine; `summary` dönem kapanınca ADMIN ve YK'ya. Zorunlu bildirim türü, yalnız e-posta, system şeridi. Yalnız sayı ve ekip adı taşır, kişi adı taşımaz. Her değişken her zaman gelir: sayılar JSON sayısıdır (uymayan 0), Items listedir (uymayan boş liste), ClosesAt \"dd.MM.yyyy\" (İstanbul), ReviewUrl boşsa düğme görünmez. PendingCount alıcının karar bekleyen, `summary`'de dönemin yanıtsız kalan kaydı; TeamCount bu kayıtların ekip sayısı; kayıtlardan biri bile ekip dışıysa 0 gelir ve posta yalnız kayıt sayısını yazar. `summary`'de dönemin ekip sayısı. KeptCount, RemovedCount ve NotAppliedCount yalnız `summary`'de okunur. Items öğesi: Name, Pending ve yalnız `summary`'de Kept, Removed, NotApplied (sayı), PendingTwice (boolean: önceki dönemde de yanıtsızdı); `escalated` ve `summary` okur.",
   // Notice: `opened`, `reminder`, `escalated`, `closing` or `summary`.
   // ClosesAt: the last day; in `summary` the day the period closed. Items: one
   // element per team ("KOD · Türkçe ad") or, for records outside the teams,
@@ -85,7 +85,8 @@ export default function ClubAccessReview() {
   const reminder = elseIfEq("Notice", "reminder");
   const closing = elseIfEq("Notice", "closing");
   const closesAt = <Strong>{v("ClosesAt")}</Strong>;
-  // "2 ekipte 12 erişim kaydı"; records outside the teams have no team count.
+  // "2 ekipte 12 erişim kaydı", only when every record is a team's: core sends
+  // TeamCount 0 as soon as one is not, and the count then stands alone.
   const pending = (
     <>
       {ifSet("TeamCount")}
