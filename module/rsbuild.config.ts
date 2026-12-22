@@ -10,6 +10,8 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 /** What Monaco's own files need (src/monaco.ts). */
 const MONACO = [
   { test: /monaco-editor[\\/]esm[\\/]vs[\\/]base[\\/]browser[\\/](?:domStylesheets|ui[\\/]contextview[\\/]contextview)\.js$/, use: here('scripts/monaco-nonce.ts') },
+  // Text to src/monaco.ts, which starts them from it. Rsbuild's own rule for `?raw` leaves out node_modules
+  { test: /monaco-editor[\\/]min[\\/]vs[\\/]assets[\\/][\w.-]+\.js$/, resourceQuery: /^\?raw$/, type: 'asset/source' },
   // It names a file for each worker, which would be built as a file no digest pins; src/monaco.ts starts them
   { test: /monaco-editor[\\/]esm[\\/]vs[\\/]language[\\/]\w+[\\/]workerManager\.js$/, parser: { worker: false, url: false } },
 ];
