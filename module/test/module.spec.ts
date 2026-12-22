@@ -81,7 +81,8 @@ for (const [name, tampered] of [
 test('the menu offers what the person may open, and nothing to anyone else', async ({ page }) => {
   await serve(page);
   await page.goto('/yok');
-  await expect(page.getByText('Sayfa bulunamadı')).toBeVisible();
+  // The heading is one of several, drawn by lot
+  await expect(page.getByText('404', { exact: true })).toBeVisible();
   await page.getByRole('navigation', { name: 'Notify' }).getByRole('link', { name: 'Listeler' }).click();
   await expect(page.getByRole('heading', { name: 'Listeler' })).toBeVisible();
 
