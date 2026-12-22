@@ -120,7 +120,7 @@ test("a new title is previewed, saved, found in the history and taken back", asy
   const facts = page.getByRole("table", { name: "Farklar" });
   await expect(facts.getByRole("row").filter({ hasText: "Başlık" })).toContainText("“Biletin hazır: {{.EventName}}”");
   await expect(facts.getByRole("row").filter({ hasText: "Kanallar" })).toContainText("Aynı");
-  await page.getByRole("button", { name: "Kapat", exact: true }).click();
+  await page.getByRole("button", { name: "Kapat", exact: true }).first().click();
 
   await page.getByRole("button", { name: "Bu sürüme dön: #1" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Bu sürüme dön", exact: true }).click();
