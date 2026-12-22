@@ -38,6 +38,7 @@ const CONTRACTS: Record<string, string[]> = {
   "keycloak.generic": [],
   "core.welcome": [],
   "core.certificate": ["VerifyURL"],
+  "core.certificate-revoked": ["EventName", "Serial"],
   "core.certificate-auto-finalized": ["EventId"],
   "core.event-cancelled": ["EventName"],
   "core.event-reinstated": ["EventName"],
@@ -48,14 +49,23 @@ const CONTRACTS: Record<string, string[]> = {
   "core.feedback-reminder": ["Items"],
   "core.contact-consent-confirm": ["confirmUrl"],
   "core.team-page-consent-notice": ["HideAt", "SettingsURL"],
+  "club.app-role": ["AppName", "RoleName"],
   "club.management-term": ["Notice"],
   "club.team-invitation": ["TeamName", "ExpiresAt", "InvitationsUrl", "DeclineUrl", "NoticeUrl"],
   "club.access-request": ["Notice", "TeamName"],
   "club.access-review": ["Notice", "PendingCount", "ClosesAt"],
   "club.news": ["ReadMoreUrl", "UnsubscribeUrl"],
+  // The task and its page in the panel.
+  "team.task.assigned": ["TaskTitle", "TeamId", "TeamTaskId"],
+  "team.task.returned": ["TaskTitle", "TeamId", "TeamTaskId"],
+  "team.task.reviewed": ["TaskTitle", "TeamId", "TeamTaskId"],
+  "competition.entry-added": ["EventName"],
+  "competition.entry-removed": ["EventName"],
   // skymail-backend internal/notices: ClubAddress on every notice (ticket 35).
   "skymail.club-address-added": ["ClubAddress"],
   "skymail.club-address-removed": ["ClubAddress"],
+  // core-backend internal/mail/problem_report.go refuses to send without either.
+  "app.problem-reported": ["AppName", "PanelUrl"],
   // What happened: the one thing every sender knows.
   "account.security-alert": ["EventTitle"],
   "account.primary-email-changed": [],

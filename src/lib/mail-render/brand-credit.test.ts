@@ -23,6 +23,7 @@ const BRAND_OF: Record<string, Brand> = {
   "keycloak.generic": "account",
   "core.welcome": "skylab",
   "core.certificate": "skylab",
+  "core.certificate-revoked": "skylab",
   "core.certificate-auto-finalized": "skylab",
   "core.event-cancelled": "skylab",
   "core.event-reinstated": "skylab",
@@ -32,6 +33,7 @@ const BRAND_OF: Record<string, Brand> = {
   "core.feedback-reminder": "skylab",
   "core.contact-consent-confirm": "skylab",
   "core.team-page-consent-notice": "skylab",
+  "app.problem-reported": "skylab",
   "account.security-alert": "account",
   "account.primary-email-changed": "account",
   "account.deletion-requested": "account",
@@ -55,12 +57,18 @@ const BRAND_OF: Record<string, Brand> = {
   "club.team-membership": "account",
   "club.role-membership": "account",
   "club.group-membership": "account",
+  "club.app-role": "account",
   "club.privilege-change": "account",
   "club.management-term": "account",
   "club.team-invitation": "account",
   "club.access-request": "account",
   "club.access-review": "account",
   "club.news": "skylab",
+  "team.task.assigned": "skylab",
+  "team.task.returned": "skylab",
+  "team.task.reviewed": "skylab",
+  "competition.entry-added": "skylab",
+  "competition.entry-removed": "skylab",
   "skymail.club-address-added": "account",
   "skymail.club-address-removed": "account",
   "forms.status-changed": "forms",
@@ -130,8 +138,11 @@ describe("the product each template speaks for", () => {
  * The footer's link to the Account center's communication preferences:
  * every mail but the account mails, which
  * go whatever the preferences say, beside "Sorun bildir" and the KVKK link.
+ * A team task mail adds its team's switch to the address (person-notices.test.ts);
+ * without a TeamId it links the page as every other mail.
  */
 const PREFERENCES = "https://my.yildizskylab.com/communication-preferences";
+const withoutTeam = (sample: Record<string, unknown>) => ({ ...sample, TeamId: "" });
 
 describe("the footer's communication preferences link", () => {
   for (const { meta, Component } of templates) {
@@ -139,7 +150,9 @@ describe("the footer's communication preferences link", () => {
     it(`${meta.key} ${shown ? "links" : "does not link"} the communication preferences`, async () => {
       const rendered = await renderComponent(Component);
       assert.ok(rendered.ok);
-      const linked = new RegExp(`<a[^>]*href="${PREFERENCES}"[^>]*>\\s*İletişim tercihleri\\s*</a`).test(rendered.html);
+      const linked = new RegExp(`<a[^>]*href="${PREFERENCES}"[^>]*>\\s*İletişim tercihleri\\s*</a`).test(
+        fillSampleValues(rendered.html, withoutTeam(meta.sample)),
+      );
       assert.equal(linked, shown, `${meta.key}: the HTML link`);
       assert.equal(rendered.plainText.includes("İletişim tercihleri"), shown, `${meta.key}: the plain text`);
       assert.equal(rendered.plainText.includes(PREFERENCES), shown, `${meta.key}: the plain text's address`);
@@ -164,7 +177,7 @@ describe("the footer's unsubscribe link", () => {
       assert.ok(rendered.ok);
       assert.equal(rendered.variables.includes("UnsubscribeUrl"), shown, `${meta.key}: reads .UnsubscribeUrl`);
 
-      const set = { ...meta.sample, UnsubscribeUrl: UNSUBSCRIBE };
+      const set = { ...withoutTeam(meta.sample), UnsubscribeUrl: UNSUBSCRIBE };
       const html = fillSampleValues(rendered.html, set);
       const text = fillSampleValues(rendered.plainText, set, { as: "text" });
       const linked = new RegExp(
@@ -173,8 +186,8 @@ describe("the footer's unsubscribe link", () => {
       assert.equal(linked, shown, `${meta.key}: the HTML link, before the preferences`);
       assert.equal(text.includes(`Abonelikten çık ${UNSUBSCRIBE} · İletişim tercihleri`), shown, `${meta.key}: the plain text`);
 
-      const empty = fillSampleValues(rendered.html, meta.sample);
-      const emptyText = fillSampleValues(rendered.plainText, meta.sample, { as: "text" });
+      const empty = fillSampleValues(rendered.html, withoutTeam(meta.sample));
+      const emptyText = fillSampleValues(rendered.plainText, withoutTeam(meta.sample), { as: "text" });
       assert.ok(!empty.includes("Abonelikten çık") && !emptyText.includes("Abonelikten çık"), `${meta.key}: nothing when empty`);
       assert.ok(!empty.includes("UnsubscribeUrl") && !emptyText.includes("UnsubscribeUrl"), `${meta.key}: no action left`);
       if (shown) {

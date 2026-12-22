@@ -143,6 +143,16 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   Serial: { label: "Sertifika numarası" },
   VerifyURL: { label: "Doğrulama bağlantısı" },
 
+  // Team tasks. A send's id is TaskId.
+  TaskTitle: { label: "Görev" },
+  TeamId: { label: "Ekip kimliği" },
+  TeamTaskId: { label: "Görev kimliği" },
+  DueAt: { label: "Son tarih" },
+
+  // Apps: a role given in one, problem reports.
+  AppName: { label: "Uygulama adı" },
+  RoleName: { label: "Uygulama rolü" },
+
   // Club membership and management.
   Action: { label: "İşlem" },
   AdminRole: { label: "Yönetici rolü" },

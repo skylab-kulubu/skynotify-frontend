@@ -38,6 +38,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { templates } from "../emails";
+import { inboxTypes } from "../emails/inbox-types";
 import { SEED_COMMAND, parseSeedArgs, runSeed, templateSources } from "../src/lib/template-seed";
 import { checkFreshness, divergedMessage, staleMessage } from "../src/lib/template-seed/freshness";
 import { seedToken } from "../src/lib/template-seed/token";
@@ -89,6 +90,7 @@ async function main(): Promise<number> {
     baseUrl: BASE_URL,
     token,
     templates: sources,
+    inboxTypes,
     dryRun: args.dryRun,
     force: args.force,
     hideNames: args.hideNames,

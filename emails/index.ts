@@ -22,6 +22,7 @@ import KeycloakGeneric, { meta as keycloakGeneric } from "./keycloak-generic";
 
 import CoreWelcome, { meta as coreWelcome } from "./core-welcome";
 import CoreCertificate, { meta as coreCertificate } from "./core-certificate";
+import CoreCertificateRevoked, { meta as coreCertificateRevoked } from "./core-certificate-revoked";
 import CoreCertificateAutoFinalized, { meta as coreCertificateAutoFinalized } from "./core-certificate-auto-finalized";
 import CoreEventCancelled, { meta as coreEventCancelled } from "./core-event-cancelled";
 import CoreEventReinstated, { meta as coreEventReinstated } from "./core-event-reinstated";
@@ -31,6 +32,8 @@ import CoreFeedbackRequest, { meta as coreFeedbackRequest } from "./core-feedbac
 import CoreFeedbackReminder, { meta as coreFeedbackReminder } from "./core-feedback-reminder";
 import CoreContactConsentConfirm, { meta as coreContactConsentConfirm } from "./core-contact-consent-confirm";
 import CoreTeamPageConsentNotice, { meta as coreTeamPageConsentNotice } from "./core-team-page-consent-notice";
+
+import AppProblemReported, { meta as appProblemReported } from "./app-problem-reported";
 
 import AccountSecurityAlert, { meta as accountSecurityAlert } from "./account-security-alert";
 import AccountPrimaryEmailChanged, { meta as accountPrimaryEmailChanged } from "./account-primary-email-changed";
@@ -57,12 +60,20 @@ import OpsSendFailed, { meta as opsSendFailed } from "./ops-send-failed";
 import ClubTeamMembership, { meta as clubTeamMembership } from "./club-team-membership";
 import ClubRoleMembership, { meta as clubRoleMembership } from "./club-role-membership";
 import ClubGroupMembership, { meta as clubGroupMembership } from "./club-group-membership";
+import ClubAppRole, { meta as clubAppRole } from "./club-app-role";
 import ClubPrivilegeChange, { meta as clubPrivilegeChange } from "./club-privilege-change";
 import ClubManagementTerm, { meta as clubManagementTerm } from "./club-management-term";
 import ClubTeamInvitation, { meta as clubTeamInvitation } from "./club-team-invitation";
 import ClubAccessRequest, { meta as clubAccessRequest } from "./club-access-request";
 import ClubAccessReview, { meta as clubAccessReview } from "./club-access-review";
 import ClubNews, { meta as clubNews } from "./club-news";
+
+import TeamTaskAssigned, { meta as teamTaskAssigned } from "./team-task-assigned";
+import TeamTaskReturned, { meta as teamTaskReturned } from "./team-task-returned";
+import TeamTaskReviewed, { meta as teamTaskReviewed } from "./team-task-reviewed";
+
+import CompetitionEntryAdded, { meta as competitionEntryAdded } from "./competition-entry-added";
+import CompetitionEntryRemoved, { meta as competitionEntryRemoved } from "./competition-entry-removed";
 
 import SkymailClubAddressAdded, { meta as skymailClubAddressAdded } from "./skymail-club-address-added";
 import SkymailClubAddressRemoved, { meta as skymailClubAddressRemoved } from "./skymail-club-address-removed";
@@ -96,6 +107,7 @@ export const templates: EmailTemplate[] = [
 
   { meta: coreWelcome, Component: CoreWelcome },
   { meta: coreCertificate, Component: CoreCertificate },
+  { meta: coreCertificateRevoked, Component: CoreCertificateRevoked },
   { meta: coreCertificateAutoFinalized, Component: CoreCertificateAutoFinalized },
   { meta: coreEventCancelled, Component: CoreEventCancelled },
   { meta: coreEventReinstated, Component: CoreEventReinstated },
@@ -105,6 +117,8 @@ export const templates: EmailTemplate[] = [
   { meta: coreFeedbackReminder, Component: CoreFeedbackReminder },
   { meta: coreContactConsentConfirm, Component: CoreContactConsentConfirm },
   { meta: coreTeamPageConsentNotice, Component: CoreTeamPageConsentNotice },
+
+  { meta: appProblemReported, Component: AppProblemReported },
 
   { meta: accountSecurityAlert, Component: AccountSecurityAlert },
   { meta: accountPrimaryEmailChanged, Component: AccountPrimaryEmailChanged },
@@ -131,12 +145,20 @@ export const templates: EmailTemplate[] = [
   { meta: clubTeamMembership, Component: ClubTeamMembership },
   { meta: clubRoleMembership, Component: ClubRoleMembership },
   { meta: clubGroupMembership, Component: ClubGroupMembership },
+  { meta: clubAppRole, Component: ClubAppRole },
   { meta: clubPrivilegeChange, Component: ClubPrivilegeChange },
   { meta: clubManagementTerm, Component: ClubManagementTerm },
   { meta: clubTeamInvitation, Component: ClubTeamInvitation },
   { meta: clubAccessRequest, Component: ClubAccessRequest },
   { meta: clubAccessReview, Component: ClubAccessReview },
   { meta: clubNews, Component: ClubNews },
+
+  { meta: teamTaskAssigned, Component: TeamTaskAssigned },
+  { meta: teamTaskReturned, Component: TeamTaskReturned },
+  { meta: teamTaskReviewed, Component: TeamTaskReviewed },
+
+  { meta: competitionEntryAdded, Component: CompetitionEntryAdded },
+  { meta: competitionEntryRemoved, Component: CompetitionEntryRemoved },
 
   { meta: skymailClubAddressAdded, Component: SkymailClubAddressAdded },
   { meta: skymailClubAddressRemoved, Component: SkymailClubAddressRemoved },

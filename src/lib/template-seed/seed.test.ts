@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { templates as repoTemplates } from "../../../emails";
+import { inboxTypes } from "../../../emails/inbox-types";
 import type { TemplateMeta } from "../../../emails/types";
 import { json, scriptedFetch, type RecordedCall } from "../api/testing";
 import { parseSeedArgs, runSeed, templateSources, type SeedRun, type RepoTemplate } from ".";
@@ -488,6 +489,48 @@ describe("the Template seed's Notification types", () => {
     assert.match(output, /denenmeyenler: core\.welcome/);
   });
 
+  const inboxText = { title: "Eklendi", summary: "{{.Count}} kayıt", link: "" };
+  const inboxOnly = (key: string) => ({
+    key,
+    trigger: "test",
+    variables: ["Count"],
+    notification: { category: null, required: true, defaultChannels: ["inbox"] as ["inbox"], lane: "system" as const, inbox: inboxText },
+  });
+
+  it("writes a type that goes to the inbox alone after the templates, with no template of its own", async () => {
+    const { fetch, calls } = scriptedFetch(seeded("core.welcome"), json(200, {}));
+
+    const { exitCode, output } = await run({ templates: [template("core.welcome", "Hoş geldin")], inboxTypes: [inboxOnly("core.linked")], fetch });
+
+    assert.equal(exitCode, 0, output);
+    assert.deepEqual(calls.map(({ url }) => url), [`${BASE_URL}/v1/templates/by-key/core.welcome`, `${BASE_URL}/v1/notification_types/core.linked`]);
+    assert.deepEqual(bodyOf(calls[1]), { category: null, required: true, default_channels: ["inbox"], lane: "system", inbox: inboxText });
+    assert.match(output, /1 şablon ve 1 bildirim türü/);
+  });
+
+  it("stops at an inbox type SkyNotify refuses, and tries none once a template failed", async () => {
+    const inboxTypes = [inboxOnly("core.linked"), inboxOnly("core.later")];
+    const refusedType = scriptedFetch(json(400, { code: "notification_type.inbox_variant_invalid", message: "bad link" }));
+    const first = await run({ templates: [], inboxTypes, fetch: refusedType.fetch });
+    assert.equal(first.exitCode, 1, first.output);
+    assert.equal(refusedType.calls.length, 1);
+    assert.match(first.output, /core\.linked\s+bildirim türü yazılamadı[\s\S]*denenmeyenler: core\.later/);
+
+    const failedTemplate = scriptedFetch(json(500, { code: "server.internal", message: "x" }));
+    const second = await run({ templates: [template("core.welcome", "Hoş geldin")], inboxTypes, fetch: failedTemplate.fetch });
+    assert.equal(second.exitCode, 1, second.output);
+    assert.equal(failedTemplate.calls.length, 1);
+    assert.match(second.output, /denenmeyenler: core\.linked, core\.later/);
+  });
+
+  it("have no template for the types that go to the inbox alone, and list them in a dry run", async () => {
+    for (const { key } of inboxTypes) assert.ok(!repoTemplates.some(({ meta }) => meta.key === key), key);
+    const { fetch, calls } = scriptedFetch();
+    const { output } = await run({ templates: [], inboxTypes, fetch, dryRun: true });
+    assert.equal(calls.length, 0);
+    assert.match(output, /core\.guest-items-linked.*\[bildirim türü\] yalnız kutu/);
+  });
+
   it("marks the types in a dry run", async () => {
     const { fetch, calls } = scriptedFetch();
     const { exitCode, output } = await run({ templates: [ticket()], fetch, dryRun: true });
@@ -577,6 +620,40 @@ describe("the Template seed's Notification types", () => {
         { required: true, lane: "system", channels: ["email", "inbox"], category: null },
         key,
       );
+    }
+  });
+
+  it("register the approval, problem report, app role, competition entry and revoked certificate mails as required, system lane types by e-mail and the inbox", () => {
+    const keys = [
+      "mail.approval-requested", "mail.approval-resolved", "app.problem-reported", "club.app-role",
+      "competition.entry-added", "competition.entry-removed", "core.certificate-revoked",
+    ];
+    for (const key of keys) {
+      const n = repoTemplates.find(({ meta }) => meta.key === key)?.meta.notification;
+      assert.deepEqual(
+        n && { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category },
+        { required: true, lane: "system", channels: ["email", "inbox"], category: null },
+        key,
+      );
+    }
+  });
+
+  it("register the team task mails as optional types of the team work category, by e-mail and the inbox", () => {
+    for (const key of ["team.task.assigned", "team.task.returned", "team.task.reviewed"]) {
+      const n = repoTemplates.find(({ meta }) => meta.key === key)?.meta.notification;
+      assert.deepEqual(
+        n && { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category },
+        { required: false, lane: "system", channels: ["email", "inbox"], category: "team.calisma" },
+        key,
+      );
+    }
+  });
+
+  it("name only categories SkyNotify takes: it refuses any other, and the seed stops there", () => {
+    for (const meta of [...repoTemplates.map(({ meta }) => meta), ...inboxTypes]) {
+      const category = meta.notification?.category ?? null;
+      // skynotify-backend notification_types_category_format.
+      assert.ok(category === null || /^[a-z0-9][a-z0-9._-]{0,62}[a-z0-9]$/.test(category), `${meta.key}: ${category}`);
     }
   });
 

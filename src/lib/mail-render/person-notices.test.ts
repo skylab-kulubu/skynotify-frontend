@@ -1,0 +1,112 @@
+/**
+ * The notices about a person's tasks, app roles, competition entries and
+ * certificate, and the one to an app's team: what each body says in each
+ * case, and what stays out of it. The inbox texts are in inbox-texts.test.ts.
+ */
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { findTemplate } from "../../../emails";
+import { fillSampleValues, renderComponent } from ".";
+
+const text = (html: string) =>
+  html.replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ").replace(/&#x27;|&apos;|&#39;/g, "'").replace(/\s+/g, " ").replace(/ ([.,])/g, "$1");
+
+async function received(key: string, changed: Record<string, unknown> = {}) {
+  const template = findTemplate(key);
+  assert.ok(template, `${key} is not in emails/index.ts`);
+  const result = await renderComponent(template.Component);
+  assert.ok(result.ok, `${key} does not render`);
+  const values = { ...template.meta.sample, ...changed };
+  const html = fillSampleValues(result.html, values);
+  return { subject: fillSampleValues(template.meta.subject, values, { as: "text" }), html, shown: text(html) };
+}
+
+describe("the team task mails", () => {
+  const TASK_PAGE = "https://admin.yildizskylab.com/my-teams/g-weblab/tasks/t-1";
+  const says: Record<string, string> = {
+    "team.task.assigned": "Etkinlik sayfası taslağı görevi sana verildi.",
+    "team.task.returned": "Etkinlik sayfası taslağı teslimin için düzeltme istendi.",
+    "team.task.reviewed": "Etkinlik sayfası taslağı teslimin değerlendirildi. Sonuç görevin sayfasında.",
+  };
+  for (const [key, sentence] of Object.entries(says)) {
+    it(`${key} names the task and opens its page`, async () => {
+      const { html, shown } = await received(key, { TeamId: "g-weblab", TeamTaskId: "t-1" });
+      assert.ok(shown.includes(sentence), shown);
+      assert.ok(html.includes(`href="${TASK_PAGE}"`), "the button");
+    });
+
+    it(`${key} opens the team's own switch from the footer, and the page alone without a TeamId`, async () => {
+      const page = "https://my.yildizskylab.com/communication-preferences";
+      const { html } = await received(key, { TeamId: "g-weblab" });
+      assert.ok(html.includes(`href="${page}?kanal=email&amp;kategori=team:g-weblab:calisma"`), "the footer link");
+      assert.ok((await received(key, { TeamId: "" })).html.includes(`href="${page}"`), "without a TeamId");
+    });
+
+    it(`${key} takes only the task: no score, comment or reviewer`, () => {
+      assert.deepEqual(findTemplate(key)?.meta.variables, ["TeamName", "TeamId", "TaskTitle", "TeamTaskId", "DueAt"]);
+    });
+  }
+
+  it("show the due date while there is something to hand in, and no row without one", async () => {
+    for (const key of ["team.task.assigned", "team.task.returned"]) {
+      assert.match((await received(key)).shown, /Son tarih 10\.01\.2027 23:59/);
+      assert.doesNotMatch((await received(key, { DueAt: "" })).shown, /Son tarih/);
+    }
+    assert.doesNotMatch((await received("team.task.reviewed")).shown, /Son tarih/);
+  });
+});
+
+describe("club.app-role", () => {
+  it("says which role was given, and when it works", async () => {
+    // An app's name in core's catalogue may carry an explanation after a colon.
+    const { subject, shown } = await received("club.app-role", { AppName: "Panel: kısa link ve sertifika", RoleName: "Sertifika verme" });
+    assert.equal(subject, "Uygulama yetkin değişti");
+    assert.match(shown, /Uygulama Panel: kısa link ve sertifika Rol Sertifika verme/);
+    assert.match(shown, /Sertifika verme rolü sana verildi\. Yeni yetkilerin en geç 5 dakika/);
+    assert.match(shown, /İşlemi yapan Ada Lovelace/);
+    assert.doesNotMatch(shown, /kaldırıldı/i);
+  });
+
+  it("says which role was removed, without an empty row for who did it", async () => {
+    const { shown } = await received("club.app-role", { Action: "removed", ActorName: "" });
+    assert.match(shown, /Sertifika verme rolü senden kaldırıldı\./);
+    assert.doesNotMatch(shown, /verildi|5 dakika|İşlemi yapan/i);
+  });
+});
+
+describe("the competition entry mails", () => {
+  it("name the competition, with its date and place only on an entry", async () => {
+    const added = await received("competition.entry-added");
+    assert.match(added.shown, /GECEKODU 2027 kaydın yapıldı\..*Tarih 12\.04\.2027 10:00 Yer YTÜ/);
+    const removed = await received("competition.entry-removed");
+    assert.match(removed.shown, /GECEKODU 2027 kaydın kaldırıldı\. Bir yanlışlık varsa info@yildizskylab\.com adresine yaz\./);
+    assert.doesNotMatch(removed.shown, /Tarih|Davutpaşa/);
+  });
+
+  it("leave no empty row for a date or a place core does not have", async () => {
+    const { shown } = await received("competition.entry-added", { EventDate: "", Venue: "" });
+    assert.doesNotMatch(shown, /Tarih|Yer /);
+  });
+});
+
+describe("core.certificate-revoked", () => {
+  it("says the certificate no longer counts and opens its page", async () => {
+    const { html, shown } = await received("core.certificate-revoked", { Serial: "S-1" });
+    assert.match(shown, /Merhaba Ada, GECEKODU 2026 katılım sertifikan iptal edildi ve artık geçerli değil\./);
+    assert.ok(html.includes('href="https://yildizskylab.com/sertifika/S-1"'), "the button");
+    assert.doesNotMatch((await received("core.certificate-revoked", { FirstName: "" })).shown, /Merhaba/);
+  });
+});
+
+describe("app.problem-reported", () => {
+  it("says how many reports came in for which app, and opens the page core names", async () => {
+    const { subject, html, shown } = await received("app.problem-reported", { Count: 12, PanelUrl: "https://admin.yildizskylab.com/ornek" });
+    assert.equal(subject, "SkyApp: 12 yeni sorun bildirimi");
+    assert.match(shown, /SkyApp için 12 yeni sorun bildirimi var\./);
+    assert.ok(html.includes('href="https://admin.yildizskylab.com/ornek"'), "the button");
+  });
+
+  it("takes neither a report's text nor its reporter", () => {
+    assert.deepEqual(findTemplate("app.problem-reported")?.meta.variables, ["AppName", "Count", "PanelUrl"]);
+  });
+});

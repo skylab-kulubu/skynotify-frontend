@@ -88,6 +88,17 @@ export interface NotificationTypeMeta {
   inbox?: { title: string; summary: string; link: string };
 }
 
+/** A Notification type that goes to the inbox alone, without a mail template (inbox-types.ts). */
+export interface InboxTypeMeta {
+  /** What a service sends it by; no template's key. */
+  key: string;
+  /** Who sends it and when. */
+  trigger: string;
+  /** Variables the sender must provide. */
+  variables: string[];
+  notification: NotificationTypeMeta & { defaultChannels: ["inbox"]; inbox: NonNullable<NotificationTypeMeta["inbox"]> };
+}
+
 /** A contract Required variable and why the mail needs it. */
 export interface RequiredVariable {
   /** The variable, as the body reaches it with `.name`. */
