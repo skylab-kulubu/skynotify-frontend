@@ -168,7 +168,7 @@ test("a writer creates a template from the RadioCard of its first source", async
   expect(skynotify.writes().filter((write) => write.method === "POST" && write.path === "/templates")).toHaveLength(1);
 });
 
-test("what a new template holds is asked for before İptal takes it, in the panel", async ({ page, signIn, place }) => {
+test("the menu asks before it takes a new template, in the panel", async ({ page, signIn, place }) => {
   await signIn("writer");
   await page.goto("/templates/create");
   await page.getByRole("radio", { name: /^HTML/ }).click();
@@ -176,14 +176,16 @@ test("what a new template holds is asked for before İptal takes it, in the pane
   await page.getByLabel("Şablon adı").fill("Duyuru");
   await expect.poll(() => asksFirst(page)).toBe(place === "panel");
 
-  await page.getByRole("link", { name: "İptal" }).click();
+  const away = page.getByRole("link", { name: "Onaya sunduklarım" });
+  await away.click();
   if (place === "panel") {
     await discardQuestion(page).getByRole("button", { name: "Vazgeç" }).click();
+    await expect(discardQuestion(page)).toBeHidden();
     await expect(page.getByLabel("Şablon adı")).toHaveValue("Duyuru");
-    await page.getByRole("link", { name: "İptal" }).click();
+    await away.click();
     await discardQuestion(page).getByRole("button", { name: "Değişiklikleri sil" }).click();
   }
-  await expect(page).toHaveURL("/templates");
+  await expect(page).toHaveURL("/mail-approvals");
 });
 
 test("DK reads the template on the read-only page, with nothing to write", async ({ page, skynotify, signIn }) => {

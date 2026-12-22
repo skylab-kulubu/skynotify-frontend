@@ -120,7 +120,8 @@ test("a download refused is said under the button until the filters change", asy
   await expect(said).toHaveCount(0);
 });
 
-test("a file cut halfway is not saved, and is said under the button", async ({ page, skynotify, signIn }) => {
+test("a file cut halfway is not saved, and is said under the button", async ({ page, skynotify, signIn, place }) => {
+  test.skip(place === "panel", "the page that stands in for the panel comes from no server, so the browser lets it reach none");
   await signIn("watcher");
   seed(skynotify);
   await page.goto("/mail-tasks");
