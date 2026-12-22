@@ -185,6 +185,8 @@ test("a free announcement written in the Visual editor goes to a list as the all
 
   // Only what the server keeps is offered: no variables, sections, images, rules or house buttons.
   await body(page).click();
+  // The editor's own <style> passes the page's content policy
+  await expect(body(page)).toHaveCSS("white-space", "break-spaces");
   for (const missing of ["Değişken ekle", "Görsel ekle", "Ayraç ekle", "Koşullu bölüm ekle", "Buton ekle"]) {
     await expect(toolbar(page).getByRole("button", { name: missing })).toHaveCount(0);
   }
@@ -590,7 +592,7 @@ test("who may send what: people only with mails:send, who is told to ask about a
   await expect(send(page)).toHaveCount(0);
   await page.goto("/mail-tasks");
   await expect(page.getByRole("heading", { name: "Gönderimler", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Yeni gönderim" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Yeni gönderim" }).first()).toBeVisible();
 });
 
 test("someone who sends to people and reads lists starts on people, sent at once; a list goes for approval", async ({ page, skynotify, signIn }) => {

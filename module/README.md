@@ -10,7 +10,7 @@ Ekranlar burada yazılmaz. `notify.` sitesinin ekranları (`src/`) burada da der
 
 Bir ekran oturumu, rolleri, sunucu eylemlerini ve sitenin kabuğunu içe aktaramaz; ESLint kuralı durdurur. Gerekeni `useConsole()`'dan alır.
 
-Bugün modülde Özet, Gönderimler, Kişi geçmişi, Listeler ve Engellenen adresler vardır. Yeni gönderim, Onaylar ve Şablonlar uygulamadadır.
+Bugün modülde şablonlar dışında bütün bölümler vardır. Sitede üst çubukta duran "Yeni gönderim" düğmesi panelde menünün ilk satırıdır, çünkü üst çubuk panelindir. Forms'tan alıcı aktarımı sitede kalır: Forms o adresi açar.
 
 ## Komutlar
 
@@ -52,7 +52,7 @@ Derleme şu durumlarda durur:
 - **Özeti `remoteEntry.js`'te olmayan bir dosya çıkarsa.**
 - **Bir stil modülün dışına taşarsa** ([Stil](#stil)).
 - **Ekranların kullandığı bir Tailwind sınıfının kuralı modülün stil dosyasında yoksa.** Sınıflar derlemeye giren dosyalardan ölçülür; panel yalnız kendi kullandığı sınıfları üretir, eksik sınıf stilsiz kalırdı.
-- **Bir ortamın adresi çıktıya girerse.** Aynı derleme sandbox'tan production'a geçer; adresleri panel verir (`ctx.bff`, `ctx.productUrl`).
+- **Bir ortamın adresi çıktıya girerse.** Aynı derleme sandbox'tan production'a geçer; adresleri panel verir (`ctx.bff`, `ctx.productUrl`). Tek istisna postalardaki resimlerin adresidir; o her ortamda aynıdır.
 
 Ekranlar kökteki `src/`'dedir (`@/…`); `src/lib` de `emails/`'ten birkaç yardımcı okur. Başka bir klasör gerekirse `rsbuild.config.ts` ve `tsconfig.json`'daki takma ad, [`checks.yml`](../.github/workflows/checks.yml)'deki seçim ve [`module-ghcr.yml`](../.github/workflows/module-ghcr.yml)'deki yollar birlikte genişler.
 
