@@ -14,7 +14,7 @@
     "noUnusedParameters": true,
     "types": ["node", "@rsbuild/core/types"],
     "paths": {
-      "@/*": ["../src/*"],
+      "@/lib/*": ["../src/lib/*"],
       "next/link": ["./node_modules/@skylab-kulubu/panel-modul/dist/next-shim/link.d.ts"],
       "next/navigation": ["./node_modules/@skylab-kulubu/panel-modul/dist/next-shim/navigation.d.ts"]
     }

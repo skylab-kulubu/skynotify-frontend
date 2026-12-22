@@ -9,6 +9,7 @@
     "build": "node scripts/build.ts",
     "dev": "rsbuild dev --config test/panel/rsbuild.config.ts --open",
     "dev:panel": "rsbuild dev",
+    "panel:diff": "node scripts/panel-diff.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test scripts/*.test.ts",
     "test:e2e": "rsbuild build --config test/panel/rsbuild.config.ts && playwright test"

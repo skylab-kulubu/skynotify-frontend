@@ -1,0 +1,69 @@
+# Notify'ın panel modülü
+
+Yönetim paneli Notify'ın ekranlarını kendi sayfasında, çalışırken yükler. Bu klasör o ekranların derlemesidir: kendi paketleri ve kilit dosyası vardır, kökteki Next.js uygulamasını değiştirmez. Panelle arasındaki sözleşme [`@skylab-kulubu/panel-modul`](https://github.com/skylab-kulubu/core-frontend/tree/main/packages/panel-modul) paketindedir. Karar: [ADR 0108](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0108-the-admin-panel-is-a-shell-that-loads-product-admin-modules-at-runtime-with-module-federation.md).
+
+Bugün tek ekran vardır: **Listeler**, yalnız okunur. Öteki ekranlar uygulamadadır.
+
+## Komutlar
+
+```bash
+cd module
+yarn install
+yarn dev         # panel yerine geçen sayfada, kaynaktan: http://localhost:3101/?at=/mailing-lists
+yarn dev:panel   # panelin geliştirme sunucusu için: dosyaları 3105'te verir
+yarn typecheck
+yarn test        # derlemenin denetimleri
+yarn build       # dist/
+yarn test:e2e    # derlenmiş modül, tarayıcıda (önce yarn build)
+```
+
+`yarn dev` sayfasında API'nin cevaplarını adres seçer: `?api=full`, `empty`, `closed`, `flaky` ([test/panel/api.ts](test/panel/api.ts)).
+
+## Derleme
+
+`dist/public/_mf/notify/sha-<7>/` sunulan dosyalardır. Sürüm, derlenen commit'in ilk yedi karakteridir ve imajın etiketiyle aynıdır. `dist/modul.json` core'un modül kaydına yazılan satırdır:
+
+```json
+{"id":"notify","version":"sha-1a2b3c4","entry":"/_mf/notify/sha-1a2b3c4/remoteEntry.js","integrity":"sha384-…"}
+```
+
+Panel `remoteEntry.js`'i bu özetle, öteki dosyaları da `remoteEntry.js`'in içindeki özetlerle yükler.
+
+Derleme şu durumlarda durur:
+
+- **Panelin verdiği bir paket çıktıya girerse** (React, react-dom, skylcn-ui, sözleşme paketi, Next.js). Panelin paylaşmadığı bir alt yol (`@skylab-kulubu/skylcn-ui/charts` gibi) sessizce ikinci bir kopya getirir. Panel o yolu paylaşıyorsa [`scripts/panel.ts`](scripts/panel.ts)'teki listeye eklenir.
+- **Özeti `remoteEntry.js`'te olmayan bir dosya çıkarsa.**
+- **Bir stil dosyası çıkarsa.** Bugün modülün stili panelin bütün sayfasına işler. Modül skylcn-ui bileşenlerini ve panelin zaten ürettiği sınıfları kullanır.
+- **Bir ortamın adresi çıktıya girerse.** Aynı derleme sandbox'tan production'a geçer; adresleri panel verir (`ctx.bff`, `ctx.productUrl`).
+
+Ekranlar kökteki `src/lib`'i kullanabilir (`@/lib/…`). Başka bir klasör gerekirse `rsbuild.config.ts` ve `tsconfig.json`'daki takma ad, [`checks.yml`](../.github/workflows/checks.yml)'deki seçim ve [`module-ghcr.yml`](../.github/workflows/module-ghcr.yml)'deki yollar birlikte genişler.
+
+## İmaj
+
+`ghcr.io/skylab-kulubu/skynotify-panel-modul:sha-<7>`, main'de modülün kaynağı değişince bir kez derlenir. İçinde yalnız dosyalar ve [static-web-server](https://static-web-server.net) vardır: kabuk yoktur, root olmayan kullanıcıyla ve salt okunur dosya sistemiyle çalışır.
+
+- 8080'de yalnız kendi sürümünün klasörünü sunar: `Cache-Control: public, max-age=31536000, immutable`. Başka sürüm 404 ve `no-cache`'tir.
+- Bütün cevaplarda `X-Content-Type-Options: nosniff` ve `Cross-Origin-Resource-Policy: same-origin` vardır.
+- Sağlık adresi `GET /health`. İmajda çalıştırılacak program olmadığı için Docker `HEALTHCHECK`'i yoktur.
+- Kayıt satırı sunulmaz; iş akışının özetinde yazar ya da imajdan okunur:
+
+```bash
+id=$(docker create ghcr.io/skylab-kulubu/skynotify-panel-modul:sha-1a2b3c4)
+docker cp "$id":/modul.json - | tar -xO; docker rm "$id"
+```
+
+## Paketler
+
+Sürümler tamdır. React, react-dom ve skylcn-ui çıktıya girmez; panelin sürümüyle denemek için kuruludur. `yarn panel:diff` panelin sürümü değiştiyse söyler, CI'da uyarıdır.
+
+`vendor/skylab-kulubu-panel-modul-1.0.0.tgz` sözleşme paketinin core-frontend `215c0ec0162e51e61b3496cd9b404790e00c0db6`'daki hâlidir, paket npm'de olmadığı için buradadır. Yenilemek için core-frontend'in temiz bir kopyasında:
+
+```bash
+pnpm install --filter @skylab-kulubu/panel-modul --frozen-lockfile
+pnpm --filter @skylab-kulubu/panel-modul build
+pnpm --filter @skylab-kulubu/panel-modul pack --pack-destination <bu depo>/module/vendor
+```
+
+Paket npm'e çıkınca `package.json`'daki `file:` satırı sürüm numarası olur (`"1.0.0"`), `vendor/` ve Dockerfile'daki `COPY module/vendor` satırı silinir, [`scripts/panel-diff.ts`](scripts/panel-diff.ts) sürümü doğrudan okur.
+
+Çıktıya giren paketlerin lisansları derlemede toplanır ve dosyaların yanında `LICENSES.txt` olarak sunulur.

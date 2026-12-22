@@ -342,12 +342,13 @@ dal korumasının istediği kapı `checks` işidir.
 
 | Mod | Ne zaman | Ne koşar |
 |---|---|---|
-| `fast` | `main`'e PR | `verify` (typecheck, build, emails:render, emails:check, test, templates:check) ve `e2e`; yalnız `docs/*`, `examples/*`, `*.md`, `LICENSE` değiştiyse hiçbiri |
+| `fast` | `main`'e PR | `verify` (typecheck, build, emails:render, emails:check, test, templates:check) ve `e2e`; yalnız `docs/*`, `examples/*`, `*.md`, `LICENSE` değiştiyse hiçbiri; `module/`, `src/lib/` ya da iş akışları değiştiyse `module` |
 | `full` | main push'u, elle koşma, `full-ci` etiketli PR, main'in test etmediği ağaçla `production`'a ya da `rewrite-2026-12`'ye PR | hepsi |
 | `tested` | `production`'a ya da `rewrite-2026-12`'ye PR ve aynı ağaç main'de yeşil test edilmiş | hiçbiri tekrar koşmaz |
 
 [`seed-templates.yml`](.github/workflows/seed-templates.yml) şablonları elle
 yükler (aşağıda); [`ghcr.yml`](.github/workflows/ghcr.yml) imajı yayımlar,
+[`module-ghcr.yml`](.github/workflows/module-ghcr.yml) panel modülünün imajını ([module/](module/README.md)) yayımlar,
 [`surum.yml`](.github/workflows/surum.yml) sürüm etiketlerini ekler, [`pr.yml`](.github/workflows/pr.yml)
 PR başlığını (Conventional Commits) denetler, [`tarama.yml`](.github/workflows/tarama.yml) imajı haftada
 bir Trivy ile tarar.

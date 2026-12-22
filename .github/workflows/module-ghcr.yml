@@ -1,0 +1,66 @@
+name: GHCR (panel module)
+
+# The image of the panel module (module/Dockerfile), by the same shared workflow as the app's
+# (ghcr.yml), when a push to main changes what the module is built from. Tags: sha-<7>, which is
+# also the module's path in the panel (/_mf/notify/sha-<7>/), and sandbox. The same build goes on to
+# production: the panel's registry names the version and its digest, so there is no production tag.
+# One platform: a digest pins the files, and two platforms would be two builds.
+on:
+  push:
+    branches: [main]
+    paths:
+      - module/**
+      - "!module/**/*.md"
+      - src/lib/**
+      - "!src/lib/**/*.test.ts"
+      - .yarnrc.yml
+      - .yarn/releases/**
+      - .github/workflows/module-ghcr.yml
+
+permissions: {}
+
+concurrency:
+  group: module-ghcr-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  imaj:
+    permissions:
+      contents: read
+      packages: write
+      actions: read
+      security-events: write
+      id-token: write
+      attestations: write
+    uses: skylab-kulubu/e-skylab/.github/workflows/ghcr-yayin.yml@c0dfba0da77b298373c419c6c9c5cafcbf79394f # v3.2.0
+    with:
+      imaj: ghcr.io/skylab-kulubu/skynotify-panel-modul
+      dockerfile: module/Dockerfile
+      platformlar: linux/amd64
+      derleme_argumanlari: |
+        MODULE_COMMIT=${{ github.sha }}
+
+  # The pushed image itself, and the line core's module registry takes for it.
+  satir:
+    needs: imaj
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check the image and show its registry line
+        env:
+          IMAGE: ghcr.io/skylab-kulubu/skynotify-panel-modul@${{ needs.imaj.outputs.digest }}
+        run: |
+          set -euo pipefail
+          module/scripts/check-image.sh "$IMAGE" | tee "$RUNNER_TEMP/out"
+          { echo "$IMAGE"; echo '```json'; grep '^{' "$RUNNER_TEMP/out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
