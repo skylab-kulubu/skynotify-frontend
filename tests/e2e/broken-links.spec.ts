@@ -17,7 +17,8 @@ const PAGES: { path: string; back: string; list: string; profile?: Profile }[] =
 ];
 
 for (const { path, back, list, profile = "yk" } of PAGES) {
-  test(`${path} says the link is broken and leads to the list`, async ({ page, signIn }) => {
+  test(`${path} says the link is broken and leads to the list`, async ({ page, skynotify, signIn }) => {
+    void skynotify;
     await signIn(profile);
     await page.goto(path);
 
