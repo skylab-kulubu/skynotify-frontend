@@ -168,7 +168,7 @@ test("a writer creates a template from the RadioCard of its first source", async
   expect(skynotify.writes().filter((write) => write.method === "POST" && write.path === "/templates")).toHaveLength(1);
 });
 
-test("the menu asks before it takes a new template, in the panel", async ({ page, signIn, place }) => {
+test("the menu asks before it takes a new template, in the panel", async ({ page, skynotify, signIn, place }) => {
   await signIn("writer");
   await page.goto("/templates/create");
   await page.getByRole("radio", { name: /^HTML/ }).click();
@@ -186,6 +186,7 @@ test("the menu asks before it takes a new template, in the panel", async ({ page
     await discardQuestion(page).getByRole("button", { name: "Değişiklikleri sil" }).click();
   }
   await expect(page).toHaveURL("/mail-approvals");
+  expect(skynotify.writes()).toEqual([]);
 });
 
 test("DK reads the template on the read-only page, with nothing to write", async ({ page, skynotify, signIn }) => {
