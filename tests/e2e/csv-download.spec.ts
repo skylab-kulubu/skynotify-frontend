@@ -138,3 +138,13 @@ test("a returned mail SkyNotify does not know of is unknown, not zero, and a ref
   await expect(delivery).toContainText("1 geri döndü · 2 gönderilirken reddedildi");
   await expect(delivery).toContainText(/Ulaşmadı\s*4/);
 });
+
+test("one who does not read the sends is offered no file of them", async ({ page, skynotify, signIn }) => {
+  await signIn("individual");
+  const id = seed(skynotify);
+  for (const path of ["/mail-tasks", `/mail-tasks/show/${id}`]) {
+    await page.goto(path);
+    await expect(page.getByText("Bu sayfayı görme yetkin yok")).toBeVisible();
+    await expect(button(page)).toHaveCount(0);
+  }
+});
