@@ -22,7 +22,7 @@
  * `GET /suppressions` takes either role.
  */
 import type { ApiClient } from "./api/client";
-import { asApiError } from "./api/errors";
+import { ApiError, apiErrorMessage, asApiError } from "./api/errors";
 import { formatDateTime } from "./format";
 import { pageRange } from "./list-view";
 import { ERASED_PERSON, isErasedSubject } from "./people";
@@ -104,6 +104,22 @@ export const REASON_FILTERS: ReadonlyArray<{ value: ReasonFilter; label: string 
   { value: "bounce", label: "Ulaşılamayan" },
   { value: "unsubscribed", label: "Abonelikten çıkan" },
 ];
+
+/** The API's limit on a search, in bytes: a Turkish letter is two. */
+export const MAX_SEARCH_BYTES = 254;
+
+const SEARCH_TOO_LONG = "suppression.query_too_long";
+
+/** Why a search may not go; null when it may. Checked here too: an older backend refuses it without a code of its own. */
+export function searchProblem(raw: string): string | null {
+  return new TextEncoder().encode(raw.trim()).length > MAX_SEARCH_BYTES ? apiErrorMessage(new ApiError(400, SEARCH_TOO_LONG)) : null;
+}
+
+/** What is wrong with the search itself, said under its box; null for a list that could not be read. */
+export function searchRefusal(error: unknown): string | null {
+  const refusal = asApiError(error);
+  return refusal.code === SEARCH_TOO_LONG ? refusal.message : null;
+}
 
 export type Page<T> = Readonly<{ rows: T[]; total: number }>;
 
@@ -290,13 +306,20 @@ export async function reactivate(api: ApiClient, id: string, reason: string): Pr
   await api.post(`/suppressions/${encodeURIComponent(id)}/reactivate`, { reason: reason.trim() });
 }
 
-/** A refused reversal in words; `reload` when the list no longer holds the row as it was. */
-export function reactivateRefusal(error: unknown): { text: string; reload: boolean } {
+const REASON_REFUSALS: ReadonlySet<string> = new Set(["suppression.reason_required", "suppression.reason_has_address"]);
+
+/**
+ * A refused reversal in words; `reload` when the list no longer holds the row
+ * as it was, `atReason` when the reason is what is wrong.
+ */
+export function reactivateRefusal(error: unknown): { text: string; reload: boolean; atReason: boolean } {
   const refusal = asApiError(error);
-  if (refusal.status === 403) return { text: "Geri alma yetkin yok.", reload: false };
-  if (refusal.status === 404) return { text: "Kayıt artık listede yok: kişi geri almış ya da hesap silinmiş olabilir.", reload: true };
-  if (refusal.code === "suppression.use_delete") return { text: refusal.message, reload: true };
-  return { text: refusal.message, reload: false };
+  if (refusal.status === 403) return { text: "Geri alma yetkin yok.", reload: false, atReason: false };
+  if (refusal.status === 404) {
+    return { text: "Kayıt artık listede yok: kişi geri almış ya da hesap silinmiş olabilir.", reload: true, atReason: false };
+  }
+  if (refusal.code === "suppression.use_delete") return { text: refusal.message, reload: true, atReason: false };
+  return { text: refusal.message, reload: false, atReason: REASON_REFUSALS.has(refusal.code) };
 }
 
 /** Who reversed it: the person on their link's page, or an operator by their Keycloak subject. */

@@ -1426,8 +1426,11 @@ export class MockSkyNotify {
     const REACTIVATE = "skynotify:unsubscribes:reactivate";
     const READ = "skynotify:mails:read";
     const search = (query.get("q") ?? "").trim().toLowerCase();
+    // Counted in bytes, as the API counts it.
+    const tooLong = Buffer.byteLength((query.get("q") ?? "").trim()) > 254;
     if (method === "GET" && path === "/suppressions") {
       if (!can(MANAGE, REACTIVATE, READ)) return refuse(403, "server.forbidden");
+      if (tooLong) return refuse(400, "suppression.query_too_long");
       const reason = query.get("reason");
       const rows = this.suppressionRows.filter((row) => (!reason || row.reason === reason) && (!search || row.address.includes(search)));
       return this.page(rows, query);
@@ -1437,6 +1440,7 @@ export class MockSkyNotify {
     }
     if (method === "GET" && path === "/suppressions/soft-bounces") {
       if (!can(MANAGE, READ)) return refuse(403, "server.forbidden");
+      if (tooLong) return refuse(400, "suppression.query_too_long");
       return this.page(this.softBounceRows.filter((row) => !search || String(row.address).includes(search)), query);
     }
     if (method === "GET" && path === "/suppressions/reactivations") {
