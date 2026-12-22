@@ -55,8 +55,8 @@ export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
   /** A list send that opened or was scheduled, for a sender who cannot open its page. */
   const [queued, setQueued] = useState<{ title: string; text: string } | null>(null);
   const [people, setPeople] = useState<PeopleResult | null>(null);
-  /** A schedule is on its way: a second press asks for nothing. */
-  const underway = useRef(false);
+  /** The schedule on its way. */
+  const underway = useRef<Promise<string | null> | null>(null);
 
   async function toList(request: ListSendRequest, list: ChosenList, what: string) {
     setProgress({ done: 0, total: 1 });
@@ -145,22 +145,19 @@ export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
     return null;
   }
 
-  /** Runs one schedule at a time; one that leaves for the send's page (`leave`) stays the last. */
-  async function once(total: number, run: (leave: () => void) => Promise<string | null>): Promise<string | null> {
-    if (underway.current) return null;
-    underway.current = true;
+  /** Runs one schedule at a time, a second press being given the first's answer; one that leaves for the send's page (`leave`) stays the last. */
+  function once(total: number, run: (leave: () => void) => Promise<string | null>): Promise<string | null> {
+    if (underway.current) return underway.current;
     let left = false;
     setProgress({ done: 0, total });
-    try {
-      return await run(() => {
-        left = true;
-      });
-    } finally {
-      if (!left) {
-        underway.current = false;
-        setProgress(null);
-      }
-    }
+    underway.current = run(() => {
+      left = true;
+    }).finally(() => {
+      if (left) return;
+      underway.current = null;
+      setProgress(null);
+    });
+    return underway.current;
   }
 
   /** Schedules a send to a list for `at`; what is wrong with the time, or null. */
