@@ -1,8 +1,8 @@
 /**
  * "CSV indir" on the send list, a send's recipients and the blocked
  * addresses: the file has the list's own filters and the API's name; a
- * second download at once, and a backend without the routes, are said beside
- * the button. The counts beside them: a returned mail SkyNotify does not know
+ * second download at once, and a backend without the routes, are said under
+ * the button. The counts on a send: a returned mail SkyNotify does not know
  * of is "bilinmiyor", not zero.
  */
 import { readFileSync } from "node:fs";
@@ -35,11 +35,11 @@ function seed(skynotify: MockSkyNotify): string {
   return skynotify.addSend({ templateId: bulletin.id, listId: list });
 }
 
-test("the send list's file has the list's filters, and the page and the order of none", async ({ page, skynotify, signIn }) => {
+test("the send list's file has the list's filters, and neither its page nor its order", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
   seed(skynotify);
   await page.goto("/mail-tasks?status=sent&q=atölye&sort=created_at&order=asc");
-  await expect(page.getByRole("table", { name: "Gönderimler" }).getByText("Atölye daveti")).toBeVisible();
+  await expect(page.getByRole("table", { name: "Gönderimler" }).getByRole("row").filter({ hasText: "Atölye daveti" })).toHaveCount(1);
 
   const file = await download(page);
   expect(file.query).toEqual({ kind: "bulk,single", status: "sent", q: "atölye" });
@@ -97,11 +97,11 @@ test("the blocked addresses' file has the reason and the search; the other views
   await expect(button(page)).toHaveCount(0);
 });
 
-test("a download refused is said beside the button until the filters change", async ({ page, skynotify, signIn }) => {
+test("a download refused is said under the button until the filters change", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
   seed(skynotify);
   await page.goto("/mail-tasks");
-  await expect(page.getByRole("table", { name: "Gönderimler" }).getByText("Kasım bülteni")).toBeVisible();
+  await expect(page.getByRole("table", { name: "Gönderimler" }).getByRole("row").filter({ hasText: "Kasım bülteni" })).toHaveCount(1);
 
   skynotify.setCsv("busy");
   await button(page).click();
@@ -114,7 +114,6 @@ test("a download refused is said beside the button until the filters change", as
   await expect(said).toBeVisible();
   await expect(button(page)).toBeEnabled();
 
-  await page.getByRole("group", { name: "Durum" }).getByRole("button", { name: "Tümü" }).waitFor();
   await page.getByRole("group", { name: "Gönderim türü" }).getByRole("button", { name: /Otomatik postalar/ }).click();
   await expect(said).toHaveCount(0);
 });

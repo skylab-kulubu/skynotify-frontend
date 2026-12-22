@@ -8,7 +8,7 @@ import { csvProblem, downloadCsv, type CsvSource } from '@/lib/csv-download';
 
 /**
  * "CSV indir": the list on the page, with its filters, as a file. It waits
- * while the file comes, and says beside itself what went wrong; other filters
+ * while the file comes, and says under itself what went wrong; other filters
  * take that away. A page left meanwhile does not stop the file.
  */
 export function DownloadCsv({ source, disabled }: { source: CsvSource; disabled?: boolean }) {
@@ -30,7 +30,8 @@ export function DownloadCsv({ source, disabled }: { source: CsvSource; disabled?
   }
 
   return (
-    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+    // Narrow, so that what went wrong goes under the button: a section's header gives its action all the width it asks for.
+    <span className="inline-flex max-w-56 flex-wrap items-center gap-x-2 gap-y-1">
       <Button variant="outline" size="xs" pending={busy} disabled={disabled} onClick={() => void download()}>
         <Download aria-hidden />
         CSV indir
