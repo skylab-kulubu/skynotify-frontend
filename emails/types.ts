@@ -87,6 +87,12 @@ export interface NotificationTypeMeta {
    * with its host written out.
    */
   inbox?: { title: string; summary: string; link: string };
+  /**
+   * One notification's variables as an example: the names an operator's inbox
+   * text may use, so only what the sender always gives. Left out, the
+   * template's `sample`.
+   */
+  sample?: Record<string, unknown>;
 }
 
 /** A Notification type that goes to the inbox alone, without a mail template (inbox-types.ts). */
@@ -97,9 +103,11 @@ export interface InboxTypeMeta {
   trigger: string;
   /** Variables the sender must provide. */
   variables: string[];
-  /** One notification's variables as an example, sent with the type. */
-  sample: Record<string, unknown>;
-  notification: NotificationTypeMeta & { defaultChannels: ["inbox"]; inbox: NonNullable<NotificationTypeMeta["inbox"]> };
+  notification: NotificationTypeMeta & {
+    defaultChannels: ["inbox"];
+    inbox: NonNullable<NotificationTypeMeta["inbox"]>;
+    sample: Record<string, unknown>;
+  };
 }
 
 /** A contract Required variable and why the mail needs it. */

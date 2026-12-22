@@ -498,8 +498,7 @@ describe("the Template seed's Notification types", () => {
     key,
     trigger: "test",
     variables: ["Count"],
-    sample: { Count: 2 },
-    notification: { category: null, required: true, defaultChannels: ["inbox"] as ["inbox"], lane: "system" as const, inbox: inboxText },
+    notification: { category: null, required: true, defaultChannels: ["inbox"] as ["inbox"], lane: "system" as const, inbox: inboxText, sample: { Count: 2 } },
   });
 
   it("writes a type that goes to the inbox alone after the templates, with no template of its own", async () => {
@@ -579,8 +578,8 @@ describe("the Template seed's Notification types", () => {
 
   it("have a sample for every variable their inbox text reads", () => {
     const typed = [
-      ...repoTemplates.map(({ meta }) => ({ key: meta.key, sample: meta.sample, inbox: meta.notification?.inbox })),
-      ...inboxTypes.map(({ key, sample, notification }) => ({ key, sample, inbox: notification.inbox })),
+      ...repoTemplates.map(({ meta }) => ({ key: meta.key, sample: meta.notification?.sample ?? meta.sample, inbox: meta.notification?.inbox })),
+      ...inboxTypes.map(({ key, notification }) => ({ key, sample: notification.sample, inbox: notification.inbox })),
     ];
     for (const { key, sample, inbox } of typed) {
       for (const text of inbox ? [inbox.title, inbox.summary, inbox.link] : []) {

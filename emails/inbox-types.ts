@@ -12,7 +12,6 @@ export const inboxTypes: InboxTypeMeta[] = [
       "core-backend, misafir olarak alınmış bilet ya da sertifikalar kişinin hesabına kendiliğinden bağlanınca; bir turda bağlananlar tek bildirimdir. Yeni alınırken bağlanan bilet ve geçmiş için tek seferlik komut bildirim üretmez.",
     // Count: o turda bağlanan bilet ve sertifika sayısı.
     variables: ["Count"],
-    sample: { Count: 2 },
     notification: {
       category: null,
       required: true,
@@ -20,6 +19,7 @@ export const inboxTypes: InboxTypeMeta[] = [
       lane: "system",
       // No page lists a person's Tickets yet.
       inbox: { title: "Misafir kayıtların hesabına eklendi", summary: `${v("Count")} kayıt`, link: "" },
+      sample: { Count: 2 },
     },
   },
 ];

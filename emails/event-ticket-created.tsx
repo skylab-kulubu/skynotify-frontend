@@ -27,6 +27,13 @@ export const meta: TemplateMeta = {
       summary: `${ifSet("EventDate")}${v("EventDate")} · ${end}${v("Venue")}`,
       link: `/events/${v("EventId")}`,
     },
+    sample: {
+      EventId: "3f2a9c10-7b41-4a5e-9d38-5c0e8f6b2d17",
+      EventName: "GECEKODU 2026",
+      EventDate: "12–13 Nisan 2026, 10:00",
+      Venue: "YTÜ Davutpaşa Kampüsü, D-Blok",
+      OwnerTeam: "WEBLAB",
+    },
   },
   sample: {
     EventName: "GECEKODU 2026",

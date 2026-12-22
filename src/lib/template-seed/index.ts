@@ -222,20 +222,21 @@ interface NotificationTypePayload {
 const RECIPIENT_VARIABLES = ["Email", "FullName", "UnsubscribeUrl"];
 
 /**
- * A Notification type as the repo states it. Its sample is what an operator's
+ * A Notification type as the repo states it. Its sample, its own or else its
+ * template's, is what an operator's
  * inbox text is checked and previewed with; a SkyNotify from before the field
  * ignores it.
  */
 const notificationTypePayload = (
   n: NonNullable<TemplateMeta["notification"]>,
-  sample: Record<string, unknown>,
+  templateSample: Record<string, unknown> = {},
 ): NotificationTypePayload => ({
   category: n.category,
   required: n.required,
   default_channels: n.defaultChannels,
   lane: n.lane,
   ...(n.inbox !== undefined && { inbox: n.inbox }),
-  sample_variables: Object.fromEntries(Object.entries(sample).filter(([name]) => !RECIPIENT_VARIABLES.includes(name))),
+  sample_variables: Object.fromEntries(Object.entries(n.sample ?? templateSample).filter(([name]) => !RECIPIENT_VARIABLES.includes(name))),
 });
 
 /** A template's upsert body: what the repo holds, and the module's render of its source. */
@@ -405,8 +406,8 @@ export async function runSeed(run: SeedRun): Promise<number> {
     }
   }
 
-  for (const [index, { key, notification, sample }] of (failed ? [] : inboxTypes).entries()) {
-    if (await seedType(key, notificationTypePayload(notification, sample))) {
+  for (const [index, { key, notification }] of (failed ? [] : inboxTypes).entries()) {
+    if (await seedType(key, notificationTypePayload(notification))) {
       continue;
     }
     const untried = inboxTypes.slice(index + 1).map(({ key }) => key);
