@@ -13,7 +13,7 @@ import { accessToken, personOf, type Profile } from "./session";
 export const PANEL_PREFIX = "/notify";
 
 const MODULE = join(import.meta.dirname, "../../../module");
-const TYPES: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".html": "text/html" };
+const TYPES: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".html": "text/html", ".ttf": "font/ttf" };
 
 /** The panel's content policy in production (core-frontend src/lib/security/content-security-policy.ts), its API and media addresses aside: the module must work under it. */
 const POLICY = [

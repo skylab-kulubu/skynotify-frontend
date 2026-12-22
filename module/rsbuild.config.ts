@@ -7,6 +7,13 @@ import { FROM_PANEL, pathOf } from './scripts/panel.ts';
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
+/** What Monaco's own files need (src/monaco.ts). */
+const MONACO = [
+  { test: /monaco-editor[\\/]esm[\\/]vs[\\/]base[\\/]browser[\\/](?:domStylesheets|ui[\\/]contextview[\\/]contextview)\.js$/, use: here('scripts/monaco-nonce.ts') },
+  // It names a file for each worker, which would be built as a file no digest pins; src/monaco.ts starts them
+  { test: /monaco-editor[\\/]esm[\\/]vs[\\/]language[\\/]\w+[\\/]workerManager\.js$/, parser: { worker: false, url: false } },
+];
+
 /** Shared with the test panel, which draws the same source without Module Federation in `yarn dev`. */
 export const source: RsbuildConfig = {
   // The classic JSX runtime of development is not one the panel shares
@@ -15,6 +22,8 @@ export const source: RsbuildConfig = {
     // tsconfig.json sends next/* to the shims' types, which are no code
     aliasStrategy: 'prefer-alias',
     alias: {
+      // Monaco from the build itself, which pins it
+      '@/lib/template-editor/monaco$': here('src/monaco.ts'),
       // The app's own source: checks.yml and module-ghcr.yml run for all of it
       '@': here('../src'),
       'next/dynamic$': here('src/next-dynamic.tsx'),
@@ -23,7 +32,7 @@ export const source: RsbuildConfig = {
     },
   },
   // SkyNotify's own files (../src) find their packages here, not in the Next.js app's node_modules
-  tools: { rspack: { resolve: { modules: [here('node_modules'), 'node_modules'] } } },
+  tools: { rspack: { resolve: { modules: [here('node_modules'), 'node_modules'] }, module: { rules: MONACO } } },
 };
 
 /** What the contract asks of a module. */
@@ -47,7 +56,7 @@ export function moduleConfig(version: string, { ownCopy = new OwnCopyPlugin(), e
         manifest: false,
       }),
     ],
-    output: { assetPrefix: pathOf(version), distPath: { js: '', jsAsync: 'js', css: 'css' }, legalComments: 'none' },
+    output: { assetPrefix: pathOf(version), distPath: { js: '', jsAsync: 'js', css: 'css', font: 'font' }, legalComments: 'none' },
     tools: {
       htmlPlugin: false,
       rspack: [

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { AlertTriangle, History } from 'lucide-react';
 import { ToneBadge, type Tone } from '@/components/common/ToneBadge';
+import { useConsole } from '@/components/layout/ConsoleContext';
 import type { VersionBadge } from '@/lib/template-history/history';
 import { seedRefusalBadge, seedRefusalText } from '@/lib/template-history/seed-refusal';
 import { templateHref, type MailTemplate } from '@/lib/templates';
@@ -36,6 +37,7 @@ export function HistoryLinks({
   /** Leave by a real navigation, so a page's `beforeunload` question is asked. */
   fullNavigation?: boolean;
 }) {
+  const { pageAddress } = useConsole();
   const href = templateHref.history(template.id);
   const refused = seedRefusalBadge(template.seed_refusal);
   const label = (
@@ -47,7 +49,7 @@ export function HistoryLinks({
   return (
     <>
       {fullNavigation ? (
-        <a href={href} className={LINK_CLASS}>
+        <a href={pageAddress(href)} className={LINK_CLASS}>
           {label}
         </a>
       ) : (

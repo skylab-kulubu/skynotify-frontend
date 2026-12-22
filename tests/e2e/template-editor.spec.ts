@@ -32,7 +32,7 @@ async function axe(page: Page) {
   await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .exclude('iframe[sandbox=""]')
+    .exclude("iframe:not([data-render-sandbox])")
     // Monaco's own syntax colours (third-party, the same on the old page) are not the panel's.
     .exclude(".monaco-editor")
     .analyze();

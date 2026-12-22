@@ -103,7 +103,7 @@ jobs:
             case $path in
               docs/* | examples/* | *.md | LICENSE) ;;
               module/*) module=true ;;
-              src/* | emails/* | tests/e2e/* | playwright*.config.ts | .yarnrc.yml | .yarn/* | .github/workflows/checks.yml | .github/workflows/module-ghcr.yml) code=true module=true ;;
+              src/* | emails/* | tests/e2e/* | playwright*.config.ts | package.json | yarn.lock | tsconfig.json | scripts/build-editor-assets.ts | .yarnrc.yml | .yarn/* | .github/workflows/checks.yml | .github/workflows/module-ghcr.yml) code=true module=true ;;
               *) code=true ;;
             esac
           done <<<"$changed"
@@ -277,6 +277,15 @@ jobs:
         id: install
         run: yarn install --immutable
 
+      # The site's packages: for the page a template is rendered in, which both have, and for the
+      # site's browser tests below. The module's own must not come from there; the image's build,
+      # which has them in another stage, would not find them.
+      - name: Install the site's dependencies and build the render sandbox
+        working-directory: .
+        run: |
+          yarn install --immutable
+          yarn editor:assets
+
       - name: yarn typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: yarn typecheck
@@ -313,12 +322,7 @@ jobs:
       - name: yarn test:e2e
         run: yarn test:e2e
 
-      # The site's browser tests of the screens the module has, on the module. They need the app's
-      # packages, which come only now: everything above must do without them, as the image does.
-      - name: Install the app's dependencies
-        working-directory: .
-        run: yarn install --immutable
-
+      # The site's browser tests of the screens the module has, on the module.
       - name: yarn test:e2e:panel
         working-directory: .
         run: yarn test:e2e:panel

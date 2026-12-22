@@ -104,6 +104,7 @@ export function SessionConsole({
       pageAddress,
       // The site's own policy lets a preview's styles and pictures through (content-security-policy.ts)
       mailFrameUrl: null,
+      renderSandboxUrl: '/render-sandbox/',
       setTabTitle,
     }),
     [roles, user, config, teamSeat, sync, isStillSignedIn],

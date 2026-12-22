@@ -32,6 +32,8 @@ export type Console = Readonly<{
   pageAddress: (path: string) => string;
   /** The page a mail's preview is written into, where the page's own content policy would spoil it; null draws the preview in place (srcdoc). */
   mailFrameUrl: string | null;
+  /** The folder of what a template is rendered with and its sample values (scripts/build-editor-assets.ts), with its slash. */
+  renderSandboxUrl: string;
   /** Names the browser tab for a viewer who calls the page otherwise than its address does. */
   setTabTitle: (title: string) => void;
 }>;

@@ -278,8 +278,7 @@ test("the API's refusals: an address it does not take under the box, a missing r
   await expect(page.getByText("Kişi geçmişini görme yetkin yok.")).toBeVisible();
 });
 
-test("one who does not read the sends has no Kişi geçmişi", async ({ page, skynotify, signIn, place }) => {
-  test.skip(place === "panel", "the module has no templates yet");
+test("one who does not read the sends has no Kişi geçmişi", async ({ page, skynotify, signIn }) => {
   await signIn("writer");
   seed(skynotify);
 

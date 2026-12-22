@@ -8,6 +8,7 @@ import postcss from 'postcss';
 import { moduleConfig } from '../rsbuild.config.ts';
 import { ENTRY, filesUnder, integrityOf, looseSelectors, problems } from './check-output.ts';
 import { classesOf, missingClasses } from './missing-classes.ts';
+import withNonce from './monaco-nonce.ts';
 import { OwnCopyPlugin } from './own-copy.ts';
 import { ownStyles, SCOPE } from './own-styles.ts';
 import { versionOf } from './panel.ts';
@@ -65,6 +66,21 @@ test('a style is kept to the module, and what the panel has already is left out'
   assert.deepEqual(looseSelectors(`${SCOPE} .a, .b { x: y } @keyframes k { from { x: y } }`), ['.b']);
 });
 
+test('Monaco’s styles are kept to the module, but for what it adds to the end of the body', () => {
+  const from = '/module/node_modules/monaco-editor/esm/a.css';
+  const styles = (css: string) => postcss([ownStyles()]).process(css, { from }).css;
+  assert.equal(styles('.monaco-editor .a, .b { x: y }'), `${SCOPE} .monaco-editor .a, ${SCOPE} .b { x: y }`);
+  // Its page-wide values are the module's: the panel has no other Monaco
+  assert.equal(styles(':root { --vscode-a: 1 }'), `${SCOPE} { --vscode-a: 1 }`);
+  assert.equal(styles('.monaco-aria-container { x: y }'), '.monaco-aria-container { x: y }');
+  assert.deepEqual(looseSelectors(styles('.monaco-editor, :root, .monaco-aria-container { x: y }')), []);
+});
+
+test('a <style> Monaco makes has the page’s nonce, or the build stops', () => {
+  assert.match(withNonce("const style = document.createElement('style');"), /style = Object\.assign\(document\.createElement\('style'\), \{ nonce: pageNonce\(\) \?\? '' \}\);$/);
+  assert.throws(() => withNonce("const style = make('style');"), /no nonce/);
+});
+
 test('a class the screens use and the module’s stylesheet does not have is named', async () => {
   const screen = join(dir, 'screen.tsx');
   writeFileSync(screen, `export default () => <p className="flex w-[137px] sm:hover:top-73.5 not-a-class" />;`);
@@ -99,7 +115,9 @@ const digestOf = (code: string) => integrityOf(Buffer.from(code));
 
 test('the output check passes pinned files and names everything else', () => {
   const chunk = 'export const list = 1, pictures = "cdn.yildizskylab.com";';
-  assert.deepEqual(problems(output('pinned', { [ENTRY]: digestOf(chunk), 'js/a.js': chunk })), []);
+  // The render sandbox runs without an origin, with React's code of its own; a font runs nothing
+  const unpinned = { 'render-sandbox/worker.js': 'Symbol.for("react.transitional.element")', 'font/codicon.0a1b2c3d.ttf': '' };
+  assert.deepEqual(problems(output('pinned', { [ENTRY]: digestOf(chunk), 'js/a.js': chunk, ...unpinned })), []);
 
   const cases: Array<[string, Record<string, string>, RegExp]> = [
     ['no-entry', { 'js/a.js': chunk }, /remoteEntry\.js is missing/],

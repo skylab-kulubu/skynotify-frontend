@@ -10,11 +10,12 @@ Ekranlar burada yazılmaz. `notify.` sitesinin ekranları (`src/`) burada da der
 
 Bir ekran oturumu, rolleri, sunucu eylemlerini ve sitenin kabuğunu içe aktaramaz; ESLint kuralı durdurur. Gerekeni `useConsole()`'dan alır.
 
-Bugün modülde şablonlar dışında bütün bölümler vardır. Sitede üst çubukta duran "Yeni gönderim" düğmesi panelde menünün ilk satırıdır, çünkü üst çubuk panelindir. Forms'tan alıcı aktarımı sitede kalır: Forms o adresi açar.
+Modülde sitenin bütün bölümleri vardır. Sitede üst çubukta duran "Yeni gönderim" düğmesi panelde menünün ilk satırıdır, çünkü üst çubuk panelindir. Forms'tan alıcı aktarımı sitede kalır: Forms o adresi açar.
 
 ## Komutlar
 
 ```bash
+yarn install && yarn editor:assets   # kökte, bir kez: şablonun render edildiği sayfa (public/render-sandbox)
 cd module
 yarn install
 yarn dev         # panel yerine geçen sayfada, kaynaktan: http://localhost:3101/mailing-lists
@@ -44,7 +45,7 @@ Modüle yeni bir ekran girince testinin adı [`playwright.panel.config.ts`](../p
 {"id":"notify","version":"sha-1a2b3c4","entry":"/_mf/notify/sha-1a2b3c4/remoteEntry.js","integrity":"sha384-…"}
 ```
 
-Panel `remoteEntry.js`'i bu özetle, öteki dosyaları da `remoteEntry.js`'in içindeki özetlerle yükler.
+Panel `remoteEntry.js`'i bu özetle, öteki betik ve stil dosyalarını da `remoteEntry.js`'in içindeki özetlerle yükler.
 
 Derleme şu durumlarda durur:
 
@@ -56,7 +57,7 @@ Derleme şu durumlarda durur:
 
 Ekranlar kökteki `src/`'dedir (`@/…`); `src/lib` de `emails/`'ten birkaç yardımcı okur. Başka bir klasör gerekirse `rsbuild.config.ts` ve `tsconfig.json`'daki takma ad, [`checks.yml`](../.github/workflows/checks.yml)'deki seçim ve [`module-ghcr.yml`](../.github/workflows/module-ghcr.yml)'deki yollar birlikte genişler.
 
-Bir ekranın kullandığı npm paketi `module/package.json`'a da yazılır: modül kendi `node_modules`'undan derlenir. Panelin vermediği paket (ör. `lucide-react`) kökteki sürümle aynı olur.
+Bir ekranın kullandığı npm paketi `module/package.json`'a da yazılır: modül kendi `node_modules`'undan derlenir. Yazılmazsa kökteki kopya bulunur ve derleme yerelde geçer; imajın derlemesinde kök paketler yoktur, orada durur. Panelin vermediği paket (ör. `lucide-react`) kökteki sürümle aynı olur.
 
 ## Stil
 
@@ -74,12 +75,17 @@ Bir posta kendi stilleri ve uzaktaki resimleriyle gösterilir; panelin içerik g
 
 Kenar yönlendiricisi `/_mf/` yanıtlarına çerçevelemeyi yasaklayan bir başlık (`X-Frame-Options: DENY`) eklememelidir.
 
+## Şablon düzenleyicisi
+
+- **Kod düzenleyicisi (Monaco)** sitede kendi yükleyicisiyle dosya dosya gelir. Panel yalnız özeti bilinen dosyayı çalıştırdığı için modülde derlemenin parçasıdır ([`src/monaco.ts`](src/monaco.ts)): işçileri (worker) de modülün dosyalarının içinden başlar, eklediği `<style>`'lar sayfanın nonce'unu alır ([`scripts/monaco-nonce.ts`](scripts/monaco-nonce.ts)). İşçi dosyalarının adı sürüme bağlıdır; `monaco-editor` yükselince `src/monaco.ts`'teki adlar değişir ve kökteki sürümle aynı kalır.
+- **Şablonun render edildiği sayfa** (`render-sandbox/`) sitedekinin aynısıdır: kökteki `yarn editor:assets` üretir, derleme kopyalar. Kendi React'i vardır ve özeti yoktur; kökeni olmayan bir çerçevede çalışır, panele ulaşamaz. O çerçeveye bu sunucu başka bir kökendir, bu yüzden klasörün cevapları `Cross-Origin-Resource-Policy: cross-origin` taşır.
+
 ## İmaj
 
 `ghcr.io/skylab-kulubu/skynotify-panel-modul:sha-<7>`, main'de modülün kaynağı değişince bir kez derlenir. İçinde yalnız dosyalar ve [static-web-server](https://static-web-server.net) vardır: kabuk yoktur, root olmayan kullanıcıyla ve salt okunur dosya sistemiyle çalışır.
 
 - 8080'de yalnız kendi sürümünün klasörünü sunar: `Cache-Control: public, max-age=31536000, immutable`. Başka sürüm 404 ve `no-cache`'tir.
-- Bütün cevaplarda `X-Content-Type-Options: nosniff` ve `Cross-Origin-Resource-Policy: same-origin` vardır.
+- Bütün cevaplarda `X-Content-Type-Options: nosniff`, `render-sandbox/` dışındakilerde `Cross-Origin-Resource-Policy: same-origin` vardır.
 - Sağlık adresi `GET /health`. İmajda çalıştırılacak program olmadığı için Docker `HEALTHCHECK`'i yoktur.
 - Kayıt satırı sunulmaz; iş akışının özetinde yazar ya da imajdan okunur:
 
@@ -102,4 +108,4 @@ pnpm --filter @skylab-kulubu/panel-modul pack --pack-destination <bu depo>/modul
 
 Paket npm'e çıkınca `package.json`'daki `file:` satırı sürüm numarası olur (`"1.0.0"`), `vendor/` ve Dockerfile'daki `COPY module/vendor` satırı silinir, [`scripts/panel-diff.ts`](scripts/panel-diff.ts) sürümü doğrudan okur.
 
-Çıktıya giren paketlerin lisansları derlemede toplanır ve dosyaların yanında `LICENSES.txt` olarak sunulur.
+`render-sandbox/` dışındaki dosyalara giren paketlerin lisansları derlemede toplanır ve dosyaların yanında `LICENSES.txt` olarak sunulur.
