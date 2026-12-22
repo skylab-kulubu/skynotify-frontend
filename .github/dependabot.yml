@@ -42,6 +42,18 @@ updates:
     commit-message:
       prefix: "build"
       include: "scope"
+  # The panel module's image. Its npm packages follow the panel's own versions (module/README.md).
+  - package-ecosystem: "docker"
+    directory: "/module"
+    schedule:
+      interval: "weekly"
+    groups:
+      module-images:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "build"
+      include: "scope"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
