@@ -166,6 +166,22 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   SubjectName: { label: "Kişi" },
   Teams: { label: "Ekipler" },
 
+  // Team invitations, access requests and access reviews.
+  ClosesAt: { label: "Kapanış tarihi" },
+  DeclineUrl: { label: "Daveti reddetme bağlantısı" },
+  ExpiresAt: { label: "Son gün" },
+  InvitationsUrl: { label: "Davetler bağlantısı" },
+  InviterName: { label: "Davet eden" },
+  KeptCount: { label: "Kalan kayıt sayısı" },
+  NotAppliedCount: { label: "Uygulanamayan çıkarma sayısı" },
+  NoticeUrl: { label: "Aydınlatma metni bağlantısı" },
+  PendingCount: { label: "Yanıtsız kayıt sayısı" },
+  RemovedCount: { label: "Çıkarılan kayıt sayısı" },
+  RequestsUrl: { label: "Talepler bağlantısı" },
+  ReviewUrl: { label: "Gözden geçirme bağlantısı" },
+  TeamCount: { label: "Ekip sayısı" },
+  YtuLogin: { label: "YTÜ hesabıyla giriş" },
+
   // Approvals and failed sends.
   ApproveUrl: { label: "Onay bağlantısı" },
   AudienceKind: { label: "Kime (tür)" },
