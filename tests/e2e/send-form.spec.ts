@@ -625,3 +625,32 @@ test("someone who sends to people and reads lists starts on people, sent at once
   await expect(send(page)).toHaveCount(0);
   expect(skynotify.sendRequests()).toEqual([]);
 });
+
+/** Whether the browser would ask before the page goes. */
+const asksFirst = (page: Page) => page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+
+test("where the page goes to the sign-in by itself, a filled form and people being sent to are asked for first", async ({ page, skynotify, signIn, place }) => {
+  // The panel does once the session ends; the site says it in a dialog and stays
+  const goesByItself = place === "panel";
+  await signIn("individual");
+  reminder(skynotify);
+  await page.goto("/mail-tasks/create");
+  const address = page.getByLabel("1. kişinin e-posta adresi");
+  await expect(address).toBeVisible();
+  expect(await asksFirst(page)).toBe(false);
+  await address.fill("ayse@ornek.com");
+  await expect.poll(() => asksFirst(page)).toBe(goesByItself);
+
+  await next(page);
+  await pickReminder(page);
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU");
+  await next(page);
+  await send(page).click();
+  const sending = skynotify.hold("POST", "/mail_tasks/single", "answer");
+  await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
+  await sending.reached;
+  expect(await asksFirst(page)).toBe(goesByItself);
+  sending.release();
+  await expect(page.getByRole("region", { name: "Gönderim sonucu" })).toBeVisible();
+  await expect.poll(() => asksFirst(page)).toBe(false);
+});

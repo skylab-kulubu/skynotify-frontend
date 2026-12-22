@@ -100,6 +100,8 @@ export function SessionConsole({
       confirmAccess: sync.confirm,
       missing,
       isStillSignedIn,
+      // A dialog that can be closed says it (SessionEndedDialog.tsx)
+      leavesByItself: false,
       formsUrl: config.consoles.find((item) => item.id === 'forms')?.href ?? null,
       pageAddress,
       // The site's own policy lets a preview's styles and pictures through (content-security-policy.ts)

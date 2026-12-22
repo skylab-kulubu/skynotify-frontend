@@ -266,8 +266,12 @@ test("on a phone each row of what waits keeps its whole width for the title, the
   await page.goto("/");
   const row = waiting(page).first();
   await expect(row).toContainText("Kararını bekliyor");
-  const lead = await row.getByText("Kararını bekliyor", { exact: true }).boundingBox();
-  const title = await row.getByText("Kasım bülteni", { exact: true }).boundingBox();
-  expect(lead && title && title.y > lead.y).toBe(true);
+  // Both at once: the rows move up when the loading mark above them has gone
+  const [lead, title] = await row.evaluate((element) =>
+    ["Kararını bekliyor", "Kasım bülteni"].map(
+      (text) => [...element.querySelectorAll("p span")].find((part) => part.textContent === text)!.getBoundingClientRect().top,
+    ),
+  );
+  expect(title).toBeGreaterThan(lead);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

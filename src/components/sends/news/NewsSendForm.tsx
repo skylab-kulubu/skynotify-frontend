@@ -55,6 +55,7 @@ import { COMMERCIAL_STATEMENT } from '@/lib/send-form/purpose';
 import { fetchSendableLists } from '@/lib/send-form/send';
 import { sendAccess } from '@/lib/send-form/access';
 import { formatCount, sendHref, SEND_LIST_PATH } from '@/lib/sends';
+import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 const TITLE = 'Haberden gönder';
@@ -202,6 +203,7 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
   const [testNote, setTestNote] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [sending, setSending] = useState(false);
   const [sendProblem, setSendProblem] = useState<ReactNode>(null);
+  useAskBeforeLosing(draft, { sending });
 
   if (preview.status === 'error' && preview.error.status === 404) {
     return (
