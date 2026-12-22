@@ -11,11 +11,25 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "mail",
   trigger:
-    "SkyNotify, gönderme yetkisi olmayan biri taslak gönderdiğinde onaycılara (ADR-0031, CONTEXT.md \"Mail onayı\", ticket 19).",
+    "SkyNotify, gönderme yetkisi olmayan biri taslak gönderdiğinde onaycılara (ADR-0031, CONTEXT.md \"Mail onayı\", ticket 19). Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): SKYNOTIFY_APPROVAL_INBOX=on iken SkyNotify kutuya da yazar, istek karara bağlanınca kutudan kalkar.",
   // AudienceKind is the request's audience.kind: mailing_list, single or
   // people. RecipientCount is in digits, or "?" when Keycloak did not name a
   // group's members in time.
   variables: ["RequesterName", "TemplateName", "AudienceName", "AudienceKind", "RecipientCount", "PreviewUrl", "ApproveUrl"],
+  notification: {
+    category: null,
+    required: true,
+    defaultChannels: ["email", "inbox"],
+    lane: "system",
+    // SkyNotify writes the item itself and gives it RequestId and TemplateName
+    // only (skynotify-backend docs/inbox.md, "Mail onayı"): who asked and whom
+    // it goes to stay in the e-mail.
+    inbox: {
+      title: "Onayını bekleyen bir gönderim var",
+      summary: v("TemplateName"),
+      link: `https://notify.yildizskylab.com/mail-approvals/show/${v("RequestId")}`,
+    },
+  },
   sample: {
     RequesterName: "Elif Yıldız",
     TemplateName: "GECEKODU Duyurusu",

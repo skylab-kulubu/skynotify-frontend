@@ -18,7 +18,7 @@
  */
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import type { TemplateMeta } from "../../../emails/types";
+import type { InboxTypeMeta, TemplateMeta } from "../../../emails/types";
 import { VARIABLE_LABELS } from "../../../emails/variable-labels";
 import { apiErrorFromResponse } from "../api/errors";
 import { renderSource } from "../mail-render";
@@ -82,6 +82,8 @@ export interface SeedRun {
   baseUrl: string;
   token: string;
   templates: RepoTemplate[];
+  /** The Notification types without a template, written after the templates. */
+  inboxTypes?: InboxTypeMeta[];
   dryRun: boolean;
   force: ForceOption;
   fetch: typeof globalThis.fetch;
@@ -263,6 +265,7 @@ export function seedVariableLabels(meta: TemplateMeta, html: string): SeedVariab
 export async function runSeed(run: SeedRun): Promise<number> {
   // Every template renders before anything is sent: a broken one stops the
   // run with nothing half-written.
+  const inboxTypes = run.inboxTypes ?? [];
   const payloads: { meta: TemplateMeta; payload: SeedPayload }[] = [];
   for (const { meta, source } of run.templates) {
     const rendered = await renderSource({ mode: "jsx", source });
@@ -310,6 +313,9 @@ export async function runSeed(run: SeedRun): Promise<number> {
         .join(" ");
       run.print(`· ${meta.key.padEnd(34)} ${marks ? `${marks} ` : ""}"${meta.subject}"`);
     }
+    for (const { key } of inboxTypes) {
+      run.print(`· ${key.padEnd(34)} [bildirim türü] yalnız kutu`);
+    }
     return 0;
   }
 
@@ -339,7 +345,7 @@ export async function runSeed(run: SeedRun): Promise<number> {
       }
       failed = true;
       run.print(`✗ ${meta.key.padEnd(34)} bildirim türü yazılamadı: ${typeOutcome}`);
-      const untried = payloads.slice(index + 1).map(({ meta }) => meta.key);
+      const untried = [...payloads.slice(index + 1).map(({ meta }) => meta.key), ...inboxTypes.map(({ key }) => key)];
       if (untried.length > 0) {
         run.print(`Seed durdu; denenmeyenler: ${untried.join(", ")}`);
       }
@@ -350,12 +356,28 @@ export async function runSeed(run: SeedRun): Promise<number> {
       // fail the rest the same way.
       failed = true;
       run.print(`✗ ${meta.key.padEnd(34)} yazılamadı: ${outcome.reason}`);
-      const untried = payloads.slice(index + 1).map(({ meta }) => meta.key);
+      const untried = [...payloads.slice(index + 1).map(({ meta }) => meta.key), ...inboxTypes.map(({ key }) => key)];
       if (untried.length > 0) {
         run.print(`Seed durdu; denenmeyenler: ${untried.join(", ")}`);
       }
       break;
     }
+  }
+
+  for (const [index, { key, notification }] of (failed ? [] : inboxTypes).entries()) {
+    const typeOutcome = await upsertNotificationType(run, key, notificationTypePayload(notification));
+    if (typeOutcome === null) {
+      types += 1;
+      run.print(`✓ ${key.padEnd(34)} bildirim türü`);
+      continue;
+    }
+    failed = true;
+    run.print(`✗ ${key.padEnd(34)} bildirim türü yazılamadı: ${typeOutcome}`);
+    const untried = inboxTypes.slice(index + 1).map(({ key }) => key);
+    if (untried.length > 0) {
+      run.print(`Seed durdu; denenmeyenler: ${untried.join(", ")}`);
+    }
+    break;
   }
 
   run.print(`\n${written} şablon${types > 0 ? ` ve ${types} bildirim türü` : ""} ${run.baseUrl} üzerine yazıldı.`);
