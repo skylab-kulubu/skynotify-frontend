@@ -14,6 +14,7 @@
     "noUnusedParameters": true,
     "types": ["node", "@rsbuild/core/types"],
     "paths": {
+      "@/lib/template-editor/monaco": ["./src/monaco.ts"],
       "@/*": ["../src/*"],
       "react": ["./node_modules/@types/react/index.d.ts"],
       "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime.d.ts"],

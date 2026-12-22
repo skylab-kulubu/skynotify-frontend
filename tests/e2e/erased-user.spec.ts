@@ -182,8 +182,7 @@ test("a rejected request whose only person and approver were erased reads so, an
   await namesNoTrace(page);
 });
 
-test("an erased operator's versions and draft read as Silinmiş kullanıcı, never as the viewer's", async ({ page, skynotify, signIn, place }) => {
-  test.skip(place === "panel", "the module has no templates yet");
+test("an erased operator's versions and draft read as Silinmiş kullanıcı, never as the viewer's", async ({ page, skynotify, signIn }) => {
   await signIn("writer");
   const mail = (text: string) => `<!DOCTYPE html><html><body><p>${text}</p></body></html>`;
   const { id } = skynotify.addTemplate({

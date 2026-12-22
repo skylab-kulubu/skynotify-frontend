@@ -2,6 +2,10 @@
 *
 !.yarnrc.yml
 !.yarn/releases
+!package.json
+!yarn.lock
+!tsconfig.json
+!scripts/build-editor-assets.ts
 !src
 !emails
 !module

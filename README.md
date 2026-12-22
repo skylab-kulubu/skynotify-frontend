@@ -307,8 +307,9 @@ token'ı geri alınmaz, süresi (300 sn) dolana kadar çalışır.
 
 `dev` ve `build`, Next.js'ten önce `scripts/build-editor-assets.ts`'i koşar
 (`yarn editor:assets`): Mail template editörünün render sandbox'ı
-(`public/render-sandbox/`: opak kökenli iframe'in betiği ve render'ın koştuğu
-worker) ve Monaco (`public/monaco/<sürüm>/vs`, CDN yerine panelin kendisinden).
+(`public/render-sandbox/`: opak kökenli iframe'in betiği, render'ın koştuğu
+worker, depodaki şablonların örnek değerleri) ve Monaco
+(`public/monaco/<sürüm>/vs`, CDN yerine panelin kendisinden).
 İkisi de üretilir, git'e girmez; dosya adları ya da yolları içeriğe/sürüme
 bağlı olduğu için kalıcı önbelleklenir.
 

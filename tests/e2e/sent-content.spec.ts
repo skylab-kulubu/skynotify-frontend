@@ -228,8 +228,7 @@ test("a mail that starts with a byte-order mark is held back all the same", asyn
   expect(pixel.sent).toBe(0);
 });
 
-test("the template editor's switch records who opens a template's content, after asking; a credential template's stays on", async ({ page, skynotify, signIn, place }) => {
-  test.skip(place === "panel", "the module has no templates yet");
+test("the template editor's switch records who opens a template's content, after asking; a credential template's stays on", async ({ page, skynotify, signIn }) => {
   await signIn("writer");
   const { id: welcomeId } = skynotify.addTemplate({
     name: "Hoş Geldin",
@@ -303,8 +302,7 @@ test("the template editor's switch records who opens a template's content, after
   await expect(lockedToggle).toBeDisabled();
 });
 
-test("a reader sees the content switch and its changes on the read-only page, and cannot change it", async ({ page, skynotify, signIn, place }) => {
-  test.skip(place === "panel", "the module has no templates yet");
+test("a reader sees the content switch and its changes on the read-only page, and cannot change it", async ({ page, skynotify, signIn }) => {
   await signIn("reader");
   const { id } = skynotify.addTemplate({
     name: "Hoş geldin",

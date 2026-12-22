@@ -9,20 +9,19 @@
  * page's own origin; the worker the frame starts to render in
  * (src/render-sandbox/frame.ts) has the frame's opaque origin instead.
  *
- * The document it loads, /render-sandbox/index.html, is built by
+ * The document it loads, render-sandbox/index.html, is built by
  * scripts/build-editor-assets.ts from src/render-sandbox/ and served with a
- * `sandbox` CSP of its own (next.config.ts), so it is opaque even if someone
- * frames it without the attribute.
+ * `sandbox` CSP of its own (next.config.ts; module/sws.toml in the admin
+ * panel), so it is opaque even if someone frames it without the attribute.
  */
 import type { FrameFactory } from "./render-bridge";
 import { readSandboxMessage, type RenderRequest } from "./render-protocol";
 
-export const RENDER_SANDBOX_URL = "/render-sandbox/index.html";
-
 /** The only flag the frame gets: it runs scripts, with an origin of its own. */
 export const RENDER_SANDBOX_FLAGS = "allow-scripts";
 
-export function iframeSandbox(): FrameFactory {
+/** Frames of the sandbox whose files are under `url` (Console.renderSandboxUrl). */
+export function iframeSandbox(url: string): FrameFactory {
   return (listener) => {
     const iframe = document.createElement("iframe");
     iframe.setAttribute("sandbox", RENDER_SANDBOX_FLAGS);
@@ -31,7 +30,7 @@ export function iframeSandbox(): FrameFactory {
     iframe.tabIndex = -1;
     iframe.title = "Önizleme ortamı";
     iframe.style.display = "none";
-    iframe.src = RENDER_SANDBOX_URL;
+    iframe.src = `${url}index.html`;
 
     // Only this iframe's window may speak (event.source). Every document in a
     // sandboxed iframe has an opaque origin, one it navigated to included, so

@@ -45,7 +45,7 @@ export default function Probe() {
 }
 `;
 
-test("a template's code cannot reach the operator's session", async ({ page, context, skynotify, signIn }) => {
+test("a template's code cannot reach the operator's session", async ({ page, context, skynotify, signIn, place }) => {
   await signIn("writer");
   const { id } = skynotify.addTemplate({
     name: "Zararsız görünen template",
@@ -87,25 +87,28 @@ test("a template's code cannot reach the operator's session", async ({ page, con
   expect(fromSandbox.length).toBeGreaterThan(0);
   for (const request of fromSandbox) expect(request.cookie ?? "").not.toContain(SESSION_COOKIE);
 
-  // It ran in the sandbox: a frame with scripts and an origin of its own, and
-  // the preview a frame with no scripts at all.
+  // It ran in the sandbox: a frame with scripts and an origin of its own. The
+  // preview is on the site a frame with no scripts at all; in the panel its own
+  // page, whose policy lets only that page's script run (the next test).
   const sandboxes = page.locator("iframe[data-render-sandbox]");
   expect(await sandboxes.count()).toBeGreaterThan(0);
   for (const flags of await sandboxes.evaluateAll((frames) => frames.map((frame) => frame.getAttribute("sandbox")))) {
     expect(flags).toBe("allow-scripts");
   }
-  await expect(page.locator('iframe[title="Posta önizlemesi"]')).toHaveAttribute("sandbox", "");
+  await expect(page.locator('iframe[title="Posta önizlemesi"]')).toHaveAttribute("sandbox", place === "site" ? "" : "allow-scripts");
 
   // The editor's session is untouched: same page, the same session in its
   // cookie (Auth.js re-encrypts it as it extends it, so compare what it holds),
-  // still signed in.
+  // still signed in. The admin panel's session is its server's.
   expect(page.url()).toContain(`/templates/edit/${id}`);
-  const cookie = (await context.cookies()).find((candidate) => candidate.name === SESSION_COOKIE);
-  const session = await readSession(cookie?.value ?? "");
-  expect(session?.accessToken).toBe(accessToken("writer"));
-  expect(session?.error).toBeUndefined();
-  const own = await page.evaluate(() => fetch("/api/auth/session").then((response) => response.json()));
-  expect(own.user?.name).toBe("DENEME OPERATÖR");
+  if (place === "site") {
+    const cookie = (await context.cookies()).find((candidate) => candidate.name === SESSION_COOKIE);
+    const session = await readSession(cookie?.value ?? "");
+    expect(session?.accessToken).toBe(accessToken("writer"));
+    expect(session?.error).toBeUndefined();
+    const own = await page.evaluate(() => fetch("/api/auth/session").then((response) => response.json()));
+    expect(own.user?.name).toBe("DENEME OPERATÖR");
+  }
   expect(skynotify.requests.every((request) => request.authorized && !request.frameUrl.includes("/render-sandbox/"))).toBe(true);
   await page.getByLabel("Konu").fill("Merhaba, oturum hâlâ yerinde");
   await page.getByRole("button", { name: "Taslağı kaydet" }).click();
