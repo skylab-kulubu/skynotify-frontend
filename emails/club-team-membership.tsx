@@ -37,7 +37,7 @@ export const meta: TemplateMeta = {
     Action: "added",
     Role: "member",
     EffectiveAt: "22.09.2026",
-    LeaderName: "Ayşe Yılmaz",
+    LeaderName: "Elif Kaya",
   },
 };
 

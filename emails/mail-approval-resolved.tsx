@@ -68,7 +68,7 @@ export const meta: TemplateMeta = {
     AudienceKind: "mailing_list",
     RecipientCount: "312",
     Decision: "returned",
-    DecidedBy: "Ayşe Yılmaz",
+    DecidedBy: "Elif Kaya",
     DecisionNote: "Tarih satırını düzelttim, bir de başlığı kısalttım. Sana uyuyorsa onayla.",
     RequestUrl: "https://notify.yildizskylab.com/mail-approvals/show/6f3d2c61",
     DeadlineAt: "26 Eyl 2026 18:00",

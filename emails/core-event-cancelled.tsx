@@ -32,7 +32,7 @@ export const meta: TemplateMeta = {
     EventName: "GECEKODU 2026",
     EventStart: "14.03.2026 19:00",
     CancelReason: "Salon bakımda olduğu için.",
-    FirstName: "Ayşe",
+    FirstName: "Elif",
     // The club's own look; "artlab" previews the ARTLAB theme.
     Theme: "",
     EventBannerUrl: "",

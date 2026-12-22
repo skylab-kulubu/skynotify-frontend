@@ -51,7 +51,7 @@ describe("the team page consent notice", () => {
   it("names the teams, the time and the setting, and links the setting", async () => {
     const mail = await received({ Teams: "WEBLAB · Web Geliştirme, AGC", HideAt: "11.11.2026 00:00" });
     for (const body of [mail.html, mail.plainText]) {
-      assert.match(body, /Merhaba Ayşe,/);
+      assert.match(body, /Merhaba Elif,/);
       assert.match(body, /SKY LAB uygulamasındaki şu ekip sayfalarında görünüyor/);
       // The site reads no core roster: the mail promises nothing about it.
       assert.doesNotMatch(body, /site/i);

@@ -17,8 +17,8 @@ export const meta: TemplateMeta = {
   sample: {
     link: "https://e.yildizskylab.com/realms/skylab/login-actions/reset-credentials?key=ornek",
     linkExpirationMinutes: "15",
-    firstName: "Ayşe",
-    username: "ayse.yilmaz",
+    firstName: "Elif",
+    username: "elif.kaya",
     realmDisplayName: "SKY LAB",
     subjectKey: "passwordResetSubject",
   },
