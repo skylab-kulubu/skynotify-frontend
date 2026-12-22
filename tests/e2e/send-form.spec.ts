@@ -592,7 +592,7 @@ test("who may send what: people only with mails:send, who is told to ask about a
   await expect(send(page)).toHaveCount(0);
   await page.goto("/mail-tasks");
   await expect(page.getByRole("heading", { name: "Gönderimler", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Yeni gönderim" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Yeni gönderim" }).first()).toBeVisible();
 });
 
 test("someone who sends to people and reads lists starts on people, sent at once; a list goes for approval", async ({ page, skynotify, signIn }) => {

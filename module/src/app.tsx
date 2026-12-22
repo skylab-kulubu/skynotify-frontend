@@ -1,5 +1,5 @@
 import { useModuleTitle, type PanelModuleApp } from '@skylab-kulubu/panel-modul';
-import { ErrorScenePage, SkylcnProvider, TooltipProvider } from '@skylab-kulubu/skylcn-ui';
+import { ControlSizeProvider, ErrorScenePage, SkylcnProvider, TooltipProvider } from '@skylab-kulubu/skylcn-ui';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { PermissionGate } from '@/components/layout/PermissionGate';
@@ -10,16 +10,20 @@ import './styles.css';
 
 /** What src/app/providers.tsx and ConsoleShell put around a page of SkyNotify's own site. */
 const App: PanelModuleApp = ({ path }) => (
-  // Where the module's styles reach (scripts/own-styles.ts)
-  <div data-panel-modul="notify">
+  // Where the module's styles reach (scripts/own-styles.ts). As high as the place the panel gives it: a list
+  // that fills the page (AppShellFill) scrolls inside it
+  <div data-panel-modul="notify" style={{ height: '100%' }}>
     {/* `linkComponent`: skylcn-ui's own links must know the module's prefix; the panel's link does not */}
     <SkylcnProvider locale="tr" linkComponent={Link}>
       <TooltipProvider>
-        <ModuleConsole>
-          <RecordTitleProvider>
-            <Page path={path} />
-          </RecordTitleProvider>
-        </ModuleConsole>
+        {/* skylcn-ui's own size, which the screens are laid out in; the panel's pages have it larger */}
+        <ControlSizeProvider size="md">
+          <ModuleConsole>
+            <RecordTitleProvider>
+              <Page path={path} />
+            </RecordTitleProvider>
+          </ModuleConsole>
+        </ControlSizeProvider>
       </TooltipProvider>
     </SkylcnProvider>
   </div>
