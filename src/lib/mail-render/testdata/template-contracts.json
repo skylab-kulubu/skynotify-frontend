@@ -2273,6 +2273,170 @@
       "{{if eq .Self `yes`}}"
     ]
   },
+  "club.team-invitation": {
+    "subject": "SKY LAB ekip daveti: {{.TeamName}}",
+    "system": true,
+    "contentSensitive": true,
+    "variables": [
+      "InviterName",
+      "TeamName",
+      "ExpiresAt",
+      "InvitationsUrl",
+      "DeclineUrl",
+      "YtuLogin",
+      "NoticeUrl"
+    ],
+    "requiredVariables": [
+      "TeamName",
+      "ExpiresAt",
+      "InvitationsUrl",
+      "DeclineUrl",
+      "NoticeUrl"
+    ],
+    "sensitiveVariables": [
+      "DeclineUrl"
+    ],
+    "sampleKeys": [
+      "DeclineUrl",
+      "ExpiresAt",
+      "InvitationsUrl",
+      "InviterName",
+      "NoticeUrl",
+      "TeamName",
+      "YtuLogin"
+    ],
+    "referenced": [
+      "DeclineUrl",
+      "ExpiresAt",
+      "InvitationsUrl",
+      "InviterName",
+      "NoticeUrl",
+      "TeamName",
+      "YtuLogin"
+    ],
+    "actions": [
+      "{{.DeclineUrl}}",
+      "{{.ExpiresAt}}",
+      "{{.InvitationsUrl}}",
+      "{{.InviterName}}",
+      "{{.NoticeUrl}}",
+      "{{.TeamName}}",
+      "{{if .InviterName}}",
+      "{{if .YtuLogin}}"
+    ]
+  },
+  "club.access-request": {
+    "subject": "{{if eq .Notice `denied`}}Katılma talebin reddedildi{{else if eq .Notice `expired`}}Katılma talebinin süresi doldu{{else if eq .Notice `reminder`}}Yanıt bekleyen katılma talebi{{else}}Ekibe katılma talebi{{end}}: {{.TeamName}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Notice",
+      "RequesterName",
+      "TeamName",
+      "RequestsUrl",
+      "ExpiresAt"
+    ],
+    "requiredVariables": [
+      "Notice",
+      "TeamName"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "ExpiresAt",
+      "Notice",
+      "RequesterName",
+      "RequestsUrl",
+      "TeamName"
+    ],
+    "referenced": [
+      "ExpiresAt",
+      "Notice",
+      "RequesterName",
+      "RequestsUrl",
+      "TeamName"
+    ],
+    "actions": [
+      "{{.ExpiresAt}}",
+      "{{.RequesterName}}",
+      "{{.RequestsUrl}}",
+      "{{.TeamName}}",
+      "{{else if eq .Notice `expired`}}",
+      "{{else if eq .Notice `reminder`}}",
+      "{{if .RequesterName}}",
+      "{{if .RequestsUrl}}",
+      "{{if eq .Notice `denied`}}"
+    ]
+  },
+  "club.access-review": {
+    "subject": "{{if eq .Notice `summary`}}Erişim gözden geçirme kapandı: dönem özeti{{else if eq .Notice `escalated`}}Yanıtsız erişim kayıtları: son gün {{.ClosesAt}}{{else if eq .Notice `reminder`}}Hatırlatma: erişim gözden geçirme, son gün {{.ClosesAt}}{{else if eq .Notice `closing`}}Son hatırlatma: erişim gözden geçirme {{.ClosesAt}} tarihinde kapanıyor{{else}}Erişim gözden geçirme açıldı: son gün {{.ClosesAt}}{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Notice",
+      "PendingCount",
+      "TeamCount",
+      "ClosesAt",
+      "ReviewUrl",
+      "KeptCount",
+      "RemovedCount",
+      "NotAppliedCount",
+      "Items"
+    ],
+    "requiredVariables": [
+      "Notice",
+      "PendingCount",
+      "ClosesAt"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "ClosesAt",
+      "Items",
+      "KeptCount",
+      "NotAppliedCount",
+      "Notice",
+      "PendingCount",
+      "RemovedCount",
+      "ReviewUrl",
+      "TeamCount"
+    ],
+    "referenced": [
+      "ClosesAt",
+      "Items",
+      "KeptCount",
+      "NotAppliedCount",
+      "Notice",
+      "PendingCount",
+      "RemovedCount",
+      "ReviewUrl",
+      "TeamCount"
+    ],
+    "actions": [
+      "{{.ClosesAt}}",
+      "{{.KeptCount}}",
+      "{{.Kept}}",
+      "{{.Name}}",
+      "{{.NotAppliedCount}}",
+      "{{.NotApplied}}",
+      "{{.PendingCount}}",
+      "{{.Pending}}",
+      "{{.RemovedCount}}",
+      "{{.Removed}}",
+      "{{.ReviewUrl}}",
+      "{{.TeamCount}}",
+      "{{else if eq .Notice `closing`}}",
+      "{{else if eq .Notice `escalated`}}",
+      "{{else if eq .Notice `reminder`}}",
+      "{{if .Items}}",
+      "{{if .NotAppliedCount}}",
+      "{{if .NotApplied}}",
+      "{{if .PendingCount}}",
+      "{{if .PendingTwice}}",
+      "{{if .ReviewUrl}}",
+      "{{if .TeamCount}}",
+      "{{if eq .Notice `summary`}}",
+      "{{range .Items}}"
+    ]
+  },
   "club.news": {
     "subject": "{{.Subject}}",
     "system": true,
