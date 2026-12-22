@@ -10,7 +10,7 @@
  * never sent again without a confirmation that says it may mail someone twice.
  */
 import type { Page } from "@playwright/test";
-import { expect, preview, test } from "./fixtures";
+import { asksFirst, expect, preview, test } from "./fixtures";
 import { E2E_API_URL } from "./fixtures/env";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 
@@ -626,9 +626,6 @@ test("someone who sends to people and reads lists starts on people, sent at once
   expect(skynotify.sendRequests()).toEqual([]);
 });
 
-/** Whether the browser would ask before the page goes. */
-const asksFirst = (page: Page) => page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
-
 test("where the page goes to the sign-in by itself, a filled form and people being sent to are asked for first", async ({ page, skynotify, signIn, place }) => {
   // The panel does once the session ends; the site says it in a dialog and stays
   const goesByItself = place === "panel";
@@ -652,5 +649,27 @@ test("where the page goes to the sign-in by itself, a filled form and people bei
   expect(await asksFirst(page)).toBe(goesByItself);
   sending.release();
   await expect(page.getByRole("region", { name: "Gönderim sonucu" })).toBeVisible();
+  await expect.poll(() => asksFirst(page)).toBe(false);
+});
+
+test("while someone may be sent to again, the summary that names them is asked for first", async ({ page, skynotify, signIn, place }) => {
+  await signIn("individual");
+  reminder(skynotify);
+  skynotify.refuseSingle("ayse@ornek.com", SERVER_ERROR);
+  await page.goto("/mail-tasks/create");
+  await page.getByLabel("1. kişinin e-posta adresi").fill("ayse@ornek.com");
+  await next(page);
+  await pickReminder(page);
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU");
+  await next(page);
+  await send(page).click();
+  await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
+
+  const summary = page.getByRole("region", { name: "Gönderim sonucu" });
+  await expect(summary).toContainText("Açılmış olabilir");
+  await expect.poll(() => asksFirst(page)).toBe(place === "panel");
+  await summary.getByRole("button", { name: "Yeniden gönder…" }).click();
+  await dialog(page, "Kişilere yeniden gönder").getByRole("button", { name: "Yine de yeniden gönder" }).click();
+  await expect(summary).toContainText("1 kişinin hepsine gönderim açıldı.");
   await expect.poll(() => asksFirst(page)).toBe(false);
 });

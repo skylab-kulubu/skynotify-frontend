@@ -5,6 +5,7 @@ import { FormField } from '@/components/common/FormField';
 import { FormActions } from '@/components/common/FormActions';
 import { apiErrorMessage } from '@/lib/api/errors';
 import { validateListName } from '@/lib/mailing-lists';
+import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { Button } from '@skylab-kulubu/skylcn-ui';
 import { NavButton } from '@/components/common/NavButton';
@@ -28,6 +29,7 @@ export function ListNameForm({
   const [error, setError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  useAskBeforeLosing(name, { sending: saving });
 
   async function submit(event: FormEvent) {
     event.preventDefault();

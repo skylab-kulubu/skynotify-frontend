@@ -7,7 +7,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { asksFirst, expect, test } from "./fixtures";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 
 async function axe(page: Page) {
@@ -147,4 +147,25 @@ test("on a phone the lists and a list keep the name, without sideways scrolling"
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   }
+});
+
+test("where the page goes to the sign-in by itself, a list's name and a new recipient are asked for first", async ({ page, skynotify, signIn, place }) => {
+  const goesByItself = place === "panel";
+  await signIn("listWriter");
+  const { gecekodu } = seed(skynotify);
+  await page.goto(`/mailing-lists/edit/${gecekodu}`);
+  await expect(page.getByLabel("Liste adı")).toHaveValue("GECEKODU katılımcıları");
+  expect(await asksFirst(page)).toBe(false);
+  await page.getByLabel("Liste adı").fill("GECEKODU 2026");
+  await expect.poll(() => asksFirst(page)).toBe(goesByItself);
+
+  await page.goto(`/mailing-lists/show/${gecekodu}`);
+  await main(page).getByRole("button", { name: "Alıcı ekle" }).first().click();
+  const add = page.getByRole("dialog", { name: "Alıcı ekle" });
+  await expect(add).toBeVisible();
+  expect(await asksFirst(page)).toBe(false);
+  await add.getByLabel("Ad soyad").fill("Zeynep Kara");
+  await expect.poll(() => asksFirst(page)).toBe(goesByItself);
+  await add.getByRole("button", { name: "İptal" }).click();
+  await expect.poll(() => asksFirst(page)).toBe(false);
 });
