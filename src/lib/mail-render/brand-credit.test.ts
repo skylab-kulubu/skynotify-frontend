@@ -138,8 +138,11 @@ describe("the product each template speaks for", () => {
  * The footer's link to the Account center's communication preferences:
  * every mail but the account mails, which
  * go whatever the preferences say, beside "Sorun bildir" and the KVKK link.
+ * A team task mail adds its team's switch to the address (person-notices.test.ts);
+ * without a TeamId it links the page as every other mail.
  */
 const PREFERENCES = "https://my.yildizskylab.com/communication-preferences";
+const withoutTeam = (sample: Record<string, unknown>) => ({ ...sample, TeamId: "" });
 
 describe("the footer's communication preferences link", () => {
   for (const { meta, Component } of templates) {
@@ -147,7 +150,9 @@ describe("the footer's communication preferences link", () => {
     it(`${meta.key} ${shown ? "links" : "does not link"} the communication preferences`, async () => {
       const rendered = await renderComponent(Component);
       assert.ok(rendered.ok);
-      const linked = new RegExp(`<a[^>]*href="${PREFERENCES}"[^>]*>\\s*İletişim tercihleri\\s*</a`).test(rendered.html);
+      const linked = new RegExp(`<a[^>]*href="${PREFERENCES}"[^>]*>\\s*İletişim tercihleri\\s*</a`).test(
+        fillSampleValues(rendered.html, withoutTeam(meta.sample)),
+      );
       assert.equal(linked, shown, `${meta.key}: the HTML link`);
       assert.equal(rendered.plainText.includes("İletişim tercihleri"), shown, `${meta.key}: the plain text`);
       assert.equal(rendered.plainText.includes(PREFERENCES), shown, `${meta.key}: the plain text's address`);
@@ -172,7 +177,7 @@ describe("the footer's unsubscribe link", () => {
       assert.ok(rendered.ok);
       assert.equal(rendered.variables.includes("UnsubscribeUrl"), shown, `${meta.key}: reads .UnsubscribeUrl`);
 
-      const set = { ...meta.sample, UnsubscribeUrl: UNSUBSCRIBE };
+      const set = { ...withoutTeam(meta.sample), UnsubscribeUrl: UNSUBSCRIBE };
       const html = fillSampleValues(rendered.html, set);
       const text = fillSampleValues(rendered.plainText, set, { as: "text" });
       const linked = new RegExp(
@@ -181,8 +186,8 @@ describe("the footer's unsubscribe link", () => {
       assert.equal(linked, shown, `${meta.key}: the HTML link, before the preferences`);
       assert.equal(text.includes(`Abonelikten çık ${UNSUBSCRIBE} · İletişim tercihleri`), shown, `${meta.key}: the plain text`);
 
-      const empty = fillSampleValues(rendered.html, meta.sample);
-      const emptyText = fillSampleValues(rendered.plainText, meta.sample, { as: "text" });
+      const empty = fillSampleValues(rendered.html, withoutTeam(meta.sample));
+      const emptyText = fillSampleValues(rendered.plainText, withoutTeam(meta.sample), { as: "text" });
       assert.ok(!empty.includes("Abonelikten çık") && !emptyText.includes("Abonelikten çık"), `${meta.key}: nothing when empty`);
       assert.ok(!empty.includes("UnsubscribeUrl") && !emptyText.includes("UnsubscribeUrl"), `${meta.key}: no action left`);
       if (shown) {

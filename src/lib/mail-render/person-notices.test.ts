@@ -35,6 +35,13 @@ describe("the team task mails", () => {
       assert.ok(html.includes(`href="${TASK_PAGE}"`), "the button");
     });
 
+    it(`${key} opens the team's own switch from the footer, and the page alone without a TeamId`, async () => {
+      const page = "https://my.yildizskylab.com/communication-preferences";
+      const { html } = await received(key, { TeamId: "g-weblab" });
+      assert.ok(html.includes(`href="${page}?kanal=email&amp;kategori=team:g-weblab:calisma"`), "the footer link");
+      assert.ok((await received(key, { TeamId: "" })).html.includes(`href="${page}"`), "without a TeamId");
+    });
+
     it(`${key} takes only the task: no score, comment or reviewer`, () => {
       assert.deepEqual(findTemplate(key)?.meta.variables, ["TeamName", "TeamId", "TaskTitle", "TeamTaskId", "DueAt"]);
     });

@@ -2682,6 +2682,7 @@
       "{{.TeamTaskId}}",
       "{{.UnsubscribeUrl}}",
       "{{if .DueAt}}",
+      "{{if .TeamId}}",
       "{{if .UnsubscribeUrl}}"
     ]
   },
@@ -2725,6 +2726,7 @@
       "{{.TeamTaskId}}",
       "{{.UnsubscribeUrl}}",
       "{{if .DueAt}}",
+      "{{if .TeamId}}",
       "{{if .UnsubscribeUrl}}"
     ]
   },
@@ -2765,6 +2767,7 @@
       "{{.TeamName}}",
       "{{.TeamTaskId}}",
       "{{.UnsubscribeUrl}}",
+      "{{if .TeamId}}",
       "{{if .UnsubscribeUrl}}"
     ]
   },

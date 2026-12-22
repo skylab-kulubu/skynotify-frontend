@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Context, Cta, Paragraph, RowItem, Rows, RowsEnd, Shell, Strong, Title } from "./theme";
+import { Context, Cta, Paragraph, RowItem, Rows, RowsEnd, Shell, Strong, Title, teamTaskPreferences } from "./theme";
 import { cond, end, ifSet, v } from "./go";
 import type { TemplateMeta } from "./types";
 
@@ -43,7 +43,7 @@ export const meta: TemplateMeta = {
 
 export default function TeamTaskAssigned() {
   return (
-    <Shell preview={`${v("TaskTitle")} görevi sana verildi.`} brand="skylab" reason={null}>
+    <Shell preview={`${v("TaskTitle")} görevi sana verildi.`} brand="skylab" reason={null} preferencesQuery={teamTaskPreferences}>
       <Context tone="wait">{v("TeamName")}</Context>
       <Title>Sana Görev Verildi</Title>
 
