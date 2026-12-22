@@ -173,7 +173,7 @@ export function Compose({
   startOnNews?: boolean;
 }) {
   const router = useRouter();
-  const { roles } = useConsole();
+  const { roles, pageAddress } = useConsole();
   const presetListId = useSearchParams().get('mail_list_id');
   const preset = presetListId ? (lists.find((list) => list.id === presetListId) ?? null) : null;
   const free = freeTemplate(templates);
@@ -435,7 +435,7 @@ export function Compose({
 
   function startOver() {
     if (audience === 'form') {
-      window.location.assign(access.detail ? SEND_LIST_PATH : '/');
+      window.location.assign(pageAddress(access.detail ? SEND_LIST_PATH : '/'));
       return;
     }
     sending.reset();

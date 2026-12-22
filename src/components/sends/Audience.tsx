@@ -18,9 +18,8 @@ import { formatCount, formatSendTime, type AudienceLabel } from '@/lib/sends';
  */
 export function Audience({ audience, className = '' }: { audience: AudienceLabel; className?: string }) {
   const canReadLists = useCan(ROLE.listsRead);
-  const { config } = useConsole();
-  const console = config.consoles.find((item) => item.id === 'forms');
-  const formHref = audience.formId && console ? formResponsesHref(console.href, audience.formId) : null;
+  const { formsUrl } = useConsole();
+  const formHref = audience.formId && formsUrl ? formResponsesHref(formsUrl, audience.formId) : null;
   const Icon = audience.kind === 'person' ? UserRound : Users;
   const name =
     audience.listId && canReadLists ? (

@@ -62,11 +62,10 @@ function sender(events: Query<SendEvent[]>): string | null {
 
 /** Ayrıntılar: the template and its key, who it went to, who made it and when, tracking, purpose, and whether the content opens. */
 function FactsBlock({ send, events }: { send: Send; events: Query<SendEvent[]> }) {
-  const { roles, config } = useConsole();
+  const { roles, formsUrl } = useConsole();
   const audience = audienceLabel(send.audience);
   // A Forms form's respondents: the way to its answers in the Forms console, as the send list had it.
-  const formsConsole = config.consoles.find((item) => item.id === 'forms');
-  const formHref = audience.formId && formsConsole ? formResponsesHref(formsConsole.href, audience.formId) : null;
+  const formHref = audience.formId && formsUrl ? formResponsesHref(formsUrl, audience.formId) : null;
   const note = contentNote(send);
   const by = sender(events);
   // The purpose and category the API gives with the send (absent from a backend before them). A team
