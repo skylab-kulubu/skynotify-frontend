@@ -117,7 +117,7 @@ function TestPanel({ app: App, menu }: Module) {
   if (!location) return <p role="alert">Modülün dışında bir adres</p>;
   return (
     <PanelModuleProvider ctx={ctx} location={location}>
-      <Menu menu={menu} ctx={ctx} />
+      <Menu menu={menu} ctx={ctx} pathname={`/${location.path.join('/')}`} />
       <main>
         <App path={location.path} ctx={ctx} />
       </main>
@@ -125,8 +125,13 @@ function TestPanel({ app: App, menu }: Module) {
   );
 }
 
-function Menu({ menu, ctx }: { menu: PanelModuleMenu; ctx: PanelContext }) {
+function Menu({ menu, ctx, pathname }: { menu: PanelModuleMenu; ctx: PanelContext; pathname: string }) {
   const state = useModuleMenu(menu, ctx);
+  // The closest one above the open page, as in the panel
+  const open = (state.status === 'ready' ? state.links : [])
+    .map(({ path }) => path)
+    .filter((path) => (path === '/' ? pathname === path : `${pathname}/`.startsWith(`${path}/`)))
+    .sort((a, b) => b.length - a.length)[0];
   return (
     // Named as the sidebar of SkyNotify's own site, where its browser tests look for the menu
     <aside aria-label="Gezinme">
@@ -136,7 +141,7 @@ function Menu({ menu, ctx }: { menu: PanelModuleMenu; ctx: PanelContext }) {
           {state.status === 'ready' &&
             state.links.map(({ path, label, badge }) => (
               <li key={path}>
-                <contract.Link to={path}>
+                <contract.Link to={path} aria-current={path === open ? 'page' : undefined}>
                   {label} {badge}
                 </contract.Link>
               </li>

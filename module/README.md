@@ -10,7 +10,7 @@ Ekranlar burada yazılmaz. `notify.` sitesinin ekranları (`src/`) burada da der
 
 Bir ekran oturumu, rolleri, sunucu eylemlerini ve sitenin kabuğunu içe aktaramaz; ESLint kuralı durdurur. Gerekeni `useConsole()`'dan alır.
 
-Bugün modülde Özet, Gönderimler, Kişi geçmişi, Listeler ve Engellenen adresler vardır. Yeni gönderim, Onaylar ve Şablonlar uygulamadadır.
+Bugün modülde şablonlar dışında bütün bölümler vardır. Sitede üst çubukta duran "Yeni gönderim" düğmesi panelde menünün ilk satırıdır, çünkü üst çubuk panelindir. Forms'tan alıcı aktarımı sitede kalır: Forms o adresi açar.
 
 ## Komutlar
 

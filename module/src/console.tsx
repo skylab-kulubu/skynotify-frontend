@@ -4,6 +4,7 @@ import { Button, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { ConsoleContextProvider, type Console } from '@/components/layout/ConsoleContext';
 import { useLive } from '@/components/layout/use-live';
 import type { Access } from '@/lib/access';
+import { onApprovalsChanged } from '@/lib/mail-approvals/changes';
 import { ApiProvider } from '@/lib/api/react';
 import { fetchAccess, fetchAccessAgain, panelApi, type Known } from './api';
 
@@ -66,6 +67,9 @@ function KnownConsole({ known, children }: { known: Known; children: ReactNode }
   const read = () => fetchAccessAgain(bff);
   // `refresh` is the same question: the panel's server renews the token by itself
   const [access, { confirm }] = useLive({ given: known.access, readAt: known.readAt, same: sameAccess, read, refresh: read, changed: refreshMenu });
+
+  // The menu's badge counts the requests that wait
+  useEffect(() => onApprovalsChanged(refreshMenu), [refreshMenu]);
 
   const value = useMemo<Console>(
     () => ({

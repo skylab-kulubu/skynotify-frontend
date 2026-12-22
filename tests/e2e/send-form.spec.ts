@@ -185,6 +185,8 @@ test("a free announcement written in the Visual editor goes to a list as the all
 
   // Only what the server keeps is offered: no variables, sections, images, rules or house buttons.
   await body(page).click();
+  // The editor's own <style> passes the page's content policy
+  await expect(body(page)).toHaveCSS("white-space", "break-spaces");
   for (const missing of ["Değişken ekle", "Görsel ekle", "Ayraç ekle", "Koşullu bölüm ekle", "Buton ekle"]) {
     await expect(toolbar(page).getByRole("button", { name: missing })).toHaveCount(0);
   }

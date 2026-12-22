@@ -750,7 +750,7 @@ export function Compose({
                       Yine de yeniden gönder…
                     </Button>
                     {access.detail ? (
-                      <a href={SEND_LIST_PATH} target="_blank" rel="noopener" className="text-skylab-300 text-xs hover:underline">
+                      <a href={pageAddress(SEND_LIST_PATH)} target="_blank" rel="noopener" className="text-skylab-300 text-xs hover:underline">
                         Gönderimleri yeni sekmede aç
                       </a>
                     ) : null}

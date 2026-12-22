@@ -68,6 +68,7 @@ import {
   type VisualEditorShared,
   type VisualEditorWording,
 } from './VariableField';
+import { pageNonce } from '@/lib/page-nonce';
 import type { VariableLabel } from '@/lib/variable-labels';
 import { Button, Notice } from '@skylab-kulubu/skylcn-ui';
 
@@ -524,8 +525,10 @@ export function VisualEditor({
     [label, describedBy, invalid],
   );
 
+  const [injectNonce] = useState(pageNonce);
   const editor = useEditor({
     immediatelyRender: false,
+    injectNonce,
     extensions,
     content: opened.ok ? toEditorContent(opened.document) : undefined,
     editable,
