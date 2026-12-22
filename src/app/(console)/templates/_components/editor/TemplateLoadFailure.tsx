@@ -1,30 +1,33 @@
 import Link from 'next/link';
 import { SearchX } from 'lucide-react';
 import { Button, StateCard } from '@skylab-kulubu/skylcn-ui';
-import type { ApiError } from '@/lib/api/errors';
+import { isBrokenLink, type ApiError } from '@/lib/api/errors';
 import { templateHref } from '@/lib/templates';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 /**
  * A template that would not load. A 404 is a missing or archived one — every
  * read of an archived template answers 404 — so it points to where archived
- * templates are; anything else can be tried again.
+ * templates are; a broken link points to the list alone; anything else can be tried again.
  */
 export function TemplateLoadFailure({ error, onRetry }: { error: ApiError; onRetry: () => void }) {
-  if (error.status === 404) {
+  const broken = isBrokenLink(error);
+  if (broken || error.status === 404) {
     return (
       <StateCard
         icon={SearchX}
         title="Şablon bulunamadı"
-        description="Bu adreste bir şablon yok ya da arşivlenmiş. Arşivlenenler Şablonlar listesinin Arşivli süzgecinde."
+        description={broken ? error.message : 'Bu adreste bir şablon yok ya da arşivlenmiş. Arşivlenenler Şablonlar listesinin Arşivli süzgecinde.'}
       >
         <div className="flex flex-wrap justify-center gap-4 text-sm">
           <Link href={templateHref.index} className="text-skylab-300 hover:underline">
             Şablonlara dön
           </Link>
-          <Link href={templateHref.archived} className="text-skylab-300 hover:underline">
-            Arşivli şablonlar
-          </Link>
+          {broken ? null : (
+            <Link href={templateHref.archived} className="text-skylab-300 hover:underline">
+              Arşivli şablonlar
+            </Link>
+          )}
         </div>
       </StateCard>
     );

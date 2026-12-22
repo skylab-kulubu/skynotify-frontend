@@ -33,6 +33,7 @@ describe("what a failed action says", () => {
       [400, "suppression.reason_invalid", /süzgeç/],
       [400, "suppression.id_invalid", /^Bu kayıt tanınmadı\./],
       [400, "suppression.days_invalid", /1–90/],
+      [400, "request.id_invalid", /^Bağlantı geçersiz\. Listeden yeniden aç\.$/],
       [400, "request.malformed", /^Sunucu isteği okuyamadı\./],
       [413, "request.too_large", /çok büyük/],
       [431, "request.headers_too_large", /çok uzun/],
@@ -44,6 +45,12 @@ describe("what a failed action says", () => {
     for (const [status, code, said] of sentences) {
       assert.match(apiErrorMessage(new ApiError(status, code)), said, code);
     }
+  });
+
+  // Nothing the operator can correct in a field, so the row adds no words of its own.
+  it("keeps the general sentence for a body the server could not read", () => {
+    const error = new ApiError(400, "validation.error", "x", { errors: [{ field: "body", code: "invalid" }] });
+    assert.equal(apiErrorMessage(error), "Gönderilen bilgiler geçersiz. Alanları kontrol edip tekrar dene.");
   });
 
   // The older backend says server.unknown_error for every one of these: the status tells them apart.

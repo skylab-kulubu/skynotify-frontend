@@ -43,6 +43,7 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["server.internal_server_error", TEXT.serverError],
   // server.unknown_error is left out: an older backend raises it for a 400, a
   // 413 and a 431 as well as a 500, so its status says more than the code.
+  ["request.id_invalid", "Bağlantı geçersiz. Listeden yeniden aç."],
   ["request.malformed", "Sunucu isteği okuyamadı. Tekrar dene; sürerse sayfayı yenile."],
   ["request.too_large", TEXT.tooLarge],
   ["request.headers_too_large", TEXT.headersTooLarge],
@@ -230,6 +231,11 @@ export function networkError(cause: unknown): ApiError {
  */
 export function asApiError(error: unknown): ApiError {
   return error instanceof ApiError ? error : networkError(error);
+}
+
+/** The id in the page's address is not one: trying again cannot help, the way on is the list. */
+export function isBrokenLink(error: ApiError): boolean {
+  return error.code === "request.id_invalid";
 }
 
 /** The Turkish sentence for a failed action, whatever it threw. */

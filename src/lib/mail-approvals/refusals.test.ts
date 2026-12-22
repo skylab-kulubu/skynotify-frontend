@@ -83,6 +83,10 @@ describe("a refused approval action", () => {
     );
     assert.equal(approvalRefusal(refusal(409, "mail_approval.audience_empty"), "accept").text, "Listede gönderilecek kimse yok; gönderilemez.");
     assert.equal(approvalRefusal(refusal(400, "validation.error"), "reject").text, "Ret gerekçesi boş olamaz.");
+    assert.match(
+      approvalRefusal(refusal(400, "validation.error", { errors: [{ field: "body", code: "invalid" }] }), "reject").text,
+      /^Gönderilen bilgiler geçersiz\./,
+    );
   });
 
   // Approving without an edit is idempotent on the server: approving again
