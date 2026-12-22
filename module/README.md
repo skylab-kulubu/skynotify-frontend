@@ -68,6 +68,11 @@ Modül kendi stil dosyasını getirir: [`src/styles.css`](src/styles.css), siten
 - Renkler, tema ve temel stiller (`:root`, `[data-theme]`, `@layer base`) dosyaya girmez; sayfada panelin olanlar vardır. Koyu ve açık tema panelinkidir.
 - Panelin kendi açtığı pencereler (hesap menüsü, arama) de aynı yerdedir. Onlar bozulmasın diye dosyada skylcn-ui'nin bütün bileşenleri vardır, yalnız ekranların kullandıkları değil.
 
+Ekranlar panelin çerçevesinde de sitedeki gibi durur:
+
+- Panel sayfalarına daha büyük alanlar verir (`ControlSizeProvider`). Modül skylcn-ui'nin kendi boyuna döner; ekranlar o boyla dizilmiştir.
+- Sayfaya sığan listeler (`AppShellFill`) modülün yerinin yüksekliğini kullanır. Panel o yere yükseklik vermezse liste kendi içinde değil, sayfayla birlikte kayar.
+
 Panel, modülden çıkılınca dosyayı kapatır. Modülün derlendiği skylcn-ui ile panelinki aynı sürüm olmalıdır: bileşenleri panel verir, sınıflarını bu dosya. `yarn panel:diff` fark varsa söyler.
 
 ## Posta önizlemesi

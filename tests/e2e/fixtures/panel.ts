@@ -30,18 +30,21 @@ const POLICY = [
   "base-uri 'none'",
 ].join("; ");
 
+/** Another origin (a template's own code in its sandbox) reads nothing of the panel's; without this Playwright would let it. */
+const OWN_ORIGIN = { "Access-Control-Allow-Origin": E2E_BASE_URL };
+
 export async function servePanel(page: Page) {
   await page.route(`${E2E_BASE_URL}/**`, async (route) => {
     const { pathname } = new URL(route.request().url());
     const file = [join(MODULE, "dist/public", pathname), join(MODULE, "dist", pathname), join(MODULE, "dist-test", pathname)].find(
       (candidate) => extname(candidate) in TYPES && existsSync(candidate),
     );
-    if (file) return route.fulfill({ body: readFileSync(file), contentType: TYPES[extname(file)] });
+    if (file) return route.fulfill({ body: readFileSync(file), contentType: TYPES[extname(file)], headers: OWN_ORIGIN });
     // Every page of the module is the panel's one document
     if (route.request().resourceType() === "document") {
-      return route.fulfill({ body: readFileSync(join(MODULE, "dist-test/index.html")), contentType: "text/html", headers: { "Content-Security-Policy": POLICY } });
+      return route.fulfill({ body: readFileSync(join(MODULE, "dist-test/index.html")), contentType: "text/html", headers: { ...OWN_ORIGIN, "Content-Security-Policy": POLICY } });
     }
-    return route.fulfill({ status: 404 });
+    return route.fulfill({ status: 404, headers: OWN_ORIGIN });
   });
 }
 

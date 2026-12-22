@@ -347,7 +347,8 @@ test("a send to a club group says the group is Harici in Kime, as the list scree
   // Its name still links to the group's list page, 24 px tall and wide even for a two-letter name.
   const link = rows(page).filter({ hasText: "YK" }).getByRole("link", { name: "YK", exact: true });
   const box = await link.boundingBox();
-  expect(box && box.width >= 24 && box.height >= 24).toBe(true);
+  // Whole pixels: where the row lies may make 24 into 23.99999
+  expect(box && Math.round(box.width) >= 24 && Math.round(box.height) >= 24).toBe(true);
 
   // On a phone Kime goes under the name, the tag with it.
   await page.setViewportSize({ width: 390, height: 844 });

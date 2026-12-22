@@ -95,7 +95,8 @@ function TestPanel({ app: App, menu }: Module) {
         navigate(href, { replace, scroll }) {
           window.history[replace ? 'replaceState' : 'pushState'](null, '', href.slice(PREFIX.length) || '/');
           setAddress(readAddress());
-          if (scroll) window.scrollTo(0, 0);
+          // From md up the page scrolls inside the frame
+          if (scroll) for (const scroller of [window, document.querySelector('main')]) scroller?.scrollTo(0, 0);
         },
         send,
         setTitle: (title) => (document.title = title ?? ''),
@@ -119,10 +120,16 @@ function TestPanel({ app: App, menu }: Module) {
   if (!location) return <p role="alert">Modülün dışında bir adres</p>;
   return (
     <PanelModuleProvider ctx={ctx} location={location}>
-      <Menu menu={menu} ctx={ctx} pathname={`/${location.path.join('/')}`} />
-      <main>
-        <App path={location.path} ctx={ctx} />
-      </main>
+      {/* The panel's frame and what it gives a page (core-frontend AuthenticatedChrome, ModulePlace): its width, its height and larger controls */}
+      <skylcn.SkylcnProvider locale="tr">
+        <skylcn.AppShell storageKey={null} sidebar={<Menu menu={menu} ctx={ctx} pathname={`/${location.path.join('/')}`} />}>
+          <skylcn.ControlSizeProvider size="lg">
+            <div tabIndex={-1} className="outline-hidden md:has-data-[slot=app-shell-fill]:h-full">
+              <App path={location.path} ctx={ctx} />
+            </div>
+          </skylcn.ControlSizeProvider>
+        </skylcn.AppShell>
+      </skylcn.SkylcnProvider>
     </PanelModuleProvider>
   );
 }
@@ -135,22 +142,19 @@ function Menu({ menu, ctx, pathname }: { menu: PanelModuleMenu; ctx: PanelContex
     .filter((path) => (path === '/' ? pathname === path : `${pathname}/`.startsWith(`${path}/`)))
     .sort((a, b) => b.length - a.length)[0];
   return (
-    // Named as the sidebar of SkyNotify's own site, where its browser tests look for the menu
-    <aside aria-label="Gezinme">
-      <nav aria-label={menu.section.label} aria-busy={state.status === 'loading'}>
-        {state.status === 'failed' ? <button onClick={state.retry}>Yeniden dene</button> : null}
-        <ul className="flex flex-wrap gap-4 p-4">
-          {state.status === 'ready' &&
-            state.links.map(({ path, label, badge }) => (
-              <li key={path}>
-                <contract.Link to={path} aria-current={path === open ? 'page' : undefined}>
-                  {label} {badge}
-                </contract.Link>
-              </li>
-            ))}
-        </ul>
-      </nav>
-    </aside>
+    <nav aria-label={menu.section.label} aria-busy={state.status === 'loading'}>
+      {state.status === 'failed' ? <button onClick={state.retry}>Yeniden dene</button> : null}
+      <ul className="grid gap-4 text-sm">
+        {state.status === 'ready' &&
+          state.links.map(({ path, label, badge }) => (
+            <li key={path}>
+              <contract.Link to={path} aria-current={path === open ? 'page' : undefined}>
+                {label} {badge}
+              </contract.Link>
+            </li>
+          ))}
+      </ul>
+    </nav>
   );
 }
 
