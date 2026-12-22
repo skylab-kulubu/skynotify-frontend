@@ -34,7 +34,7 @@ const SETTING = /process\??\.env\b(?:\??\.\w+|(?:\?\.)?\[[^\]]*\])?/;
  * process is, or asking first whether there are any. FEDERATION_RUNTIME hands on all of them, so it
  * passes once, in the entry, where Module Federation's runtime is.
  */
-const OWN_SETTINGS = /get env\(\)\{return process\.env\},cwd\(\)\{return process\.env\.VSCODE_CWD\b|(?:process\.env&&)?process\.env\.FEDERATION_\w+/g;
+const OWN_SETTINGS = /get env\(\)\{return process\.env\},cwd(?:\(\)\{return |:\(\)=>)process\.env\.VSCODE_CWD\b|(?:process\.env&&)?process\.env\.FEDERATION_\w+/g;
 const FEDERATION_RUNTIME = 'process.env?process.env:{}';
 
 export const integrityOf = (bytes: Uint8Array): string => `sha384-${createHash('sha384').update(bytes).digest('base64')}`;
