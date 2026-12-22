@@ -42,7 +42,7 @@ export const meta: TemplateMeta = {
     Role: "board",
     Action: "added",
     EffectiveAt: "12.10.2026",
-    ActorName: "Fatih Naz",
+    ActorName: "Ayşe Yılmaz",
   },
 };
 

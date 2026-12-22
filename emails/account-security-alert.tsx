@@ -63,7 +63,7 @@ export const meta: TemplateMeta = {
     EventDetail: "Hesabına yeni bir geçiş anahtarı (passkey) eklendi.",
     OccurredAt: "22.09.2026 16:04",
     DeviceLabel: "macOS · Safari",
-    IpAddress: "88.230.14.7",
+    IpAddress: "203.0.113.7",
     Location: "İstanbul, TR",
     SecureAccountUrl: SECURITY_PAGE,
   },

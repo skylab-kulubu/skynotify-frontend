@@ -25,7 +25,7 @@ export const meta: TemplateMeta = {
     { name: "SettingsURL", reason: "İzni açacağı Hesap Merkezi sayfası; kaldırılırsa üye ayarı bulamaz." },
   ],
   sample: {
-    FirstName: "Yusuf",
+    FirstName: "Ayşe",
     Teams: "WEBLAB · Web Geliştirme, AGC",
     HideAt: "11.11.2026 00:00",
     SettingsURL: "https://my.yildizskylab.com/club-profile",

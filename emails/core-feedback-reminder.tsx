@@ -32,7 +32,7 @@ export const meta: TemplateMeta = {
     },
   },
   sample: {
-    FirstName: "Yusuf",
+    FirstName: "Ayşe",
     EventName: "GECEKODU 2026",
     EventId: "6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19",
     Items: [{ Title: "GECEKODU 2026", URL: "https://forms.yildizskylab.com/3f2a9c1e-7b4d-4e8a-9f61-2c5d8e0a4b17?davet=q8Zr2LkV0xNw4TfH6yPa1c" }],

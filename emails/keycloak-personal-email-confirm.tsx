@@ -18,8 +18,8 @@ export const meta: TemplateMeta = {
   sample: {
     code: "048213",
     codeExpirationMinutes: "10",
-    firstName: "Yusuf",
-    username: "yusuf",
+    firstName: "Ayşe",
+    username: "ayse.yilmaz",
     realmDisplayName: "SKY LAB",
     subjectKey: "skyPersonalEmailConfirmSubject",
   },

@@ -30,7 +30,7 @@ export const meta: TemplateMeta = {
     },
   },
   sample: {
-    FirstName: "Yusuf",
+    FirstName: "Ayşe",
     EventName: "GECEKODU 2026",
     VerifyURL: "https://skyl.app/dogrula/SKY-CERT-2026-0042",
     Serial: "SKY-CERT-2026-0042",

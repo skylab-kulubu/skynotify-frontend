@@ -12,10 +12,10 @@ describe("a preview with sample values", () => {
   it("puts each sample value where its field is", () => {
     assert.equal(
       fillSampleValues('<p>Merhaba {{.FirstName}}, <a href="{{.Link}}">bağlantı</a></p>', {
-        FirstName: "Yusuf",
+        FirstName: "Ayşe",
         Link: "https://skyl.app/e/1",
       }),
-      '<p>Merhaba Yusuf, <a href="https://skyl.app/e/1">bağlantı</a></p>',
+      '<p>Merhaba Ayşe, <a href="https://skyl.app/e/1">bağlantı</a></p>',
     );
   });
 

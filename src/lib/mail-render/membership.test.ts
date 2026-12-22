@@ -78,12 +78,12 @@ describe("the membership mails", () => {
   // management Group still. The root travels in the text only.
   const roleCases: { sample: Record<string, string>; says: string[]; not: string[] }[] = [
     {
-      sample: { GroupName: "YK · Yönetim Kurulu", Role: "board", Action: "added", EffectiveAt: "12.10.2026", ActorName: "Fatih Naz" },
-      says: ["Bir Yönetim Grubuna Eklendin", "YK · Yönetim Kurulu grubuna eklendin", "Yönetim Kurulu'na bağlı", "Bu grubun yönetim yetkileri", "İşlemi yapan", "Fatih Naz", "beklemiyorsan"],
+      sample: { GroupName: "YK · Yönetim Kurulu", Role: "board", Action: "added", EffectiveAt: "12.10.2026", ActorName: "Ayşe Yılmaz" },
+      says: ["Bir Yönetim Grubuna Eklendin", "YK · Yönetim Kurulu grubuna eklendin", "Yönetim Kurulu'na bağlı", "Bu grubun yönetim yetkileri", "İşlemi yapan", "Ayşe Yılmaz", "beklemiyorsan"],
       not: ["çıkarıldın", "Denetim", "Kurulu'na Eklendin"],
     },
     {
-      sample: { GroupName: "BASKAN", Role: "board", Action: "removed", EffectiveAt: "12.10.2026", ActorName: "Fatih Naz" },
+      sample: { GroupName: "BASKAN", Role: "board", Action: "removed", EffectiveAt: "12.10.2026", ActorName: "Ayşe Yılmaz" },
       says: [
         "Bir Yönetim Grubundan Çıkarıldın",
         "BASKAN grubundan çıkarıldın",
@@ -121,8 +121,8 @@ describe("the membership mails", () => {
 
   it("club.group-membership names the Group, added or removed", async () => {
     const { html } = await rendered("club.group-membership");
-    const added = text(fillSampleValues(html, { GroupName: "ARGE · Ar-Ge", Action: "added", EffectiveAt: "12.10.2026", ActorName: "Fatih Naz" }));
-    assert.ok(added.includes("Bir Gruba Eklendin") && added.includes("ARGE · Ar-Ge grubuna eklendin") && added.includes("Fatih Naz"), added);
+    const added = text(fillSampleValues(html, { GroupName: "ARGE · Ar-Ge", Action: "added", EffectiveAt: "12.10.2026", ActorName: "Ayşe Yılmaz" }));
+    assert.ok(added.includes("Bir Gruba Eklendin") && added.includes("ARGE · Ar-Ge grubuna eklendin") && added.includes("Ayşe Yılmaz"), added);
     const removed = text(fillSampleValues(html, { GroupName: "ESKI-EDITORLER", Action: "removed", EffectiveAt: "12.10.2026", ActorName: "" }));
     assert.ok(removed.includes("Bir Gruptan Çıkarıldın") && removed.includes("ESKI-EDITORLER grubundan çıkarıldın"), removed);
     assert.ok(!removed.includes("İşlemi yapan") && !removed.includes("eklendin"), removed);

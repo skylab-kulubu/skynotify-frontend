@@ -65,14 +65,14 @@ describe("the privilege notice", () => {
   const cases: { name: string; sample: Record<string, string>; says: string[]; not: string[] }[] = [
     {
       name: "a member added to YK",
-      sample: { ...base, Change: "member-added", Root: "board", SubjectName: "Ada Lovelace", ActorName: "Fatih Naz" },
+      sample: { ...base, Change: "member-added", Root: "board", SubjectName: "Ada Lovelace", ActorName: "Ayşe Yılmaz" },
       says: [
         "Bir Yönetim Grubuna Üye Eklendi",
         "Ada Lovelace , YK · Yönetim Kurulu grubuna eklendi.",
         "Yönetim Kurulu'na bağlı",
         "Bu grubun yönetim yetkileri artık bu hesapta.",
         "Kişi Ada Lovelace",
-        "İşlemi yapan Fatih Naz",
+        "İşlemi yapan Ayşe Yılmaz",
         "Zaman 12.10.2026 22:15",
         "beklemiyorsan",
         "https://admin.yildizskylab.com/groups/g-yk",
@@ -94,7 +94,7 @@ describe("the privilege notice", () => {
         RolesAdded: "core:users:manage, forms:viewer",
         AdminRole: "yes",
         MemberCount: "312",
-        ActorName: "Fatih Naz",
+        ActorName: "Ayşe Yılmaz",
       },
       says: [
         "Bir Grubun Rolleri Değişti",

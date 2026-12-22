@@ -57,7 +57,7 @@ export const meta: TemplateMeta = {
     GroupId: "6f3d2c61-8a1e-4f5b-9f21-2b7c4de90a13",
     Root: "board",
     SubjectName: "Ada Lovelace",
-    ActorName: "Fatih Naz",
+    ActorName: "Ayşe Yılmaz",
     OccurredAt: "12.10.2026 22:15",
     RolesAdded: "",
     RolesRemoved: "",

@@ -32,7 +32,7 @@ export const meta: TemplateMeta = {
     GroupName: "ARGE · Ar-Ge",
     Action: "added",
     EffectiveAt: "12.10.2026",
-    ActorName: "Fatih Naz",
+    ActorName: "Ayşe Yılmaz",
   },
 };
 
