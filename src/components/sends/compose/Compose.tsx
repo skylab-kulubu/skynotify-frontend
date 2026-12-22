@@ -119,6 +119,13 @@ export type ComposeMode =
 
 const NEW: ComposeMode = { kind: 'new' };
 
+/** Someone who may be sent to again is named only on this page. */
+const TO_SEND_AGAIN = {
+  title: 'Sayfadan çıkılsın mı?',
+  description: 'Yeniden gönderebileceğin kişiler yalnız bu sayfada yazıyor.',
+  actionLabel: 'Çık',
+};
+
 /** Who the send goes to, on İçerik: the audience Kime settled, and the way back to it. */
 function AudienceRow({ line, onChange, disabled }: { line: AudienceLine | null; onChange: (() => void) | null; disabled: boolean }) {
   return (
@@ -218,10 +225,10 @@ export function Compose({
   const [newsProblem, setNewsProblem] = useState<string | null>(null);
   const toNews = newsOffered && newsPicked;
   const retry = sending.people ? retryOf(sending.people.requests, sending.people.outcomes) : null;
-  useAskBeforeLosing([values, rich, people, newsSlug], {
+  const leaving = useAskBeforeLosing([values, rich, people, newsSlug], {
     sending: sending.progress !== null || submitting.busy,
-    // Someone who may be sent to again is named only on this page
     sent: retry ? retry.requests.length === 0 : sending.queued !== null,
+    asks: retry ? TO_SEND_AGAIN : undefined,
   });
 
   const template = what === 'free' ? free : (choices.find((choice) => choice.id === templateId) ?? null);
@@ -482,6 +489,7 @@ export function Compose({
           onNew={startOver}
         />
         {dialog}
+        {leaving}
       </div>
     );
   }
@@ -811,6 +819,7 @@ export function Compose({
       )}
 
       {dialog}
+      {leaving}
     </div>
   );
 }

@@ -159,6 +159,18 @@ test("where the page goes to the sign-in by itself, a list's name and a new reci
   await page.getByLabel("Liste adı").fill("GECEKODU 2026");
   await expect.poll(() => asksFirst(page)).toBe(goesByItself);
 
+  // While it is saved the menu asks another question, and lets go of it once the list is saved
+  const saving = skynotify.hold("PATCH", `/mailing_lists/${gecekodu}`, "answer");
+  await page.getByRole("button", { name: "Kaydet" }).click();
+  await saving.reached;
+  if (goesByItself) {
+    await page.getByRole("link", { name: "Onaya sunduklarım" }).click();
+    await expect(page.getByRole("alertdialog", { name: "İşlem sürüyor. Sayfadan çıkılsın mı?" })).toBeVisible();
+  }
+  saving.release();
+  await expect(page).toHaveURL(`/mailing-lists/show/${gecekodu}`);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+
   await page.goto(`/mailing-lists/show/${gecekodu}`);
   await main(page).getByRole("button", { name: "Alıcı ekle" }).first().click();
   const add = page.getByRole("dialog", { name: "Alıcı ekle" });

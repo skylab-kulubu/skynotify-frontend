@@ -7,11 +7,11 @@ import { useApi } from '@/lib/api/react';
 import { csvProblem, downloadCsv, type CsvSource } from '@/lib/csv-download';
 
 /**
- * "CSV indir": the list on the page, with its filters, as a file. It waits
- * while the file comes, and says under itself what went wrong; other filters
- * take that away. A page left meanwhile does not stop the file.
+ * The list on the page as a CSV file, with the filters `source` has; one that has not the page's says
+ * by its `label` what comes. It waits while the file comes, and says under itself what went wrong;
+ * other filters take that away. A page left meanwhile does not stop the file.
  */
-export function DownloadCsv({ source, disabled }: { source: CsvSource; disabled?: boolean }) {
+export function DownloadCsv({ source, label = 'CSV indir', disabled }: { source: CsvSource; label?: string; disabled?: boolean }) {
   const api = useApi();
   const asked = JSON.stringify(source);
   const [busy, setBusy] = useState(false);
@@ -34,7 +34,7 @@ export function DownloadCsv({ source, disabled }: { source: CsvSource; disabled?
     <span className="inline-flex max-w-56 flex-wrap items-center gap-x-2 gap-y-1">
       <Button variant="outline" size="xs" pending={busy} disabled={disabled} onClick={() => void download()}>
         <Download aria-hidden />
-        CSV indir
+        {label}
       </Button>
       {problem?.asked === asked ? (
         <span role="alert" className="text-xs text-destructive">

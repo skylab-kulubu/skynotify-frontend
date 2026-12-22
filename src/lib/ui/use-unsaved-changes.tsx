@@ -1,25 +1,29 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ConfirmDialog } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 
+type Question = Readonly<{ title: string; description?: string; actionLabel: string }>;
+
+/** The admin panel's own words. */
+const UNSAVED: Question = { title: 'Kaydedilmemiş değişiklikler silinsin mi?', actionLabel: 'Değişiklikleri sil' };
+const SENDING: Question = { title: 'İşlem sürüyor. Sayfadan çıkılsın mı?', description: 'Sonucu bu sayfada görünecek.', actionLabel: 'Çık' };
+
 /**
- * For a form that keeps no draft: the browser asks before the page goes with what was `typed`, or
- * while it is `sending`. Only where the page goes by itself, as the admin panel's does once the
- * session ends (`leavesByItself`). `sent`: nothing of it is left to lose.
+ * For a form that keeps no draft: asks before what was `typed` goes, or the page while it is
+ * `sending`, as useUnsavedChanges does. Only in the admin panel, whose page also goes by itself once
+ * the session ends (`leavesByItself`). `sent`: nothing of it is left to lose. `asks`: the question,
+ * when what would go is not what was typed. Render what it returns once.
  */
-export function useAskBeforeLosing(typed: unknown, { sending, sent = false }: { sending: boolean; sent?: boolean }): void {
+export function useAskBeforeLosing(
+  typed: unknown,
+  { sending, sent = false, asks = UNSAVED }: { sending: boolean; sent?: boolean; asks?: Question },
+): ReactNode {
   const { leavesByItself } = useConsole();
   const now = JSON.stringify(typed);
   const [opened] = useState(now);
-  const held = leavesByItself && (sending || (!sent && now !== opened));
-  useEffect(() => {
-    if (!held) return;
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', ask);
-    return () => window.removeEventListener('beforeunload', ask);
-  }, [held]);
+  return useUnsavedChanges(leavesByItself && (sending || (!sent && now !== opened)), sending ? SENDING : asks);
 }
 
 /**
@@ -35,14 +39,17 @@ function leavingLink(event: MouseEvent): HTMLAnchorElement | null {
   return link;
 }
 
+/** Someone agreed to leave: the page's other forms do not ask again. */
+const agreed = { current: false };
+
 /**
  * Keeps unsaved work from going unasked while `dirty`: closing or reloading the tab gets the
- * browser's question, and a link to another page asks first, with the admin panel's own words. The
- * click is caught before any link sees it, the panel's among them. Render what it returns once.
+ * browser's question, and a link to another page asks first. The click is caught before any link sees
+ * it, the panel's among them. The browser's Back within the panel does not ask: the panel's router
+ * tells no one before it goes. Render what it returns once.
  */
-export function useUnsavedChanges(dirty: boolean): ReactNode {
+export function useUnsavedChanges(dirty: boolean, question: Question = UNSAVED): ReactNode {
   const [link, setLink] = useState<HTMLAnchorElement | null>(null);
-  const agreed = useRef(false);
 
   useEffect(() => {
     if (!dirty) return;
@@ -62,6 +69,8 @@ export function useUnsavedChanges(dirty: boolean): ReactNode {
     return () => {
       window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('click', onClick, true);
+      // Saved or sent meanwhile: nothing is left to ask about
+      setLink(null);
     };
   }, [dirty]);
 
@@ -80,8 +89,7 @@ export function useUnsavedChanges(dirty: boolean): ReactNode {
       onOpenChange={(open) => {
         if (!open) setLink(null);
       }}
-      title="Kaydedilmemiş değişiklikler silinsin mi?"
-      actionLabel="Değişiklikleri sil"
+      {...question}
       cancelLabel="Vazgeç"
       destructive
       onAction={leave}

@@ -10,7 +10,7 @@
  * never sent again without a confirmation that says it may mail someone twice.
  */
 import type { Page } from "@playwright/test";
-import { asksFirst, expect, preview, test } from "./fixtures";
+import { asksFirst, discardQuestion, expect, preview, test } from "./fixtures";
 import { E2E_API_URL } from "./fixtures/env";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 
@@ -652,6 +652,30 @@ test("where the page goes to the sign-in by itself, a filled form and people bei
   await expect.poll(() => asksFirst(page)).toBe(false);
 });
 
+test("the menu asks before it takes a filled form, in the panel", async ({ page, skynotify, signIn, place }) => {
+  await signIn("individual");
+  reminder(skynotify);
+  await page.goto("/mail-tasks/create");
+  const address = page.getByLabel("1. kişinin e-posta adresi");
+  const away = page.getByRole("link", { name: "Onaya sunduklarım" });
+  await address.fill("ayse@ornek.com");
+  await away.click();
+  if (place === "panel") {
+    await discardQuestion(page).getByRole("button", { name: "Vazgeç" }).click();
+    await expect(discardQuestion(page)).toBeHidden();
+    await expect(address).toHaveValue("ayse@ornek.com");
+    await away.click();
+    await discardQuestion(page).getByRole("button", { name: "Değişiklikleri sil" }).click();
+  }
+  await expect(page).toHaveURL("/mail-approvals");
+
+  // Nothing written, nothing asked
+  await page.goto("/mail-tasks/create");
+  await expect(address).toBeVisible();
+  await away.click();
+  await expect(page).toHaveURL("/mail-approvals");
+});
+
 test("while someone may be sent to again, the summary that names them is asked for first", async ({ page, skynotify, signIn, place }) => {
   await signIn("individual");
   reminder(skynotify);
@@ -668,6 +692,12 @@ test("while someone may be sent to again, the summary that names them is asked f
   const summary = page.getByRole("region", { name: "Gönderim sonucu" });
   await expect(summary).toContainText("Açılmış olabilir");
   await expect.poll(() => asksFirst(page)).toBe(place === "panel");
+  if (place === "panel") {
+    await page.getByRole("link", { name: "Onaya sunduklarım" }).click();
+    const question = page.getByRole("alertdialog", { name: "Sayfadan çıkılsın mı?" });
+    await expect(question).toContainText("Yeniden gönderebileceğin kişiler yalnız bu sayfada yazıyor.");
+    await question.getByRole("button", { name: "Vazgeç" }).click();
+  }
   await summary.getByRole("button", { name: "Yeniden gönder…" }).click();
   await dialog(page, "Kişilere yeniden gönder").getByRole("button", { name: "Yine de yeniden gönder" }).click();
   await expect(summary).toContainText("1 kişinin hepsine gönderim açıldı.");

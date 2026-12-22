@@ -10,7 +10,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { asksFirst, expect, test } from "./fixtures";
 import type { MockSkyNotify, SuppressionFixture } from "./fixtures/mock-api";
 
 const BOUNCE: SuppressionFixture = {
@@ -182,7 +182,7 @@ test("DK reads every view and is offered Kişi geçmişi alone", async ({ page, 
   expect(skynotify.requests.filter((request) => request.method !== "GET")).toEqual([]);
 });
 
-test("one who reverses unsubscribes only (reactivate) reverses one, removes nothing, reads no bounce rate", async ({ page, skynotify, signIn }) => {
+test("one who reverses unsubscribes only (reactivate) reverses one, removes nothing, reads no bounce rate", async ({ page, skynotify, signIn, place }) => {
   await signIn("reactivateOnly");
   seed(skynotify);
   await page.goto("/suppressions");
@@ -200,9 +200,14 @@ test("one who reverses unsubscribes only (reactivate) reverses one, removes noth
   await expect(menu.getByRole("menuitem")).toHaveText(["Çıkışı geri al"]);
   await menu.getByRole("menuitem", { name: "Çıkışı geri al" }).click();
   const back = page.getByRole("dialog", { name: "Çıkışı geri al" });
+  await expect(back).toBeVisible();
+  expect(await asksFirst(page)).toBe(false);
   await back.getByRole("textbox", { name: "Gerekçe" }).fill("Kişi e-postayla geri almak istedi.");
+  // The panel's page goes to the sign-in by itself once the session ends: what was written is asked for first
+  await expect.poll(() => asksFirst(page)).toBe(place === "panel");
   await back.getByRole("button", { name: "Geri al" }).click();
   await expect(page.getByText("cikan@ornek.com yeniden duyuru alacak.")).toBeVisible();
+  await expect.poll(() => asksFirst(page)).toBe(false);
   await views(page).getByRole("button", { name: "Geri alınanlar" }).click();
   await expect(page.getByRole("table", { name: "Geri alınanlar" }).getByText("Kişi e-postayla geri almak istedi.")).toBeVisible();
 });

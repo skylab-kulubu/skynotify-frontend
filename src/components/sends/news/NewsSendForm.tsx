@@ -203,7 +203,7 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
   const [testNote, setTestNote] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [sending, setSending] = useState(false);
   const [sendProblem, setSendProblem] = useState<ReactNode>(null);
-  useAskBeforeLosing(draft, { sending });
+  const leaving = useAskBeforeLosing(draft, { sending });
 
   if (preview.status === 'error' && preview.error.status === 404) {
     return (
@@ -446,6 +446,7 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
       <PageHeader title={TITLE} />
       <Stepper steps={STEPS} current={step} className="max-w-xl" />
       <WithPreview form={form} preview={<NewsPreview state={preview} showError={step !== NEWS_STEP} />} />
+      {leaving}
     </div>
   );
 }

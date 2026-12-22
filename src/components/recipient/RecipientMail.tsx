@@ -45,6 +45,7 @@ import {
   fetchRecipientMail,
   hasButtonClicks,
   mailFailure,
+  mailReturned,
   mailShownStatus,
   mailSteps,
   opensText,
@@ -177,7 +178,7 @@ function MailView({ send, mail, sendLinks }: Loaded) {
         badge={
           <span className="flex items-center gap-1.5">
             <RecipientStatusBadge status={mailShownStatus(mail)} />
-            {mail.undelivered ? (
+            {mailReturned(mail) ? (
               // A phone keeps the name its row: the bounce is the first thing the events and the delivery facts say.
               <Badge tone="danger" size="md" className="hidden rounded-full sm:inline-flex">
                 Geri döndü
