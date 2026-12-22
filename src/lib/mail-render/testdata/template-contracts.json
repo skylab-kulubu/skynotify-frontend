@@ -2080,6 +2080,50 @@
       "{{if eq .Decision `returned`}}"
     ]
   },
+  "mail.schedule-failed": {
+    "subject": "Zamanladığın gönderim gitmedi: {{.TemplateName}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TemplateName",
+      "AudienceName",
+      "ScheduledAt",
+      "Reason",
+      "ReasonText",
+      "SendUrl"
+    ],
+    "requiredVariables": [
+      "TemplateName",
+      "ReasonText",
+      "SendUrl"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "AudienceName",
+      "Reason",
+      "ReasonText",
+      "ScheduledAt",
+      "SendUrl",
+      "TemplateName"
+    ],
+    "referenced": [
+      "AudienceName",
+      "ReasonText",
+      "ScheduledAt",
+      "SendUrl",
+      "TemplateName",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.AudienceName}}",
+      "{{.ReasonText}}",
+      "{{.ScheduledAt}}",
+      "{{.SendUrl}}",
+      "{{.TemplateName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
   "ops.send-failed": {
     "subject": "Notify gönderiminde hata",
     "system": false,

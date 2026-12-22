@@ -210,6 +210,9 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   TaskId: { label: "Gönderim kimliği" },
   TaskUrl: { label: "Gönderim bağlantısı" },
   TotalCount: { label: "Toplam alıcı" },
+  ReasonText: { label: "Nedenin açıklaması" },
+  ScheduledAt: { label: "Gidiş zamanı" },
+  SendUrl: { label: "Gönderim sayfası" },
 
   // Forms.
   answers: { label: "Yanıtlar" },

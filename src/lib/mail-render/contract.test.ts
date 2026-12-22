@@ -83,6 +83,8 @@ const CONTRACTS: Record<string, string[]> = {
   "skymail.team-digest": ["OpenCount", "TeamUrl"],
   // skymail-backend internal/mailboxsize (ticket 20).
   "skymail.mailbox-size": ["Percent", "UsedGb"],
+  // skynotify-backend internal/handlers/schedule_runner.go tell: all six on every mail.
+  "mail.schedule-failed": ["TemplateName", "ReasonText", "SendUrl"],
 };
 
 describe("the contract Required variables declared in emails/", () => {

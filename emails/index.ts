@@ -56,6 +56,7 @@ import EventDoorStaffAdded, { meta as eventDoorStaffAdded } from "./event-door-s
 
 import MailApprovalRequested, { meta as mailApprovalRequested } from "./mail-approval-requested";
 import MailApprovalResolved, { meta as mailApprovalResolved } from "./mail-approval-resolved";
+import MailScheduleFailed, { meta as mailScheduleFailed } from "./mail-schedule-failed";
 import OpsSendFailed, { meta as opsSendFailed } from "./ops-send-failed";
 import ClubTeamMembership, { meta as clubTeamMembership } from "./club-team-membership";
 import ClubRoleMembership, { meta as clubRoleMembership } from "./club-role-membership";
@@ -141,6 +142,7 @@ export const templates: EmailTemplate[] = [
 
   { meta: mailApprovalRequested, Component: MailApprovalRequested },
   { meta: mailApprovalResolved, Component: MailApprovalResolved },
+  { meta: mailScheduleFailed, Component: MailScheduleFailed },
   { meta: opsSendFailed, Component: OpsSendFailed },
   { meta: clubTeamMembership, Component: ClubTeamMembership },
   { meta: clubRoleMembership, Component: ClubRoleMembership },
