@@ -26,6 +26,13 @@ const FORMS_WRITTEN = new Set(["forms.status-changed", "forms.attempt-update", "
 // An optional event message also explains why the recipient got it.
 const ANNOUNCEMENTS = new Set(["club.news", "event.message"]);
 
+/**
+ * The mail to an address whose owner may have no account: its footer says in
+ * one sentence who gave the address and when the invitation ends, and links the
+ * privacy notice (club-access.test.ts holds the wording).
+ */
+const INVITATIONS = new Set(["club.team-invitation"]);
+
 const CODE_MAILS = ["keycloak.login-code", "keycloak.personal-email-confirm"];
 const LINK_MAILS = ["keycloak.verify-email", "keycloak.reset-password", "keycloak.update-email", "keycloak.idp-link"];
 
@@ -36,7 +43,7 @@ const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;|&ap
 describe("the account and notice mails", () => {
   for (const { meta, Component } of templates) {
     if (OPERATOR_WRITTEN.has(meta.key)) continue;
-    const ourWords = !FORMS_WRITTEN.has(meta.key) && !ANNOUNCEMENTS.has(meta.key);
+    const ourWords = !FORMS_WRITTEN.has(meta.key) && !ANNOUNCEMENTS.has(meta.key) && !INVITATIONS.has(meta.key);
     it(`${meta.key} ${ourWords ? "says nothing about why it came and " : ""}keeps the footer links`, async () => {
       const rendered = await renderComponent(Component);
       assert.ok(rendered.ok);

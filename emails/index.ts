@@ -60,6 +60,9 @@ import ClubRoleMembership, { meta as clubRoleMembership } from "./club-role-memb
 import ClubGroupMembership, { meta as clubGroupMembership } from "./club-group-membership";
 import ClubPrivilegeChange, { meta as clubPrivilegeChange } from "./club-privilege-change";
 import ClubManagementTerm, { meta as clubManagementTerm } from "./club-management-term";
+import ClubTeamInvitation, { meta as clubTeamInvitation } from "./club-team-invitation";
+import ClubAccessRequest, { meta as clubAccessRequest } from "./club-access-request";
+import ClubAccessReview, { meta as clubAccessReview } from "./club-access-review";
 import ClubNews, { meta as clubNews } from "./club-news";
 
 import SkymailClubAddressAdded, { meta as skymailClubAddressAdded } from "./skymail-club-address-added";
@@ -132,6 +135,9 @@ export const templates: EmailTemplate[] = [
   { meta: clubGroupMembership, Component: ClubGroupMembership },
   { meta: clubPrivilegeChange, Component: ClubPrivilegeChange },
   { meta: clubManagementTerm, Component: ClubManagementTerm },
+  { meta: clubTeamInvitation, Component: ClubTeamInvitation },
+  { meta: clubAccessRequest, Component: ClubAccessRequest },
+  { meta: clubAccessReview, Component: ClubAccessReview },
   { meta: clubNews, Component: ClubNews },
 
   { meta: skymailClubAddressAdded, Component: SkymailClubAddressAdded },
