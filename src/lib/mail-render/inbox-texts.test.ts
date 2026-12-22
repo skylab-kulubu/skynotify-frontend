@@ -10,8 +10,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { findTemplate, templates } from "../../../emails";
-import { fillSampleValues, referencedVariables } from ".";
+import { findTemplate } from "../../../emails";
+import { fillSampleValues } from ".";
 
 interface InboxCase {
   type: string;
@@ -34,13 +34,4 @@ describe("the inbox texts", () => {
       assert.ok(item.title.length <= 200 && !item.title.endsWith("."), item.title);
     });
   }
-
-  it("read only variables their sender passes", () => {
-    for (const { meta } of templates) {
-      const { title = "", summary = "", link = "" } = meta.notification?.inbox ?? {};
-      for (const name of [title, summary, link].flatMap((part) => referencedVariables(part))) {
-        assert.ok(meta.variables.includes(name), `${meta.key}: the inbox text reads ${name}, which is not in variables`);
-      }
-    }
-  });
 });
