@@ -78,7 +78,7 @@ for (const [name, tampered] of [
   });
 }
 
-test('the menu offers what the person may open, and nothing to anyone else', async ({ page }) => {
+test('the menu offers what the person may open, and only their own requests to anyone else', async ({ page }) => {
   await serve(page);
   await page.goto('/yok');
   // The heading and the picture are drawn by lot; one of the pictures says 404 too
@@ -89,7 +89,7 @@ test('the menu offers what the person may open, and nothing to anyone else', asy
   await page.goto('/mailing-lists?api=closed');
   const menu = page.getByRole('navigation', { name: 'Notify' });
   await expect(menu).toHaveAttribute('aria-busy', 'false');
-  await expect(menu.getByRole('link')).toHaveCount(0);
+  await expect(menu.getByRole('link')).toHaveText(['Onaya sunduklarım']);
   await expect(page.getByText('Bu sayfayı görme yetkin yok')).toBeVisible();
   await expect(page.getByText(/skynotify:/)).toHaveCount(0);
 });
