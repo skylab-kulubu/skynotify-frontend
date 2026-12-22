@@ -9,8 +9,8 @@ import { E2E_BASE_URL, E2E_CORE_PORT, E2E_CORE_URL, E2E_PICTURE_ORIGIN, E2E_PORT
  */
 export default defineConfig({
   testDir: "./tests/e2e",
-  // Who has what in the admin panel; the site's is menu-roles.spec.ts
-  testIgnore: "panel-roles.spec.ts",
+  // What only the admin panel has (playwright.panel.config.ts)
+  testIgnore: "panel-*.spec.ts",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
