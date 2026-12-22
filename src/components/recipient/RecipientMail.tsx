@@ -31,7 +31,6 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { useCan, useConsole } from '@/components/layout/ConsoleContext';
 import { RecipientStatusBadge } from '@/components/sends/StatusBadge';
 import { SentContentDialog } from '@/components/sends/SentContentDialog';
-import { ROLE } from '@/lib/access';
 import type { ApiError } from '@/lib/api/errors';
 import { useApiLoad } from '@/lib/api/react';
 import { formatClubTime } from '@/lib/format';
@@ -145,7 +144,7 @@ function timelineItems(steps: readonly MailStep[]): TimelineItem[] {
 function MailView({ send, mail, sendLinks }: Loaded) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  const readsSends = useCan(ROLE.mailsRead);
+  const readsSends = useCan('send.read');
   const viewer = useConsole().user.sub ?? null;
   const { name, address } = mailRecipientLabel(mail.recipient_full_name, mail.recipient_email);
   const nameOf = clickNamer(mail, sendLinks);

@@ -16,14 +16,15 @@ import { Suspense, type ReactNode } from 'react';
 import type { ConsoleUser } from './ConsoleContext';
 import { EnvironmentBadge, EnvironmentStrip } from './EnvironmentStrip';
 import { RecordTitleProvider, useRecordTitleFor } from './RecordTitle';
-import { RoleGate } from './RoleGate';
+import { PermissionGate } from './PermissionGate';
 import { SessionApiProvider, SessionConsole, type RefreshRoles } from './SessionConsole';
 import { SessionEndedDialog } from './SessionEndedDialog';
 import { Sidebar } from './Sidebar';
 import { UserMenu } from './UserMenu';
-import { composeAction, hasRole, ROLE, seesOwnRequestsOnly } from '@/lib/access';
+import { composeAction, seesOwnRequestsOnly, type Access } from '@/lib/access';
 import { shellCrumbs } from '@/lib/chrome-breadcrumbs';
 import { isSandbox } from '@/lib/environment';
+import { accessOf } from '@/lib/roles';
 import type { PublicConfig } from '@/lib/runtime-config';
 import type { TeamAudience } from '@/lib/send-form/teams';
 import { NO_SHELL, type Shell } from '@/lib/shell-apps';
@@ -42,13 +43,13 @@ type ConsoleShellProps = Readonly<{
 }>;
 
 /** The breadcrumb row: a record's page ends the trail in the heading it shows (RecordTitle). */
-function ShellCrumbs({ teamSeat, roles }: { teamSeat: boolean; roles: readonly string[] }) {
+function ShellCrumbs({ teamSeat, access: { can } }: { teamSeat: boolean; access: Access }) {
   const pathname = usePathname() || '/';
   const recordTitle = useRecordTitleFor(pathname);
   // The News send's own form: with a record, or to one who may not compose (who gets Kime's Haber otherwise; SendForm).
   const params = useSearchParams();
-  const newsSend = params.get('source') === 'news' && (Boolean(params.get('slug')) || !hasRole(roles, ROLE.templatesRead));
-  return <Breadcrumbs items={shellCrumbs(pathname, { teamSeat, ownRequests: seesOwnRequestsOnly(roles), recordTitle, newsSend })} />;
+  const newsSend = params.get('source') === 'news' && (Boolean(params.get('slug')) || !can['approval.submit']);
+  return <Breadcrumbs items={shellCrumbs(pathname, { teamSeat, ownRequests: seesOwnRequestsOnly(can), recordTitle, newsSend })} />;
 }
 
 /**
@@ -73,7 +74,8 @@ function ComposeLink({ href, label, iconOnly = false }: { href: string; label: s
 
 export function ConsoleShell({ children, roles, user, config, refreshRoles, teamSeat = null, shell = NO_SHELL }: ConsoleShellProps) {
   const sandbox = isSandbox(config.apiUrl);
-  const compose = composeAction(roles, { teamSeat: teamSeat !== null });
+  const access = accessOf(roles, { teamSeat: teamSeat !== null });
+  const compose = composeAction(access);
   const account = <UserMenu name={user.name} email={user.email} accountUrl={config.accountUrl} pictureUrl={shell.pictureUrl} />;
   return (
     <SessionConsole roles={roles} user={user} config={config} teamSeat={teamSeat} refreshRoles={refreshRoles}>
@@ -84,7 +86,7 @@ export function ConsoleShell({ children, roles, user, config, refreshRoles, team
             // Keeps the collapsed choice people made before the move to skylcn-ui
             storageKey="skylab.mail.sidebar-collapsed"
             sidebar={<Sidebar apps={shell.apps} consoles={config.consoles} />}
-            header={<ShellCrumbs teamSeat={teamSeat !== null} roles={roles} />}
+            header={<ShellCrumbs teamSeat={teamSeat !== null} access={access} />}
           >
             <AppShellActions
               phone={
@@ -99,7 +101,7 @@ export function ConsoleShell({ children, roles, user, config, refreshRoles, team
               {compose ? <ComposeLink {...compose} /> : null}
               {account}
             </AppShellActions>
-            <RoleGate>{children}</RoleGate>
+            <PermissionGate>{children}</PermissionGate>
           </AppShell>
           <Suspense fallback={null}>
             <SessionEndedDialog />

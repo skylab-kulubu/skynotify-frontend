@@ -112,9 +112,9 @@ function RestoreListButton({ list, onRestored }: { list: MailingList; onRestored
 
 function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () => void }) {
   const router = useRouter();
-  const { roles } = useConsole();
+  const { can } = useConsole().access;
   const row = toListRow(list);
-  const actions = listActions(row, roles);
+  const actions = listActions(row, can);
 
   const [notice, setNotice] = useFlashNotice(listHref.show(list.id));
   const [archiveOpen, setArchiveOpen] = useState(false);

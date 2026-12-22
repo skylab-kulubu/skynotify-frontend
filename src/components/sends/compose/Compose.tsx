@@ -173,7 +173,7 @@ export function Compose({
   startOnNews?: boolean;
 }) {
   const router = useRouter();
-  const { roles, pageAddress } = useConsole();
+  const { access: { can }, pageAddress } = useConsole();
   const presetListId = useSearchParams().get('mail_list_id');
   const preset = presetListId ? (lists.find((list) => list.id === presetListId) ?? null) : null;
   const free = freeTemplate(templates);
@@ -208,7 +208,7 @@ export function Compose({
   const rootRef = useRef<HTMLDivElement>(null);
   const resubmit = mode.kind === 'resubmit' ? mode.approval : null;
   // Haber on Kime: a new send only, to who may prepare a News send; Devam opens its own form.
-  const newsAllowed = newsAccess(roles).prepare && mode.kind === 'new' && !teamSeat && !prefill && !legacyForms;
+  const newsAllowed = newsAccess(can).prepare && mode.kind === 'new' && !teamSeat && !prefill && !legacyForms;
   const newsState = useApiLoad((loader, signal) => (newsAllowed ? fetchNewsAvailability(loader, signal) : Promise.resolve(null)), `news-availability:${newsAllowed}`);
   // Offered only while News sends are on (SKYNOTIFY_NEWS_SEND); not known yet or not answered, it is not offered.
   const newsOffered = newsAllowed && newsState.status === 'success' && newsState.data?.available === true;

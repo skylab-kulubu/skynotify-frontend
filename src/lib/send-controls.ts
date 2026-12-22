@@ -4,11 +4,10 @@
  * screen say about a paused or cancelled send and about the bulk lane's hold.
  *
  * Only a send to many has them: a single mail goes at once. A direct sender
- * (mails:write and mails:send: ADMIN, YK; access.ts isDirectSender) controls
- * any send; who sends to a list (skynotify:mails:write) controls their own, as
- * the backend checks.
+ * (ADMIN, YK) controls any send (`send.control_any`); who sends to a list
+ * controls their own (`send.control_own`), as the backend checks.
  */
-import { ROLE, hasRole, isDirectSender } from "./access";
+import type { Can } from "./access";
 import type { ApiClient } from "./api/client";
 import { formatClubTime } from "./format";
 import { formatCount, type Send, type SendSummary } from "./sends";
@@ -22,9 +21,9 @@ export const CONTROL_LABEL: Readonly<Record<SendControl, string>> = {
 };
 
 /** What the viewer may do to a send now, in the order the page shows them. */
-export function sendControls(send: Send, viewer: { roles: readonly string[]; sub: string | null | undefined }): SendControl[] {
+export function sendControls(send: Send, viewer: { can: Can; sub: string | null | undefined }): SendControl[] {
   if (send.audience.kind === "single" || send.cancelled_at) return [];
-  const mayControl = isDirectSender(viewer.roles) || (hasRole(viewer.roles, ROLE.mailsWrite) && !!viewer.sub && send.sent_by === viewer.sub);
+  const mayControl = viewer.can["send.control_any"] || (viewer.can["send.control_own"] && !!viewer.sub && send.sent_by === viewer.sub);
   if (!mayControl) return [];
   const unfinished = send.recipient_counts.pending + send.recipient_counts.processing > 0;
   if (send.paused_at) return unfinished ? ["resume", "cancel"] : ["resume"];

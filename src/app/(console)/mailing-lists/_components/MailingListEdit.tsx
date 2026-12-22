@@ -6,8 +6,7 @@ import { Lock } from 'lucide-react';
 import { StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { RoleGate } from '@/components/layout/RoleGate';
-import { ROLE } from '@/lib/access';
+import { PermissionGate } from '@/components/layout/PermissionGate';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import {
   GROUP_READ_ONLY_REASON,
@@ -24,19 +23,19 @@ import { ListNameForm } from './ListNameForm';
 
 export function MailingListEdit({ id }: { id: string }) {
   return (
-    <RoleGate role={ROLE.listsWrite}>
+    <PermissionGate permission="list.write">
       <EditLoader id={id} />
-    </RoleGate>
+    </PermissionGate>
   );
 }
 
 function EditLoader({ id }: { id: string }) {
-  const { roles } = useConsole();
+  const { can } = useConsole().access;
   const state = useApiLoad((api, signal) => fetchList(api, id, signal), id);
 
   if (state.status === 'loading') return <StateCard loading title="Liste yükleniyor" />;
   if (state.status === 'error') return <ListLoadFailure error={state.error} onRetry={() => void state.reload()} />;
-  if (!listActions(toListRow(state.data), roles).change) {
+  if (!listActions(toListRow(state.data), can).change) {
     return (
       <StateCard icon={Lock} tone="warning" title="Bu liste düzenlenemez" description={GROUP_READ_ONLY_REASON}>
         <Link href={listHref.show(state.data.id)} className="text-skylab-300 text-sm hover:underline">
