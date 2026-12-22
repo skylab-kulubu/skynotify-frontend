@@ -746,7 +746,10 @@ describe("the Template seed's Notification types", () => {
 
   it("registers the old address's notice of a changed primary address by e-mail only: its reader may have lost the inbox", () => {
     const n = repoTemplates.find(({ meta }) => meta.key === "account.primary-email-changed")?.meta.notification;
-    assert.deepEqual(n, { category: null, required: true, defaultChannels: ["email"], lane: "system" });
+    assert.deepEqual(
+      n && { category: n.category, required: n.required, defaultChannels: n.defaultChannels, lane: n.lane, inbox: n.inbox },
+      { category: null, required: true, defaultChannels: ["email"], lane: "system", inbox: undefined },
+    );
   });
 });
 
