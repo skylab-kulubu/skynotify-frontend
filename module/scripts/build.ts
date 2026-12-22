@@ -31,6 +31,8 @@ if (found.length > 0) {
   process.exit(1);
 }
 
+// What the stylesheet is made of comes by @import, which the bundler does not see
+for (const name of ['tailwindcss', 'tw-animate-css']) ownCopy.packages.set(name, join(import.meta.dirname, '../node_modules', name));
 writeFileSync(join(served, LICENSES), licenses(ownCopy.packages));
 const integrity = integrityOf(readFileSync(join(served, ENTRY)));
 const line = { id: MODULE_ID, version, entry: `${pathOf(version)}${ENTRY}`, integrity };
