@@ -5,12 +5,13 @@
 // module has none of this (module/src/console.tsx).
 
 import { getSession } from 'next-auth/react';
-import { usePathname, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { ConsoleContextProvider, type Console, type ConsoleUser } from '@/components/layout/ConsoleContext';
+import { useLive } from '@/components/layout/use-live';
 import { createApiClient } from '@/lib/api/client';
 import { ApiProvider } from '@/lib/api/react';
-import { checkWhileShown, createRoleSync, sameRoles, type RoleSync } from '@/lib/auth/role-sync';
+import { sameRoles, type RoleSync } from '@/lib/auth/role-sync';
 import type { Permission } from '@/lib/access';
 import { accessOf, rolesFor } from '@/lib/roles';
 import type { PublicConfig } from '@/lib/runtime-config';
@@ -38,63 +39,22 @@ async function sessionRoles(): Promise<readonly string[] | null> {
 export type RefreshRoles = () => Promise<readonly string[] | null>;
 
 /**
- * Keeps `rendered` (the roles the server rendered with) in step with the
- * session: checked when the tab is shown again, on every move to another
- * page and every few minutes while the tab stays shown (role-sync.ts). A change is shown at once and the server parts are
- * rendered again (router.refresh), e.g. the layout's "Erişimin yok" screen.
+ * The session's roles, kept in step with it (useLive) from those the server
+ * rendered with. A change also renders the server parts again
+ * (router.refresh), e.g. the layout's "Erişimin yok" screen.
  */
 export function useLiveRoles(
   rendered: readonly string[],
   refreshRoles: RefreshRoles,
 ): readonly [readonly string[], RoleSync] {
   const router = useRouter();
-  const pathname = usePathname();
-  const [roles, setRoles] = useState(rendered);
-  const [renderedBefore, setRenderedBefore] = useState(rendered);
-  // A new server render (router.refresh, a reload of the layout) brings the roles it read.
-  if (!sameRoles(renderedBefore, rendered)) {
-    setRenderedBefore(rendered);
-    setRoles(rendered);
-  }
-
-  const current = useRef(roles);
-  useEffect(() => {
-    current.current = roles;
-  }, [roles]);
-
-  const [sync] = useState(() =>
-    createRoleSync({
-      current: () => current.current,
-      read: sessionRoles,
-      refresh: refreshRoles,
-      apply: (next) => {
-        current.current = next;
-        setRoles(next);
-        router.refresh();
-      },
-    }),
-  );
-
-  useEffect(() => {
-    void sync.check();
-  }, [sync, pathname]);
-
-  useEffect(() => {
-    const isShown = () => document.visibilityState !== 'hidden';
-    const shown = () => {
-      if (isShown()) void sync.check();
-    };
-    window.addEventListener('focus', shown);
-    document.addEventListener('visibilitychange', shown);
-    const stop = checkWhileShown(() => void sync.check(), isShown);
-    return () => {
-      stop();
-      window.removeEventListener('focus', shown);
-      document.removeEventListener('visibilitychange', shown);
-    };
-  }, [sync]);
-
-  return [roles, sync] as const;
+  return useLive({
+    given: rendered,
+    same: sameRoles,
+    read: sessionRoles,
+    refresh: refreshRoles,
+    changed: () => router.refresh(),
+  });
 }
 
 const missing = (permission: Permission | null) => `Bu sayfa için ${rolesFor(permission).join(' ya da ')} rolü gerekiyor.`;

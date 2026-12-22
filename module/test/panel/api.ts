@@ -35,6 +35,9 @@ const full: TestApi = (path) => {
 export const ANSWERS: Record<string, () => TestApi> = {
   full: () => full,
   closed: () => (path) => (path === '/v1/me/access' ? access({}) : undefined),
+  // The test says what the person may do, and changes it while the page is open
+  changing: () => (path, init) =>
+    path === '/v1/me/access' ? access((window as unknown as { can: Record<string, boolean> }).can) : full(path, init),
   // The first question fails, whatever it is; then it answers
   flaky: () => {
     let failed = false;
