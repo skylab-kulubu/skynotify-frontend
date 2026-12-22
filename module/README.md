@@ -36,7 +36,7 @@ Derleme şu durumlarda durur:
 - **Bir stil dosyası çıkarsa.** Bugün modülün stili panelin bütün sayfasına işler. Modül skylcn-ui bileşenlerini ve panelin zaten ürettiği sınıfları kullanır.
 - **Bir ortamın adresi çıktıya girerse.** Aynı derleme sandbox'tan production'a geçer; adresleri panel verir (`ctx.bff`, `ctx.productUrl`).
 
-Ekranlar kökteki `src/lib`'i kullanabilir (`@/lib/…`). Başka bir klasör gerekirse `rsbuild.config.ts` ve `tsconfig.json`'daki takma ad, [`checks.yml`](../.github/workflows/checks.yml)'deki seçim ve [`module-ghcr.yml`](../.github/workflows/module-ghcr.yml)'deki yollar birlikte genişler.
+Ekranlar kökteki `src/lib`'i kullanabilir (`@/lib/…`); o da `emails/`'ten birkaç yardımcı okur. Başka bir klasör gerekirse `rsbuild.config.ts` ve `tsconfig.json`'daki takma ad, [`checks.yml`](../.github/workflows/checks.yml)'deki seçim ve [`module-ghcr.yml`](../.github/workflows/module-ghcr.yml)'deki yollar birlikte genişler.
 
 ## İmaj
 

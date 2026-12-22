@@ -342,7 +342,7 @@ dal korumasının istediği kapı `checks` işidir.
 
 | Mod | Ne zaman | Ne koşar |
 |---|---|---|
-| `fast` | `main`'e PR | `verify` (typecheck, build, emails:render, emails:check, test, templates:check) ve `e2e`; yalnız `docs/*`, `examples/*`, `*.md`, `LICENSE` değiştiyse hiçbiri; `module/`, `src/lib/` ya da iş akışları değiştiyse `module` |
+| `fast` | `main`'e PR | `verify` (typecheck, build, emails:render, emails:check, test, templates:check) ve `e2e`; yalnız `docs/*`, `examples/*`, `*.md`, `LICENSE` değiştiyse hiçbiri; `module/`, `src/lib/`, `emails/` ya da iş akışları değiştiyse `module` |
 | `full` | main push'u, elle koşma, `full-ci` etiketli PR, main'in test etmediği ağaçla `production`'a ya da `rewrite-2026-12`'ye PR | hepsi |
 | `tested` | `production`'a ya da `rewrite-2026-12`'ye PR ve aynı ağaç main'de yeşil test edilmiş | hiçbiri tekrar koşmaz |
 

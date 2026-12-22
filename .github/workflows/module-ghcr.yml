@@ -13,6 +13,7 @@ on:
       - "!module/**/*.md"
       - src/lib/**
       - "!src/lib/**/*.test.ts"
+      - emails/**
       - .yarnrc.yml
       - .yarn/releases/**
       - .github/workflows/module-ghcr.yml

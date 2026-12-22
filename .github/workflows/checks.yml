@@ -8,7 +8,7 @@ name: Checks
 #   ghcr.yml and the tested mode read only main's push runs.
 # - fast: pull requests into main. verify and e2e run unless only documentation changed
 #   (docs/, examples/, *.md, LICENSE) or the panel module (module/). The module's own job runs only
-#   for module/, for the part of src/ the module is built from (src/lib/) and for its workflows.
+#   for module/, for the part of src/ the module is built from (src/lib/, and emails/ which it reads) and for its workflows.
 # - tested: pull requests into production (the release squash) whose tree a push to main has
 #   already tested green. Nothing runs again; ghcr.yml promotes that tree's main image.
 # The required check is the job named checks (the gate), as the branch protection rules ask.
@@ -102,7 +102,7 @@ jobs:
             case $path in
               docs/* | examples/* | *.md | LICENSE) ;;
               module/*) module=true ;;
-              src/lib/* | .yarnrc.yml | .yarn/* | .github/workflows/checks.yml | .github/workflows/module-ghcr.yml) code=true module=true ;;
+              src/lib/* | emails/* | .yarnrc.yml | .yarn/* | .github/workflows/checks.yml | .github/workflows/module-ghcr.yml) code=true module=true ;;
               *) code=true ;;
             esac
           done <<<"$changed"
@@ -312,7 +312,7 @@ jobs:
 
       - name: Build the image
         working-directory: .
-        run: docker build -q -f module/Dockerfile --build-arg MODULE_COMMIT="$(git rev-parse HEAD)" -t "$IMAGE" .
+        run: docker build -f module/Dockerfile --build-arg MODULE_COMMIT="$(git rev-parse HEAD)" -t "$IMAGE" .
 
       - name: Check what the image serves
         run: scripts/check-image.sh "$IMAGE"

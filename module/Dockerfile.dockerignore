@@ -3,6 +3,7 @@
 !.yarnrc.yml
 !.yarn/releases
 !src
+!emails
 !module
 module/node_modules
 module/dist
