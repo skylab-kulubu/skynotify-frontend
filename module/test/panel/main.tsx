@@ -61,6 +61,8 @@ type SignedIn = { user: { id: string; name: string }; token: string };
 const { signedIn } = window as unknown as { signedIn?: SignedIn };
 
 const PREFIX = '/notify';
+/** As a person who follows the system has it */
+const THEME = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 const API = '/api/bff/skynotify';
 const ORIGIN = window.location.origin;
 
@@ -89,7 +91,7 @@ function TestPanel({ app: App, menu }: Module) {
         prefix: PREFIX,
         product: 'skynotify',
         user: signedIn?.user ?? { id: '00000000-0000-4000-8000-00000000000a', name: 'Deneme Kişisi' },
-        theme: 'dark',
+        theme: THEME,
         navigate(href, { replace, scroll }) {
           window.history[replace ? 'replaceState' : 'pushState'](null, '', href.slice(PREFIX.length) || '/');
           setAddress(readAddress());
@@ -158,7 +160,7 @@ function Menu({ menu, ctx, pathname }: { menu: PanelModuleMenu; ctx: PanelContex
 
 const root = createRoot(document.getElementById('root')!);
 document.documentElement.lang = 'tr';
-document.documentElement.dataset.theme = 'dark';
+document.documentElement.dataset.theme = THEME;
 
 (import.meta.env.DEV ? sourceModule() : builtModule()).then(
   (module) => root.render(<TestPanel {...module} />),

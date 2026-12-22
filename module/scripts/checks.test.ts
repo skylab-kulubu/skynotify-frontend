@@ -114,7 +114,7 @@ function output(name: string, files: Record<string, string>): string {
 const digestOf = (code: string) => integrityOf(Buffer.from(code));
 
 test('the output check passes pinned files and names everything else', () => {
-  const chunk = 'export const list = 1, pictures = "cdn.yildizskylab.com";';
+  const chunk = 'export const list = 1, pictures = "cdn.yildizskylab.com", cwd = globalThis.process ? process.env.VSCODE_CWD : "/";';
   // The render sandbox runs without an origin, with React's code of its own; a font runs nothing
   const unpinned = { 'render-sandbox/worker.js': 'Symbol.for("react.transitional.element")', 'font/codicon.0a1b2c3d.ttf': '' };
   assert.deepEqual(problems(output('pinned', { [ENTRY]: digestOf(chunk), 'js/a.js': chunk, ...unpinned })), []);
@@ -126,6 +126,7 @@ test('the output check passes pinned files and names everything else', () => {
     ['map', { [ENTRY]: '', 'js/a.js.map': '{}' }, /only JavaScript, stylesheets and mail-frame\.html are served/],
     ['frame', { [ENTRY]: '', 'mail-frame.html': '<meta content="script-src \'unsafe-inline\'"><script>1</script>' }, /must allow 'sha256-/],
     ['react', { [ENTRY]: 'Symbol.for("react.transitional.element")' }, /React's own code/],
+    ['setting', { [ENTRY]: 'fetch(process.env.NEXT_PUBLIC_API_URL)' }, /reads process\.env\.NEXT_PUBLIC_API_URL/],
     ['host', { [ENTRY]: 'fetch("https://sandbox-api.yildizskylab.com/v1")' }, /names sandbox-api\.yildizskylab\.com/],
   ];
   for (const [name, files, expected] of cases) {
