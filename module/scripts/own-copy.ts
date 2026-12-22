@@ -27,15 +27,12 @@ export function packageOf(file: string): { name: string; dir: string } | null {
  * Fails the build when it would carry its own copy of something the panel gives. `import: false`
  * alone does not see to it: an address the panel does not share (`react-dom/client`,
  * `@skylab-kulubu/skylcn-ui/charts`) is bundled without a word.
- *
- * `packages` is filled with the folder of every package that is bundled, for their licences.
  */
 export class OwnCopyPlugin {
-  readonly packages: Map<string, string>;
-
-  constructor(packages: Map<string, string> = new Map()) {
-    this.packages = packages;
-  }
+  /** Every package that is bundled, with its folder, for their licences. */
+  readonly packages = new Map<string, string>();
+  /** What the build was refused for. */
+  readonly refused: string[] = [];
 
   apply(compiler: Rspack.Compiler): void {
     compiler.hooks.compilation.tap(NAME, (compilation) => {
@@ -47,12 +44,11 @@ export class OwnCopyPlugin {
           this.packages.set(owner.name, owner.dir);
           if (!REFUSED.has(owner.name) || NEXT_SHIM.test(file)) continue;
           const by = compilation.moduleGraph.getIssuer(module) as { resource?: string } | null;
-          compilation.errors.push(
-            new compiler.webpack.WebpackError(
-              `${owner.name} would be bundled (${relative(owner.dir, file)}, for ${by?.resource ? relative(compiler.context, by.resource) : 'an entry'}). ` +
-                'It comes from the panel: import it by an address in FROM_PANEL (scripts/panel.ts), or add the address there once the panel shares it.',
-            ),
-          );
+          const message =
+            `${owner.name} would be bundled (${relative(owner.dir, file)}, for ${by?.resource ? relative(compiler.context, by.resource) : 'an entry'}). ` +
+            'It comes from the panel: import it by an address in FROM_PANEL (scripts/panel.ts), or add the address there once the panel shares it.';
+          this.refused.push(message);
+          compilation.errors.push(new compiler.webpack.WebpackError(message));
         }
       });
     });

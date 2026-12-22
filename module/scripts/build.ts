@@ -20,7 +20,7 @@ const served = join(dist, 'public', pathOf(version));
 rmSync(dist, { recursive: true, force: true });
 
 const ownCopy = new OwnCopyPlugin();
-const config = moduleConfig(version, ownCopy);
+const config = moduleConfig(version, { ownCopy });
 config.output = { ...config.output, distPath: { ...(config.output?.distPath as object), root: served } };
 const rsbuild = await createRsbuild({ config });
 await (await rsbuild.build()).close();

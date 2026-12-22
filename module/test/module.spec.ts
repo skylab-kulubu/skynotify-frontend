@@ -95,7 +95,7 @@ test('the lists are paged in the address', async ({ page }) => {
   await serve(page);
   await page.goto('/?at=/mailing-lists');
   await expect(page.getByText('31 liste')).toBeVisible();
-  await page.getByRole('navigation', { name: 'Liste sayfaları' }).getByRole('button', { name: '2', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Liste sayfaları' }).getByRole('button', { name: 'Sayfa 2' }).click();
   await expect(page.locator('body')).toHaveAttribute('data-address', '/notify/mailing-lists?page=2');
   await expect(page.getByText('Örnek liste 26', { exact: true })).toBeVisible();
   await expect(page.getByText('Örnek ekip')).toBeVisible();

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { pluginModuleFederation } from '@module-federation/rsbuild-plugin';
-import { rspack, type RsbuildConfig, type Rspack } from '@rsbuild/core';
+import { rspack, type RsbuildConfig } from '@rsbuild/core';
 import { pluginReact } from '@rsbuild/plugin-react';
 import { OwnCopyPlugin } from './scripts/own-copy.ts';
 import { FROM_PANEL, pathOf } from './scripts/panel.ts';
@@ -24,8 +24,11 @@ export const source: RsbuildConfig = {
   tools: { rspack: { resolve: { modules: [here('node_modules'), 'node_modules'] } } },
 };
 
+/** What the contract asks of a module. */
+const EXPOSES: Record<string, string> = { './menu': './src/menu.ts', './app': './src/app.tsx' };
+
 /** The module as the panel loads it. One build serves sandbox and production: nothing in it may name either. */
-export function moduleConfig(version: string, ownCopy = new OwnCopyPlugin()): RsbuildConfig {
+export function moduleConfig(version: string, { ownCopy = new OwnCopyPlugin(), exposes = EXPOSES } = {}): RsbuildConfig {
   return {
     ...source,
     root: here('.'),
@@ -35,7 +38,7 @@ export function moduleConfig(version: string, ownCopy = new OwnCopyPlugin()): Rs
       pluginModuleFederation({
         name: 'skynotify',
         filename: 'remoteEntry.js',
-        exposes: { './menu': './src/menu.ts', './app': './src/app.tsx' },
+        exposes,
         shared: FROM_PANEL,
         // The panel takes the types from the contract package and the entry from its registry
         dts: false,
@@ -49,19 +52,25 @@ export function moduleConfig(version: string, ownCopy = new OwnCopyPlugin()): Rs
         source.tools!.rspack as object,
         // SkyNotify's files only declare things, so what a screen does not use of them stays out
         { module: { rules: [{ test: /\.tsx?$/, include: here('../src'), sideEffects: false }] } },
-        (config: Rspack.Configuration) => {
+        { output: { uniqueName: 'skynotify_panel_modulu', crossOriginLoading: 'anonymous' } },
+        (config, { appendPlugins }) => {
           // Rsbuild asks for an entry; the module has none but remoteEntry.js, which Module Federation adds
           config.entry = {};
-        },
-        {
-          output: { uniqueName: 'skynotify_panel_modulu', crossOriginLoading: 'anonymous' },
-          plugins: [
+          appendPlugins([
             ownCopy,
             // Writes every chunk's digest into remoteEntry.js; the panel's registry pins remoteEntry.js itself
             new rspack.SubresourceIntegrityPlugin({ hashFuncNames: ['sha384'], enabled: true }),
-          ],
+          ]);
         },
       ],
     },
   };
 }
+
+/** For `yarn dev:panel`: a panel under `next dev` asks a module's own dev server for this version. */
+export default {
+  ...moduleConfig('sha-0000000'),
+  // The page is the panel's: reload it to see a change
+  dev: { hmr: false, liveReload: false, assetPrefix: pathOf('sha-0000000') },
+  server: { port: 3105, strictPort: true },
+} satisfies RsbuildConfig;
