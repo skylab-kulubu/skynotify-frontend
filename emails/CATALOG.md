@@ -36,7 +36,7 @@ zaman verdiği değişkenler kullanılır.
 | İletişim İzni Onayı 🔒 🙈 | `core.contact-consent-confirm` | {{if eq .purpose `event_invitations`}}SKY LAB duyuru iznini onayla{{else if eq .purpose `promotional`}}SKY LAB tanıtım e-postası iznini onayla{{else}}SKY LAB iznini onayla{{end}} | `confirmUrl`, `withdrawUrl`, `purpose` |
 | Ekip Sayfası İzni Bildirimi 🔒 | `core.team-page-consent-notice` | Ekip sayfalarında görünürlüğün | `FirstName`, `Teams`, `HideAt`, `SettingsURL`, `Board` |
 | Hesap Güvenlik Bildirimi 🔒 🙈 | `account.security-alert` | SKY LAB hesabında: {{.EventTitle}} | `EventTitle`, `EventDetail`, `OccurredAt`, `DeviceLabel`, `IpAddress`, `Location`, `SecureAccountUrl` |
-| Birincil E-posta Değişti (eski adrese) 🔒 🙈 | `account.primary-email-changed` | SKY LAB hesabının e-posta adresi değişti | `OldEmail`, `NewEmail`, `OccurredAt`, `SecureAccountUrl` |
+| Birincil E-posta Değişti (eski adrese) 🔒 🙈 | `account.primary-email-changed` | SKY LAB hesabının e-posta adresi değişti | `OldEmail`, `OccurredAt`, `SecureAccountUrl` |
 | Hesap Silme Talebi Alındı 🔒 🙈 | `account.deletion-requested` | Hesap silme talebin alındı | `Deadline` |
 | Hesap Silindi 🔒 🙈 | `account.deletion-completed` | SKY LAB hesabın silindi | — |
 | Hesap Silme Sürüyor (kayıt denemesi) 🔒 🙈 | `account.deletion-in-progress` | Bu adresin hesabı siliniyor | — |

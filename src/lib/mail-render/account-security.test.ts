@@ -38,7 +38,13 @@ describe("account.security-alert", () => {
       assert.ok(shown.includes(EventTitle));
       for (const label of ["Tarih", "Cihaz ", "Konum", "IP adresi", "sen yapmadıysan"]) assert.ok(!shown.includes(label), label);
       assert.ok(html.includes(`href="${SECURITY_PAGE}"`), "the button opens the security page");
-      assert.match(shown, /haberin yoksa hesabını güvene al: .* Giremiyorsan info@yildizskylab\.com adresine yaz\./);
+      if (EventTitle === "Bir yönetici hesabını değiştirdi") {
+        assert.match(shown, /Beklemiyorsan info@yildizskylab\.com adresine yaz\..*Hesabıma Git/);
+        assert.doesNotMatch(shown, /haberin yoksa|parolanı değiştir|Hesabımı Güvene Al/);
+      } else {
+        assert.match(shown, /haberin yoksa hesabını güvene al: .* geçiş anahtarını \(passkey\) ve cihazı kaldır\. Giremiyorsan info@yildizskylab\.com adresine yaz\..*Hesabımı Güvene Al/);
+        assert.doesNotMatch(shown, /Beklemiyorsan|Hesabıma Git/);
+      }
     });
   }
 
@@ -61,7 +67,13 @@ describe("account.security-alert", () => {
 });
 
 describe("account.primary-email-changed", () => {
-  it("tells the old address what changed and where to go, also without the addresses", async () => {
+  it("never shows the new address: the old one may be a stranger's, entered by mistake", async () => {
+    const { html } = await received("account.primary-email-changed", { OldEmail: "eski@example.com", NewEmail: "yeni@example.com" });
+    assert.ok(html.includes("eski@example.com"));
+    assert.ok(!html.includes("yeni@example.com") && !html.includes("Yeni adres"));
+  });
+
+  it("tells the old address what changed and where to go, also without the address", async () => {
     const { html, shown } = await received("account.primary-email-changed", { OccurredAt: "22.12.2026 16:04" });
     assert.ok(shown.includes("SKY LAB hesabının birincil e-posta adresi değişti."));
     assert.ok(shown.includes("Tarih 22.12.2026 16:04"));

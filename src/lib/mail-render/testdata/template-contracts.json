@@ -909,7 +909,8 @@
       "{{if .IpAddress}}",
       "{{if .Location}}",
       "{{if .OccurredAt}}",
-      "{{if .SecureAccountUrl}}"
+      "{{if .SecureAccountUrl}}",
+      "{{if eq .EventTitle `Bir yönetici hesabını değiştirdi`}}"
     ]
   },
   "account.primary-email-changed": {
@@ -918,7 +919,6 @@
     "contentSensitive": true,
     "variables": [
       "OldEmail",
-      "NewEmail",
       "OccurredAt",
       "SecureAccountUrl"
     ],
@@ -927,23 +927,19 @@
       "SecureAccountUrl"
     ],
     "sampleKeys": [
-      "NewEmail",
       "OccurredAt",
       "OldEmail",
       "SecureAccountUrl"
     ],
     "referenced": [
-      "NewEmail",
       "OccurredAt",
       "OldEmail",
       "SecureAccountUrl"
     ],
     "actions": [
-      "{{.NewEmail}}",
       "{{.OccurredAt}}",
       "{{.OldEmail}}",
       "{{.SecureAccountUrl}}",
-      "{{if .NewEmail}}",
       "{{if .OccurredAt}}",
       "{{if .OldEmail}}",
       "{{if .SecureAccountUrl}}"

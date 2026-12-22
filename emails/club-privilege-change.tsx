@@ -47,7 +47,7 @@ export const meta: TemplateMeta = {
     // Who, by whom and which roles stay in the e-mail and the panel.
     inbox: {
       title: `${v("GroupName")} ${ifEq("Change", "roles-changed")}grubunun yetkileri${elseBranch}üyeliği${end} değişti`,
-      summary: v("OccurredAt"),
+      summary: `${ifEq("Change", "member-added")}Bir kişi eklendi${elseIfEq("Change", "member-removed")}Bir kişi çıkarıldı${end}`,
       link: `https://admin.yildizskylab.com/groups${cond("GroupId", `/${v("GroupId")}`)}`,
     },
   },

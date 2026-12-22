@@ -15,15 +15,15 @@ export const meta: TemplateMeta = {
   trigger:
     "core-backend, birincil e-posta değiştiğinde, ESKİ adrese; adresi kişi de bir yönetici de değiştirmiş olabilir. Kişinin güncel adresine ve kutusuna aynı değişikliği account.security-alert yazar. Bildirim türü kayıtlı (zorunlu, yalnız e-posta, system şeridi).",
   // Hepsi isteğe bağlıdır; bilinmeyen gönderilmez, satırı görünmez.
-  // OccurredAt: "dd.MM.yyyy HH:mm" (İstanbul).
-  variables: ["OldEmail", "NewEmail", "OccurredAt", "SecureAccountUrl"],
+  // OccurredAt: "dd.MM.yyyy HH:mm" (İstanbul). Yeni adres yazılmaz: eski
+  // adres yanlış girilmiş, başkasının adresi olabilir.
+  variables: ["OldEmail", "OccurredAt", "SecureAccountUrl"],
   sensitiveVariables: ["SecureAccountUrl"],
   // The mail says what happened without any of them.
   requiredVariables: [],
   notification: { category: null, required: true, defaultChannels: ["email"], lane: "system" },
   sample: {
     OldEmail: "yusuf@std.yildiz.edu.tr",
-    NewEmail: "yusuf@yildizskylab.com",
     OccurredAt: "22.09.2026 16:20",
     SecureAccountUrl: SECURITY_PAGE,
   },
@@ -45,9 +45,6 @@ export default function AccountPrimaryEmailChanged() {
       <Rows>
         {ifSet("OldEmail")}
         <RowItem label="Eski adres">{v("OldEmail")}</RowItem>
-        {end}
-        {ifSet("NewEmail")}
-        <RowItem label="Yeni adres">{v("NewEmail")}</RowItem>
         {end}
         {ifSet("OccurredAt")}
         <RowItem label="Tarih">{v("OccurredAt")}</RowItem>

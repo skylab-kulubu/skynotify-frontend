@@ -1,9 +1,20 @@
 import * as React from "react";
 import { Context, Cta, Note, Paragraph, RowItem, Rows, RowsEnd, Shell, Title } from "./theme";
-import { cond, end, ifSet, v } from "./go";
+import { cond, elseBranch, end, ifEq, ifSet, v } from "./go";
 import type { TemplateMeta } from "./types";
 
 const SECURITY_PAGE = "https://my.yildizskylab.com/security";
+
+/**
+ * The one title whose change the person did not make: they usually did not
+ * know, and a closed account cannot be secured by its owner. It asks them to
+ * write to the club instead.
+ *
+ * In the body the action stands only inside an element that keeps its
+ * whitespace: elsewhere the formatter may break the line inside the literal,
+ * and then it equals no title.
+ */
+const byAdministrator = ifEq("EventTitle", "Bir yönetici hesabını değiştirdi");
 
 export const meta: TemplateMeta = {
   key: "account.security-alert",
@@ -34,11 +45,10 @@ export const meta: TemplateMeta = {
     required: true,
     defaultChannels: ["email", "inbox"],
     lane: "system",
-    // Device, place and IP address stay in the e-mail. "Haberin yoksa" also
-    // holds when an administrator made the change; "sen yapmadıysan" would not.
+    // Device, place and IP address stay in the e-mail.
     inbox: {
       title: v("EventTitle"),
-      summary: "Haberin yoksa hesabını güvene al",
+      summary: `${byAdministrator}Beklemiyorsan info@yildizskylab.com adresine yaz${elseBranch}Haberin yoksa hesabını güvene al${end}`,
       link: SECURITY_PAGE,
     },
   },
@@ -86,12 +96,20 @@ export default function AccountSecurityAlert() {
         <RowsEnd />
       </Rows>
 
-      <Note tone="alert">
-        Bu değişiklikten haberin yoksa hesabını güvene al: parolanı değiştir, tanımadığın geçiş anahtarını ve cihazı kaldır.
-        Giremiyorsan info@yildizskylab.com adresine yaz.
+      <Note tone="alert" keepLines>
+        {byAdministrator}
+        Beklemiyorsan info@yildizskylab.com adresine yaz.
+        {elseBranch}
+        Bu değişiklikten haberin yoksa hesabını güvene al: parolanı değiştir, tanımadığın geçiş anahtarını (passkey) ve
+        cihazı kaldır. Giremiyorsan info@yildizskylab.com adresine yaz.
+        {end}
       </Note>
 
-      <Cta href={cond("SecureAccountUrl", v("SecureAccountUrl"), SECURITY_PAGE)}>Hesabımı Güvene Al</Cta>
+      <Cta href={cond("SecureAccountUrl", v("SecureAccountUrl"), SECURITY_PAGE)}>
+        <span style={{ whiteSpace: "pre-line" }}>
+          {byAdministrator}Hesabıma Git{elseBranch}Hesabımı Güvene Al{end}
+        </span>
+      </Cta>
     </Shell>
   );
 }
