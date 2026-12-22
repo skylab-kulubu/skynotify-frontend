@@ -384,7 +384,8 @@ workflow (`.github/workflows/seed-templates.yml`). Merge'le kendiliğinden koşm
 gh workflow run seed-templates.yml --ref main -f environment=sandbox -f dry_run=true
 ```
 
-* `environment`: `sandbox` ya da `production`. Production her çalışmada onay bekler.
+* `environment`: `sandbox` ya da `production`. İkisi de onay beklemez: `dry_run`
+  kapalıysa çalışma production'a da hemen yazar.
 * `dry_run` (varsayılan açık): hiçbir şablon yazılmaz, ama servis hesabı yine denenir
   (token + Notify'dan 200).
 * `force`: operatörün değiştirdiği şablonun üstüne yazmak için: boş, `all`, ya da
