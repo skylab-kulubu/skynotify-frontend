@@ -14,7 +14,7 @@ async function serve(page: Page, tampered: (path: string) => boolean = () => fal
       ? join(root, 'dist/public', path)
       : path === '/modul.json'
         ? join(root, 'dist/modul.json')
-        : join(root, 'dist-test', path === '/' ? 'index.html' : path);
+        : join(root, 'dist-test', path.startsWith('/static/') ? path : 'index.html');
     const body = readFileSync(file, 'utf8') + (tampered(path) ? '\n// changed' : '');
     await route.fulfill({ body, contentType: TYPES[extname(file)] });
   });
@@ -38,7 +38,7 @@ test('the module opens on the lists, with the panel’s React, skylcn-ui and con
   await serve(page);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Listeler' })).toBeVisible();
-  await expect(page.getByText('Örnek liste 1', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Örnek liste 1', exact: true })).toBeVisible();
   await expect(page.locator('body')).toHaveAttribute('data-address', '/notify/mailing-lists');
   await expect(page).toHaveTitle('Listeler');
   expect(errors).toEqual([]);
@@ -78,40 +78,38 @@ for (const [name, tampered] of [
   });
 }
 
-test('the menu offers the lists to someone who may read them, and nothing to anyone else', async ({ page }) => {
+test('the menu offers what the person may open, and nothing to anyone else', async ({ page }) => {
   await serve(page);
-  await page.goto('/?at=/yok');
+  await page.goto('/yok');
   await expect(page.getByText('Sayfa bulunamadı')).toBeVisible();
   await page.getByRole('navigation', { name: 'Notify' }).getByRole('link', { name: 'Listeler' }).click();
   await expect(page.getByRole('heading', { name: 'Listeler' })).toBeVisible();
 
-  await page.goto('/?at=/yok&api=closed');
+  await page.goto('/mailing-lists?api=closed');
   const menu = page.getByRole('navigation', { name: 'Notify' });
   await expect(menu).toHaveAttribute('aria-busy', 'false');
   await expect(menu.getByRole('link')).toHaveCount(0);
+  await expect(page.getByText('Bu sayfayı görme yetkin yok')).toBeVisible();
+  await expect(page.getByText(/skynotify:/)).toHaveCount(0);
 });
 
-test('the lists are paged in the address', async ({ page }) => {
+test('a page takes the name of its record, and gives it back', async ({ page }) => {
   await serve(page);
-  await page.goto('/?at=/mailing-lists');
-  await expect(page.getByText('31 liste')).toBeVisible();
-  await page.getByRole('navigation', { name: 'Liste sayfaları' }).getByRole('button', { name: 'Sayfa 2' }).click();
-  await expect(page.locator('body')).toHaveAttribute('data-address', '/notify/mailing-lists?page=2');
-  await expect(page.getByText('Örnek liste 26', { exact: true })).toBeVisible();
-  await expect(page.getByText('Örnek ekip')).toBeVisible();
-  await expect(page.getByText('Örnek liste 1', { exact: true })).toHaveCount(0);
+  await page.goto('/mailing-lists');
+  await page.getByRole('link', { name: 'Örnek liste 1', exact: true }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-address', /^\/notify\/mailing-lists\/show\//);
+  await expect(page.getByRole('heading', { name: 'Örnek liste 1' })).toBeVisible();
+  await expect(page).toHaveTitle('Örnek liste 1');
+  await page.goBack();
+  await expect(page).toHaveTitle('Listeler');
 });
 
-test('no lists, and an API that does not answer', async ({ page }) => {
+test('SkyNotify does not answer: the page and the menu each offer to ask again', async ({ page }) => {
   await serve(page);
-  await page.goto('/?at=/mailing-lists&api=empty');
-  await expect(page.getByText('Henüz liste yok.')).toBeVisible();
-
-  await page.goto('/?at=/mailing-lists&api=flaky');
-  await expect(page.getByText('Listeler yüklenemedi')).toBeVisible();
+  await page.goto('/mailing-lists?api=flaky');
+  await expect(page.getByText('Notify yanıt vermedi')).toBeVisible();
   await page.getByRole('button', { name: 'Tekrar dene' }).click();
-  await expect(page.getByText('Örnek liste 1', { exact: true })).toBeVisible();
-  // The menu failed too, and offers its own way back
+  await expect(page.getByRole('link', { name: 'Örnek liste 1', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Yeniden dene' }).click();
   await expect(page.getByRole('link', { name: 'Listeler' })).toBeVisible();
 });

@@ -14,5 +14,6 @@ export default defineConfig({
   source: { entry: { index: './main.tsx' } },
   html: { title: 'Notify modülü' },
   output: { distPath: { root: here('../../dist-test') }, cleanDistPath: true },
-  server: { port: 3101, strictPort: true },
+  // Every page of the module is this one document
+  server: { port: 3101, strictPort: true, historyApiFallback: true },
 });

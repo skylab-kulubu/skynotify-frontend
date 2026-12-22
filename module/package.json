@@ -7,12 +7,13 @@
   "description": "SkyNotify'ın yönetim ekranları, yönetim panelinin çalışırken yüklediği modül olarak.",
   "scripts": {
     "build": "node scripts/build.ts",
+    "build:panel": "rsbuild build --config test/panel/rsbuild.config.ts",
     "dev": "rsbuild dev --config test/panel/rsbuild.config.ts --open",
     "dev:panel": "rsbuild dev",
     "panel:diff": "node scripts/panel-diff.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test scripts/*.test.ts",
-    "test:e2e": "rsbuild build --config test/panel/rsbuild.config.ts && playwright test"
+    "test:e2e": "yarn build:panel && playwright test"
   },
   "devDependencies": {
     "@module-federation/rsbuild-plugin": "2.9.7",
@@ -26,6 +27,7 @@
     "@types/node": "22.20.4",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "lucide-react": "1.55.0",
     "react": "19.2.9",
     "react-dom": "19.2.9",
     "tailwindcss": "4.3.3",

@@ -125,6 +125,7 @@
 import type { Page, Route } from "@playwright/test";
 import { referencedVariables } from "../../../src/lib/mail-render/go-template";
 import { fillSampleValues } from "../../../src/lib/mail-render/preview";
+import { accessOf } from "../../../src/lib/roles";
 import { isVariableName } from "../../../src/lib/template-editor/required-variables";
 import type { VariableLabel } from "../../../src/lib/variable-labels";
 import { E2E_API_URL } from "./env";
@@ -949,6 +950,13 @@ export class MockSkyNotify {
 
     if (method === "GET" && path === "/news_sends/availability" && this.newsAvailability) {
       return { status: 200, body: this.newsAvailability };
+    }
+
+    // What the panel's module asks in place of the token's roles (skynotify-backend #239); Notify's own site never does.
+    if (method === "GET" && path === "/me/access") {
+      const teams = this.teamAudiences ?? [];
+      const access = accessOf(ROLES[profile], { teamSeat: teams.length > 0 });
+      return { status: 200, body: { ...access, team_seat: access.entry === "team_seat" ? { teams } : null } };
     }
 
     // Ekip postası (skynotify-backend #128): off unless a test turns it on (setTeamAudiences), as SKYNOTIFY_TEAM_SEND is.

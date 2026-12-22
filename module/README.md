@@ -2,14 +2,22 @@
 
 Yönetim paneli Notify'ın ekranlarını kendi sayfasında, çalışırken yükler. Bu klasör o ekranların derlemesidir: kendi paketleri ve kilit dosyası vardır, kökteki Next.js uygulamasını değiştirmez. Panelle arasındaki sözleşme [`@skylab-kulubu/panel-modul`](https://github.com/skylab-kulubu/core-frontend/tree/main/packages/panel-modul) paketindedir. Karar: [ADR 0108](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0108-the-admin-panel-is-a-shell-that-loads-product-admin-modules-at-runtime-with-module-federation.md).
 
-Bugün tek ekran vardır: **Listeler**, yalnız okunur. Öteki ekranlar uygulamadadır.
+Ekranlar burada yazılmaz. `notify.` sitesinin ekranları (`src/`) burada da derlenir; modül yalnız çevrelerini verir:
+
+- [`src/console.tsx`](src/console.tsx): kişi ve adresler panelden, yetkiler SkyNotify'dan (`GET /v1/me/access`), API panelin sunucusundan. Sitede aynı işi oturum yapar (`src/components/layout/SessionConsole.tsx`).
+- [`src/pages.tsx`](src/pages.tsx): adres ile ekranın eşlemesi; sitede `src/app/(console)`'daki `page.tsx` dosyaları.
+- [`src/menu.ts`](src/menu.ts): panelin menüsündeki bağlantılar.
+
+Bir ekran oturumu, rolleri, sunucu eylemlerini ve sitenin kabuğunu içe aktaramaz; ESLint kuralı durdurur. Gerekeni `useConsole()`'dan alır.
+
+Bugün modülde **Listeler** vardır: liste, yeni liste, liste, listeyi düzenle.
 
 ## Komutlar
 
 ```bash
 cd module
 yarn install
-yarn dev         # panel yerine geçen sayfada, kaynaktan: http://localhost:3101/?at=/mailing-lists
+yarn dev         # panel yerine geçen sayfada, kaynaktan: http://localhost:3101/mailing-lists
 yarn dev:panel   # panelin geliştirme sunucusu için: dosyaları 3105'te verir
 yarn typecheck
 yarn test        # derlemenin denetimleri
@@ -17,7 +25,16 @@ yarn build       # dist/
 yarn test:e2e    # derlenmiş modül, tarayıcıda (önce yarn build)
 ```
 
-`yarn dev` sayfasında API'nin cevaplarını adres seçer: `?api=full`, `empty`, `closed`, `flaky` ([test/panel/api.ts](test/panel/api.ts)).
+`yarn dev` sayfasında API'nin cevaplarını adres seçer: `?api=full`, `closed`, `flaky` ([test/panel/api.ts](test/panel/api.ts)).
+
+Ekranların davranışını sitenin tarayıcı testleri denetler (`tests/e2e`). Aynı dosyalar derlenmiş modülde de koşar:
+
+```bash
+cd module && yarn build && yarn build:panel && cd ..
+yarn test:e2e:panel
+```
+
+Modüle yeni bir ekran girince testinin adı [`playwright.panel.config.ts`](../playwright.panel.config.ts)'teki listeye eklenir.
 
 ## Derleme
 
@@ -36,7 +53,9 @@ Derleme şu durumlarda durur:
 - **Bir stil dosyası çıkarsa.** Bugün modülün stili panelin bütün sayfasına işler. Modül skylcn-ui bileşenlerini ve panelin zaten ürettiği sınıfları kullanır.
 - **Bir ortamın adresi çıktıya girerse.** Aynı derleme sandbox'tan production'a geçer; adresleri panel verir (`ctx.bff`, `ctx.productUrl`).
 
-Ekranlar kökteki `src/lib`'i kullanabilir (`@/lib/…`); o da `emails/`'ten birkaç yardımcı okur. Başka bir klasör gerekirse `rsbuild.config.ts` ve `tsconfig.json`'daki takma ad, [`checks.yml`](../.github/workflows/checks.yml)'deki seçim ve [`module-ghcr.yml`](../.github/workflows/module-ghcr.yml)'deki yollar birlikte genişler.
+Ekranlar kökteki `src/`'dedir (`@/…`); `src/lib` de `emails/`'ten birkaç yardımcı okur. Başka bir klasör gerekirse `rsbuild.config.ts` ve `tsconfig.json`'daki takma ad, [`checks.yml`](../.github/workflows/checks.yml)'deki seçim ve [`module-ghcr.yml`](../.github/workflows/module-ghcr.yml)'deki yollar birlikte genişler.
+
+Bir ekranın kullandığı npm paketi `module/package.json`'a da yazılır: modül kendi `node_modules`'undan derlenir. Panelin vermediği paket (ör. `lucide-react`) kökteki sürümle aynı olur.
 
 ## İmaj
 
