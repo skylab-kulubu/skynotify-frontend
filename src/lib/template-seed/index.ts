@@ -510,7 +510,7 @@ function reportTypeRefusals(print: (line: string) => void, refusals: TypeRefusal
     return;
   }
   print(
-    `\n${refusals.length} bildirim türü reddedildi: son seed'den sonra bir operatör değiştirmiş, üzerlerine hiçbir şey yazılmadı.`,
+    `\n${refusals.length} bildirim türü reddedildi: son seed'den sonra bir operatör değiştirmiş, yalnız örnek değişkenleri yazıldı.`,
   );
   for (const { key, conflict } of refusals) {
     const operator = hideNames ? "bir operatör" : (conflict.changed_by_name ?? "adı bilinmiyor");

@@ -553,7 +553,7 @@ describe("the Template seed's Notification types", () => {
     assert.equal(calls.length, 5);
     assert.ok(calls.every(({ url }) => !url.includes("force")));
     assert.match(output, /2 şablon ve 1 bildirim türü/);
-    assert.match(output, /2 bildirim türü reddedildi/);
+    assert.match(output, /2 bildirim türü reddedildi: .*yalnız örnek değişkenleri yazıldı\./);
     assert.match(output, /event\.ticket-created\n\s+Deniz Operatör, 20 Ara; repodan farklı: kanallar, kutu başlığı\n.*--force=event\.ticket-created/);
     assert.match(output, /core\.linked\n.*repodan farklı: kutu bağlantısı\n.*--force=core\.linked/);
     assert.doesNotMatch(output, /Seed durdu/);
@@ -585,6 +585,28 @@ describe("the Template seed's Notification types", () => {
       for (const text of inbox ? [inbox.title, inbox.summary, inbox.link] : []) {
         for (const name of referencedVariables(text)) assert.ok(name in sample, `${key}: ${name}`);
       }
+    }
+  });
+
+  // SkyNotify writes no inbox item whose text reads a variable the sender left
+  // out, and an operator writes the text by the sample: what a sender never
+  // sends, or sends only at times, is not in it.
+  it("sample no variable their sender may leave out", () => {
+    const ticketPage = ["TicketUrl", "TicketQrUrl", "TicketCode"];
+    const leftOut: Record<string, string[]> = {
+      "account.primary-email-changed": ["SecureAccountUrl"],
+      "account.security-alert": ["DeviceLabel", "IpAddress", "Location", "SecureAccountUrl"],
+      "event.changed": ticketPage,
+      "event.ticket-created": [...ticketPage, "EventUrl"],
+      "event.updated": [...ticketPage, "EventUrl"],
+      "event.waitlist-promoted": ticketPage,
+      "forms.attempt-update": ["deadlineAt", "minutes", "duration", "nextFormId"],
+      "forms.status-changed": ["reviewedAt", "nextFormId", "questionCount", "linkedFormId"],
+    };
+    for (const [key, names] of Object.entries(leftOut)) {
+      const meta = repoTemplates.find((entry) => entry.meta.key === key)!.meta;
+      const sample = meta.notification?.sample ?? meta.sample;
+      assert.deepEqual(names.filter((name) => name in sample), [], key);
     }
   });
 
