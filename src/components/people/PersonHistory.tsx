@@ -119,7 +119,7 @@ export function PersonHistory() {
 
   // Back from a send (the back button only, by the flag in the address): the address this
   // person last searched in this tab, asked about once; then the flag goes.
-  const { user } = useConsole();
+  const { user, pageAddress } = useConsole();
   const sub = user.sub ?? null;
   const router = useRouter();
   const back = isReturn(useSearchParams());
@@ -137,8 +137,8 @@ export function PersonHistory() {
   /** Before a mail's page or a send opens: the entry left behind becomes the way back. */
   const leaveForMail = useCallback(() => {
     leaving.current = true;
-    window.history.replaceState(null, '', RETURN_HREF);
-  }, []);
+    window.history.replaceState(null, '', pageAddress(RETURN_HREF));
+  }, [pageAddress]);
 
   const state = useApiLoad(
     (api, signal) => (search ? fetchHistoryPage(api, search.email, search.page, signal) : Promise.resolve(null)),

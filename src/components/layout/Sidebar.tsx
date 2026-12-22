@@ -23,6 +23,7 @@ import { clubConsoles as configuredConsoles } from '@/lib/club-consoles';
 import { clubConsoles, launcherApps, SELF_APP, type ShellApp } from '@/lib/shell-apps';
 import { APPROVAL_LIST_PATH, pendingCount } from '@/lib/mail-approvals/approvals';
 import { onApprovalsChanged } from '@/lib/mail-approvals/changes';
+import type { ConsoleLink } from '@/lib/runtime-config';
 
 const NAV_ICON = {
   '/': Home,
@@ -77,12 +78,12 @@ function SidebarCredit() {
  * yet, 401 until the token carries core's audience) the configured
  * consoles, as before.
  */
-export function Sidebar({ apps = [] }: { apps?: readonly ShellApp[] }) {
+export function Sidebar({ apps = [], consoles: configured }: { apps?: readonly ShellApp[]; consoles: readonly ConsoleLink[] }) {
   const pathname = usePathname() || '/';
-  const { roles, config, teamSeat } = useConsole();
+  const { roles, teamSeat } = useConsole();
   const consoles = useMemo(
-    () => (apps.length > 0 ? clubConsoles(launcherApps(apps)) : configuredConsoles(config.consoles)),
-    [apps, config.consoles],
+    () => (apps.length > 0 ? clubConsoles(launcherApps(apps)) : configuredConsoles(configured)),
+    [apps, configured],
   );
   const items = visibleNavigation(roles, { teamSeat: teamSeat !== null });
   const activeHref = activeNavHref(pathname, items);
