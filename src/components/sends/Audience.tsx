@@ -5,24 +5,23 @@ import { UserRound, Users } from 'lucide-react';
 import { Badge } from '@skylab-kulubu/skylcn-ui';
 import { useCan, useConsole } from '@/components/layout/ConsoleContext';
 import { formResponsesHref } from '@/lib/form-mail-source';
-import { ROLE } from '@/lib/access';
 import { listHref } from '@/lib/mailing-lists';
 import { formatCount, formatSendTime, type AudienceLabel } from '@/lib/sends';
 
 /**
  * Who a send went to. A list or a group links to its mailing list for
- * someone who may read lists; a Keycloak group carries the Harici tag the
+ * someone who may submit to lists; a Keycloak group carries the Harici tag the
  * mailing list screens give it. A Mail onayı request's people are the first
  * few by name and how many more; a Team mail request's Teams the first by
  * name and how many more.
  */
 export function Audience({ audience, className = '' }: { audience: AudienceLabel; className?: string }) {
-  const canReadLists = useCan(ROLE.listsRead);
+  const linksLists = useCan('approval.submit_to_list');
   const { formsUrl } = useConsole();
   const formHref = audience.formId && formsUrl ? formResponsesHref(formsUrl, audience.formId) : null;
   const Icon = audience.kind === 'person' ? UserRound : Users;
   const name =
-    audience.listId && canReadLists ? (
+    audience.listId && linksLists ? (
       <Link
         href={listHref.show(audience.listId)}
         className="hover:text-skylab-300 relative z-10 truncate transition-colors"

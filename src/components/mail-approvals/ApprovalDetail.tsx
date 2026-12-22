@@ -22,7 +22,6 @@ import type { MailScheme } from '@/components/mail-preview/preview-document';
 import { Audience } from '@/components/sends/Audience';
 import { SectionTitle } from '@/components/sends/SectionTitle';
 import { VariableFields } from '@/components/sends/compose/VariableFields';
-import { hasAnyRole, readsLists, readsTemplates, requiredRolesFor, ROLE } from '@/lib/access';
 import { isBrokenLink } from '@/lib/api/errors';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { approvalViewer, viewerActions, type ViewerActions } from '@/lib/mail-approvals/actions';
@@ -121,9 +120,10 @@ function ApprovalView({
   setNotice: (notice: NoticeData | null) => void;
 }) {
   const api = useApi();
-  const { roles, user } = useConsole();
-  const canReadTemplates = useCan(ROLE.templatesRead);
-  const viewer = approvalViewer(roles, user);
+  const { access: { can }, user } = useConsole();
+  // Those who work with templates; one who reads them only because they read the sends (DK) sees the request without its template.
+  const canReadTemplates = can['approval.submit'];
+  const viewer = approvalViewer(can, user);
   const now = new Date();
   const actions = viewerActions(approval, viewer, now);
 
@@ -148,15 +148,15 @@ function ApprovalView({
     `tracking:${asksTemplate}:${approval.template.id}`,
   );
   // While SkyNotify tracks every send, a waiting request is tracked once approved, whatever it asked.
-  const canReadSummary = useCan(ROLE.mailsRead);
+  const canReadSummary = useCan('send.read');
   const trackingMode = useApiLoad(
     (client, signal) => fetchTrackingMode(client, { canReadSummary, signal }),
     `tracking-mode:${canReadSummary}`,
   );
 
-  // A team category names its group by id; the request's own group is named already, any other is read (skynotify:lists:read).
+  // A team category names its group by id; the request's own group is named already, any other is read, for one who may submit to lists.
   const groupId = approval.audience.source === 'keycloak' ? approval.audience.mail_list_id?.toLowerCase() : null;
-  const canReadLists = useCan(ROLE.listsRead);
+  const canReadLists = can['approval.submit_to_list'];
   const otherTeam = canReadLists ? categoryTeam(approval.category, groupId) : null;
   const team = useApiLoad(
     (client, signal) => (otherTeam ? fetchList(client, otherTeam, signal) : Promise.resolve(null)),
@@ -316,7 +316,7 @@ function ApprovalView({
         <Facts
           className="rounded-lg border border-border-subtle px-3.5 py-3"
           items={[
-            { label: 'Kime', value: <DetailAudience audience={audience} linkLists={opens(roles, readsLists, listHref.show(audience.listId ?? '-'))} /> },
+            { label: 'Kime', value: <DetailAudience audience={audience} linkLists={can['list.read']} /> },
             ...(teamIds.length > 0
               ? [
                   {
@@ -340,7 +340,7 @@ function ApprovalView({
               label: 'Şablon',
               value: (
                 <>
-                  {opens(roles, readsTemplates, templateHref.show(approval.template.id)) ? (
+                  {can['template.read'] ? (
                     <Link href={templateHref.show(approval.template.id)} className="hover:text-skylab-300 block truncate underline-offset-4 hover:underline">
                       {approval.template.name}
                     </Link>
@@ -405,18 +405,9 @@ function ApprovalView({
 }
 
 /**
- * Whether a name links to its page: the viewer reads it (readsLists,
- * readsTemplates; #248) and the panel's gate opens that page for them, so
- * no link lands on "yetkin yok".
- */
-function opens(roles: readonly string[], reads: (roles: readonly string[]) => boolean, href: string): boolean {
-  return reads(roles) && hasAnyRole(roles, requiredRolesFor(href));
-}
-
-/**
  * Kime in the details: the request's audience as the list shows it, with a
- * list or group a link for one who reads the lists (readsLists, #248: DK too,
- * who has no lists:read). The shared Audience links by lists:read alone.
+ * list or group a link for one who reads the lists (`list.read`, DK too). The
+ * shared Audience links only for one who may submit to lists.
  */
 function DetailAudience({ audience, linkLists }: { audience: ReturnType<typeof approvalAudience>; linkLists: boolean }) {
   if (!audience.listId || !linkLists) return <Audience audience={audience} />;
@@ -731,7 +722,7 @@ function EditPanel({
  * One person is named in the facts above, a list by its name.
  */
 function Recipients({ approval }: { approval: MailApproval }) {
-  const canSeeSends = useCan(ROLE.mailsRead);
+  const canSeeSends = useCan('send.read');
   const people = approval.recipients;
   if (approval.audience.kind === 'form' || people.length < 2) return null;
   const sends = approval.task_ids;

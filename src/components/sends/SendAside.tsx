@@ -10,7 +10,6 @@ import Link from 'next/link';
 import { ProportionBar, Section, type ProportionSegment } from '@skylab-kulubu/skylcn-ui';
 import { Facts, type Fact } from '@/components/common/Facts';
 import { useConsole } from '@/components/layout/ConsoleContext';
-import { readsLists } from '@/lib/access';
 import { useApiLoad, type Query } from '@/lib/api/react';
 import { formResponsesHref } from '@/lib/form-mail-source';
 import { fetchList, listHref } from '@/lib/mailing-lists';
@@ -62,7 +61,7 @@ function sender(events: Query<SendEvent[]>): string | null {
 
 /** Ayrıntılar: the template and its key, who it went to, who made it and when, tracking, purpose, and whether the content opens. */
 function FactsBlock({ send, events }: { send: Send; events: Query<SendEvent[]> }) {
-  const { roles, formsUrl } = useConsole();
+  const { access: { can }, formsUrl } = useConsole();
   const audience = audienceLabel(send.audience);
   // A Forms form's respondents: the way to its answers in the Forms console, as the send list had it.
   const formHref = audience.formId && formsUrl ? formResponsesHref(formsUrl, audience.formId) : null;
@@ -71,7 +70,7 @@ function FactsBlock({ send, events }: { send: Send; events: Query<SendEvent[]> }
   // The purpose and category the API gives with the send (absent from a backend before them). A team
   // category names its group by id: the send's own group is named already, any other is read (lists).
   const stored = send as Send & StoredPurpose;
-  const otherTeam = readsLists(roles) ? categoryTeam(stored.category, send.mail_list_id) : null;
+  const otherTeam = can['list.read'] ? categoryTeam(stored.category, send.mail_list_id) : null;
   const team = useApiLoad((api, signal) => (otherTeam ? fetchList(api, otherTeam, signal) : Promise.resolve(null)), `team:${otherTeam}`);
   const teamName = team.status === 'success' && team.data ? team.data.name : null;
   const purpose = purposeText(stored, (id) =>
@@ -90,7 +89,7 @@ function FactsBlock({ send, events }: { send: Send; events: Query<SendEvent[]> }
     {
       label: 'Kime',
       value:
-        audience.listId && readsLists(roles) ? (
+        audience.listId && can['list.read'] ? (
           <Link href={listHref.show(audience.listId)} className="hover:text-skylab-300 underline-offset-4 hover:underline">
             {audience.name}
           </Link>

@@ -12,8 +12,8 @@
 // declined one (`/mail-approvals/edit/:id`) or starts a new one from it
 // (`?from_approval=<id>`, after it expired).
 //
-// Who may open it: anyone with access (access.ts requiredRolesFor); a
-// template to send needs templates:read.
+// Who may open it: anyone with access (access.ts requiredPermission); a
+// template to send needs approval.submit.
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -22,8 +22,7 @@ import { AlertTriangle, SearchX } from 'lucide-react';
 import { PrefillIntro } from '@/components/mail-approvals/PrefillIntro';
 import { Button, Notice, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
-import { RoleGate } from '@/components/layout/RoleGate';
-import { ROLE, hasAccess, hasRole } from '@/lib/access';
+import { PermissionGate } from '@/components/layout/PermissionGate';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { apiErrorMessage, isBrokenLink } from '@/lib/api/errors';
 import { approvalViewer, viewerActions } from '@/lib/mail-approvals/actions';
@@ -45,14 +44,13 @@ import { loadFailureArt } from '@/components/common/load-failure';
 
 /** A Leader without skynotify:access (ekip-postasi 06): their Teams and a free announcement only. */
 function useTeamSeat(): boolean {
-  const { roles, teamSeat } = useConsole();
-  return teamSeat !== null && !hasAccess(roles);
+  return useConsole().access.entry === 'team_seat';
 }
 
 export function SendForm() {
   const params = useSearchParams();
   const from = params.get('from_approval');
-  const { user, roles, setTabTitle } = useConsole();
+  const { user, access: { can }, setTabTitle } = useConsole();
   const seat = useTeamSeat();
   // The tab says what the team seat's form is; the page's metadata names the send form for everyone.
   useEffect(() => {
@@ -66,15 +64,15 @@ export function SendForm() {
   const news = readNewsSendQuery(params);
   if (news) {
     if ('problem' in news) return <NewsSendForm slug="" problem={news.problem} />;
-    if (news.slug || !hasRole(roles, ROLE.templatesRead) || !newsAccess(roles).prepare) return <NewsSendForm slug={news.slug} />;
+    if (news.slug || !can['approval.submit'] || !newsAccess(can).prepare) return <NewsSendForm slug={news.slug} />;
     return <NewsStart />;
   }
   return (
-    <RoleGate role={ROLE.templatesRead}>
+    <PermissionGate permission="approval.submit">
       {handoff
         ? <FormsCompose key={`${params.toString()}:${user.sub}`} query={params.toString()} />
         : <ComposeCatalog from={from ? { kind: 'copy', id: from } : null} />}
-    </RoleGate>
+    </PermissionGate>
   );
 }
 
@@ -84,9 +82,9 @@ function NewsStart() {
   if (availability.status === 'loading') return <StateCard loading title="Haberden gönderim hazırlanıyor" />;
   if (availability.status === 'error' || !availability.data.available) return <NewsSendForm slug="" />;
   return (
-    <RoleGate role={ROLE.templatesRead}>
+    <PermissionGate permission="approval.submit">
       <ComposeCatalog from={null} startOnNews />
-    </RoleGate>
+    </PermissionGate>
   );
 }
 
@@ -184,9 +182,9 @@ export function ResubmitForm({ id }: { id: string }) {
   const seat = useTeamSeat();
   if (seat) return <ComposeCatalog from={{ kind: 'resubmit', id }} />;
   return (
-    <RoleGate role={ROLE.templatesRead}>
+    <PermissionGate permission="approval.submit">
       <ComposeCatalog from={{ kind: 'resubmit', id }} />
-    </RoleGate>
+    </PermissionGate>
   );
 }
 
@@ -194,9 +192,9 @@ type From = Readonly<{ kind: 'copy' | 'resubmit'; id: string }>;
 
 /** The templates and lists to pick from, and the request the form is filled from, loaded once. */
 function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from: From | null; forms?: FormsRecipients; formSource?: PreparedFormSource; startOnNews?: boolean }) {
-  const { roles, user } = useConsole();
+  const { access: { can }, user } = useConsole();
   const seat = useTeamSeat();
-  const access = sendAccess(roles);
+  const access = sendAccess(can);
   // The team seat sends free.basic only.
   const catalog = useApiLoad(
     async (api, signal) => {
@@ -289,7 +287,7 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
   }
 
   if (from.kind === 'resubmit') {
-    const { state, actions } = viewerActions(approval, approvalViewer(roles, user));
+    const { state, actions } = viewerActions(approval, approvalViewer(can, user));
     if (!actions.includes('resubmit')) {
       return (
         <StateCard

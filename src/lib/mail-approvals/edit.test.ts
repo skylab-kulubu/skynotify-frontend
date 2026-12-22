@@ -22,7 +22,7 @@ import { sendAccess } from "../send-form/access";
 import type { FieldSource } from "../send-form/fields";
 import { FREE_TEMPLATE_KEY, sendPlan, type SendDraft } from "../send-form/send";
 import type { MailTemplate } from "../templates";
-import { ROLE } from "../access";
+import { accessOf, ROLE } from "../roles";
 import { TEST_BASE_URL, json, scriptedClient } from "../api/testing";
 import type { ApprovalEvent, MailApproval } from "./approvals";
 import {
@@ -362,7 +362,7 @@ describe("the send form filled from a request", () => {
     history: [],
     ...overrides,
   });
-  const member = sendAccess([ROLE.access, ROLE.templatesRead, ROLE.listsRead]);
+  const member = sendAccess(accessOf([ROLE.access, ROLE.templatesRead, ROLE.listsRead]).can);
 
   it("keeps the request's tracking for the box, unticked when it had none", () => {
     assert.equal(composePrefill(approval({ tracking: true }), { templates: [FREE, template()], lists, access: member }).tracking, true);
@@ -372,7 +372,7 @@ describe("the send form filled from a request", () => {
 
   // Ekip postası: a Team request is resubmitted to the Teams the viewer still leads.
   it("picks a Team request's Teams the viewer still leads, and says the others", () => {
-    const seat = sendAccess([]);
+    const seat = sendAccess(accessOf([]).can);
     const team = (id: string) => ({ id, path: `/UYELER/${id}`, code: id, display_name: { tr: id }, parent_id: null, depth: 0, category: `team:${id}:duyuru`, recipient_count: 2 });
     const request = approval({ team_ids: ["web", "algo"], audience: { ...approval().audience, mail_list_id: "web", source: "keycloak", name: "WEB" } });
     const both = composePrefill(request, { templates: [FREE], lists: [], access: seat, teams: [team("web"), team("algo")] });
@@ -486,7 +486,7 @@ describe("the send form filled from a request", () => {
       "İsteğin listesi (“Eski liste”) artık yok ya da arşivlenmiş. Bir liste seç.",
     ]);
 
-    const blind = composePrefill(approval(), { templates: [FREE], lists: [], access: sendAccess([ROLE.access, ROLE.templatesRead]) });
+    const blind = composePrefill(approval(), { templates: [FREE], lists: [], access: sendAccess(accessOf([ROLE.access, ROLE.templatesRead]).can) });
     assert.equal(blind.audience, "people");
     assert.deepEqual(blind.notes, ["İstek “GECEKODU katılımcıları” listesine gidiyordu; bu hesap mail listelerini göremez. Bir kişi seç."]);
 

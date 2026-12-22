@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { json, scriptedClient } from "./api/testing";
-import { ROLE } from "./access";
+import { accessOf, ROLE } from "./roles";
 import {
   fetchTrackingRecipients,
   fetchTrackingSummary,
@@ -23,7 +23,7 @@ import {
 const SEND_ID = "b1c2d3e4-0000-4000-8000-000000000001";
 const SENDER = "8d0f5c2e-6b1a-4c3e-9f27-5a1d3b7e9c41";
 const SOMEONE = "0c9e4f6a-1b2d-4c3e-8f7a-9d0e1f2a3b4c";
-const READER = ["skynotify:access", "skynotify:mails:read"];
+const READER = accessOf(["skynotify:access", "skynotify:mails:read"]).can;
 
 describe("the section", () => {
   it("shows only for a send that asked for tracking and got it", () => {
@@ -46,13 +46,13 @@ describe("who sees the recipients one by one", () => {
   });
 
   it("an older backend that does not say: the send's own sender sees their own", () => {
-    assert.equal(mayReadTrackingRecipients(["skynotify:access"], SENDER, { sent_by: SENDER }), true);
-    assert.equal(mayReadTrackingRecipients(["skynotify:access"], SOMEONE, { sent_by: SENDER }), false);
-    assert.equal(mayReadTrackingRecipients(["skynotify:access"], "", { sent_by: "" }), false);
+    assert.equal(mayReadTrackingRecipients(accessOf(["skynotify:access"]).can, SENDER, { sent_by: SENDER }), true);
+    assert.equal(mayReadTrackingRecipients(accessOf(["skynotify:access"]).can, SOMEONE, { sent_by: SENDER }), false);
+    assert.equal(mayReadTrackingRecipients(accessOf(["skynotify:access"]).can, "", { sent_by: "" }), false);
   });
 
   it("the role counts only with skynotify:access", () => {
-    assert.equal(mayReadTrackingRecipients([ROLE.mailsRead], SOMEONE, { sent_by: SENDER }), false);
+    assert.equal(mayReadTrackingRecipients(accessOf([ROLE.mailsRead]).can, SOMEONE, { sent_by: SENDER }), false);
   });
 });
 

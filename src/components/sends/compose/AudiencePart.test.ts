@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SkylcnProvider } from "@skylab-kulubu/skylcn-ui";
-import { ROLE } from "@/lib/access";
+import { accessOf, ROLE } from "@/lib/roles";
 import { formAudience, sendAccess } from "@/lib/send-form/access";
 import type { TeamAudience } from "@/lib/send-form/teams";
 import { AudiencePart, type Audience } from "./AudiencePart";
@@ -25,7 +25,7 @@ const team = (id: string, parent: string | null, depth: number, count: number): 
   recipient_count: count,
 });
 const TEAMS = [team("WEBLAB", null, 0, 40), team("FRONTEND", "WEBLAB", 1, 12), team("ALGOLAB", null, 0, 20)];
-const member = sendAccess([ROLE.access, ROLE.templatesRead, ROLE.listsRead]);
+const member = sendAccess(accessOf([ROLE.access, ROLE.templatesRead, ROLE.listsRead]).can);
 
 function render(audience: Audience, teams: readonly TeamAudience[], picked: string[] = []) {
   return renderToStaticMarkup(

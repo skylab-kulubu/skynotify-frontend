@@ -6,14 +6,14 @@
  *
  * Only a temporary failure (`transient`) goes back. A mail that may already
  * have gone out (`uncertain`) goes back only when asked for apart, and only
- * by who oversees every send (skynotify:mails:approve, MK5): a second copy is
- * possible. The rest never goes back.
+ * by an approver (`send.retry_uncertain`): a second copy is possible. The
+ * rest never goes back.
  *
- * Who may retry: the send's sender with skynotify:mails:write, and whoever
- * oversees every send (mails:approve, or a direct sender: mails:write and mails:send),
- * as the backend checks.
+ * Who may retry: the send's sender with `send.retry_own`, and whoever
+ * oversees every send (`send.retry_any`: an approver or a direct sender), as
+ * the backend checks.
  */
-import { ROLE, hasRole, isDirectSender } from "./access";
+import type { Can } from "./access";
 import type { ApiClient } from "./api/client";
 import { asApiError } from "./api/errors";
 import { formatCount, type RecipientRow, type Send } from "./sends";
@@ -34,7 +34,7 @@ export type RetryLeft = Readonly<Partial<Record<RetryLeftReason, number>>>;
 /** `POST /mail_tasks/{id}/retry-failed`'s answer. */
 export type RetryResult = Readonly<{ requeued: number; left: RetryLeft; round: number; paused: boolean }>;
 
-export type RetryViewer = Readonly<{ roles: readonly string[]; sub: string | null | undefined }>;
+export type RetryViewer = Readonly<{ can: Can; sub: string | null | undefined }>;
 
 /** A failed recipient's reason, in a few words. */
 export const FAILURE_CLASS_LABEL: Readonly<Record<FailureClass, string>> = {
@@ -77,9 +77,8 @@ const LEFT_ORDER: readonly RetryLeftReason[] = [
 
 /** Whether the viewer may retry this send's failures at all, whatever it holds. */
 export function mayRetry(send: Pick<Send, "sent_by">, viewer: RetryViewer): boolean {
-  if (hasRole(viewer.roles, ROLE.mailsApprove)) return true;
-  if (isDirectSender(viewer.roles)) return true;
-  return hasRole(viewer.roles, ROLE.mailsWrite) && !!viewer.sub && send.sent_by === viewer.sub;
+  if (viewer.can["send.retry_any"]) return true;
+  return viewer.can["send.retry_own"] && !!viewer.sub && send.sent_by === viewer.sub;
 }
 
 /** The send's uncertain rows (it may have gone out); 0 from a backend before motor 04. */
@@ -98,8 +97,8 @@ export function retryableUncertain(send: Pick<Send, "uncertain" | "failures" | "
 }
 
 /** Whether the dialog offers the uncertain rows: only to who oversees every send, and only when some would go back. */
-export function offersUncertain(send: Pick<Send, "uncertain" | "failures" | "retryable_uncertain">, roles: readonly string[]): boolean {
-  return hasRole(roles, ROLE.mailsApprove) && retryableUncertain(send) > 0;
+export function offersUncertain(send: Pick<Send, "uncertain" | "failures" | "retryable_uncertain">, can: Can): boolean {
+  return can["send.retry_uncertain"] && retryableUncertain(send) > 0;
 }
 
 type ButtonSend = Pick<Send, "sent_by" | "retryable" | "retryable_uncertain" | "uncertain" | "failures">;
@@ -117,7 +116,7 @@ export function retryButton(send: ButtonSend, viewer: RetryViewer): { label: str
   const count = send.retryable ?? 0;
   if (count > 0) return { label: `Başarısızları yeniden dene (${formatCount(count)})`, onlyUncertain: false };
   const uncertain = send.retryable_uncertain ?? 0;
-  if (uncertain > 0 && hasRole(viewer.roles, ROLE.mailsApprove)) {
+  if (uncertain > 0 && viewer.can["send.retry_uncertain"]) {
     return { label: `Gitmiş olabilecekleri yeniden dene (${formatCount(uncertain)})`, onlyUncertain: true };
   }
   return null;

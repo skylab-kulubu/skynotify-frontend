@@ -18,7 +18,7 @@
 import type { ApiClient } from "./api/client";
 import { ApiError } from "./api/errors";
 import { CLUB_TIME_ZONE } from "./format";
-import { hasRole, ROLE } from "./access";
+import type { Can } from "./access";
 import type { Send } from "./sends";
 
 export const TRACKING_PAGE_SIZE = 25;
@@ -152,13 +152,13 @@ export function sendTracked(send: Pick<Send, "tracking">): boolean {
  * rule.
  */
 export function mayReadTrackingRecipients(
-  roles: readonly string[],
+  can: Can,
   viewerSub: string | null | undefined,
   send: Pick<Send, "sent_by">,
   summary?: Pick<TrackingSummary, "recipients_readable"> | null,
 ): boolean {
   if (typeof summary?.recipients_readable === "boolean") return summary.recipients_readable;
-  if (hasRole(roles, ROLE.mailsRead)) return true;
+  if (can["send.read"]) return true;
   return Boolean(viewerSub) && viewerSub === send.sent_by;
 }
 
@@ -168,13 +168,13 @@ export function mayReadTrackingRecipients(
  * older backend may still say the viewer cannot read them.
  */
 export function trackingPeopleView(
-  roles: readonly string[],
+  can: Can,
   viewerSub: string | null | undefined,
   send: Pick<Send, "sent_by">,
   summary: Pick<TrackingSummary, "recipients_readable" | "retained">,
 ): "people" | "none" {
   if (summary.retained) return "none";
-  return mayReadTrackingRecipients(roles, viewerSub, send, summary) ? "people" : "none";
+  return mayReadTrackingRecipients(can, viewerSub, send, summary) ? "people" : "none";
 }
 
 // ---------------------------------------------------------------------------

@@ -5,6 +5,7 @@ import { audienceFormSource, fetchFormSource, formResponsesHref } from "./form-m
 import { audienceLabel, type SendAudience } from "./sends";
 import { approvalAudience } from "./mail-approvals/approvals";
 import { composePrefill } from "./mail-approvals/edit";
+import { accessOf } from "./roles";
 import { sendAccess } from "./send-form/access";
 
 const id = "3f0c1a52-7b7e-4c1d-9a55-0d6f3b2c1e10";
@@ -39,7 +40,7 @@ it("readback keeps the form identity rather than turning source recipients into 
   const recipients = [{ full_name: "Fixture", email: "fixture@example.test" }];
   assert.equal(approvalAudience({ audience, recipients }).kind, "form");
   assert.equal(audienceLabel(audience).formId, formId);
-  const prefill = composePrefill({ audience, recipients, template: { id: "missing", version_id: "v", name: "Fixture template", key: null, republished: false }, body_variables: {} }, { templates: [], lists: [], access: sendAccess([]) });
+  const prefill = composePrefill({ audience, recipients, template: { id: "missing", version_id: "v", name: "Fixture template", key: null, republished: false }, body_variables: {} }, { templates: [], lists: [], access: sendAccess(accessOf([]).can) });
   assert.equal(prefill.audience, "form");
   assert.equal(prefill.formSource?.id, id);
   assert.deepEqual(prefill.people, []);

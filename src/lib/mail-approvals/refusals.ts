@@ -12,7 +12,7 @@
  * person (`recipients[i].email`). The form puts that on the person's row
  * and keeps it there while the row still has the address refused.
  */
-import { ROLE } from "../access";
+import { ROLE } from "../roles";
 import { asApiError, type ApiError } from "../api/errors";
 import { EMAIL_MISSING, repeatedAddress, sentRowIndexes, type PeopleCheck, type PersonRow, type RowProblems } from "../send-form/audience";
 import { APPROVAL_PEOPLE_LIMIT, APPROVAL_STATE_LABEL, type ApprovalState } from "./approvals";

@@ -6,7 +6,7 @@ import { AppShellFill, Button, DataList, DataListFooter, FilterPills, Pagination
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { NavButton } from '@/components/common/NavButton';
-import { ROLE, hasRole, sectionLabel } from '@/lib/access';
+import { sectionLabel } from '@/lib/access';
 import { useApi } from '@/lib/api/react';
 import { LIFECYCLE_FILTERS, MAX_LIST_SEARCH, type Lifecycle } from '@/lib/list-view';
 import { fetchNotificationTypes, type NotificationTypeSummary } from '@/lib/notification-types';
@@ -37,8 +37,8 @@ const EMPTY_TEXT: Readonly<Record<Lifecycle, string>> = {
 
 export function TemplatesPage() {
   const api = useApi();
-  const { roles, user } = useConsole();
-  const canWrite = hasRole(roles, ROLE.templatesWrite);
+  const { access: { can }, user } = useConsole();
+  const canWrite = can['template.write'];
   const viewerSub = user.sub ?? null;
   const list = useArchivableList({
     index: templateHref.index,
@@ -103,7 +103,7 @@ export function TemplatesPage() {
       align: 'end',
       interactive: true,
       cell: (row) => {
-        const actions = templateActions(row, roles);
+        const actions = templateActions(row, can);
         return (
           <TemplateRowMenu
             row={row}
@@ -176,7 +176,7 @@ export function TemplatesPage() {
             rows={rows}
             loading={state.status === 'loading'}
             getRowId={(row) => row.id}
-            rowHref={(row) => templateActions(row, roles).href ?? undefined}
+            rowHref={(row) => templateActions(row, can).href ?? undefined}
             rowLabel={(row) => row.name}
             empty={{ title: emptyTitle, children: firstAction }}
           />

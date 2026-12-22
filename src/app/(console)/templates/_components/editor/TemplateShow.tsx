@@ -16,7 +16,6 @@ import { Archive, FileWarning, RotateCcw } from 'lucide-react';
 import { Badge, Button, Notice, StateCard, Tab, Tabs, TabsList, TabsPanel } from '@skylab-kulubu/skylcn-ui';
 import { useCan, useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { ROLE } from '@/lib/access';
 import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { formatClubTime } from '@/lib/format';
@@ -43,7 +42,7 @@ import { HistoryLinks } from '../history/HistoryParts';
 
 export function TemplateShow({ id }: { id: string }) {
   const router = useRouter();
-  const canWrite = useCan(ROLE.templatesWrite);
+  const canWrite = useCan('template.write');
   const state = useApiLoad(async (api, signal) => {
     const template = await fetchTemplate(api, id, signal, { archived: true });
     const version = template.published_version_id ? await fetchVersion(api, id, template.published_version_id, signal) : null;

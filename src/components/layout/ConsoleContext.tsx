@@ -7,8 +7,7 @@
 // session (next-auth, a Server Action), which the panel's build cannot carry.
 
 import { createContext, useContext, type ReactNode } from 'react';
-import { hasRole, type Role } from '@/lib/access';
-import type { TeamAudience } from '@/lib/send-form/teams';
+import type { Access, Permission } from '@/lib/access';
 
 export type ConsoleUser = Readonly<{
   name?: string | null;
@@ -18,19 +17,13 @@ export type ConsoleUser = Readonly<{
 }>;
 
 export type Console = Readonly<{
-  roles: readonly string[];
   user: ConsoleUser;
-  /**
-   * A Leader without skynotify:access (ekip-postasi 06): the Teams they lead,
-   * as the layout's check read them. Null for anyone with access. They get
-   * the team seat: their Teams, a free announcement and their own requests.
-   */
-  teamSeat: readonly TeamAudience[] | null;
-  /**
-   * Refreshes the token now and resolves to the roles held afterwards; at most
-   * once a minute (role-sync.ts). RoleGate asks before it says no.
-   */
-  confirmRoles: () => Promise<readonly string[]>;
+  /** What `user` may do here. */
+  access: Access;
+  /** Reads `access` again now, for what was granted since; PermissionGate asks before it says no. */
+  confirmAccess: () => Promise<unknown>;
+  /** What a page that takes `permission` tells one who does not have it, before where to ask for it. */
+  missing: (permission: Permission | null) => string;
   /** Whether the session is still `user`'s, read now; rejects when it cannot be read. */
   isStillSignedIn: () => Promise<boolean>;
   /** Forms in this environment, for the links to a form's answers and the Forms handoff's origin; null draws no link. */
@@ -53,7 +46,7 @@ export function useConsole(): Console {
   return value;
 }
 
-/** Whether the signed-in person holds `role` (and `skynotify:access`). */
-export function useCan(role: Role): boolean {
-  return hasRole(useConsole().roles, role);
+/** Whether the signed-in person has `permission`. */
+export function useCan(permission: Permission): boolean {
+  return useConsole().access.can[permission];
 }
