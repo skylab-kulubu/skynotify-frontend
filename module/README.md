@@ -52,7 +52,7 @@ Derleme şu durumlarda durur:
 - **Özeti `remoteEntry.js`'te olmayan bir dosya çıkarsa.**
 - **Bir stil modülün dışına taşarsa** ([Stil](#stil)).
 - **Ekranların kullandığı bir Tailwind sınıfının kuralı modülün stil dosyasında yoksa.** Sınıflar derlemeye giren dosyalardan ölçülür; panel yalnız kendi kullandığı sınıfları üretir, eksik sınıf stilsiz kalırdı.
-- **Bir ortamın adresi çıktıya girerse.** Aynı derleme sandbox'tan production'a geçer; adresleri panel verir (`ctx.bff`, `ctx.productUrl`).
+- **Bir ortamın adresi çıktıya girerse.** Aynı derleme sandbox'tan production'a geçer; adresleri panel verir (`ctx.bff`, `ctx.productUrl`). Tek istisna postalardaki resimlerin adresidir; o her ortamda aynıdır.
 
 Ekranlar kökteki `src/`'dedir (`@/…`); `src/lib` de `emails/`'ten birkaç yardımcı okur. Başka bir klasör gerekirse `rsbuild.config.ts` ve `tsconfig.json`'daki takma ad, [`checks.yml`](../.github/workflows/checks.yml)'deki seçim ve [`module-ghcr.yml`](../.github/workflows/module-ghcr.yml)'deki yollar birlikte genişler.
 

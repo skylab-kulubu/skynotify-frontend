@@ -98,7 +98,7 @@ function output(name: string, files: Record<string, string>): string {
 const digestOf = (code: string) => integrityOf(Buffer.from(code));
 
 test('the output check passes pinned files and names everything else', () => {
-  const chunk = 'export const list = 1;';
+  const chunk = 'export const list = 1, pictures = "cdn.yildizskylab.com";';
   assert.deepEqual(problems(output('pinned', { [ENTRY]: digestOf(chunk), 'js/a.js': chunk })), []);
 
   const cases: Array<[string, Record<string, string>, RegExp]> = [

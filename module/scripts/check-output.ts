@@ -12,7 +12,9 @@ const MAIL_FRAME = 'mail-frame.html';
 /** Strings only React's own code has. */
 const REACT = /react\.transitional\.element|__(?:CLIENT_INTERNALS|DOM_INTERNALS)_DO_NOT_USE/;
 /** Addresses the club's products have in one environment only: the panel tells them (`ctx.productUrl`, `ctx.bff`). */
-const ENVIRONMENT = /[\w-]+\.(?:yildizskylab\.com|skyl\.app)/;
+const ENVIRONMENT = /[\w-]+\.(?:yildizskylab\.com|skyl\.app)/g;
+/** Where a mail's pictures are, whichever environment it is written in (src/lib/mail-render/visual-document.ts). */
+const MAIL_PICTURES = 'cdn.yildizskylab.com';
 
 export const integrityOf = (bytes: Uint8Array): string => `sha384-${createHash('sha384').update(bytes).digest('base64')}`;
 
@@ -63,7 +65,7 @@ export function problems(dir: string): string[] {
     const loose = file.endsWith('.css') ? looseSelectors(code) : [];
     if (loose.length > 0) found.push(`${file}: reaches the whole panel (${loose.slice(0, 3).join(', ')}); scripts/own-styles.ts keeps styles to the module`);
     if (REACT.test(code)) found.push(`${file}: React's own code is in it; the panel gives React`);
-    const host = ENVIRONMENT.exec(code)?.[0];
+    const host = code.match(ENVIRONMENT)?.find((name) => name !== MAIL_PICTURES);
     if (host) found.push(`${file}: names ${host}; one build serves sandbox and production`);
     if (file !== ENTRY && !entry.includes(integrityOf(bytes))) found.push(`${file}: ${ENTRY} does not carry its digest`);
   }
