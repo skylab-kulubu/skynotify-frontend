@@ -7,6 +7,7 @@ import { createRsbuild } from '@rsbuild/core';
 import postcss from 'postcss';
 import { moduleConfig } from '../rsbuild.config.ts';
 import { ENTRY, filesUnder, integrityOf, looseSelectors, problems } from './check-output.ts';
+import { classesOf, missingClasses } from './missing-classes.ts';
 import { OwnCopyPlugin } from './own-copy.ts';
 import { ownStyles, SCOPE } from './own-styles.ts';
 import { versionOf } from './panel.ts';
@@ -62,6 +63,16 @@ test('a style is kept to the module, and what the panel has already is left out'
   // Another sheet of the build (the test panel's) is left alone
   assert.equal(postcss([ownStyles('/sheet.css')]).process('.a { x: y }', { from: '/other.css' }).css, '.a { x: y }');
   assert.deepEqual(looseSelectors(`${SCOPE} .a, .b { x: y } @keyframes k { from { x: y } }`), ['.b']);
+});
+
+test('a class the screens use and the module’s stylesheet does not have is named', async () => {
+  const screen = join(dir, 'screen.tsx');
+  writeFileSync(screen, `export default () => <p className="flex w-[137px] sm:hover:top-73.5 not-a-class" />;`);
+  assert.deepEqual(classesOf(`${SCOPE} .w-\\[137px\\]{x:y}@media (x){.sm\\:hover\\:top-73\\.5:hover{x:y}}.\\31 0{x:y}`), new Set(['w-[137px]', 'sm:hover:top-73.5', '10']));
+  // skylcn-ui's own classes are measured too, and these sheets have none of them
+  const missing = async (css: string) => (await missingClasses([screen], css)).filter((name) => /137|73|^flex$|not-a-class/.test(name));
+  assert.deepEqual(await missing('.flex{x:y}'), ['sm:hover:top-73.5', 'w-[137px]']);
+  assert.deepEqual(await missing('.flex{x:y}.w-\\[137px\\]{x:y}.sm\\:hover\\:top-73\\.5{x:y}'), []);
 });
 
 for (const [request, owner] of [
