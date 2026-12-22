@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { AlertTriangle, History } from 'lucide-react';
 import { ToneBadge, type Tone } from '@/components/common/ToneBadge';
-import { useConsole } from '@/components/layout/ConsoleContext';
 import type { VersionBadge } from '@/lib/template-history/history';
 import { seedRefusalBadge, seedRefusalText } from '@/lib/template-history/seed-refusal';
 import { templateHref, type MailTemplate } from '@/lib/templates';
@@ -31,32 +30,16 @@ const LINK_CLASS =
  */
 export function HistoryLinks({
   template,
-  fullNavigation = false,
 }: {
   template: Pick<MailTemplate, 'id' | 'seed_refusal'>;
-  /** Leave by a real navigation, so a page's `beforeunload` question is asked. */
-  fullNavigation?: boolean;
 }) {
-  const { pageAddress } = useConsole();
-  const href = templateHref.history(template.id);
   const refused = seedRefusalBadge(template.seed_refusal);
-  const label = (
-    <>
-      <History className="h-3 w-3" aria-hidden />
-      Sürüm geçmişi
-    </>
-  );
   return (
     <>
-      {fullNavigation ? (
-        <a href={pageAddress(href)} className={LINK_CLASS}>
-          {label}
-        </a>
-      ) : (
-        <Link href={href} className={LINK_CLASS}>
-          {label}
-        </Link>
-      )}
+      <Link href={templateHref.history(template.id)} className={LINK_CLASS}>
+        <History className="h-3 w-3" aria-hidden />
+        Sürüm geçmişi
+      </Link>
       {refused ? (
         <span className="text-2xs inline-flex items-center gap-1 rounded-md border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-medium text-warning">
           <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden />
