@@ -6,7 +6,7 @@
  * module the club's admin panel loads: the screens are the same, the session,
  * the shell and the server are not there.
  */
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import { E2E_BASE_URL } from "./env";
 import { MockSkyNotify } from "./mock-api";
 import { PANEL_PREFIX, servePanel, signInToPanel } from "./panel";
@@ -84,7 +84,14 @@ export async function writeSource(page: Page, mode: "jsx" | "html", text: string
   );
 }
 
-/** The body of the preview frame with this title. */
+/** The mail a preview's `frame` shows; in the panel it is in a frame of the module's own page (module/public/mail-frame.html). */
+export function mailIn(frame: Locator): FrameLocator {
+  const { place } = base.info().project.use as Partial<Pick<Fixtures, "place">>;
+  const shown = frame.contentFrame();
+  return place === "panel" ? shown.locator("iframe").contentFrame() : shown;
+}
+
+/** The body of the mail in the preview frame with this title. */
 export function preview(page: Page, title: string) {
-  return page.frameLocator(`iframe[title="${title}"]`).locator("body");
+  return mailIn(page.locator(`iframe[title="${title}"]`)).locator("body");
 }

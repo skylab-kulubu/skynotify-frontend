@@ -6,7 +6,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, preview, test } from "./fixtures";
 import { E2E_API_URL } from "./fixtures/env";
 
 const SLUG = "bahar-kayitlari";
@@ -59,7 +59,7 @@ test("YK mails a News record step by step: the record, the audience with its cou
   const news = page.getByRole("region", { name: "Haber", exact: true });
   await expect(news).toContainText("Bahar kayıtları açıldı");
   await expect(news).toContainText(SLUG);
-  await expect(page.frameLocator('iframe[title="Haber postası önizlemesi"]').locator("body")).toContainText("Bahar dönemi kayıtları açıldı.");
+  await expect(preview(page, "Haber postası önizlemesi")).toContainText("Bahar dönemi kayıtları açıldı.");
   await next(page);
 
   // Kitle: every member by default, counted live; Ekipler without a team holds the form.
