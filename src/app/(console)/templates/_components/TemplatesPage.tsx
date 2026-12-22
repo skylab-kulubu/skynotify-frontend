@@ -9,7 +9,7 @@ import { NavButton } from '@/components/common/NavButton';
 import { sectionLabel } from '@/lib/access';
 import { useApi } from '@/lib/api/react';
 import { LIFECYCLE_FILTERS, MAX_LIST_SEARCH, type Lifecycle } from '@/lib/list-view';
-import { fetchNotificationTypes, type NotificationTypeSummary } from '@/lib/notification-types';
+import { fetchNotificationTypes, notificationTypeHref, type NotificationTypeSummary } from '@/lib/notification-types';
 import { formatClubTime } from '@/lib/format';
 import {
   TEMPLATE_PAGE_SIZE,
@@ -107,6 +107,7 @@ export function TemplatesPage() {
         return (
           <TemplateRowMenu
             row={row}
+            notification={typeOf(row)}
             actions={actions}
             onArchive={() => list.askArchive(row)}
             onRestore={() => list.restore(row)}
@@ -132,12 +133,17 @@ export function TemplatesPage() {
       <PageHeader
         title={sectionLabel('/templates')}
         actions={
-          canWrite ? (
-            <NavButton variant="primary" size="sm" href={templateHref.create}>
-              <Plus aria-hidden />
-              Yeni şablon
+          <div className="flex flex-wrap gap-2">
+            <NavButton variant="outline" size="sm" href={notificationTypeHref.index}>
+              Bildirim türleri
             </NavButton>
-          ) : null
+            {canWrite ? (
+              <NavButton variant="primary" size="sm" href={templateHref.create}>
+                <Plus aria-hidden />
+                Yeni şablon
+              </NavButton>
+            ) : null}
+          </div>
         }
       />
 

@@ -417,6 +417,50 @@ function asJsonb(value: unknown): unknown {
 const sourceOf = (content: Content, mode: Mode) =>
   mode === "jsx" ? content.jsx_source : mode === "html" ? content.html_source : content.visual_source;
 
+export type InboxFixture = { title: string; summary: string; link: string };
+
+type TypeState = {
+  category: string | null;
+  required: boolean;
+  default_channels: string[];
+  lane: "system" | "bulk";
+  inbox: InboxFixture | null;
+  sample_variables: Record<string, unknown> | null;
+};
+
+type TypeRevisionFixture = {
+  revision: number;
+  author: { kind: "seed" | "operator"; sub: string | null; name: string | null };
+  created_at: string;
+  snapshot: TypeState;
+};
+
+/** A Notification type and its revisions, newest first. */
+type TypeFixture = { key: string; state: TypeState; revisions: TypeRevisionFixture[] };
+
+/** An inbox text rendered as far as the tests need it: `{{.Name}}` alone, the title's and the link's rules. */
+function renderInbox(text: InboxFixture, variables: Record<string, unknown>) {
+  const errors: { field: string; code: string; name?: string }[] = [];
+  const rendered = { title: "", summary: "", link: "" };
+  for (const field of ["title", "summary", "link"] as const) {
+    if (field === "link" && !/^$|^\/(?!\/)|^https:\/\/(?:[a-z0-9-]+\.)*yildizskylab\.com(?:[/?#]|$)/.test(text.link)) {
+      errors.push({ field, code: "link_not_allowed" });
+      continue;
+    }
+    const missing = referencedVariables(text[field]).find((name) => !(name in variables));
+    if (missing) {
+      errors.push({ field, code: "unknown_variable", name: missing });
+      continue;
+    }
+    const shown = text[field].replace(/{{\s*\.([A-Za-z_]\w*)\s*}}/g, (_, name: string) => String(variables[name])).trim();
+    if (shown.includes("{{")) errors.push({ field, code: "syntax" });
+    else if (field === "title" && shown === "") errors.push({ field, code: "empty" });
+    else if (field !== "link" && [...shown].length > (field === "title" ? 200 : 1000)) errors.push({ field, code: "too_long" });
+    else rendered[field] = shown;
+  }
+  return { rendered, errors };
+}
+
 export class MockSkyNotify {
   readonly requests: Recorded[] = [];
   private readonly rows = new Map<string, Row>();
@@ -457,6 +501,101 @@ export class MockSkyNotify {
 
   /** The Notification types `GET /notification_types` lists (iletişim-servisi 10, dilim 2); none by default. */
   notificationTypes: unknown[] = [];
+
+  /** The types an operator may change (skynotify-backend #249), by key; those in `notificationTypes` are a server's from before it. */
+  private readonly editableTypes = new Map<string, TypeFixture>();
+
+  /** A Notification type as the Template seed wrote it, at its first revision. */
+  addNotificationType(input: { key: string } & Partial<TypeState>): void {
+    const { key, ...state } = input;
+    const type: TypeFixture = {
+      key,
+      state: { category: null, required: false, default_channels: ["email", "inbox"], lane: "system", inbox: null, sample_variables: null, ...state },
+      revisions: [],
+    };
+    this.editableTypes.set(key, type);
+    this.writeType(type, type.state, { kind: "seed", sub: null, name: null });
+  }
+
+  /** Another operator changes a type meanwhile: its next revision. */
+  changeNotificationType(key: string, change: Partial<TypeState>, author = { sub: "0b7d5a5e-3f0c-4d7e-8a41-6b1f7b1f2c11", name: "Zeynep Arslan" }): void {
+    const type = this.editableTypes.get(key);
+    if (!type) throw new Error(`no notification type ${key}`);
+    this.writeType(type, { ...type.state, ...change }, { kind: "operator", ...author });
+  }
+
+  private writeType(type: TypeFixture, state: TypeState, author: TypeRevisionFixture["author"]) {
+    type.state = structuredClone(state);
+    type.revisions.unshift({ revision: type.revisions.length + 1, author, created_at: this.now(), snapshot: structuredClone(state) });
+  }
+
+  private servedType(type: TypeFixture) {
+    const [last] = type.revisions;
+    const changed = last.author.kind === "operator";
+    return {
+      key: type.key,
+      ...type.state,
+      archived_at: null,
+      revision: last.revision,
+      operator_changed_at: changed ? last.created_at : null,
+      operator_changed_by_name: changed ? last.author.name : null,
+    };
+  }
+
+  /** GET, PATCH, the revisions, a restore and the inbox preview of one type (skynotify-backend notification_type_edit.go). */
+  private notificationTypeRoute(method: string, path: string, body: unknown, query: URLSearchParams, person: Person, can: (...roles: string[]) => boolean): Answer {
+    const [, rawKey, rest = ""] = /^\/notification_types\/([^/]+)(?:\/(.+))?$/.exec(path) ?? [];
+    const key = decodeURIComponent(rawKey ?? "");
+    const restoring = /^revisions\/(\d+)\/restore$/.exec(rest);
+    const roles = method === "PATCH" || restoring ? ["skynotify:templates:write"] : ["skynotify:templates:read", "skynotify:mails:read"];
+    if (!can(...roles)) return refuse(403, "server.forbidden");
+    const type = this.editableTypes.get(key);
+    if (!type) {
+      // A server from before the change has the type and nothing under it.
+      const old = this.notificationTypes.find((candidate) => asFields(candidate).key === key);
+      return old && method === "GET" && rest === "" ? { status: 200, body: old } : refuse(404, "server.not_found");
+    }
+    const fields = asFields(body);
+    if (method === "GET" && rest === "") return { status: 200, body: this.servedType(type) };
+    if (method === "GET" && rest === "revisions") {
+      const rows = type.revisions.map((revision, at) => ({ ...revision, current: at === 0 }));
+      return {
+        status: 200,
+        body: rows.slice(Number(query.get("_start") ?? 0), Number(query.get("_end") ?? 20)),
+        headers: { "X-Total-Count": String(rows.length), "Access-Control-Expose-Headers": "X-Total-Count" },
+      };
+    }
+    if (method === "POST" && rest === "inbox/preview") {
+      const text = (fields.inbox as InboxFixture | undefined) ?? type.state.inbox;
+      if (!text) return refuse(400, "notification_type.inbox_variant_required");
+      const { rendered, errors } = renderInbox(text, (fields.variables as Record<string, unknown> | undefined) ?? type.state.sample_variables ?? {});
+      return errors.length > 0 ? refuse(422, "notification_type.inbox_variant_invalid", { errors }) : { status: 200, body: rendered };
+    }
+    const change = method === "PATCH" && rest === "";
+    if (!change && !(method === "POST" && restoring)) return refuse(404, "server.not_found");
+
+    if (fields.revision !== type.revisions[0].revision) return refuse(409, "notification_type.revision_conflict", { revision: type.revisions[0].revision });
+    const from = restoring ? type.revisions.find(({ revision }) => revision === Number(restoring[1]))?.snapshot : undefined;
+    if (restoring && !from) return refuse(404, "server.not_found");
+    const channels = from?.default_channels ?? (fields.default_channels as string[] | undefined) ?? type.state.default_channels;
+    const inbox = from ? (from.inbox ?? type.state.inbox) : ((fields.inbox as InboxFixture | undefined) ?? type.state.inbox);
+    const had = type.state.default_channels.includes("email");
+    if (type.state.required && had && !channels.includes("email")) return refuse(422, "notification_type.required_email_locked");
+    if (channels.includes("inbox") && !inbox) return refuse(400, "notification_type.inbox_variant_required");
+    const sample = type.state.sample_variables;
+    if (inbox && sample) {
+      const { errors } = renderInbox(inbox, sample);
+      const unknown = errors.find(({ code }) => code === "unknown_variable");
+      if (unknown) return refuse(422, "notification_type.unknown_variable", { name: unknown.name, field: unknown.field });
+      if (errors.length > 0) return refuse(422, "notification_type.inbox_variant_invalid", { errors });
+    }
+    if (!had && channels.includes("email") && ![...this.rows.values()].some((row) => row.key === key && !row.archived_at)) {
+      return refuse(422, "notification_type.email_template_missing");
+    }
+    const next = { ...type.state, default_channels: channels, inbox };
+    if (JSON.stringify(next) !== JSON.stringify(type.state)) this.writeType(type, next, { kind: "operator", sub: person.sub, name: person.name });
+    return { status: 200, body: { ...this.servedType(type), warnings: fields.inbox && !sample ? ["no_sample"] : [] } };
+  }
 
   /** A template with one published version. */
   addTemplate(input: {
@@ -1007,8 +1146,10 @@ export class MockSkyNotify {
       return row ? { status: 200, body: this.served(row) } : refuse(404, "server.not_found");
     }
     if (method === "GET" && path === "/notification_types") {
-      return can("skynotify:templates:read") ? { status: 200, body: this.notificationTypes } : refuse(403, "server.forbidden");
+      const types = [...this.notificationTypes, ...[...this.editableTypes.values()].map((type) => this.servedType(type))];
+      return can("skynotify:templates:read", "skynotify:mails:read") ? { status: 200, body: types } : refuse(403, "server.forbidden");
     }
+    if (path.startsWith("/notification_types/")) return this.notificationTypeRoute(method, path, body, query, personOf(profile), can);
     if (method === "GET" && path === "/mailing_lists") return this.listPage(query);
     const listRestoreMatch = /^\/mailing_lists\/([^/]+)\/restore$/.exec(path);
     if (method === "POST" && listRestoreMatch) {
