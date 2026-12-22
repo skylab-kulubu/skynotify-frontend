@@ -564,6 +564,21 @@ describe("the Template seed's Notification types", () => {
     assert.equal(calls.length, 0);
     for (const key of keys) assert.match(output, new RegExp(`${key.replace(".", "\\.")}.*\\[bildirim türü\\]`));
   });
+
+  it("register the certificate, club address and management mails as required, system lane types by e-mail and the inbox", () => {
+    const keys = [
+      "core.certificate", "skymail.club-address-added", "skymail.club-address-removed",
+      "club.management-term", "club.privilege-change",
+    ];
+    for (const key of keys) {
+      const n = repoTemplates.find(({ meta }) => meta.key === key)?.meta.notification;
+      assert.deepEqual(
+        n && { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category },
+        { required: true, lane: "system", channels: ["email", "inbox"], category: null },
+        key,
+      );
+    }
+  });
 });
 
 describe("the seed's command line", () => {
