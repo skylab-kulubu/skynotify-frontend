@@ -234,7 +234,7 @@ export function approvalRefusal(thrown: unknown, action: ApprovalActionName): Ap
     case "mail_approval.audience_unavailable":
       return say("Liste arşivlenmiş ya da kulüp grubu artık yok; gönderilemez.");
     case "mail_approval.audience_empty":
-      return say("Listede gönderilecek kimse yok; gönderilemez.");
+      return say("Listede ya da grupta posta gönderilebilecek kimse yok (hesap kapalı, e-posta yok ya da doğrulanmamış).");
     // core's preferences could not be read at the approval (skynotify-backend, abonelik-cikisi 09): nothing was queued and the request is as it was.
     case "mail_task.preference_unavailable":
       return say("İletişim tercihleri şu an okunamıyor; gönderim açılmadı. Birkaç dakika sonra yeniden dene.");
