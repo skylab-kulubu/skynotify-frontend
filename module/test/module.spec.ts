@@ -94,6 +94,48 @@ test('the menu offers what the person may open, and nothing to anyone else', asy
   await expect(page.getByText(/skynotify:/)).toHaveCount(0);
 });
 
+test('a permission given or taken shows while the page stays open, in the menu too', async ({ page }) => {
+  const allow = (...permissions: string[]) =>
+    page.evaluate((can) => Object.assign(window, { can }), Object.fromEntries(permissions.map((permission) => [permission, true])));
+  const section = page.getByRole('navigation', { name: 'Notify' }).getByRole('link', { name: 'Listeler' });
+  const row = page.getByRole('link', { name: 'Örnek liste 1', exact: true });
+  const create = page.getByRole('button', { name: 'Yeni liste' });
+  await page.clock.install();
+  await page.addInitScript(() => Object.assign(window, { can: {} }));
+  await serve(page);
+  await page.goto('/mailing-lists?api=changing');
+  await expect(page.getByText('Bu sayfayı görme yetkin yok')).toBeVisible();
+  await expect(section).toHaveCount(0);
+
+  // Given, and the person comes back to the window
+  await allow('list.read');
+  await page.clock.fastForward(10_000);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(section).toBeVisible();
+  await expect(row).toBeVisible();
+  await expect(create).toHaveCount(0);
+
+  // Given, and the person moves to another page
+  await allow('list.read', 'list.write');
+  await page.clock.fastForward(10_000);
+  await row.click();
+  await expect(page.getByRole('heading', { name: 'Örnek liste 1' })).toBeVisible();
+  await page.goBack();
+  await expect(create).toBeVisible();
+
+  // Taken, and the page is only left open
+  await allow('list.read');
+  await page.clock.fastForward(5 * 60_000);
+  await expect(create).toHaveCount(0);
+  await expect(row).toBeVisible();
+
+  // The section itself is taken
+  await allow();
+  await page.clock.fastForward(5 * 60_000);
+  await expect(page.getByText('Bu sayfayı görme yetkin yok')).toBeVisible();
+  await expect(section).toHaveCount(0);
+});
+
 test('a page takes the name of its record, and gives it back', async ({ page }) => {
   await serve(page);
   await page.goto('/mailing-lists');
