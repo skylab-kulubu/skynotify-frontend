@@ -50,6 +50,13 @@ const MAILS: Record<string, { subject: string; says: RegExp; page: string; varia
     variables: ["TeamName", "TeamId", "MeetingTitle", "MeetingId", "StartsAt", "Venue", "Online"],
     ids: { MeetingId: "m-1" },
   },
+  "team.meeting.changed": {
+    subject: "Web Geliştirme: toplantının saati değişti",
+    says: /Toplantının Saati Değişti Toplantı Haftalık toplantı Önceki başlangıç 05\.01\.2027 18:00 Başlangıç 05\.01\.2027 19:30 Önceki yer B-201 Yer B-301 Çevrim içi Bağlantı toplantı sayfasında → Toplantıyı Aç/,
+    page: `${TEAM}/meetings/m-1`,
+    variables: ["TeamName", "TeamId", "Change", "MeetingTitle", "MeetingId", "OldStartsAt", "StartsAt", "OldVenue", "Venue", "Online"],
+    ids: { MeetingId: "m-1" },
+  },
   "team.meeting.minutes_published": {
     subject: "Web Geliştirme: toplantı tutanağı yayımlandı",
     says: /Toplantı Haftalık toplantı Tarih 05\.01\.2027 18:00 → Tutanağı Aç/,
@@ -113,6 +120,18 @@ describe("the team work mails", () => {
   it("the meeting reminder leaves no empty row for a place or a link the meeting does not have", async () => {
     const { shown } = await received("team.meeting.reminder", { Venue: "", Online: false });
     assert.match(shown, /Başlangıç 05\.01\.2027 18:00 → Toplantıyı Aç/);
+  });
+
+  it("the changed meeting's mail names the change and only what it was", async () => {
+    const off = await received("team.meeting.changed", { Change: "cancelled", OldStartsAt: "", OldVenue: "" });
+    assert.equal(off.subject, "Web Geliştirme: toplantı iptal edildi");
+    assert.match(off.shown, /Toplantı İptal Edildi Toplantı Haftalık toplantı Başlangıç 05\.01\.2027 19:30 Yer B-301 → Toplantıyı Aç/);
+    const on = await received("team.meeting.changed", { Change: "restored", OldStartsAt: "", OldVenue: "", Venue: "", Online: false });
+    assert.equal(on.subject, "Web Geliştirme: iptal edilen toplantı yapılacak");
+    assert.match(on.shown, /Toplantı Yapılacak Toplantı Haftalık toplantı Başlangıç 05\.01\.2027 19:30 → Toplantıyı Aç/);
+    const place = await received("team.meeting.changed", { OldStartsAt: "", Venue: "" });
+    assert.equal(place.subject, "Web Geliştirme: toplantının yeri değişti");
+    assert.match(place.shown, /Toplantının Yeri Değişti Toplantı Haftalık toplantı Başlangıç 05\.01\.2027 19:30 Önceki yer B-201 Çevrim içi/);
   });
 
   it("the closing poll's mail never tells whether its reader voted", async () => {

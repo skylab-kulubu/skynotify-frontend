@@ -70,6 +70,7 @@ const BRAND_OF: Record<string, Brand> = {
   "team.task.due_soon": "skylab",
   "team.task.changed": "skylab",
   "team.meeting.reminder": "skylab",
+  "team.meeting.changed": "skylab",
   "team.meeting.minutes_published": "skylab",
   "team.poll.opened": "skylab",
   "team.poll.closing": "skylab",
