@@ -65,6 +65,7 @@ const CONTRACTS: Record<string, string[]> = {
   "news.restricted-digest": ["Items"],
   "news.sync-failing": ["Items"],
   "news.sync-drift": ["Items"],
+  "news.mail-failed": ["Items"],
   // The task and its page in the panel.
   "team.task.assigned": ["TaskTitle", "TeamId", "TeamTaskId"],
   "team.task.returned": ["TaskTitle", "TeamId", "TeamTaskId"],

@@ -74,6 +74,7 @@ const BRAND_OF: Record<string, Brand> = {
   "news.restricted-digest": "skylab",
   "news.sync-failing": "skylab",
   "news.sync-drift": "skylab",
+  "news.mail-failed": "skylab",
   "team.task.assigned": "skylab",
   "team.task.returned": "skylab",
   "team.task.reviewed": "skylab",

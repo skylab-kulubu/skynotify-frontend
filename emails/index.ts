@@ -78,6 +78,7 @@ import NewsPublished, { meta as newsPublished } from "./news-published";
 import NewsRestrictedDigest, { meta as newsRestrictedDigest } from "./news-restricted-digest";
 import NewsSyncFailing, { meta as newsSyncFailing } from "./news-sync-failing";
 import NewsSyncDrift, { meta as newsSyncDrift } from "./news-sync-drift";
+import NewsMailFailed, { meta as newsMailFailed } from "./news-mail-failed";
 
 import TeamTaskAssigned, { meta as teamTaskAssigned } from "./team-task-assigned";
 import TeamTaskReturned, { meta as teamTaskReturned } from "./team-task-returned";
@@ -183,6 +184,7 @@ export const templates: EmailTemplate[] = [
   { meta: newsRestrictedDigest, Component: NewsRestrictedDigest },
   { meta: newsSyncFailing, Component: NewsSyncFailing },
   { meta: newsSyncDrift, Component: NewsSyncDrift },
+  { meta: newsMailFailed, Component: NewsMailFailed },
 
   { meta: teamTaskAssigned, Component: TeamTaskAssigned },
   { meta: teamTaskReturned, Component: TeamTaskReturned },

@@ -3151,6 +3151,58 @@
       "{{range .Items}}"
     ]
   },
+  "news.mail-failed": {
+    "subject": "{{if eq (len .Items) 1}}{{if .Title}}E-postası gitmedi: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Haber ya da duyuru e-postası gitmedi{{end}}{{else}}Haber ya da duyuru e-postası gitmedi{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Title",
+      "NewsKind",
+      "TeamName",
+      "Decision",
+      "Late",
+      "Live",
+      "Audience",
+      "Count",
+      "Items",
+      "Url"
+    ],
+    "requiredVariables": [
+      "Items"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Audience",
+      "Count",
+      "Decision",
+      "Items",
+      "Late",
+      "Live",
+      "NewsKind",
+      "TeamName",
+      "Title",
+      "Url"
+    ],
+    "referenced": [
+      "Count",
+      "Items",
+      "UnsubscribeUrl",
+      "Url"
+    ],
+    "actions": [
+      "{{.Count}}",
+      "{{.Title}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Url}}",
+      "{{else if eq .Change `news_send.no_recipients`}}",
+      "{{else if eq .Change `news_send.not_published`}}",
+      "{{else if eq .Change `team_gone` `news_send.team_unknown`}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Url}}",
+      "{{if eq .Change `expired`}}",
+      "{{range .Items}}"
+    ]
+  },
   "team.task.assigned": {
     "subject": "{{.TeamName}}: sana görev verildi",
     "system": true,

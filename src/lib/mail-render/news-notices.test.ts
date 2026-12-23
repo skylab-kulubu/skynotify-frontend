@@ -11,7 +11,7 @@ import { expandRanges, words } from "./testing";
 
 const PANEL = "https://admin.yildizskylab.com/news";
 /** notices.go batched: the kinds gathered into one notification. */
-const GATHERED = ["news.review-requested", "news.approval-requested", "news.restricted-digest", "news.sync-failing", "news.sync-drift"];
+const GATHERED = ["news.review-requested", "news.approval-requested", "news.restricted-digest", "news.sync-failing", "news.sync-drift", "news.mail-failed"];
 const SINGLE = ["news.reminder", "news.decided", "news.dropped", "news.published"];
 
 interface Item {
@@ -52,7 +52,7 @@ async function received(key: string, vars: SampleValues) {
 }
 
 describe("the notices of a News version", () => {
-  it("are core's nine, each a required type by e-mail alone, with the variables core gives", () => {
+  it("are core's ten, each a required type by e-mail alone, with the variables core gives", () => {
     const news = templates.filter(({ meta }) => meta.key.startsWith("news."));
     assert.deepEqual(news.map(({ meta }) => meta.key).sort(), [...GATHERED, ...SINGLE].sort());
     const given = sent([item(1)]);
@@ -73,6 +73,7 @@ describe("the notices of a News version", () => {
       "news.published": "Yayında",
       "news.sync-failing": "Sitelere yazılamıyor",
       "news.sync-drift": "Panel dışından değiştirilmiş",
+      "news.mail-failed": "E-postası gitmedi",
     };
     for (const [key, prefix] of Object.entries(subjects)) {
       const { subject, html, shown, plain } = await received(key, sent([item(1, { Title: "Ekip & kayıtlar", NewsKind: "haber" })]));
@@ -153,6 +154,10 @@ describe("the notices of a News version", () => {
     const lists: Record<string, [codes: string[], says: string]> = {
       "news.restricted-digest": [["unpublished", "restricted", "later"], "Yayından kaldırıldı Kayıt 1 Kısıtlandı Kayıt 2 Değiştirildi Kayıt 3 "],
       "news.sync-failing": [["timeout", "forbidden", "core", "later"], "Yeniden deneniyor Kayıt 1 Yazma durdu, incelenmeli Kayıt 2 Yeniden deneniyor Kayıt 3 Durumu panelden kontrol et Kayıt 4 "],
+      "news.mail-failed": [
+        ["expired", "news_send.no_recipients", "team_gone", "news_send.team_unknown", "news_send.not_published", "refused"],
+        "Bir gün boyunca gönderilemedi Kayıt 1 Gönderilecek kimse yok Kayıt 2 Seçilen ekip artık yok Kayıt 3 Seçilen ekip artık yok Kayıt 4 Artık yayında değil Kayıt 5 Gönderilemedi Kayıt 6 ",
+      ],
     };
     for (const [key, [codes, says]] of Object.entries(lists)) {
       const { shown } = await received(key, sent(codes.map((Change, at) => item(at + 1, { Change }))));
