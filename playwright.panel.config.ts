@@ -11,7 +11,9 @@ import site from "./playwright.config";
  */
 export default defineConfig<{ place: "site" | "panel" }>({
   ...site,
+  testIgnore: [],
   testMatch: [
+    "accessibility.spec.ts",
     "approval-detail.spec.ts",
     "approval-list.spec.ts",
     "archived-read-only.spec.ts",
@@ -27,6 +29,7 @@ export default defineConfig<{ place: "site" | "panel" }>({
     "main-source.spec.ts",
     "news-send.spec.ts",
     "notification-types.spec.ts",
+    "panel-roles.spec.ts",
     "person-history.spec.ts",
     "recipient-mail.spec.ts",
     "render-sandbox.spec.ts",
