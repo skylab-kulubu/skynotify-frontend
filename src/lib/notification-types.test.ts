@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { channelsLabel, notificationTypeLine, parseNotificationTypes } from "./notification-types";
+import { channelsLabel, notificationTypeLine, parseNotificationTypes, searchNotificationTypes } from "./notification-types";
 
 const ticket = {
   key: "event.ticket-created",
@@ -23,6 +23,7 @@ describe("notification types", () => {
       channels: ["email", "inbox"],
       lane: "system",
       archived: false,
+      inboxTitle: "{{.EventName}} biletin hazır",
     });
     assert.equal(types.get("event.reminder")?.archived, true);
   });
@@ -45,5 +46,18 @@ describe("notification types", () => {
     assert.equal(notificationTypeLine(types.get("a")!), "Kategori: events · Uygulama içi kutu");
     assert.equal(notificationTypeLine(types.get("b")!), "İsteğe bağlı · Kanal yok · arşivli");
     assert.equal(channelsLabel(types.get("a")!), "Uygulama içi kutu");
+  });
+
+  it("finds a type by its key or its inbox title", () => {
+    const types = parseNotificationTypes([
+      { ...ticket, key: "event.reminder", inbox: { title: "İçerik yarın", summary: "", link: "" } },
+      { ...ticket, key: "account.closed", inbox: null },
+    ]);
+    assert.ok(types);
+    const found = (q: string) => searchNotificationTypes(types.values(), q).map((type) => type.key);
+    assert.deepEqual(found(""), ["account.closed", "event.reminder"]);
+    assert.deepEqual(found(" içerik "), ["event.reminder"]);
+    assert.deepEqual(found("ACCOUNT"), ["account.closed"]);
+    assert.deepEqual(found("yok"), []);
   });
 });
