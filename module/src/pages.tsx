@@ -1,9 +1,15 @@
 import type { ReactNode } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { MailingListCreate } from '@/app/(console)/mailing-lists/_components/MailingListCreate';
 import { MailingListEdit } from '@/app/(console)/mailing-lists/_components/MailingListEdit';
 import { MailingListShow } from '@/app/(console)/mailing-lists/_components/MailingListShow';
 import { MailingListsPage } from '@/app/(console)/mailing-lists/_components/MailingListsPage';
 import { SuppressionsPage } from '@/app/(console)/suppressions/_components/SuppressionsPage';
+import { TemplateCreate } from '@/app/(console)/templates/_components/editor/TemplateCreate';
+import { TemplateEditor } from '@/app/(console)/templates/_components/editor/TemplateEditor';
+import { TemplateShow } from '@/app/(console)/templates/_components/editor/TemplateShow';
+import { TemplateHistory } from '@/app/(console)/templates/_components/history/TemplateHistory';
+import { TemplatesPage } from '@/app/(console)/templates/_components/TemplatesPage';
 import { HomeScreen } from '@/components/home/HomeScreen';
 import { ApprovalDetail } from '@/components/mail-approvals/ApprovalDetail';
 import { ApprovalList } from '@/components/mail-approvals/ApprovalList';
@@ -23,7 +29,12 @@ type Page = Readonly<{
   draw: (...ids: string[]) => ReactNode;
 }>;
 
-/** The pages the module has. The menu shows a section only when its page is here. */
+/** A template just created to be written in Visual opens there (`?start=visual`, TemplateCreate). */
+function EditTemplate({ id }: { id: string }) {
+  return <TemplateEditor id={id} startVisual={useSearchParams().get('start') === 'visual'} />;
+}
+
+/** The pages the module has: every section of the menu (menu.ts), with what opens from it. */
 const PAGES: readonly Page[] = [
   { path: '/', title: sectionLabel('/'), draw: () => <HomeScreen /> },
   { path: '/mail-tasks', title: sectionLabel('/mail-tasks'), draw: () => <SendList /> },
@@ -34,6 +45,11 @@ const PAGES: readonly Page[] = [
   { path: '/mail-approvals/show/:id', title: 'Onay isteği', draw: (id) => <ApprovalDetail id={id} /> },
   { path: '/mail-approvals/edit/:id', title: 'İsteği yeniden sun', draw: (id) => <ResubmitForm id={id} /> },
   { path: '/people', title: sectionLabel('/people'), draw: () => <PersonHistory /> },
+  { path: '/templates', title: sectionLabel('/templates'), draw: () => <TemplatesPage /> },
+  { path: '/templates/create', title: 'Yeni şablon', draw: () => <TemplateCreate /> },
+  { path: '/templates/show/:id', title: 'Şablon', draw: (id) => <TemplateShow id={id} /> },
+  { path: '/templates/edit/:id', title: 'Şablonu düzenle', draw: (id) => <EditTemplate id={id} /> },
+  { path: '/templates/history/:id', title: 'Sürüm geçmişi', draw: (id) => <TemplateHistory id={id} /> },
   { path: '/mailing-lists', title: sectionLabel('/mailing-lists'), draw: () => <MailingListsPage /> },
   { path: '/mailing-lists/create', title: 'Yeni liste', draw: () => <MailingListCreate /> },
   { path: '/mailing-lists/show/:id', title: 'Liste', draw: (id) => <MailingListShow id={id} /> },

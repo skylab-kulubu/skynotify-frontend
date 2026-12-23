@@ -2,12 +2,20 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse } from 'postcss';
-import { isOwnRule, SCOPE } from './own-styles.ts';
+import { isOwnRule, MONACO_ARIA, SCOPE } from './own-styles.ts';
 
 export const ENTRY = 'remoteEntry.js';
 export const LICENSES = 'LICENSES.txt';
 /** module/public: the one page the module serves. */
 const MAIL_FRAME = 'mail-frame.html';
+/**
+ * The page a template is rendered in and its scripts, built for SkyNotify's own site
+ * (scripts/build-editor-assets.ts at the root). It has React's code of its own and no digest: it runs
+ * in a frame without an origin, where it reaches nothing of the panel.
+ */
+export const RENDER_SANDBOX = 'render-sandbox/';
+/** Monaco's icons. A font runs nothing. */
+const FONT = /^font\/[\w.-]+\.ttf$/;
 
 /** Strings only React's own code has. */
 const REACT = /react\.transitional\.element|__(?:CLIENT_INTERNALS|DOM_INTERNALS)_DO_NOT_USE/;
@@ -30,7 +38,7 @@ const plain = (selector: string) => selector.replace(/["'\s]/g, '');
 export function looseSelectors(css: string): string[] {
   const loose: string[] = [];
   parse(css).walkRules((rule) => {
-    if (isOwnRule(rule)) loose.push(...rule.selectors.filter((selector) => !plain(selector).includes(plain(SCOPE))));
+    if (isOwnRule(rule)) loose.push(...rule.selectors.filter((selector) => selector !== MONACO_ARIA && !plain(selector).includes(plain(SCOPE))));
   });
   return loose;
 }
@@ -50,7 +58,7 @@ export function problems(dir: string): string[] {
   const entry = readFileSync(join(dir, ENTRY), 'utf8');
   const found: string[] = [];
   for (const file of files) {
-    if (file === LICENSES) continue;
+    if (file === LICENSES || file.startsWith(RENDER_SANDBOX) || FONT.test(file)) continue;
     if (file === MAIL_FRAME) {
       const problem = framePolicy(readFileSync(join(dir, file), 'utf8'));
       if (problem) found.push(`${file}: ${problem}`);

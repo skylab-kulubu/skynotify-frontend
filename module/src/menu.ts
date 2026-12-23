@@ -3,9 +3,6 @@ import { composeAction, visibleNavigation } from '@/lib/access';
 import { APPROVAL_LIST_PATH, pendingCount } from '@/lib/mail-approvals/approvals';
 import { fetchAccess, panelApi } from './api';
 
-/** The sections whose pages the module has (pages.tsx). Not read from there: the menu must not bring the pages with it. */
-const DRAWN: ReadonlySet<string> = new Set(['/', '/mail-tasks', '/mail-approvals', '/people', '/mailing-lists', '/suppressions']);
-
 /** The panel's names for the icons SkyNotify's own menu has (src/components/layout/Sidebar.tsx). */
 const ICON: Readonly<Record<string, string>> = {
   '/': 'house',
@@ -27,7 +24,7 @@ export default {
   section: { id: 'notify', label: 'Notify' },
   async links(ctx) {
     const { access } = await fetchAccess(ctx.bff);
-    const items = visibleNavigation(access).filter(({ href }) => DRAWN.has(href));
+    const items = visibleNavigation(access);
     const badge = access.can['approval.decide'] && items.some(({ href }) => href === APPROVAL_LIST_PATH) ? await pending(ctx) : undefined;
     const sections = items.map(
       ({ href, label, admin }): PanelModuleLink => ({
