@@ -29,8 +29,10 @@ const urls: Partial<Record<WorkerKind, Promise<string>>> = {};
 
 async function startWorker(_: string, label: string): Promise<Worker> {
   const kind = label === 'html' || label === 'typescript' ? label : 'editor';
-  urls[kind] ??= WORKERS[kind]().then(({ default: code }) => URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
-  return new Worker(await urls[kind], { name: label });
+  const url = (urls[kind] ??= WORKERS[kind]().then(({ default: code }) => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))));
+  // One that did not come is asked for again the next time
+  url.catch(() => delete urls[kind]);
+  return new Worker(await url, { name: label });
 }
 
 export function prepareMonaco(): void {

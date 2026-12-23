@@ -100,6 +100,7 @@ import { WhatPart, type What } from './WhatPart';
 import { NavButton } from '@/components/common/NavButton';
 import { TeamPurpose } from './TeamPicker';
 import { TEAM_SEAT_SEND_LABEL } from '@/lib/chrome-breadcrumbs';
+import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 
 export const SEND_FORM_TITLE = 'Yeni gönderim';
 
@@ -216,6 +217,10 @@ export function Compose({
   const [newsSlug, setNewsSlug] = useState('');
   const [newsProblem, setNewsProblem] = useState<string | null>(null);
   const toNews = newsOffered && newsPicked;
+  useAskBeforeLosing([values, rich, people, newsSlug], {
+    sending: sending.progress !== null || submitting.busy,
+    sent: sending.people !== null || sending.queued !== null,
+  });
 
   const template = what === 'free' ? free : (choices.find((choice) => choice.id === templateId) ?? null);
   const fields = useMemo(() => (template ? variableFields(template) : []), [template]);

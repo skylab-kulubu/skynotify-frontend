@@ -7,7 +7,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, preview, test, writeSource } from "./fixtures";
+import { expect, preview, sourceIn, test, writeSource } from "./fixtures";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { VIEWER } from "./fixtures/session";
 
@@ -181,4 +181,29 @@ test("DK reads the template on the read-only page, with nothing to write", async
   await page.getByRole("tab", { name: /^Gönderilen içerik/ }).click();
   await expect(page.getByRole("switch", { name: /İçeriği açanları kaydet/ })).toBeDisabled();
   expect(skynotify.writes()).toHaveLength(0);
+});
+
+test("unsaved work is asked for before a link leaves the editor, one of the page's or of the menu's", async ({ page, skynotify, signIn }) => {
+  await signIn("writer");
+  const id = bulletin(skynotify);
+  const question = page.getByRole("alertdialog", { name: "Kaydedilmemiş değişiklikler silinsin mi?" });
+  const history = page.getByRole("link", { name: "Sürüm geçmişi" });
+  await page.goto(`/templates/edit/${id}`);
+  await writeSource(page, "html", HTML.replace("Eylül</h1>", "Ekim</h1>"));
+  await expect(page.getByText("· kaydedilmedi")).toBeVisible();
+
+  await history.click();
+  await question.getByRole("button", { name: "Vazgeç" }).click();
+  await expect(question).toBeHidden();
+  await expect(page).toHaveURL(`/templates/edit/${id}`);
+  expect(await sourceIn(page, "html")).toContain("Ekim</h1>");
+
+  await page.getByRole("link", { name: "Onaya sunduklarım" }).click();
+  await question.getByRole("button", { name: "Değişiklikleri sil" }).click();
+  await expect(page).toHaveURL("/mail-approvals");
+
+  // Nothing written, nothing asked
+  await page.goto(`/templates/edit/${id}`);
+  await history.click();
+  await expect(page).toHaveURL(`/templates/history/${id}`);
 });

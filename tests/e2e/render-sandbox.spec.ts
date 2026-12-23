@@ -87,15 +87,16 @@ test("a template's code cannot reach the operator's session", async ({ page, con
   expect(fromSandbox.length).toBeGreaterThan(0);
   for (const request of fromSandbox) expect(request.cookie ?? "").not.toContain(SESSION_COOKIE);
 
-  // It ran in the sandbox: a frame with scripts and an origin of its own. The
-  // preview is on the site a frame with no scripts at all; in the panel its own
-  // page, whose policy lets only that page's script run (the next test).
+  // It ran in the sandbox: a frame with scripts and an origin of its own, and
+  // the preview a frame with no scripts at all (in the panel, inside a page of
+  // the module's own).
   const sandboxes = page.locator("iframe[data-render-sandbox]");
   expect(await sandboxes.count()).toBeGreaterThan(0);
   for (const flags of await sandboxes.evaluateAll((frames) => frames.map((frame) => frame.getAttribute("sandbox")))) {
     expect(flags).toBe("allow-scripts");
   }
-  await expect(page.locator('iframe[title="Posta önizlemesi"]')).toHaveAttribute("sandbox", place === "site" ? "" : "allow-scripts");
+  const shown = page.locator('iframe[title="Posta önizlemesi"]');
+  await expect(place === "site" ? shown : shown.contentFrame().locator("iframe")).toHaveAttribute("sandbox", "");
 
   // The editor's session is untouched: same page, the same session in its
   // cookie (Auth.js re-encrypts it as it extends it, so compare what it holds),
@@ -131,6 +132,39 @@ test("a script in an HTML body does not run in the preview", async ({ page, skyn
   await expect(preview(page, "Posta önizlemesi")).toContainText("durağan metin");
   await expect(preview(page, "Posta önizlemesi")).not.toContainText("script çalıştı");
   expect(await page.title()).not.toContain("ele geçirildi");
+});
+
+test("a mail stays where it is: it moves on to no other page, opens no window and sends no form", async ({ page, context, skynotify, signIn }) => {
+  await signIn("writer");
+  const outside = "https://disari.example.test";
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().startsWith(outside)) asked.push(request.url());
+  });
+  const html =
+    `<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=${outside}/yenile"></head><body><p>durağan metin</p>` +
+    `<a target="_blank" href="${outside}/pencere">yeni pencere</a> <a target="_top" href="${outside}/ust">üst sayfa</a>` +
+    `<form action="${outside}/form"><button>formu yolla</button></form></body></html>`;
+  const { id } = skynotify.addTemplate({
+    name: "Başka sayfaya giden gövde",
+    subject: "Merhaba",
+    mainMode: "html",
+    html,
+    htmlContent: html,
+    plainText: "durağan metin",
+  });
+  await page.goto(`/templates/edit/${id}`);
+  const body = preview(page, "Posta önizlemesi");
+  await expect(body).toContainText("durağan metin");
+  await body.getByRole("link", { name: "yeni pencere" }).click();
+  await body.getByRole("link", { name: "üst sayfa" }).click();
+  await body.getByRole("button", { name: "formu yolla" }).click();
+  // By now the refresh, asked for at once, would have gone
+  await page.waitForTimeout(1_000);
+  await expect(body).toContainText("durağan metin");
+  expect(asked).toEqual([]);
+  expect(context.pages()).toHaveLength(1);
+  await expect(page).toHaveURL(`/templates/edit/${id}`);
 });
 
 // Stored JSX renders the moment the editor opens. A source stuck in a loop

@@ -4,7 +4,9 @@ Yönetim paneli Notify'ın ekranlarını kendi sayfasında, çalışırken yükl
 
 Ekranlar burada yazılmaz. `notify.` sitesinin ekranları (`src/`) burada da derlenir; modül yalnız çevrelerini verir:
 
-- [`src/console.tsx`](src/console.tsx): kişi ve adresler panelden, yetkiler SkyNotify'dan (`GET /v1/me/access`), API panelin sunucusundan. Sitede aynı işi oturum yapar (`src/components/layout/SessionConsole.tsx`). Yetkiler iki yerde de aynı kuralla tazelenir (`src/components/layout/use-live.ts`): pencereye dönünce, sayfa değişince ve açık duran sayfada beş dakikada bir. Değişen yetki panelin menüsünü de yeniler.
+- [`src/console.tsx`](src/console.tsx): kişi ve adresler panelden, yetkiler SkyNotify'dan (`GET /v1/me/access`), API panelin sunucusundan. Sitede aynı işi oturum yapar (`src/components/layout/SessionConsole.tsx`). Yetkiler iki yerde de aynı kuralla tazelenir (`src/components/layout/use-live.ts`): pencereye dönünce, sayfa değişince ve açık duran sayfada beş dakikada bir. Panelde iki fark vardır:
+  - Rolü değişen kişi bunu sitedekinden birkaç dakika geç görür. Site sorarken token'ını yeniler; panelin sunucusu aldığı token'ı beş dakikaya kadar kullanır ve modül onu yeniletemez.
+  - Değişen yetki panelin menüsünü de yeniler, ama yalnız modülün bir sayfası açıkken. Panelin başka bir sayfasında duran kişinin menüsü, modülün bir sayfası açılınca ya da panel yeniden yüklenince değişir.
 - [`src/pages.tsx`](src/pages.tsx): adres ile ekranın eşlemesi; sitede `src/app/(console)`'daki `page.tsx` dosyaları.
 - [`src/menu.ts`](src/menu.ts): panelin menüsündeki bağlantılar.
 
@@ -54,7 +56,7 @@ Derleme şu durumlarda durur:
 - **Bir stil modülün dışına taşarsa** ([Stil](#stil)).
 - **Ekranların kullandığı bir Tailwind sınıfının kuralı modülün stil dosyasında yoksa.** Sınıflar derlemeye giren dosyalardan ölçülür; panel yalnız kendi kullandığı sınıfları üretir, eksik sınıf stilsiz kalırdı.
 - **Bir ortamın adresi çıktıya girerse.** Aynı derleme sandbox'tan production'a geçer; adresleri panel verir (`ctx.bff`, `ctx.productUrl`). Tek istisna postalardaki resimlerin adresidir; o her ortamda aynıdır.
-- **Bir ortam değişkeni okunuyorsa** (`process.env.X`). Tarayıcıda yoktur; sitede Next.js'in yerine koyduğu değer modülde sayfayı düşürür.
+- **Bir ortam değişkeni okunuyorsa** (`process.env.X`, `process.env[ad]` ya da `process.env`'in kendisi). Tarayıcıda yoktur; sitede Next.js'in yerine koyduğu değer modülde sayfayı düşürür.
 
 Ekranlar kökteki `src/`'dedir (`@/…`); `src/lib` de `emails/`'ten birkaç yardımcı okur. Başka bir klasör gerekirse `rsbuild.config.ts` ve `tsconfig.json`'daki takma ad, [`checks.yml`](../.github/workflows/checks.yml)'deki seçim ve [`module-ghcr.yml`](../.github/workflows/module-ghcr.yml)'deki yollar birlikte genişler.
 
@@ -77,7 +79,7 @@ Panel, modülden çıkılınca dosyayı kapatır. Modülün derlendiği skylcn-u
 
 ## Posta önizlemesi
 
-Bir posta kendi stilleri ve uzaktaki resimleriyle gösterilir; panelin içerik güvenliği politikası ikisini de engeller ve sayfa içine yazılan bir çerçeve (`srcdoc`) o politikayı devralır. Bu yüzden önizleme modülün dosyalarının yanındaki [`public/mail-frame.html`](public/mail-frame.html) sayfasına yazılır. Sayfanın kendi politikası vardır: yalnız kendi betiği çalışır, postanınki çalışmaz; kökeni yoktur, panelin oturumuna ulaşamaz. Sitede önizleme eskisi gibi sayfanın içindedir.
+Bir posta kendi stilleri ve uzaktaki resimleriyle gösterilir; panelin içerik güvenliği politikası ikisini de engeller ve sayfa içine yazılan bir çerçeve (`srcdoc`) o politikayı devralır. Bu yüzden önizleme modülün dosyalarının yanındaki [`public/mail-frame.html`](public/mail-frame.html) sayfasında çizilir. Sayfanın kendi politikası vardır, yalnız kendi betiği çalışır ve kökeni yoktur: panelin oturumuna ulaşamaz. Postayı kendi içinde, hiçbir izni olmayan bir çerçevede gösterir (`sandbox=""`), sitedeki gibi: postanın betiği çalışmaz, formu gönderilmez, bağlantısı pencere açmaz, `<meta http-equiv="refresh">` onu başka bir sayfaya götürmez.
 
 Kenar yönlendiricisi `/_mf/` yanıtlarına çerçevelemeyi yasaklayan bir başlık (`X-Frame-Options: DENY`) eklememelidir.
 
@@ -104,13 +106,15 @@ docker cp "$id":/modul.json - | tar -xO; docker rm "$id"
 
 Sürümler tamdır. React, react-dom ve skylcn-ui çıktıya girmez; panelin sürümüyle denemek için kuruludur. `yarn panel:diff` panelin sürümü değiştiyse söyler, CI'da uyarıdır.
 
-`vendor/skylab-kulubu-panel-modul-1.0.0.tgz` sözleşme paketinin core-frontend `dfcc15c773208956a29a0122b3ed73eb7a1eca4f`'daki hâlidir, paket npm'de olmadığı için buradadır. Yenilemek için core-frontend'in temiz bir kopyasında:
+`vendor/` sözleşme paketini taşır, paket npm'de olmadığı için buradadır. Dosyanın adında paketin sürümü ve alındığı core-frontend commit'i yazar: aynı ad her zaman aynı içeriktir. Paketin içeriği değiştiyse sürümü de önce core-frontend'de artar. Yenilemek için core-frontend'in temiz bir kopyasında:
 
 ```bash
 pnpm install --filter @skylab-kulubu/panel-modul --frozen-lockfile
 pnpm --filter @skylab-kulubu/panel-modul build
 pnpm --filter @skylab-kulubu/panel-modul pack --pack-destination <bu depo>/module/vendor
 ```
+
+Çıkan dosyanın adına commit'in ilk yedi karakteri eklenir (`…-1.0.0-dfcc15c.tgz`), `package.json`'daki satır onu gösterir ve `yarn install` kilidi yeniler.
 
 Paket npm'e çıkınca `package.json`'daki `file:` satırı sürüm numarası olur (`"1.0.0"`), `vendor/` ve Dockerfile'daki `COPY module/vendor` satırı silinir, [`scripts/panel-diff.ts`](scripts/panel-diff.ts) sürümü doğrudan okur.
 

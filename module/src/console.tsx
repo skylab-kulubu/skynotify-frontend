@@ -84,6 +84,8 @@ function KnownConsole({ known, children }: { known: Known; children: ReactNode }
       isStillSignedIn: async () => {
         throw new Error('the panel does not tell a module whose session it is now');
       },
+      // On the first answer its server gives without a session (core-frontend session-ended.ts)
+      leavesByItself: true,
       // Read when it is asked for: the panel learns the other products' addresses as it opens
       get formsUrl() {
         return productUrl('forms');

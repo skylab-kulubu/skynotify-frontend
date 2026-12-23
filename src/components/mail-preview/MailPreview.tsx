@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, type ComponentProps } from 'react';
+import { useMemo, type ComponentProps } from 'react';
 import { Loader2 } from 'lucide-react';
 import { fillSampleValues, type FillOptions, type SampleValues } from '@/lib/mail-render/preview';
 import { useConsole } from '@/components/layout/ConsoleContext';
@@ -18,22 +18,17 @@ export function SchemeToggle({ value, onChange }: { value: MailScheme; onChange:
 }
 
 /**
- * The mail written into a page that is there for it (module/public/mail-frame.html), whose content
- * policy runs that page's one script and none of the mail's. Written once: `key` makes a new frame
- * for a new mail, and a page a link opened in the frame is sent nothing.
+ * The mail given to a page that is there for it (module/public/mail-frame.html), which has a content
+ * policy of its own and shows the mail in a frame of its own, sandboxed with no flags. It takes one
+ * mail: `key` makes a new frame for the next.
  */
-function WrittenFrame({ html, ...frame }: { html: string } & ComponentProps<'iframe'>) {
-  const written = useRef(false);
+function MailPage({ html, scheme, ...frame }: { html: string; scheme: MailScheme } & ComponentProps<'iframe'>) {
   return (
     <iframe
       {...frame}
       sandbox="allow-scripts"
-      onLoad={({ currentTarget }) => {
-        if (written.current) return;
-        written.current = true;
-        // A sandboxed frame has no origin to name
-        currentTarget.contentWindow?.postMessage(html, '*');
-      }}
+      // A sandboxed frame has no origin to name
+      onLoad={({ currentTarget }) => currentTarget.contentWindow?.postMessage({ html, scheme }, '*')}
     />
   );
 }
@@ -41,8 +36,8 @@ function WrittenFrame({ html, ...frame }: { html: string } & ComponentProps<'ifr
 /**
  * A mail as a recipient sees it. The frame is sandboxed with no flags at all:
  * a body is markup someone wrote, and nothing in it — a script, a form, a
- * link that opens a window — runs or reaches the panel. In the admin panel
- * WrittenFrame keeps the same.
+ * link that opens a window, a page it would move on to by itself — runs or
+ * reaches the panel. In the admin panel MailPage keeps the same.
  */
 export function MailFrame({
   title,
@@ -99,7 +94,7 @@ export function MailFrame({
     // Literal colours: the light theme redefines "white" as its ink.
     className: `block w-full rounded-lg border border-border ${scheme === 'dark' ? 'bg-[#08070b]' : 'bg-[#ffffff]'} ${className}`,
   } as const;
-  return mailFrameUrl ? <WrittenFrame key={srcDoc} {...frame} src={mailFrameUrl} html={srcDoc} /> : <iframe {...frame} sandbox="" srcDoc={srcDoc} />;
+  return mailFrameUrl ? <MailPage key={srcDoc} {...frame} src={mailFrameUrl} html={srcDoc} scheme={scheme} /> : <iframe {...frame} sandbox="" srcDoc={srcDoc} />;
 }
 
 /** The subject as it reaches an inbox: variables filled, as text. */
