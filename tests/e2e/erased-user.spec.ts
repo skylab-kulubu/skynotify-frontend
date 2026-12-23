@@ -56,6 +56,7 @@ test("an approved request names its erased submitter, approver and person Silinm
   page,
   skynotify,
   signIn,
+  linkTo,
 }) => {
   await signIn("approver");
   const { id: templateId } = reminder(skynotify);
@@ -91,8 +92,8 @@ test("an approved request names its erased submitter, approver and person Silinm
   const everyone = people(page).getByRole("listitem");
   await expect(everyone).toHaveCount(3);
   await expect(everyone.nth(1)).toHaveText(/^2\.\s*Silinmiş kullanıcı\s*Gönderimi gör$/);
-  await expect(people(page).getByRole("link", { name: "Silinmiş kullanıcı: gönderimi gör" })).toHaveAttribute("href", `/mail-tasks/show/${sends[1]}`);
-  await expect(people(page).getByRole("link", { name: "Ece Ak: gönderimi gör" })).toHaveAttribute("href", `/mail-tasks/show/${sends[2]}`);
+  await expect(people(page).getByRole("link", { name: "Silinmiş kullanıcı: gönderimi gör" })).toHaveAttribute("href", linkTo(`/mail-tasks/show/${sends[1]}`));
+  await expect(people(page).getByRole("link", { name: "Ece Ak: gönderimi gör" })).toHaveAttribute("href", linkTo(`/mail-tasks/show/${sends[2]}`));
 
   // The one subject stands for everyone erased: the approver did not decide their own request.
   await expect(history(page)).toContainText("Silinmiş kullanıcı onaya sundu");
@@ -181,7 +182,8 @@ test("a rejected request whose only person and approver were erased reads so, an
   await namesNoTrace(page);
 });
 
-test("an erased operator's versions and draft read as Silinmiş kullanıcı, never as the viewer's", async ({ page, skynotify, signIn }) => {
+test("an erased operator's versions and draft read as Silinmiş kullanıcı, never as the viewer's", async ({ page, skynotify, signIn, place }) => {
+  test.skip(place === "panel", "the module has no templates yet");
   await signIn("writer");
   const mail = (text: string) => `<!DOCTYPE html><html><body><p>${text}</p></body></html>`;
   const { id } = skynotify.addTemplate({

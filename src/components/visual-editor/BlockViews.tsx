@@ -18,8 +18,8 @@ import {
   isVariableName,
   linkAddressProblem,
 } from '@/lib/mail-render/visual-document';
-import { colors, darkColors } from '../../../emails/theme';
 import { RECIPIENT_NAME } from '@/lib/mail-render/recipient-name';
+import { IMAGE_SURFACES } from './image-surfaces';
 import { RECIPIENT_NAME_LABEL } from './RecipientNamePanel';
 import { VariableField, useVisualEditor } from './VariableField';
 import { variableLabel } from '@/lib/variable-labels';
@@ -149,12 +149,6 @@ export function ButtonView({ node, updateAttributes, deleteNode, editor, selecte
     </BlockFrame>
   );
 }
-
-/** The image on the card of each mail theme, as the mail will show it. */
-const IMAGE_SURFACES = [
-  { name: 'Açık tema', background: colors.cardBg },
-  { name: 'Koyu tema', background: darkColors.cardBg },
-] as const;
 
 export function ImageView({ node, updateAttributes, deleteNode, editor, selected }: ReactNodeViewProps) {
   const { src, alt, width } = node.attrs as { src: string; alt: string; width: number | null };
