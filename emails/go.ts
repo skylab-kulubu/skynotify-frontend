@@ -28,5 +28,14 @@ export const end = "{{end}}";
 export const cond = (name: string, whenSet: string, otherwise = "") =>
   `${ifSet(name)}${whenSet}${elseBranch}${otherwise}${end}`;
 
+/** `{{if eq (len .Name) 1}}`: true when a list field has one element. */
+export const ifOne = (name: string) => `{{if eq (len .${name}) 1}}`;
+
+/** A subject that names what it is about, `prefix: Title`, the Title cut at 60 characters; `otherwise` when there is no Title. */
+export const titled = (prefix: string, otherwise: string) => {
+  const cut = "printf `%.60s` .Title";
+  return `{{if .Title}}${prefix}: {{${cut}}}{{if ne (${cut}) .Title}}…{{end}}{{else}}${otherwise}{{end}}`;
+};
+
 /** `A, B, C`: the Title of each element of a list field, joined with commas. */
 export const joinTitles = (name: string) => `{{range $i, $s := .${name}}}{{if $i}}, {{end}}{{$s.Title}}{{end}}`;

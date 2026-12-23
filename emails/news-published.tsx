@@ -1,44 +1,68 @@
 import * as React from "react";
 import { Context, Cta, Paragraph, RowItem, Rows, RowsEnd, Shell, Title } from "./theme";
-import { v } from "./go";
+import { elseBranch, end, ifEq, ifSet, titled, v } from "./go";
 import type { TemplateMeta } from "./types";
 
 export const meta: TemplateMeta = {
   key: "news.published",
   name: "Haber · Yayında",
-  subject: "Gönderdiğin haber ya da duyuru yayında",
+  subject: titled("Yayında", "Gönderdiğin haber ya da duyuru yayında"),
   system: true,
   contentSensitive: false,
   brand: "skylab",
   trigger:
-    "core-backend, onaylanan sürüm yayına girince (onayla birlikte ya da yayın zamanı gelince) sürümü gönderene. late gelir ama kullanılmaz; onu news.decided söyler. Zorunlu bildirim türü, yalnız e-posta, system şeridi (POST /v1/notifications). core henüz göndermiyor.",
-  // core-backend internal/news NoticeItem by its JSON names: this notice is
-  // never gathered, so its one item's fields are the variables themselves.
-  variables: ["newsId", "versionNumber", "late", "at"],
-  requiredVariables: [{ name: "newsId", reason: "Kaydın sayfasının adresi; kaldırılırsa kişi kayda ulaşamaz." }],
+    "core-backend, onaylanan sürüm zamanı gelip yayına girince sürümü gönderene. Onayla birlikte yayına girdiyse gitmez; onu news.decided söyler. Zorunlu bildirim türü, yalnız e-posta, system şeridi (POST /v1/notifications).",
+  // core-backend internal/newsnotice Sender: every news.* notice has these.
+  // The fields of the News above Items are the first item's.
+  variables: ["Title", "NewsKind", "TeamName", "Decision", "Late", "Live", "Audience", "Count", "Items", "Url"],
+  requiredVariables: [],
   notification: { category: null, required: true, defaultChannels: ["email"], lane: "system" },
   sample: {
-    newsId: "6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19",
-    versionNumber: 2,
-    at: "2027-01-05T09:10:00Z",
+    Title: "Bahar dönemi ekip kayıtları açıldı",
+    NewsKind: "duyuru",
+    TeamName: "",
+    Decision: "",
+    Late: "",
+    Live: "",
+    Audience: "person",
+    Count: 1,
+    Items: [
+      { Title: "Bahar dönemi ekip kayıtları açıldı", NewsKind: "duyuru", TeamName: "", Change: "", Url: "https://admin.yildizskylab.com/news/6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19" },
+    ],
+    Url: "https://admin.yildizskylab.com/news/6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19",
   },
 };
 
-/** The submitter's version went live. */
+/** The submitter's version went live after its approval. */
 export default function NewsPublished() {
+  const kind = ifEq("NewsKind", "duyuru") + "duyuru" + elseBranch + "haber" + end;
+
   return (
-    <Shell preview="Gönderdiğin haber ya da duyuru yayımlandı." brand="skylab" reason={null}>
+    <Shell preview="Yayın zamanı geldi." brand="skylab" reason={null}>
       <Context tone="ok">Haberler ve duyurular</Context>
       <Title>Yayında</Title>
 
-      <Paragraph>Gönderdiğin haber ya da duyuru yayımlandı.</Paragraph>
+      <Paragraph>Gönderdiğin {kind} yayımlandı.</Paragraph>
 
+      {ifSet("Title")}
       <Rows>
-        <RowItem label="Sürüm">{v("versionNumber")}</RowItem>
+        <RowItem
+          label={
+            <>
+              {ifEq("NewsKind", "duyuru")}Duyuru{elseBranch}Haber{end}
+              {ifSet("TeamName")} · {v("TeamName")}{end}
+            </>
+          }
+        >
+          {v("Title")}
+        </RowItem>
         <RowsEnd />
       </Rows>
+      {end}
 
-      <Cta href={`https://admin.yildizskylab.com/news/${v("newsId")}`}>Kaydı Aç</Cta>
+      {ifSet("Url")}
+      <Cta href={v("Url")}>Kaydı Aç</Cta>
+      {end}
     </Shell>
   );
 }

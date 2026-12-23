@@ -1,26 +1,40 @@
 import * as React from "react";
 import { Context, Cta, Paragraph, RowItem, Rows, RowsEnd, Shell, TextLink, Title } from "./theme";
-import { elseBranch, elseIfEq, end, ifEq, rangeOver, v } from "./go";
+import { elseBranch, elseIfEq, end, ifEq, ifOne, ifSet, rangeOver, titled, v } from "./go";
 import type { TemplateMeta } from "./types";
 
 export const meta: TemplateMeta = {
   key: "news.restricted-digest",
   name: "Haber · Günlük Kısıtlama Özeti",
-  subject: "Kısıtlanan ya da yayından kaldırılan haber ve duyurular",
+  subject:
+    ifOne("Items") +
+    ifEq("Decision", "unpublished") + titled("Yayından kaldırıldı", "Kısıtlanan ya da yayından kaldırılan haber ve duyurular") +
+    elseBranch + titled("Kısıtlandı", "Kısıtlanan ya da yayından kaldırılan haber ve duyurular") + end +
+    elseBranch + "Kısıtlanan ya da yayından kaldırılan haber ve duyurular" + end,
   system: true,
   contentSensitive: false,
   brand: "skylab",
   trigger:
-    "core-backend, her gün 09:00'da (İstanbul), son özetten beri onaysız kısıtlanan ya da yayından kaldırılan haber ve duyurular için haber onaylayanlara; değişiklik yoksa gitmez. Öğenin decision'ı `restricted` ya da `unpublished`. Zorunlu bildirim türü, yalnız e-posta, system şeridi (POST /v1/notifications). core henüz göndermiyor.",
-  // core-backend internal/news NoticeBatch.Items, each item by its JSON names.
-  variables: ["Items"],
-  requiredVariables: [{ name: "Items", reason: "Kısıtlanan ve kaldırılan kayıtlar; kaldırılırsa özet neyin değiştiğini söylemez." }],
+    "core-backend, her gün 09:00'da (İstanbul), son özetten beri onaysız kısıtlanan ya da yayından kaldırılan haber ve duyurular için haber onaylayanlara; değişiklik yoksa gitmez. Öğenin Change'i `restricted` ya da `unpublished`. Zorunlu bildirim türü, yalnız e-posta, system şeridi (POST /v1/notifications).",
+  // core-backend internal/newsnotice Sender: every news.* notice has these.
+  // The fields of the News above Items are the first item's.
+  variables: ["Title", "NewsKind", "TeamName", "Decision", "Late", "Live", "Audience", "Count", "Items", "Url"],
+  requiredVariables: [{ name: "Items", reason: "Postanın saydığı haber ve duyurular; kaldırılırsa posta hangileri olduğunu söylemez." }],
   notification: { category: null, required: true, defaultChannels: ["email"], lane: "system" },
   sample: {
+    Title: "Bahar dönemi ekip kayıtları açıldı",
+    NewsKind: "duyuru",
+    TeamName: "",
+    Decision: "unpublished",
+    Late: "",
+    Live: "",
+    Audience: "approvers",
+    Count: 2,
     Items: [
-      { newsId: "6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19", versionNumber: 3, decision: "unpublished", at: "2027-01-05T09:10:00Z" },
-      { newsId: "0b7e5a34-91cd-4f02-8a6b-3d5e7f1029c4", versionNumber: 2, decision: "restricted", at: "2027-01-05T09:11:00Z" },
+      { Title: "Bahar dönemi ekip kayıtları açıldı", NewsKind: "duyuru", TeamName: "", Change: "unpublished", Url: "https://admin.yildizskylab.com/news/6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19" },
+      { Title: "AIRLAB, TEKNOFEST finalinde", NewsKind: "haber", TeamName: "AIRLAB", Change: "restricted", Url: "https://admin.yildizskylab.com/news/0b7e5a34-91cd-4f02-8a6b-3d5e7f1029c4" },
     ],
+    Url: "https://admin.yildizskylab.com/news",
   },
 };
 
@@ -31,24 +45,30 @@ export default function NewsRestrictedDigest() {
       <Context tone="neutral">Haberler ve duyurular</Context>
       <Title>Kısıtlanan ve Kaldırılanlar</Title>
 
-      <Paragraph>Son özetten beri onay gerektirmeyen şu değişiklikler yapıldı:</Paragraph>
+      <Paragraph>Son özetten beri onay gerektirmeyen {v("Count")} değişiklik yapıldı:</Paragraph>
 
       <Rows>
         {rangeOver("Items")}
         <RowItem
           label={
             <>
-              {ifEq("decision", "unpublished")}Yayından kaldırıldı{elseIfEq("decision", "restricted")}Kısıtlandı{elseBranch}Değiştirildi{end}
+              {ifEq("Change", "unpublished")}Yayından kaldırıldı{elseIfEq("Change", "restricted")}Kısıtlandı{elseBranch}Değiştirildi{end}
             </>
           }
         >
-          <TextLink href={`https://admin.yildizskylab.com/news/${v("newsId")}/history`}>Sürüm {v("versionNumber")}</TextLink>
+          {ifSet("Url")}
+          <TextLink href={v("Url")}>{v("Title")}</TextLink>
+          {elseBranch}
+          {v("Title")}
+          {end}
         </RowItem>
         {end}
         <RowsEnd />
       </Rows>
 
-      <Cta href="https://admin.yildizskylab.com/news">Haberleri Aç</Cta>
+      {ifSet("Url")}
+      <Cta href={v("Url")}>Panelde Aç</Cta>
+      {end}
     </Shell>
   );
 }
