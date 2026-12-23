@@ -1156,7 +1156,8 @@ export class MockSkyNotify {
       return { status: 200, body: views.slice(start, end), headers: { "X-Total-Count": String(views.length) } };
     }
     // Who downloaded a CSV file: skynotify:audit:read alone, newest first, paged.
-    if (method === "GET" && path === "/csv_downloads" && this.csvDownloads) {
+    if (method === "GET" && path === "/csv_downloads") {
+      if (!this.csvDownloads) return refuse(404, "server.not_found");
       if (!can("skynotify:audit:read")) return refuse(403, "server.forbidden");
       const start = Number(query.get("_start") ?? 0);
       const end = Number(query.get("_end") ?? 10);
