@@ -19,6 +19,7 @@ export const inboxTypes: InboxTypeMeta[] = [
       lane: "system",
       // No page lists a person's Tickets yet.
       inbox: { title: "Misafir kayıtların hesabına eklendi", summary: `${v("Count")} kayıt`, link: "" },
+      sample: { Count: 2 },
     },
   },
 ];

@@ -33,7 +33,10 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["session.ended", TEXT.sessionEnded],
   // Raised by the client itself: a success that carried something other than JSON.
   ["response.not_json", "Sunucudan beklenmeyen bir yanıt geldi. Sayfayı yenileyip tekrar dene."],
+  // Raised by the client itself: a file whose connection broke before its end.
+  ["download.interrupted", "İndirme yarıda kesildi, dosya kaydedilmedi. Tekrar dene."],
 
+  ["csv.download_limit", "Şu an başka bir indirme sürüyor. Biraz sonra tekrar dene."],
   ["server.unauthorized", TEXT.sessionEnded],
   ["server.forbidden", TEXT.forbidden],
   ["server.not_found", TEXT.notFound],
@@ -87,6 +90,14 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ],
   // Marking and releasing a Required variable (ticket 13).
   ["template.required_variable_in_contract", "Bu değişken gönderen servisin sözleşmesinde; panelden çıkarılamaz."],
+  // A Notification type's channels and inbox text (skynotify-backend #249); the
+  // type's page says which field from the params (src/lib/notification-type-edit.ts).
+  ["notification_type.revision_conflict", "Başka biri bu türü değiştirdi. Yeniden yükleyip tekrar dene."],
+  ["notification_type.required_email_locked", "Zorunlu türde e-posta kapatılamaz."],
+  ["notification_type.email_template_missing", "Bu türün kullanımda bir posta şablonu yok; e-posta açılamaz."],
+  ["notification_type.inbox_variant_required", "Uygulama içi kutu açıkken kutu metni gerekir."],
+  ["notification_type.inbox_variant_invalid", "Kutu metni kaydedilemez."],
+  ["notification_type.unknown_variable", "Kutu metni bu türde olmayan bir değişken kullanıyor."],
   // Mail onayı (ticket 19); the approval screens say more from the params
   // and the action (src/lib/mail-approvals/refusals.ts).
   ["mail_approval.template_unavailable", "Şablon arşivlenmiş ya da yayımlanmış bir sürümü yok; gönderilemez."],
@@ -153,6 +164,19 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["mail_task.not_bulk", "Tekil posta hemen gider; duraklatılamaz ya da iptal edilemez."],
   ["mail_task.cancelled", "Gönderim iptal edildi; duraklatılamaz ya da sürdürülemez."],
   ["mail_task.finished", "Gönderimin bütün alıcıları bitti; duraklatacak ya da iptal edecek bir şey kalmadı."],
+  ["mail_task.not_started", "Gönderim daha başlamadı; duraklatılamaz ya da sürdürülemez."],
+  // A scheduled send; send-schedule.ts adds the time or the reason the API names.
+  ["schedule.too_soon", "Seçilen saat çok yakın; en az 10 dakika sonrası seçilebilir."],
+  ["schedule.too_far", "Seçilen gün çok uzak; en geç 30 gün sonrası seçilebilir."],
+  ["schedule.not_allowed", "Zamanlama yetkin yok."],
+  ["schedule.not_supported", "Bu gönderim zamanlanamaz."],
+  ["schedule.wrong_endpoint", "Zamanlama şu an kullanılamıyor."],
+  ["schedule.content_invalid", "Posta bu içerikle oluşturulamıyor."],
+  ["schedule.variables_missing", "Eksik alan var."],
+  ["schedule.changed", "Bu gönderimi başkası değiştirdi."],
+  ["schedule.not_scheduled", "Gönderim artık zamanlanmış değil."],
+  ["schedule.firing_soon", "Gidişine 2 dakikadan az kaldı; artık değiştirilemez."],
+  ["schedule.firing", "Şu an gönderiliyor. Biraz sonra yeniden dene."],
   // Retrying a send's failures (motor 05); send-retry.ts says not_bulk and cancelled in its own words.
   ["mail_task.retry_window_passed", "Gönderimin üzerinden 7 günden çok geçti; yeniden denenemez."],
   ["mail_task.nothing_to_retry", "Yeniden denenecek alıcı kalmadı."],

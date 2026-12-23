@@ -20,9 +20,10 @@ const SRC = join(import.meta.dirname, "..");
 
 const SKIPPED = [/^lib\/mail-render\//, /^lib\/template-seed\//, /^lib\/template-editor\/editor-state\.ts$/, /\/editor\/CodeEditor\.tsx$/];
 
-/** A raw colour the panel draws with on purpose, by file: the mail's own canvas behind the preview frame. */
+/** A raw colour the panel draws with on purpose, by file: the mail's own canvas behind the preview frame, and its cards behind an image. */
 const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   "components/mail-preview/MailPreview.tsx": ["bg-[#08070b]", "bg-[#ffffff]"],
+  "components/visual-editor/image-surfaces.ts": ['background: "#ffffff', 'background: "#0a0a0a'],
 };
 
 const PALETTE =

@@ -59,7 +59,9 @@ describe("the Forms mails", () => {
       const { meta } = await rendered(key);
       // core sends these to a member with POST /v1/notifications, which
       // refuses a type SkyNotify has no record of; the seed writes the record.
-      assert.deepEqual(meta.notification, { category: null, required: true, defaultChannels: ["email"], lane: "system" });
+      const { required, lane, defaultChannels, category, inbox } = meta.notification!;
+      assert.equal(inbox, undefined);
+      assert.deepEqual({ category, required, defaultChannels, lane }, { category: null, required: true, defaultChannels: ["email"], lane: "system" });
     });
   }
 

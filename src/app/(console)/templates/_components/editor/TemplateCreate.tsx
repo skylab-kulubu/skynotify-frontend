@@ -15,10 +15,10 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FormField } from '@/components/common/FormField';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { RoleGate } from '@/components/layout/RoleGate';
-import { ROLE } from '@/lib/access';
+import { PermissionGate } from '@/components/layout/PermissionGate';
 import { useApi } from '@/lib/api/react';
 import { flashNotice } from '@/lib/notice';
+import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 import { renderOf } from '@/lib/mail-render/save';
 import { versionProblem } from '@/lib/template-editor/refusals';
 import { HTML_STARTER, JSX_STARTER, planCreate } from '@/lib/template-editor/editor-state';
@@ -47,9 +47,9 @@ const NO_REPO_SAMPLE = {};
 
 export function TemplateCreate() {
   return (
-    <RoleGate role={ROLE.templatesWrite}>
+    <PermissionGate permission="template.write">
       <CreateForm />
-    </RoleGate>
+    </PermissionGate>
   );
 }
 
@@ -65,6 +65,7 @@ function CreateForm() {
   const [sources, setSources] = useState<Record<CreateMode, string>>({ jsx: JSX_STARTER, html: HTML_STARTER });
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [saving, setSaving] = useState(false);
+  const leaving = useAskBeforeLosing([name, subject, sources], { sending: saving });
 
   const bridge = useRenderBridge();
   const source = start === 'visual' ? HTML_STARTER : sources[mode];
@@ -165,6 +166,7 @@ function CreateForm() {
           samples={samples}
         />
       </div>
+      {leaving}
     </div>
   );
 }

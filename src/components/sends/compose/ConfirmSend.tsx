@@ -42,9 +42,9 @@ export function confirmedSend(chosen: Exclude<Confirming, { kind: 'submit' }>): 
   return null;
 }
 
-const person = ({ name, email }: PersonRow) => (name ? `${name} <${email}>` : email);
+export const personText = ({ name, email }: PersonRow) => (name ? `${name} <${email}>` : email);
 
-function audienceText(list: ListRow | null, size: number | null) {
+export function audienceText(list: ListRow | null, size: number | null) {
   if (!list) return '';
   const count = size === null ? 'kişi sayısı bilinmiyor' : `${formatCount(size)} kişi`;
   return `“${list.name}” listesi (${count})`;
@@ -102,12 +102,12 @@ export function ConfirmSend({
           {confirming.retry.uncertain.length > 0 ? (
             <Notice tone="warning">
               <p className="font-medium">Bu kişilere gönderim açılmış olabilir; yeniden göndermek aynı postayı ikinci kez gönderebilir:</p>
-              <p className="mt-1 break-words">{confirming.retry.uncertain.map(person).join(', ')}</p>
+              <p className="mt-1 break-words">{confirming.retry.uncertain.map(personText).join(', ')}</p>
             </Notice>
           ) : null}
           {confirming.retry.notSent.length > 0 ? (
             <p className="break-words">
-              Gönderimi açılmamış olanlar: {confirming.retry.notSent.map(person).join(', ')}
+              Gönderimi açılmamış olanlar: {confirming.retry.notSent.map(personText).join(', ')}
             </p>
           ) : null}
         </div>
@@ -122,7 +122,7 @@ export function ConfirmSend({
               <dt className="text-xs text-subtle-foreground">Kime</dt>
               <dd className="break-words text-foreground">
                 {toTeams ? teamsText : source ? `“${source.form_title}” formunun ${formatCount(source.recipient_count)} yanıtlayanı (sabit alıcılar)` : submission && people.length === 1
-                  ? person(people[0])
+                  ? personText(people[0])
                   : people.length > 0
                     ? peopleSentApart(people.length)
                     : audienceText(list, size)}

@@ -2,7 +2,7 @@
 
 // CSV indirmeleri: who downloaded a send's recipients, the send list or the
 // blocked addresses as a file, under Özet and folded until opened, as İçeriği
-// açanlar is on a send's page: to the holder of skynotify:audit:read alone
+// açanlar is on a send's page: to the holder of csv_download.read alone
 // (DK), newest first. The first page is read while the section is folded:
 // whether it shows depends on it.
 
@@ -28,8 +28,8 @@ import { knownPageCount } from '@/lib/list-view';
 import { formatCount, formatSendTime, sendHref } from '@/lib/sends';
 
 export function CsvDownloadsSection() {
-  const { roles } = useConsole();
-  if (!readsCsvDownloads(roles)) return null;
+  const { can } = useConsole().access;
+  if (!readsCsvDownloads(can)) return null;
   return <CsvDownloadsLoader />;
 }
 

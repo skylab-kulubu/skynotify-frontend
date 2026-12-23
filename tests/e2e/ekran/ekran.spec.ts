@@ -56,6 +56,8 @@ const SHOTS: readonly Shot[] = [
     },
   },
   { name: "13-sablonlar-yk", profile: "yk", path: () => "/templates" },
+  { name: "13w-sablonlar-yazar", profile: "writer", path: () => "/templates" },
+  { name: "13m-sablonlar-telefon", profile: "writer", path: () => "/templates", mobile: true },
   // YK has no templates:write (Keycloak gives it to /ROLLER/SKYNOTIFY-TEMPLATE-WRITE): 14 is what YK sees there, 14w the editor.
   { name: "14-sablon-duzenle", profile: "yk", path: (ids) => `/templates/edit/${ids.bulletin}` },
   { name: "14w-sablon-duzenle-yazar", profile: "writer", path: (ids) => `/templates/edit/${ids.bulletin}` },
@@ -106,6 +108,20 @@ const SHOTS: readonly Shot[] = [
   { name: "25m-posta-takibi-telefon", profile: "yk", path: (ids) => `/mail-tasks/show/${ids.trackedSend}/recipients/${ids.trackedSend}-0`, mobile: true },
   { name: "26-posta-takibi-geri-donen", profile: "yk", path: (ids) => `/mail-tasks/show/${ids.failedSend}/recipients/${ids.failedSend}-0` },
   { name: "27-gonderim-dugmesiz", profile: "yk", path: (ids) => `/mail-tasks/show/${ids.plainSend}` },
+  { name: "28-bildirim-turleri", profile: "writer", path: () => "/templates/types" },
+  { name: "28m-bildirim-turleri-telefon", profile: "writer", path: () => "/templates/types", mobile: true },
+  { name: "29-bildirim-turu-yazar", profile: "writer", path: () => "/templates/types/event.reminder" },
+  { name: "29m-bildirim-turu-telefon", profile: "writer", path: () => "/templates/types/event.reminder", mobile: true },
+  { name: "30-bildirim-turu-okuyan", profile: "yk", path: () => "/templates/types/event.ticket-created" },
+  {
+    name: "31-bildirim-turu-karsilastir",
+    profile: "writer",
+    path: () => "/templates/types/event.reminder",
+    prepare: async (page) => {
+      for (const n of [1, 2]) await page.getByRole("checkbox", { name: `Karşılaştırmak için seç: sürüm #${n}` }).check();
+      await page.getByRole("button", { name: "Seçilenleri karşılaştır" }).click();
+    },
+  },
   {
     name: "03x-gonderim-satir-acik",
     profile: "yk",

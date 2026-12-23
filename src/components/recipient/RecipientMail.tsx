@@ -31,7 +31,6 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { useCan, useConsole } from '@/components/layout/ConsoleContext';
 import { RecipientStatusBadge } from '@/components/sends/StatusBadge';
 import { SentContentDialog } from '@/components/sends/SentContentDialog';
-import { ROLE } from '@/lib/access';
 import type { ApiError } from '@/lib/api/errors';
 import { useApiLoad } from '@/lib/api/react';
 import { formatClubTime } from '@/lib/format';
@@ -46,6 +45,7 @@ import {
   fetchRecipientMail,
   hasButtonClicks,
   mailFailure,
+  mailReturned,
   mailShownStatus,
   mailSteps,
   opensText,
@@ -145,7 +145,7 @@ function timelineItems(steps: readonly MailStep[]): TimelineItem[] {
 function MailView({ send, mail, sendLinks }: Loaded) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  const readsSends = useCan(ROLE.mailsRead);
+  const readsSends = useCan('send.read');
   const viewer = useConsole().user.sub ?? null;
   const { name, address } = mailRecipientLabel(mail.recipient_full_name, mail.recipient_email);
   const nameOf = clickNamer(mail, sendLinks);
@@ -178,7 +178,7 @@ function MailView({ send, mail, sendLinks }: Loaded) {
         badge={
           <span className="flex items-center gap-1.5">
             <RecipientStatusBadge status={mailShownStatus(mail)} />
-            {mail.undelivered ? (
+            {mailReturned(mail) ? (
               // A phone keeps the name its row: the bounce is the first thing the events and the delivery facts say.
               <Badge tone="danger" size="md" className="hidden rounded-full sm:inline-flex">
                 Geri döndü

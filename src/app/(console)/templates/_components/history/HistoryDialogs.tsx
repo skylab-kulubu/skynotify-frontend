@@ -68,7 +68,7 @@ export function RestoreDialog({
 }
 
 /** One row of what a comparison says in words: the same, or the older side's and the newer side's. */
-function FactRow({ fact, olderSeq, newerSeq }: { fact: ComparisonFact; olderSeq: number; newerSeq: number }) {
+export function FactRow({ fact, olderSeq, newerSeq }: { fact: ComparisonFact; olderSeq: number; newerSeq: number }) {
   const quote = (text: string | null) => (text === null ? '—' : fact.kind === 'text' ? `“${text}”` : text);
   return (
     <tr className="border-t border-border-subtle first:border-t-0">

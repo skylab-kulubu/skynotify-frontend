@@ -4,11 +4,12 @@
  * newest first, paged with `X-Total-Count`. It holds nobody's name or address
  * but the downloader's: of a search text or a sender only that one was given.
  *
- * Only `skynotify:audit:read` reads it, as it alone reads who opened a
- * sensitive send's content. The roles that download the files do not.
+ * Only `csv_download.read` reads it (DK alone), as `send.read_content_views`
+ * reads who opened a sensitive send's content. Downloading the files does not
+ * give it.
  */
 import type { ApiClient, ApiPage } from "./api/client";
-import { hasRole, ROLE } from "./access";
+import type { Can } from "./access";
 import { CLUB_TIME_ZONE } from "./format";
 import { pageRange } from "./list-view";
 import { dayLabel, SEND_STATUS_LABEL, type SendStatus } from "./sends";
@@ -41,8 +42,8 @@ export type CsvDownloadRecord = Readonly<{
 }>;
 
 /** Whether the viewer reads who downloaded a CSV file. */
-export function readsCsvDownloads(roles: readonly string[]): boolean {
-  return hasRole(roles, ROLE.auditRead);
+export function readsCsvDownloads(can: Can): boolean {
+  return can["csv_download.read"];
 }
 
 export function fetchCsvDownloads(api: ApiClient, page: number, signal?: AbortSignal): Promise<ApiPage<CsvDownloadRecord>> {

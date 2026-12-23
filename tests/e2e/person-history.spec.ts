@@ -124,7 +124,8 @@ test("the way-back flag gives nobody else the last search", async ({ page, skyno
   expect(historyReads(skynotify)).toHaveLength(1);
 });
 
-test("signing out forgets the tab's last search", async ({ page, skynotify, signIn }) => {
+test("signing out forgets the tab's last search", async ({ page, skynotify, signIn, place }) => {
+  test.skip(place === "panel", "the panel signs out");
   await signIn("watcher");
   seed(skynotify);
   const saved = () => page.evaluate(() => window.sessionStorage.getItem("notify.kisi-gecmisi"));

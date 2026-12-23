@@ -200,9 +200,10 @@ flowchart LR
 - **Ayarlar çalışma zamanında okunur.** Ortama bağlı hiçbir şey imaja gömülmez;
   [`src/lib/runtime-config.ts`](src/lib/runtime-config.ts) istek geldiğinde okur,
   istemci bileşenleri yalnız sır olmayan `PublicConfig`'i alır.
-- **Yetki rolden gelir.** [`src/lib/access.ts`](src/lib/access.ts) menüyü ve sayfa
-  kapılarını `skynotify` istemci rollerinden kurar; API aynı rolleri kendisi de
-  denetler, panel yalnız gösterir.
+- **Ekran yetki sorar, rol sormaz.** [`src/lib/roles.ts`](src/lib/roles.ts) token'daki
+  `skynotify` istemci rollerini API'nin `GET /v1/me/access` cevabındaki yetki adlarına
+  çevirir; [`src/lib/access.ts`](src/lib/access.ts) menüyü ve sayfa kapılarını bunlardan
+  kurar. API aynı kuralları kendisi de denetler, panel yalnız gösterir.
 - **Render sandbox'ta.** Şablon editörü kullanıcı JSX'ini opak kökenli, sandbox'lı
   bir iframe'deki worker'da render eder (`public/render-sandbox/`, kendi
   `Content-Security-Policy: sandbox allow-scripts` başlığıyla).
@@ -227,7 +228,7 @@ Terimler e-skylab [`CONTEXT.md`](https://github.com/skylab-kulubu/e-skylab/blob/
 ## Sayfalar ve roller
 
 Her sayfa `skynotify:access` ister; tablo ondan sonrakini yazar
-([`src/lib/access.ts`](src/lib/access.ts)).
+([`src/lib/access.ts`](src/lib/access.ts), [`src/lib/roles.ts`](src/lib/roles.ts)).
 
 | Yol | Sayfa | Gereken rol |
 |---|---|---|
@@ -306,8 +307,9 @@ token'ı geri alınmaz, süresi (300 sn) dolana kadar çalışır.
 
 `dev` ve `build`, Next.js'ten önce `scripts/build-editor-assets.ts`'i koşar
 (`yarn editor:assets`): Mail template editörünün render sandbox'ı
-(`public/render-sandbox/`: opak kökenli iframe'in betiği ve render'ın koştuğu
-worker) ve Monaco (`public/monaco/<sürüm>/vs`, CDN yerine panelin kendisinden).
+(`public/render-sandbox/`: opak kökenli iframe'in betiği, render'ın koştuğu
+worker, depodaki şablonların örnek değerleri) ve Monaco
+(`public/monaco/<sürüm>/vs`, CDN yerine panelin kendisinden).
 İkisi de üretilir, git'e girmez; dosya adları ya da yolları içeriğe/sürüme
 bağlı olduğu için kalıcı önbelleklenir.
 
@@ -389,8 +391,9 @@ gh workflow run seed-templates.yml --ref main -f environment=sandbox -f dry_run=
   kapalıysa çalışma production'a da hemen yazar.
 * `dry_run` (varsayılan açık): hiçbir şablon yazılmaz, ama servis hesabı yine denenir
   (token + Notify'dan 200).
-* `force`: operatörün değiştirdiği şablonun üstüne yazmak için: boş, `all`, ya da
-  `anahtar[,anahtar]`.
+* `force`: operatörün değiştirdiği şablonun ya da bildirim türünün üstüne yazmak için:
+  boş, `all`, ya da `anahtar[,anahtar]`. Zorlanmayan ve operatörün değiştirdiği şablon ya
+  da tür atlanır; ötekiler yazılır, çalışma sonunda atlananları sayar ve kırmızı biter.
 
 Yalnız `main`'den koşar. Çıktı çalışmanın Summary sayfasındadır. Seed, Keycloak'taki
 `skynotify-seed` servis hesabıyla yazar (`skynotify:access` + `skynotify:templates:write`).

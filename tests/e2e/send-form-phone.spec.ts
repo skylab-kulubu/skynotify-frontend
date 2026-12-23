@@ -5,7 +5,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, mailIn, test } from "./fixtures";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 
 test.use({ viewport: { width: 320, height: 640 } });
@@ -52,11 +52,11 @@ test("the three steps fit 320 px, the preview opens in a drawer, and the confirm
   const drawer = page.getByRole("dialog", { name: "Önizleme" });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByText("Bahar kayıtları")).toBeVisible();
-  await expect(drawer.frameLocator('iframe[title="Gönderim önizlemesi"]').locator("body")).toContainText("SKY LAB üyesi olduğun için");
+  await expect(mailIn(drawer.locator('iframe[title="Gönderim önizlemesi"]')).locator("body")).toContainText("SKY LAB üyesi olduğun için");
   const box = (await drawer.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
-  const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).exclude('iframe[sandbox=""]').analyze();
+  const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).exclude("iframe").analyze();
   expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();

@@ -79,9 +79,6 @@ function seed(skynotify: MockSkyNotify) {
   });
   // Ayşe Yılmaz: the address does not exist; it bounced and was suppressed.
   skynotify.setRecipient(`${send}-1`, {
-    status: "failed",
-    failure_class: "permanent",
-    error: "550 5.1.1 <ayse@example.test>: Recipient address rejected: User unknown",
     attempts: 2,
     manual_retries: 1,
     sent_at: "2026-09-20T09:15:20Z",
@@ -104,7 +101,7 @@ const events = (page: Page) => page.getByRole("region", { name: "Olaylar" });
 const details = (page: Page) => page.getByRole("complementary", { name: "Postanın ayrıntıları" });
 
 test.describe("Posta takibi", () => {
-  test("YK reads an opened, clicked mail: its events, delivery, tracking, content and Message-ID", async ({ page, skynotify, signIn }) => {
+  test("YK reads an opened, clicked mail: its events, delivery, tracking, content and Message-ID", async ({ page, skynotify, signIn, linkTo }) => {
     await signIn("yk");
     const { send, row } = seed(skynotify);
     await page.goto(mailPath(send, row(0)));
@@ -112,7 +109,7 @@ test.describe("Posta takibi", () => {
     await expect(page.getByRole("heading", { name: "Ali Can", level: 1 })).toBeVisible();
     await expect(page.getByText("Ulaştı", { exact: true })).toBeVisible();
     await expect(page.getByText(/ali\.can@example\.test · /)).toBeVisible();
-    await expect(page.getByRole("link", { name: "Eylül bülteni" })).toHaveAttribute("href", `/mail-tasks/show/${send}`);
+    await expect(page.getByRole("link", { name: "Eylül bülteni" })).toHaveAttribute("href", linkTo(`/mail-tasks/show/${send}`));
     await expect(page.getByText(LIST, { exact: false }).first()).toBeVisible();
 
     const timeline = events(page);
@@ -148,7 +145,7 @@ test.describe("Posta takibi", () => {
     expect(accessibility.violations.map((violation) => violation.id)).toEqual([]);
   });
 
-  test("YK reads a bounced mail: the bounce with its codes, the suppression and the relay's reply", async ({ page, skynotify, signIn }) => {
+  test("YK reads a bounced mail: the bounce with its codes and the suppression", async ({ page, skynotify, signIn }) => {
     await signIn("yk");
     const { send, row } = seed(skynotify);
     await page.goto(mailPath(send, row(1)));
@@ -162,10 +159,34 @@ test.describe("Posta takibi", () => {
     await expect(timeline.getByText("Adres engellendi")).toBeVisible();
     const aside = details(page);
     await expect(aside.getByText("2 · 1 kez elle")).toBeVisible();
-    await expect(aside.getByText("Kalıcı ret")).toBeVisible();
     await expect(aside.getByText("Gönderildi, ama adres yok diye geri döndü.")).toBeVisible();
-    await expect(aside.getByText(/550 5\.1\.1 <ayse@example\.test>: Recipient address rejected/)).toBeVisible();
     await expect(aside.getByText("Görülmedi", { exact: true })).toBeVisible();
+  });
+
+  test("a mail refused while it was being sent never went: it did not come back", async ({ page, skynotify, signIn }) => {
+    await signIn("yk");
+    const { send, row } = seed(skynotify);
+    skynotify.setRecipient(row(1), {
+      status: "failed",
+      failure_class: "permanent",
+      error: "550 5.1.1 <ayse@example.test>: Recipient address rejected: User unknown",
+      sent_at: null,
+      // The API's own word for both
+      undelivered: true,
+      events: [
+        { kind: "queued", at: "2026-09-20T09:15:01Z" },
+        { kind: "bounced", at: "2026-09-20T09:15:20Z", bounce_kind: "hard", status: "5.1.1", smtp_code: 550, source: "smtp", recipient_matched: true },
+        { kind: "suppressed", at: "2026-09-20T09:15:20Z", source: "smtp", reason_code: "5.1.1" },
+      ],
+    });
+    await page.goto(mailPath(send, row(1)));
+
+    await expect(page.getByText("Ulaşmadı", { exact: true })).toBeVisible();
+    await expect(events(page).getByText("Gönderilirken reddedildi", { exact: true })).toBeVisible();
+    const aside = details(page);
+    await expect(aside.getByText("Kalıcı ret")).toBeVisible();
+    await expect(aside.getByText(/550 5\.1\.1 <ayse@example\.test>: Recipient address rejected/)).toBeVisible();
+    await expect(page.getByText(/eri döndü/)).toHaveCount(0);
   });
 
   test("an untracked recipient's mail says why, with no open or click line", async ({ page, skynotify, signIn }) => {
@@ -246,7 +267,7 @@ test.describe("Posta takibi", () => {
     await expect(page.getByRole("searchbox", { name: "E-posta adresi" })).toHaveValue("ali.can@example.test");
   });
 
-  test("the way back to the send keeps its filter and page", async ({ page, skynotify, signIn }) => {
+  test("the way back to the send keeps its filter and page", async ({ page, skynotify, signIn, linkTo }) => {
     await signIn("yk");
     const { send, row } = seed(skynotify);
     await page.goto(`/mail-tasks/show/${send}?status=failed`);
@@ -259,7 +280,7 @@ test.describe("Posta takibi", () => {
     await expect.poll(() => page.evaluate(() => sessionStorage.getItem("skynotify:send-view"))).toBe(`/mail-tasks/show/${send}?status=failed`);
     await page.evaluate((href) => sessionStorage.setItem("skynotify:send-view", href), `/mail-tasks/show/${send}?status=failed&page=2`);
     await page.goto(mailPath(send, row(1)));
-    await expect(page.getByRole("link", { name: "Eylül bülteni" })).toHaveAttribute("href", `/mail-tasks/show/${send}?status=failed&page=2`);
+    await expect(page.getByRole("link", { name: "Eylül bülteni" })).toHaveAttribute("href", linkTo(`/mail-tasks/show/${send}?status=failed&page=2`));
   });
 
   for (const profile of ["leader", "individual"] as const) {

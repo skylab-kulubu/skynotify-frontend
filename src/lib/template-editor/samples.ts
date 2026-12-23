@@ -3,7 +3,8 @@
  * recipient reads it rather than with its `{{.placeholders}}`.
  *
  * A template kept in the repo declares realistic ones in its file's
- * `meta.sample` (emails/types.ts), found here by Template key. A common
+ * `meta.sample` (emails/types.ts), which scripts/build-editor-assets.ts
+ * collects by Template key. A common
  * variable — a first name, an e-mail address, a link — gets a realistic
  * guess where there is no file; the operator can type others, kept per
  * template in their own browser, and a variable with none shows as «Name».
@@ -11,7 +12,6 @@
  */
 import type { SampleValues } from "../mail-render/preview";
 import { referencedVariables } from "../mail-render/go-template";
-import type { TemplateMeta } from "../../../emails/types";
 
 /** The variables a preview asks values for: the body's and the subject's, sorted. */
 export function sampleNames(bodyVariables: readonly string[], subject: string): string[] {
@@ -24,10 +24,12 @@ export function sampleNames(bodyVariables: readonly string[], subject: string): 
   return [...new Set([...bodyVariables, ...subjectVariables])].sort();
 }
 
+/** The samples of the repo's templates, by Template key. */
+export type RepoSamples = Readonly<Record<string, SampleValues>>;
+
 /** The repo file's samples for a Template key; none when the repo has no such template. */
-export function repoSample(catalog: readonly { meta: TemplateMeta }[], key: string | null): SampleValues {
-  if (!key) return {};
-  return catalog.find((template) => template.meta.key === key)?.meta.sample ?? {};
+export function repoSample(samples: RepoSamples, key: string | null): SampleValues {
+  return key !== null && Object.hasOwn(samples, key) ? samples[key] : {};
 }
 
 // A Map, not an object literal: a variable's name comes from the body, and

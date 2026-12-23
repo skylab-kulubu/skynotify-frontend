@@ -21,8 +21,10 @@
  *
  * `GET /suppressions` takes either role.
  */
+import type { Can } from "./access";
 import type { ApiClient } from "./api/client";
 import { ApiError, apiErrorMessage, asApiError } from "./api/errors";
+import type { CsvSource } from "./csv-download";
 import { formatDateTime } from "./format";
 import { pageRange } from "./list-view";
 import { ERASED_PERSON, isErasedSubject } from "./people";
@@ -123,13 +125,24 @@ export function searchRefusal(error: unknown): string | null {
 
 export type Page<T> = Readonly<{ rows: T[]; total: number }>;
 
+type SuppressionView = { reason: ReasonFilter; q?: string };
+
+function suppressionQuery({ reason, q = "" }: SuppressionView): Record<string, string> {
+  const search = q.trim();
+  return { ...(reason === "all" ? {} : { reason }), ...(search ? { q: search } : {}) };
+}
+
+/** The blocked addresses a reason and a search list, every page of them, as a CSV file. */
+export function suppressionsCsv(view: SuppressionView): CsvSource {
+  return { path: "/suppressions.csv", query: suppressionQuery(view), name: "engellenen-adresler.csv" };
+}
+
 export async function fetchSuppressionPage(
   api: ApiClient,
-  { reason, page, q = "" }: { reason: ReasonFilter; page: number; q?: string },
+  { page, ...view }: SuppressionView & { page: number },
   signal?: AbortSignal,
 ): Promise<Page<Suppression>> {
-  const search = q.trim();
-  const query = { ...(reason === "all" ? {} : { reason }), ...(search ? { q: search } : {}), ...pageRange(page, SUPPRESSION_PAGE_SIZE) };
+  const query = { ...suppressionQuery(view), ...pageRange(page, SUPPRESSION_PAGE_SIZE) };
   const answer = await api.getPage<Suppression>("/suppressions", { query, signal });
   return { rows: answer.items, total: answer.total ?? answer.items.length };
 }
@@ -179,26 +192,23 @@ export function removeRefusal(error: unknown): { text: string; reload: boolean }
   return { text: refusal.message, reload: false };
 }
 
-/** The viewer's suppression roles (skynotify-backend main.go registerSuppressionRoutes). */
-export type SuppressionPowers = Readonly<{ canManage: boolean; canReactivate: boolean }>;
-
-/** A row's one action: Kaldır on a bounce (manage), Geri al on an unsubscribe (reactivate); null when the viewer may do neither. */
-export function rowAction(row: Pick<Suppression, "reason">, can: SuppressionPowers): "remove" | "reactivate" | null {
-  if (row.reason === "bounce") return can.canManage ? "remove" : null;
-  return can.canReactivate ? "reactivate" : null;
+/** A row's one action: Kaldır on a bounce, Geri al on an unsubscribe; null when the viewer may do neither. */
+export function rowAction(row: Pick<Suppression, "reason">, can: Can): "remove" | "reactivate" | null {
+  if (row.reason === "bounce") return can["suppression.remove"] ? "remove" : null;
+  return can["suppression.reactivate"] ? "reactivate" : null;
 }
 
 /**
- * The parts of the section the viewer's roles open: the bounce rate and the
- * repeated soft bounces (manage), the reversals (reactivate), the action
- * column (either).
+ * The parts of the section the viewer sees: the bounce rate and the repeated
+ * soft bounces, the reversals, and the action column for one who may change
+ * the list. One who reads the sends (DK) reads all of it and changes nothing.
  */
-export function sectionParts(can: SuppressionPowers): { bounceRate: boolean; softBounces: boolean; reactivations: boolean; actions: boolean } {
+export function sectionParts(can: Can): { bounceRate: boolean; softBounces: boolean; reactivations: boolean; actions: boolean } {
   return {
-    bounceRate: can.canManage,
-    softBounces: can.canManage,
-    reactivations: can.canReactivate,
-    actions: can.canManage || can.canReactivate,
+    bounceRate: can["suppression.read_bounces"],
+    softBounces: can["suppression.read_bounces"],
+    reactivations: can["suppression.read_reactivations"],
+    actions: can["suppression.remove"] || can["suppression.reactivate"],
   };
 }
 

@@ -56,6 +56,7 @@ import EventDoorStaffAdded, { meta as eventDoorStaffAdded } from "./event-door-s
 
 import MailApprovalRequested, { meta as mailApprovalRequested } from "./mail-approval-requested";
 import MailApprovalResolved, { meta as mailApprovalResolved } from "./mail-approval-resolved";
+import MailScheduleFailed, { meta as mailScheduleFailed } from "./mail-schedule-failed";
 import OpsSendFailed, { meta as opsSendFailed } from "./ops-send-failed";
 import ClubTeamMembership, { meta as clubTeamMembership } from "./club-team-membership";
 import ClubRoleMembership, { meta as clubRoleMembership } from "./club-role-membership";
@@ -71,6 +72,15 @@ import ClubNews, { meta as clubNews } from "./club-news";
 import TeamTaskAssigned, { meta as teamTaskAssigned } from "./team-task-assigned";
 import TeamTaskReturned, { meta as teamTaskReturned } from "./team-task-returned";
 import TeamTaskReviewed, { meta as teamTaskReviewed } from "./team-task-reviewed";
+import TeamTaskDueSoon, { meta as teamTaskDueSoon } from "./team-task-due-soon";
+import TeamTaskChanged, { meta as teamTaskChanged } from "./team-task-changed";
+import TeamMeetingReminder, { meta as teamMeetingReminder } from "./team-meeting-reminder";
+import TeamMeetingMinutesPublished, { meta as teamMeetingMinutesPublished } from "./team-meeting-minutes-published";
+import TeamPollOpened, { meta as teamPollOpened } from "./team-poll-opened";
+import TeamPollClosing, { meta as teamPollClosing } from "./team-poll-closing";
+import TeamNoticePosted, { meta as teamNoticePosted } from "./team-notice-posted";
+import TeamLeaderWeeklyDigest, { meta as teamLeaderWeeklyDigest } from "./team-leader-weekly-digest";
+import TeamStatusReminder, { meta as teamStatusReminder } from "./team-status-reminder";
 
 import CompetitionEntryAdded, { meta as competitionEntryAdded } from "./competition-entry-added";
 import CompetitionEntryRemoved, { meta as competitionEntryRemoved } from "./competition-entry-removed";
@@ -141,6 +151,7 @@ export const templates: EmailTemplate[] = [
 
   { meta: mailApprovalRequested, Component: MailApprovalRequested },
   { meta: mailApprovalResolved, Component: MailApprovalResolved },
+  { meta: mailScheduleFailed, Component: MailScheduleFailed },
   { meta: opsSendFailed, Component: OpsSendFailed },
   { meta: clubTeamMembership, Component: ClubTeamMembership },
   { meta: clubRoleMembership, Component: ClubRoleMembership },
@@ -156,6 +167,15 @@ export const templates: EmailTemplate[] = [
   { meta: teamTaskAssigned, Component: TeamTaskAssigned },
   { meta: teamTaskReturned, Component: TeamTaskReturned },
   { meta: teamTaskReviewed, Component: TeamTaskReviewed },
+  { meta: teamTaskDueSoon, Component: TeamTaskDueSoon },
+  { meta: teamTaskChanged, Component: TeamTaskChanged },
+  { meta: teamMeetingReminder, Component: TeamMeetingReminder },
+  { meta: teamMeetingMinutesPublished, Component: TeamMeetingMinutesPublished },
+  { meta: teamPollOpened, Component: TeamPollOpened },
+  { meta: teamPollClosing, Component: TeamPollClosing },
+  { meta: teamNoticePosted, Component: TeamNoticePosted },
+  { meta: teamLeaderWeeklyDigest, Component: TeamLeaderWeeklyDigest },
+  { meta: teamStatusReminder, Component: TeamStatusReminder },
 
   { meta: competitionEntryAdded, Component: CompetitionEntryAdded },
   { meta: competitionEntryRemoved, Component: CompetitionEntryRemoved },

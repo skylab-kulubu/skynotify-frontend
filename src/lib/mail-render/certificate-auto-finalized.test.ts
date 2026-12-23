@@ -52,7 +52,7 @@ describe("the attendance auto-finalized mail", () => {
     const mail = await received({ EventName: "ARTLAB 2026", CertificateCount: "42", EventId: "e1" });
     assert.equal(mail.subject, "ARTLAB 2026: katılım kapandı");
     for (const body of [mail.html, mail.plainText]) {
-      assert.match(body, /Merhaba Yusuf,/);
+      assert.match(body, /Merhaba Elif,/);
       assert.match(body, /ARTLAB 2026/);
       assert.match(body, /kendiliğinden kapandı/);
       assert.match(body, /42\s+kişinin sertifikası sıraya alındı/);

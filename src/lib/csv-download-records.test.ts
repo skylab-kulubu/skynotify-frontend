@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ROLE } from "./access";
 import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
 import { csvFiltersText, fetchCsvDownloads, readsCsvDownloads, showsCsvDownloads } from "./csv-download-records";
+import { accessOf, ROLE } from "./roles";
 
 describe("who downloaded a CSV file", () => {
   it("is read by the audit role, with SkyNotify's access, and not by one that downloads the files", () => {
-    assert.equal(readsCsvDownloads([ROLE.access, ROLE.auditRead]), true);
-    assert.equal(readsCsvDownloads([ROLE.auditRead]), false);
-    assert.equal(readsCsvDownloads([ROLE.access, ROLE.mailsRead, ROLE.mailsWrite, ROLE.suppressionsManage]), false);
+    assert.equal(readsCsvDownloads(accessOf([ROLE.access, ROLE.auditRead]).can), true);
+    assert.equal(readsCsvDownloads(accessOf([ROLE.auditRead]).can), false);
+    assert.equal(readsCsvDownloads(accessOf([ROLE.access, ROLE.mailsRead, ROLE.mailsWrite, ROLE.suppressionsManage]).can), false);
   });
 
   it("is asked a page at a time", async () => {

@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { ToneBadge, type Tone } from '@/components/common/ToneBadge';
 import { useCan } from '@/components/layout/ConsoleContext';
-import { ROLE } from '@/lib/access';
 import { formatClubTime } from '@/lib/format';
 import {
   APPROVAL_STATE_LABEL,
@@ -55,7 +54,7 @@ export function Deadline({ item, now = new Date(), inline = false }: { item: Pic
  * one send, or — one per person — the people on the page, each beside theirs.
  */
 export function SendsLink({ item, className = 'text-sm' }: { item: Pick<ApprovalItem, 'task_ids'>; className?: string }) {
-  const canSeeSends = useCan(ROLE.mailsRead);
+  const canSeeSends = useCan('send.read');
   const sends = item.task_ids;
   if (!canSeeSends || sends.length === 0) return null;
   const style = `text-skylab-300 hover:underline ${className}`;

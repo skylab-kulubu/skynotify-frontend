@@ -1,38 +1,37 @@
 /**
  * What the send form (`/mail-tasks/create`, ticket 16) offers the person
- * looking at it, by the roles skynotify-backend checks (main.go): a send to a
- * mailing list or to a Forms source's respondents needs `mails:write`, a send
- * to one person `mails:send` or `mails:write`. What the viewer may not send they submit for approval
- * (ticket 20): to a list, or to 1..100 people as one request (ticket 22);
- * `POST /mail_approvals` asks for read access to what it submits. Either way the form
- * sends a Mail template, so it needs `templates:read` to offer anything, and
- * `lists:read` to pick a list. Who may open the page at all is RoleGate's to
- * say (access.ts requiredRolesFor).
+ * looking at it (access.ts): a send to a mailing list or to a Forms source's
+ * respondents goes at once with `send.to_list`, a send to people with
+ * `send.to_people`. What the viewer may not send they submit for approval: to
+ * a list (`approval.submit_to_list`), or to 1..100 people as one request.
+ * Either way the form sends a Mail template, which is what `approval.submit`
+ * reads. Who may open the page at all is PermissionGate's to say (access.ts
+ * requiredPermission).
  */
-import { ROLE, hasRole } from "../access";
+import type { Can } from "../access";
 import { APPROVAL_PEOPLE_LIMIT } from "../mail-approvals/approvals";
 import { TEAM_APPROVAL_NOTE } from "./teams";
 
 const PEOPLE_LIMIT_NOTE = `Onaya en çok ${APPROVAL_PEOPLE_LIMIT} kişi sunulur.`;
 
 export type SendAccess = Readonly<{
-  /** A mailing list can be picked: `lists:read` and `templates:read`. */
+  /** A mailing list can be picked: `approval.submit_to_list`. */
   list: boolean;
-  /** People can be named: `templates:read`. */
+  /** People can be named: `approval.submit`. */
   people: boolean;
-  /** What goes at once rather than for approval: a list or a Forms source with `mails:write`, people with `mails:send` or `mails:write`. */
+  /** What goes at once rather than for approval: a list or a Forms source with `send.to_list`, people with `send.to_people`. */
   send: Readonly<{ list: boolean; people: boolean; form: boolean }>;
-  /** The new send's page, and the send list, open (`mails:read`). */
+  /** The new send's page, and the send list, open (`send.read`). */
   detail: boolean;
   /** Why a list is not offered while people are. */
   listNote: string | null;
 }>;
 
-export function sendAccess(roles: readonly string[]): SendAccess {
-  const templates = hasRole(roles, ROLE.templatesRead);
-  const write = hasRole(roles, ROLE.mailsWrite);
-  const sendsPeople = write || hasRole(roles, ROLE.mailsSend);
-  const list = templates && hasRole(roles, ROLE.listsRead);
+export function sendAccess(can: Can): SendAccess {
+  const templates = can["approval.submit"];
+  const write = can["send.to_list"];
+  const sendsPeople = can["send.to_people"];
+  const list = can["approval.submit_to_list"];
   const listNote =
     !templates || list
       ? null
@@ -43,7 +42,7 @@ export function sendAccess(roles: readonly string[]): SendAccess {
     list,
     people: templates,
     send: { list: list && write, people: templates && sendsPeople, form: templates && write },
-    detail: hasRole(roles, ROLE.mailsRead),
+    detail: can["send.read"],
     listNote,
   };
 }
@@ -52,7 +51,7 @@ export function sendAccess(roles: readonly string[]): SendAccess {
  * Whether a send to `audience` goes at once; if not, it is submitted for
  * approval. People a legacy Forms transfer added (`legacyForms`, Eski aktarım:
  * Forms' fallback when SkyNotify cannot prepare a source) are Forms respondents,
- * a bulk audience: as a Forms source, they go at once only with `mails:write`.
+ * a bulk audience: as a Forms source, they go at once only with `send.to_list`.
  */
 export function directSend(access: SendAccess, audience: "list" | "people" | "form" | "team", { legacyForms = false }: { legacyForms?: boolean } = {}): boolean {
   // Team mail always goes for approval (ADR 0067).
@@ -111,7 +110,7 @@ export function pinAudience<A extends string>(chosen: A | null, shown: A): A {
 /**
  * The audience the form starts on: a list a link names (`presetList`) when
  * the viewer can pick one; else the Teams they lead (`teams`); else one they send to at once — a list with
- * `mails:write`, people with `mails:send` — so the form's main action is a
+ * `send.to_list`, people with `send.to_people` — so the form's main action is a
  * send; else, for someone who sends nothing, a list if they can pick one.
  */
 export function defaultAudience(

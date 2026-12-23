@@ -10,6 +10,7 @@ import type { PinnedSource } from '@/lib/mail-approvals/edit';
 import { peopleSentApart } from '@/lib/send-form/audience';
 import type { VariableField } from '@/lib/send-form/fields';
 import { formatCount } from '@/lib/sends';
+import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 import { EditComparison } from './EditComparison';
 
 /** Who it goes to, and how many, in words: several people as the send form's confirmation says them. */
@@ -58,6 +59,7 @@ export function DecisionDialog({
 }) {
   const [text, setText] = useState('');
   const [tried, setTried] = useState(false);
+  const leaving = useAskBeforeLosing(text, { sending: busy });
   if (decision === null) return null;
 
   const words = DECISIONS[decision];
@@ -122,6 +124,7 @@ export function DecisionDialog({
       ) : (
         <PrimaryActions onCancel={onCancel} onConfirm={confirm} confirmLabel={words.title} pendingLabel={words.pending} isPending={busy} />
       )}
+      {leaving}
     </PanelDialog>
   );
 }

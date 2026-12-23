@@ -10,7 +10,7 @@
  * never sent again without a confirmation that says it may mail someone twice.
  */
 import type { Page } from "@playwright/test";
-import { expect, preview, test } from "./fixtures";
+import { asksFirst, discardQuestion, expect, preview, test } from "./fixtures";
 import { E2E_API_URL } from "./fixtures/env";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 
@@ -185,6 +185,8 @@ test("a free announcement written in the Visual editor goes to a list as the all
 
   // Only what the server keeps is offered: no variables, sections, images, rules or house buttons.
   await body(page).click();
+  // The editor's own <style> passes the page's content policy
+  await expect(body(page)).toHaveCSS("white-space", "break-spaces");
   for (const missing of ["Değişken ekle", "Görsel ekle", "Ayraç ekle", "Koşullu bölüm ekle", "Buton ekle"]) {
     await expect(toolbar(page).getByRole("button", { name: missing })).toHaveCount(0);
   }
@@ -590,7 +592,7 @@ test("who may send what: people only with mails:send, who is told to ask about a
   await expect(send(page)).toHaveCount(0);
   await page.goto("/mail-tasks");
   await expect(page.getByRole("heading", { name: "Gönderimler", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Yeni gönderim" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Yeni gönderim" }).first()).toBeVisible();
 });
 
 test("someone who sends to people and reads lists starts on people, sent at once; a list goes for approval", async ({ page, skynotify, signIn }) => {
@@ -622,4 +624,82 @@ test("someone who sends to people and reads lists starts on people, sent at once
   await expect(page.getByText("Bu listeye doğrudan gönderme yetkin yok")).toBeVisible();
   await expect(send(page)).toHaveCount(0);
   expect(skynotify.sendRequests()).toEqual([]);
+});
+
+test("where the page goes to the sign-in by itself, a filled form and people being sent to are asked for first", async ({ page, skynotify, signIn, place }) => {
+  // The panel does once the session ends; the site says it in a dialog and stays
+  const goesByItself = place === "panel";
+  await signIn("individual");
+  reminder(skynotify);
+  await page.goto("/mail-tasks/create");
+  const address = page.getByLabel("1. kişinin e-posta adresi");
+  await expect(address).toBeVisible();
+  expect(await asksFirst(page)).toBe(false);
+  await address.fill("ayse@ornek.com");
+  await expect.poll(() => asksFirst(page)).toBe(goesByItself);
+
+  await next(page);
+  await pickReminder(page);
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU");
+  await next(page);
+  await send(page).click();
+  const sending = skynotify.hold("POST", "/mail_tasks/single", "answer");
+  await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
+  await sending.reached;
+  expect(await asksFirst(page)).toBe(goesByItself);
+  sending.release();
+  await expect(page.getByRole("region", { name: "Gönderim sonucu" })).toBeVisible();
+  await expect.poll(() => asksFirst(page)).toBe(false);
+});
+
+test("the menu asks before it takes a filled form, in the panel", async ({ page, skynotify, signIn, place }) => {
+  await signIn("individual");
+  reminder(skynotify);
+  await page.goto("/mail-tasks/create");
+  const address = page.getByLabel("1. kişinin e-posta adresi");
+  const away = page.getByRole("link", { name: "Onaya sunduklarım" });
+  await address.fill("ayse@ornek.com");
+  await away.click();
+  if (place === "panel") {
+    await discardQuestion(page).getByRole("button", { name: "Vazgeç" }).click();
+    await expect(discardQuestion(page)).toBeHidden();
+    await expect(address).toHaveValue("ayse@ornek.com");
+    await away.click();
+    await discardQuestion(page).getByRole("button", { name: "Değişiklikleri sil" }).click();
+  }
+  await expect(page).toHaveURL("/mail-approvals");
+
+  // Nothing written, nothing asked
+  await page.goto("/mail-tasks/create");
+  await expect(address).toBeVisible();
+  await away.click();
+  await expect(page).toHaveURL("/mail-approvals");
+});
+
+test("while someone may be sent to again, the summary that names them is asked for first", async ({ page, skynotify, signIn, place }) => {
+  await signIn("individual");
+  reminder(skynotify);
+  skynotify.refuseSingle("ayse@ornek.com", SERVER_ERROR);
+  await page.goto("/mail-tasks/create");
+  await page.getByLabel("1. kişinin e-posta adresi").fill("ayse@ornek.com");
+  await next(page);
+  await pickReminder(page);
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU");
+  await next(page);
+  await send(page).click();
+  await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
+
+  const summary = page.getByRole("region", { name: "Gönderim sonucu" });
+  await expect(summary).toContainText("Açılmış olabilir");
+  await expect.poll(() => asksFirst(page)).toBe(place === "panel");
+  if (place === "panel") {
+    await page.getByRole("link", { name: "Onaya sunduklarım" }).click();
+    const question = page.getByRole("alertdialog", { name: "Sayfadan çıkılsın mı?" });
+    await expect(question).toContainText("Yeniden gönderebileceğin kişiler yalnız bu sayfada yazıyor.");
+    await question.getByRole("button", { name: "Vazgeç" }).click();
+  }
+  await summary.getByRole("button", { name: "Yeniden gönder…" }).click();
+  await dialog(page, "Kişilere yeniden gönder").getByRole("button", { name: "Yine de yeniden gönder" }).click();
+  await expect(summary).toContainText("1 kişinin hepsine gönderim açıldı.");
+  await expect.poll(() => asksFirst(page)).toBe(false);
 });

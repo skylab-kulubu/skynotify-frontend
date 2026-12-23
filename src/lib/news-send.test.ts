@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ApiError } from "./api/errors";
 import { json, scriptedClient, TEST_BASE_URL } from "./api/testing";
+import { accessOf } from "./roles";
 import {
   countFor,
   countParts,
@@ -59,12 +60,12 @@ describe("the address", () => {
 describe("who may do what", () => {
   // YK: Keycloak maps mails:write and mails:send together to ADMIN and YK; announcements:send left its seed.
   it("sends with skynotify:mails:write and skynotify:mails:send, prepares with skynotify:mails:write", () => {
-    assert.deepEqual(newsAccess(["skynotify:access", "skynotify:mails:write", "skynotify:mails:send"]), { prepare: true, send: true });
-    assert.deepEqual(newsAccess(["skynotify:access", "skynotify:announcements:send"]), { prepare: false, send: false });
-    assert.deepEqual(newsAccess(["skynotify:access", "skynotify:mails:send"]), { prepare: false, send: false });
-    assert.deepEqual(newsAccess(["skynotify:access", "skynotify:mails:read", "skynotify:system-mails:read", "skynotify:audit:read"]), { prepare: false, send: false });
-    assert.deepEqual(newsAccess(["skynotify:access", "skynotify:mails:write"]), { prepare: true, send: false });
-    assert.deepEqual(newsAccess(["skynotify:access", "skynotify:mails:read"]), { prepare: false, send: false });
+    assert.deepEqual(newsAccess(accessOf(["skynotify:access", "skynotify:mails:write", "skynotify:mails:send"]).can), { prepare: true, send: true });
+    assert.deepEqual(newsAccess(accessOf(["skynotify:access", "skynotify:announcements:send"]).can), { prepare: false, send: false });
+    assert.deepEqual(newsAccess(accessOf(["skynotify:access", "skynotify:mails:send"]).can), { prepare: false, send: false });
+    assert.deepEqual(newsAccess(accessOf(["skynotify:access", "skynotify:mails:read", "skynotify:system-mails:read", "skynotify:audit:read"]).can), { prepare: false, send: false });
+    assert.deepEqual(newsAccess(accessOf(["skynotify:access", "skynotify:mails:write"]).can), { prepare: true, send: false });
+    assert.deepEqual(newsAccess(accessOf(["skynotify:access", "skynotify:mails:read"]).can), { prepare: false, send: false });
   });
 });
 

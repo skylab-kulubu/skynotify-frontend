@@ -11,6 +11,7 @@ import { describe, it } from "node:test";
 import { approvalViewer, viewerActions } from "./actions";
 import type { ApprovalItem, ApprovalState } from "./approvals";
 import { ERASED_SUBJECT } from "../people";
+import { accessOf } from "../roles";
 
 const NOW = new Date("2026-09-23T09:00:00Z");
 const SUBMITTER = "11111111-0000-4000-8000-000000000001";
@@ -118,9 +119,9 @@ describe("what anyone else can do", () => {
 
 describe("the viewer of a request", () => {
   it("is their subject, and whether they hold the approver's role with access", () => {
-    assert.deepEqual(approvalViewer(["skynotify:access", "skynotify:mails:approve"], { sub: APPROVER }), { sub: APPROVER, approver: true });
-    assert.deepEqual(approvalViewer(["skynotify:mails:approve"], { sub: SUBMITTER }), { sub: SUBMITTER, approver: false });
-    assert.deepEqual(approvalViewer(["skynotify:access"], {}), { sub: null, approver: false });
+    assert.deepEqual(approvalViewer(accessOf(["skynotify:access", "skynotify:mails:approve"]).can, { sub: APPROVER }), { sub: APPROVER, approver: true });
+    assert.deepEqual(approvalViewer(accessOf(["skynotify:mails:approve"]).can, { sub: SUBMITTER }), { sub: SUBMITTER, approver: false });
+    assert.deepEqual(approvalViewer(accessOf(["skynotify:access"]).can, {}), { sub: null, approver: false });
   });
 });
 

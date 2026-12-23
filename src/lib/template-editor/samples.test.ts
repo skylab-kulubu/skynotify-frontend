@@ -19,15 +19,22 @@ describe("the variables a preview asks values for", () => {
 });
 
 describe("a template's samples from the repo", () => {
+  const samples = Object.fromEntries(templates.map(({ meta }) => [meta.key, meta.sample]));
+
   it("are its file's meta.sample, found by Template key", () => {
-    const sample = repoSample(templates, "keycloak.reset-password");
-    assert.equal(sample.firstName, "Yusuf");
+    const sample = repoSample(samples, "keycloak.reset-password");
+    assert.equal(sample.firstName, "Elif");
     assert.match(String(sample.link), /^https:\/\//);
   });
 
+  it("read the same from the file they are served in", () => {
+    assert.deepEqual(JSON.parse(JSON.stringify(samples)), samples);
+  });
+
   it("are none for a template the repo does not have", () => {
-    assert.deepEqual(repoSample(templates, "event.local-only"), {});
-    assert.deepEqual(repoSample(templates, null), {});
+    assert.deepEqual(repoSample(samples, "event.local-only"), {});
+    assert.deepEqual(repoSample(samples, "constructor"), {});
+    assert.deepEqual(repoSample(samples, null), {});
   });
 });
 
@@ -54,13 +61,13 @@ describe("a value a common variable is shown with", () => {
 describe("the values a preview uses", () => {
   it("are what the operator typed, then the repo's, then a guess for a common name, and nothing for the rest", () => {
     assert.deepEqual(
-      sampleValues(["firstName", "link", "Event", "EventName"], { firstName: "Yusuf", link: "https://x", extra: "y" }, { link: "https://kendi" }),
-      { firstName: "Yusuf", link: "https://kendi", EventName: "GECEKODU 2026" },
+      sampleValues(["firstName", "link", "Event", "EventName"], { firstName: "Elif", link: "https://x", extra: "y" }, { link: "https://kendi" }),
+      { firstName: "Elif", link: "https://kendi", EventName: "GECEKODU 2026" },
     );
   });
 
   it("keep a typed empty value, so a conditional section can be seen switched off", () => {
-    assert.deepEqual(sampleValues(["firstName"], { firstName: "Yusuf" }, { firstName: "" }), { firstName: "" });
+    assert.deepEqual(sampleValues(["firstName"], { firstName: "Elif" }, { firstName: "" }), { firstName: "" });
   });
 });
 

@@ -83,7 +83,7 @@ test("DK reads everything and has no action but the mail itself", async ({ page,
   await expect(page.getByRole("region", { name: "Geçmiş" }).getByRole("listitem")).toHaveCount(3);
 });
 
-test("a row leads to the person's mail by mouse and by keyboard, and the way back keeps the filter", async ({ page, skynotify, signIn }) => {
+test("a row leads to the person's mail by mouse and by keyboard, and the way back keeps the filter", async ({ page, skynotify, signIn, linkTo }) => {
   void skynotify;
   await signIn("yk");
   await waitingSend(page);
@@ -93,7 +93,7 @@ test("a row leads to the person's mail by mouse and by keyboard, and the way bac
   await expect(rows(page)).toHaveCount(1 + 6);
 
   const link = rows(page).filter({ hasText: "Deneme Beş" }).getByRole("link", { name: "Deneme Beş" });
-  await expect(link).toHaveAttribute("href", `/mail-tasks/show/${RETRY_SEND_ID}/recipients/${RETRY_SEND_ID}-4`);
+  await expect(link).toHaveAttribute("href", linkTo(`/mail-tasks/show/${RETRY_SEND_ID}/recipients/${RETRY_SEND_ID}-4`));
   await link.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(`/mail-tasks/show/${RETRY_SEND_ID}/recipients/${RETRY_SEND_ID}-4`);
@@ -182,7 +182,7 @@ test("a mail with buttons the backend names has a Tıkladı column that says whi
   await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const accessibility = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .exclude('iframe[sandbox=""]')
+    .exclude("iframe")
     .analyze();
   expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
 });
@@ -208,7 +208,7 @@ test("a send with failures passes axe's WCAG 2.2 AA checks, its actions and dial
   await waitingSend(page);
   await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const analyze = () =>
-    new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).exclude('iframe[sandbox=""]').analyze();
+    new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).exclude("iframe").analyze();
   const page1 = await analyze();
   expect(page1.violations, JSON.stringify(page1.violations, null, 2)).toEqual([]);
 
