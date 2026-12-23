@@ -414,14 +414,13 @@ describe("a send and its recipients", () => {
     assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks/${SEND_ID}`);
   });
 
-  // The API answers a malformed id with 500, not 404.
-  it("reports an id that is not a UUID as a missing send, without a request", async () => {
+  it("reports an id that is not a UUID as a broken link, without a request", async () => {
     const { api, calls } = scriptedClient();
 
     const error = await fetchSend(api, "not-a-send").catch((reason: unknown) => reason);
 
     assert.ok(error instanceof ApiError);
-    assert.equal(error.status, 404);
+    assert.equal(error.code, "request.id_invalid");
     assert.equal(calls.length, 0);
   });
 

@@ -18,6 +18,9 @@ const CORE_SENDS: Record<string, string[]> = {
   "club.group-membership": ["GroupName", "Action", "EffectiveAt", "ActorName"],
 };
 
+/** The account center's page of the person's Groups and roles. */
+const PERMISSIONS = "https://my.yildizskylab.com/permissions";
+
 async function rendered(key: string) {
   const template = findTemplate(key);
   assert.ok(template, `${key} is not in emails/index.ts`);
@@ -39,6 +42,16 @@ describe("the membership mails", () => {
       assert.deepEqual(Object.keys(meta.sample).sort(), [...variables].sort());
       const referenced = [...referencedVariables(html)].filter((name) => name !== "Email" && name !== "FullName");
       assert.deepEqual(referenced.sort(), [...variables].sort());
+    });
+
+    it(`${key} is a required, system lane Notification type by e-mail and the inbox, and opens the permissions page`, async () => {
+      const { meta, html } = await rendered(key);
+      const n = meta.notification;
+      assert.deepEqual(
+        n && { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category, link: n.inbox?.link },
+        { required: true, lane: "system", channels: ["email", "inbox"], category: null, link: PERMISSIONS },
+      );
+      assert.ok(html.includes(`href="${PERMISSIONS}"`), "the button");
     });
   }
 

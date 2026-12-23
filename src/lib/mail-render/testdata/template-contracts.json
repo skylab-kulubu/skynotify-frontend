@@ -444,6 +444,55 @@
       "{{if and .Theme (eq .Theme `artlab`)}}"
     ]
   },
+  "core.certificate-revoked": {
+    "subject": "{{.EventName}} sertifikan iptal edildi",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "FirstName",
+      "EventName",
+      "Serial",
+      "OwnerTeam",
+      "Theme",
+      "EventBannerUrl"
+    ],
+    "requiredVariables": [
+      "EventName",
+      "Serial"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "EventBannerUrl",
+      "EventName",
+      "FirstName",
+      "OwnerTeam",
+      "Serial",
+      "Theme"
+    ],
+    "referenced": [
+      "EventBannerUrl",
+      "EventName",
+      "FirstName",
+      "OwnerTeam",
+      "Serial",
+      "Theme",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.EventBannerUrl}}",
+      "{{.EventName}}",
+      "{{.FirstName}}",
+      "{{.OwnerTeam}}",
+      "{{.Serial}}",
+      "{{.UnsubscribeUrl}}",
+      "{{end -}}",
+      "{{if .EventBannerUrl}}",
+      "{{if .FirstName}}",
+      "{{if .OwnerTeam}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if and .Theme (eq .Theme `artlab`)}}"
+    ]
+  },
   "core.certificate-auto-finalized": {
     "subject": "{{.EventName}}: katılım kapandı",
     "system": true,
@@ -492,6 +541,7 @@
     "system": true,
     "contentSensitive": false,
     "variables": [
+      "EventId",
       "EventName",
       "EventStart",
       "CancelReason",
@@ -506,6 +556,7 @@
     "sampleKeys": [
       "CancelReason",
       "EventBannerUrl",
+      "EventId",
       "EventName",
       "EventStart",
       "FirstName",
@@ -541,6 +592,7 @@
     "system": true,
     "contentSensitive": false,
     "variables": [
+      "EventId",
       "EventName",
       "EventStart",
       "FirstName",
@@ -553,6 +605,7 @@
     "sensitiveVariables": null,
     "sampleKeys": [
       "EventBannerUrl",
+      "EventId",
       "EventName",
       "EventStart",
       "FirstName",
@@ -855,6 +908,39 @@
       "{{if .UnsubscribeUrl}}"
     ]
   },
+  "app.problem-reported": {
+    "subject": "{{.AppName}}: {{.Count}} yeni sorun bildirimi",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "AppName",
+      "Count",
+      "PanelUrl"
+    ],
+    "requiredVariables": [
+      "AppName",
+      "PanelUrl"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "AppName",
+      "Count",
+      "PanelUrl"
+    ],
+    "referenced": [
+      "AppName",
+      "Count",
+      "PanelUrl",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.AppName}}",
+      "{{.Count}}",
+      "{{.PanelUrl}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
   "account.security-alert": {
     "subject": "SKY LAB hesabında: {{.EventTitle}}",
     "system": true,
@@ -868,7 +954,9 @@
       "Location",
       "SecureAccountUrl"
     ],
-    "requiredVariables": [],
+    "requiredVariables": [
+      "EventTitle"
+    ],
     "sensitiveVariables": [
       "SecureAccountUrl"
     ],
@@ -899,9 +987,12 @@
       "{{.OccurredAt}}",
       "{{.SecureAccountUrl}}",
       "{{if .DeviceLabel}}",
+      "{{if .EventDetail}}",
       "{{if .IpAddress}}",
       "{{if .Location}}",
-      "{{if .OccurredAt}}"
+      "{{if .OccurredAt}}",
+      "{{if .SecureAccountUrl}}",
+      "{{if eq .EventTitle `Bir yönetici hesabını değiştirdi`}}"
     ]
   },
   "account.primary-email-changed": {
@@ -910,7 +1001,6 @@
     "contentSensitive": true,
     "variables": [
       "OldEmail",
-      "NewEmail",
       "OccurredAt",
       "SecureAccountUrl"
     ],
@@ -919,22 +1009,22 @@
       "SecureAccountUrl"
     ],
     "sampleKeys": [
-      "NewEmail",
       "OccurredAt",
       "OldEmail",
       "SecureAccountUrl"
     ],
     "referenced": [
-      "NewEmail",
       "OccurredAt",
       "OldEmail",
       "SecureAccountUrl"
     ],
     "actions": [
-      "{{.NewEmail}}",
       "{{.OccurredAt}}",
       "{{.OldEmail}}",
-      "{{.SecureAccountUrl}}"
+      "{{.SecureAccountUrl}}",
+      "{{if .OccurredAt}}",
+      "{{if .OldEmail}}",
+      "{{if .SecureAccountUrl}}"
     ]
   },
   "account.deletion-requested": {
@@ -2141,6 +2231,45 @@
       "{{if eq .Action `added`}}"
     ]
   },
+  "club.app-role": {
+    "subject": "Uygulama yetkin değişti",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "AppName",
+      "RoleName",
+      "Action",
+      "EffectiveAt",
+      "ActorName"
+    ],
+    "requiredVariables": [
+      "AppName",
+      "RoleName"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Action",
+      "ActorName",
+      "AppName",
+      "EffectiveAt",
+      "RoleName"
+    ],
+    "referenced": [
+      "Action",
+      "ActorName",
+      "AppName",
+      "EffectiveAt",
+      "RoleName"
+    ],
+    "actions": [
+      "{{.ActorName}}",
+      "{{.AppName}}",
+      "{{.EffectiveAt}}",
+      "{{.RoleName}}",
+      "{{if .ActorName}}",
+      "{{if eq .Action `added`}}"
+    ]
+  },
   "club.privilege-change": {
     "subject": "SKY LAB yönetim yetkilerinde değişiklik bildirimi",
     "system": false,
@@ -2269,6 +2398,170 @@
       "{{if eq .Self `yes`}}"
     ]
   },
+  "club.team-invitation": {
+    "subject": "SKY LAB ekip daveti: {{.TeamName}}",
+    "system": true,
+    "contentSensitive": true,
+    "variables": [
+      "InviterName",
+      "TeamName",
+      "ExpiresAt",
+      "InvitationsUrl",
+      "DeclineUrl",
+      "YtuLogin",
+      "NoticeUrl"
+    ],
+    "requiredVariables": [
+      "TeamName",
+      "ExpiresAt",
+      "InvitationsUrl",
+      "DeclineUrl",
+      "NoticeUrl"
+    ],
+    "sensitiveVariables": [
+      "DeclineUrl"
+    ],
+    "sampleKeys": [
+      "DeclineUrl",
+      "ExpiresAt",
+      "InvitationsUrl",
+      "InviterName",
+      "NoticeUrl",
+      "TeamName",
+      "YtuLogin"
+    ],
+    "referenced": [
+      "DeclineUrl",
+      "ExpiresAt",
+      "InvitationsUrl",
+      "InviterName",
+      "NoticeUrl",
+      "TeamName",
+      "YtuLogin"
+    ],
+    "actions": [
+      "{{.DeclineUrl}}",
+      "{{.ExpiresAt}}",
+      "{{.InvitationsUrl}}",
+      "{{.InviterName}}",
+      "{{.NoticeUrl}}",
+      "{{.TeamName}}",
+      "{{if .InviterName}}",
+      "{{if eq .YtuLogin `yes`}}"
+    ]
+  },
+  "club.access-request": {
+    "subject": "{{if eq .Notice `denied`}}Katılma talebin reddedildi{{else if eq .Notice `expired`}}Katılma talebinin süresi doldu{{else if eq .Notice `reminder`}}Yanıt bekleyen katılma talebi{{else}}Ekibe katılma talebi{{end}}: {{.TeamName}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Notice",
+      "RequesterName",
+      "TeamName",
+      "RequestsUrl",
+      "ExpiresAt"
+    ],
+    "requiredVariables": [
+      "Notice",
+      "TeamName"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "ExpiresAt",
+      "Notice",
+      "RequesterName",
+      "RequestsUrl",
+      "TeamName"
+    ],
+    "referenced": [
+      "ExpiresAt",
+      "Notice",
+      "RequesterName",
+      "RequestsUrl",
+      "TeamName"
+    ],
+    "actions": [
+      "{{.ExpiresAt}}",
+      "{{.RequesterName}}",
+      "{{.RequestsUrl}}",
+      "{{.TeamName}}",
+      "{{else if eq .Notice `expired`}}",
+      "{{else if eq .Notice `reminder`}}",
+      "{{if .RequesterName}}",
+      "{{if .RequestsUrl}}",
+      "{{if eq .Notice `denied`}}"
+    ]
+  },
+  "club.access-review": {
+    "subject": "{{if eq .Notice `summary`}}Erişim gözden geçirme kapandı: dönem özeti{{else if eq .Notice `escalated`}}Yanıtsız erişim kayıtları: son gün {{.ClosesAt}}{{else if eq .Notice `reminder`}}Hatırlatma: erişim gözden geçirme, son gün {{.ClosesAt}}{{else if eq .Notice `closing`}}Son hatırlatma: erişim gözden geçirme {{.ClosesAt}} tarihinde kapanıyor{{else}}Erişim gözden geçirme açıldı: son gün {{.ClosesAt}}{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Notice",
+      "PendingCount",
+      "TeamCount",
+      "ClosesAt",
+      "ReviewUrl",
+      "KeptCount",
+      "RemovedCount",
+      "NotAppliedCount",
+      "Items"
+    ],
+    "requiredVariables": [
+      "Notice",
+      "PendingCount",
+      "ClosesAt"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "ClosesAt",
+      "Items",
+      "KeptCount",
+      "NotAppliedCount",
+      "Notice",
+      "PendingCount",
+      "RemovedCount",
+      "ReviewUrl",
+      "TeamCount"
+    ],
+    "referenced": [
+      "ClosesAt",
+      "Items",
+      "KeptCount",
+      "NotAppliedCount",
+      "Notice",
+      "PendingCount",
+      "RemovedCount",
+      "ReviewUrl",
+      "TeamCount"
+    ],
+    "actions": [
+      "{{.ClosesAt}}",
+      "{{.KeptCount}}",
+      "{{.Kept}}",
+      "{{.Name}}",
+      "{{.NotAppliedCount}}",
+      "{{.NotApplied}}",
+      "{{.PendingCount}}",
+      "{{.Pending}}",
+      "{{.RemovedCount}}",
+      "{{.Removed}}",
+      "{{.ReviewUrl}}",
+      "{{.TeamCount}}",
+      "{{else if eq .Notice `closing`}}",
+      "{{else if eq .Notice `escalated`}}",
+      "{{else if eq .Notice `reminder`}}",
+      "{{if .Items}}",
+      "{{if .NotAppliedCount}}",
+      "{{if .NotApplied}}",
+      "{{if .PendingCount}}",
+      "{{if .PendingTwice}}",
+      "{{if .ReviewUrl}}",
+      "{{if .TeamCount}}",
+      "{{if eq .Notice `summary`}}",
+      "{{range .Items}}"
+    ]
+  },
   "club.news": {
     "subject": "{{.Subject}}",
     "system": true,
@@ -2347,6 +2640,231 @@
       "{{if .HeroUrl}}",
       "{{if .UnsubscribeUrl}}",
       "{{safeHTML .BodyHtml}}"
+    ]
+  },
+  "team.task.assigned": {
+    "subject": "{{.TeamName}}: sana görev verildi",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "TaskTitle",
+      "TeamTaskId",
+      "DueAt"
+    ],
+    "requiredVariables": [
+      "TaskTitle",
+      "TeamId",
+      "TeamTaskId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "DueAt",
+      "TaskTitle",
+      "TeamId",
+      "TeamName",
+      "TeamTaskId"
+    ],
+    "referenced": [
+      "DueAt",
+      "TaskTitle",
+      "TeamId",
+      "TeamName",
+      "TeamTaskId",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.DueAt}}",
+      "{{.TaskTitle}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.TeamTaskId}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .DueAt}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "team.task.returned": {
+    "subject": "{{.TeamName}}: teslimin geri döndü",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "TaskTitle",
+      "TeamTaskId",
+      "DueAt"
+    ],
+    "requiredVariables": [
+      "TaskTitle",
+      "TeamId",
+      "TeamTaskId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "DueAt",
+      "TaskTitle",
+      "TeamId",
+      "TeamName",
+      "TeamTaskId"
+    ],
+    "referenced": [
+      "DueAt",
+      "TaskTitle",
+      "TeamId",
+      "TeamName",
+      "TeamTaskId",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.DueAt}}",
+      "{{.TaskTitle}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.TeamTaskId}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .DueAt}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "team.task.reviewed": {
+    "subject": "{{.TeamName}}: teslimin değerlendirildi",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "TaskTitle",
+      "TeamTaskId",
+      "DueAt"
+    ],
+    "requiredVariables": [
+      "TaskTitle",
+      "TeamId",
+      "TeamTaskId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "DueAt",
+      "TaskTitle",
+      "TeamId",
+      "TeamName",
+      "TeamTaskId"
+    ],
+    "referenced": [
+      "TaskTitle",
+      "TeamId",
+      "TeamName",
+      "TeamTaskId",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.TaskTitle}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.TeamTaskId}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "competition.entry-added": {
+    "subject": "{{.EventName}}: yarışma kaydın yapıldı",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "EventId",
+      "EventName",
+      "EventDate",
+      "Venue",
+      "OwnerTeam",
+      "Theme",
+      "EventBannerUrl"
+    ],
+    "requiredVariables": [
+      "EventName"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "EventBannerUrl",
+      "EventDate",
+      "EventId",
+      "EventName",
+      "OwnerTeam",
+      "Theme",
+      "Venue"
+    ],
+    "referenced": [
+      "EventBannerUrl",
+      "EventDate",
+      "EventName",
+      "OwnerTeam",
+      "Theme",
+      "UnsubscribeUrl",
+      "Venue"
+    ],
+    "actions": [
+      "{{.EventBannerUrl}}",
+      "{{.EventDate}}",
+      "{{.EventName}}",
+      "{{.OwnerTeam}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Venue}}",
+      "{{end -}}",
+      "{{if .EventBannerUrl}}",
+      "{{if .EventDate}}",
+      "{{if .OwnerTeam}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Venue}}",
+      "{{if and .Theme (eq .Theme `artlab`)}}"
+    ]
+  },
+  "competition.entry-removed": {
+    "subject": "{{.EventName}}: yarışma kaydın kaldırıldı",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "EventId",
+      "EventName",
+      "EventDate",
+      "Venue",
+      "OwnerTeam",
+      "Theme",
+      "EventBannerUrl"
+    ],
+    "requiredVariables": [
+      "EventName"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "EventBannerUrl",
+      "EventDate",
+      "EventId",
+      "EventName",
+      "OwnerTeam",
+      "Theme",
+      "Venue"
+    ],
+    "referenced": [
+      "EventBannerUrl",
+      "EventName",
+      "OwnerTeam",
+      "Theme",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.EventBannerUrl}}",
+      "{{.EventName}}",
+      "{{.OwnerTeam}}",
+      "{{.UnsubscribeUrl}}",
+      "{{end -}}",
+      "{{if .EventBannerUrl}}",
+      "{{if .OwnerTeam}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if and .Theme (eq .Theme `artlab`)}}"
     ]
   },
   "skymail.club-address-added": {

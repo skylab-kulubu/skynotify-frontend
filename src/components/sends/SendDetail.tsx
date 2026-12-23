@@ -16,6 +16,7 @@ import { Button, OverflowActions, Section, StateCard, type OverflowAction } from
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { readsLists } from '@/lib/access';
+import { isBrokenLink } from '@/lib/api/errors';
 import { useApiLoad } from '@/lib/api/react';
 import { listHref } from '@/lib/mailing-lists';
 import { useFlashNotice, type NoticeData } from '@/lib/notice';
@@ -54,8 +55,8 @@ export function SendDetail({ id }: { id: string }) {
 
   if (send.status === 'loading') return <StateCard loading title="Gönderim yükleniyor" />;
   if (send.status === 'error') {
-    return send.error.status === 404 ? (
-      <StateCard icon={SearchX} title="Gönderim bulunamadı" description="Bu adreste bir gönderim yok.">
+    return isBrokenLink(send.error) || send.error.status === 404 ? (
+      <StateCard icon={SearchX} title="Gönderim bulunamadı" description={isBrokenLink(send.error) ? send.error.message : 'Bu adreste bir gönderim yok.'}>
         <Link href={SEND_LIST_PATH} className="text-skylab-300 text-sm hover:underline">
           Gönderimlere dön
         </Link>

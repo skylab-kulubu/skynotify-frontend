@@ -11,7 +11,7 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "account",
   trigger:
-    "core-backend, admin panelinde bir kişi bir takıma ya da takımın LIDERLER/KOORDINATORLER alt grubuna eklendiğinde veya oradan çıkarıldığında; değişikliği kuyruğa yazar ve SkyNotify'a anahtarla gönderir (core-backend#215, docs/team-membership-mail.md).",
+    "core-backend, admin panelinde bir kişi bir takıma ya da takımın LIDERLER/KOORDINATORLER alt grubuna eklendiğinde veya oradan çıkarıldığında; değişikliği kuyruğa yazar ve SkyNotify'a anahtarla gönderir (core-backend#215, docs/team-membership-mail.md). Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): POST /v1/notifications ile gönderilince kutuya da düşer, /single ile gönderilince yalnız e-posta gider.",
   // Action: `added` ise eklendi, değilse çıkarıldı. Role: `member` (takımın
   // kendisi), `leader` (LIDERLER) ya da `coordinator` (KOORDINATORLER); yönetim
   // yetkisi yalnız lider ve koordinatörlerde, metin buna göre değişir.
@@ -19,6 +19,19 @@ export const meta: TemplateMeta = {
   // koordinatör değişikliklerinde de; rol Role ile gelir. Role eksikse metin
   // üye metnine düşer. LeaderName boş gelebilir.
   variables: ["TeamName", "Action", "Role", "EffectiveAt", "LeaderName"],
+  notification: {
+    category: null,
+    required: true,
+    defaultChannels: ["email", "inbox"],
+    lane: "system",
+    // Who made the change stays in the e-mail: the inbox text is also what a
+    // phone's lock screen would show.
+    inbox: {
+      title: `${v("TeamName")} ${ifEq("Action", "added")}${ifEq("Role", "leader")}ekibinin lideri oldun${elseIfEq("Role", "coordinator")}ekibinin koordinatörü oldun${elseBranch}ekibine eklendin${end}${elseBranch}${ifEq("Role", "leader")}ekibindeki liderliğin bitti${elseIfEq("Role", "coordinator")}ekibindeki koordinatörlüğün bitti${elseBranch}ekibinden çıkarıldın${end}${end}`,
+      summary: `${ifEq("Role", "leader", "coordinator")}${ifEq("Action", "added")}Yönetim yetkilerin tanımlandı${elseBranch}Bu ekipten gelen yönetim yetkilerin kaldırıldı${end}${end}`,
+      link: "https://my.yildizskylab.com/permissions",
+    },
+  },
   sample: {
     TeamName: "WEBLAB · Web Geliştirme",
     Action: "added",
@@ -87,7 +100,7 @@ export default function ClubTeamMembership() {
         <RowsEnd />
       </Rows>
 
-      <Cta href="https://my.yildizskylab.com/izinler">İzinlerimi Gör</Cta>
+      <Cta href="https://my.yildizskylab.com/permissions">İzinlerimi Gör</Cta>
     </Shell>
   );
 }

@@ -262,7 +262,9 @@ export function approvalRefusal(thrown: unknown, action: ApprovalActionName): Ap
     return say(APPROVER_ACTIONS.includes(action) ? "Bu işlem için onaycı yetkin yok." : error.message);
   }
   if (error.status === 404) return say("İstek bulunamadı: yok ya da görme yetkin yok.");
-  if (error.code === "validation.error" && action === "reject") return say("Ret gerekçesi boş olamaz.");
+  // A body the server could not read (`body`) is not the reason's fault: the general sentence stays.
+  const unread = fieldErrors(error).some((entry) => entry.field === "body");
+  if (error.code === "validation.error" && action === "reject" && !unread) return say("Ret gerekçesi boş olamaz.");
   if (SUBMISSIONS.includes(action)) return say(invalidSubmission(error) ?? error.message);
   return say(error.message);
 }

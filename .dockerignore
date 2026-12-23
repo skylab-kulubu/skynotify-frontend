@@ -3,6 +3,7 @@
 node_modules
 .next
 build
+module
 dist
 .env
 .env.*

@@ -11,7 +11,8 @@ export const ifSet = (name: string) => `{{if .${name}}}`;
 
 export const ifNotSet = (name: string) => `{{if not .${name}}}`;
 
-export const ifEq = (name: string, value: string) => `{{if eq .${name} \`${value}\`}}`;
+/** `{{if eq .Name `a` `b`}}`: true when the variable is any of the values. */
+export const ifEq = (name: string, ...values: [string, ...string[]]) => `{{if eq .${name} ${values.map((value) => `\`${value}\``).join(" ")}}}`;
 
 export const elseBranch = "{{else}}";
 

@@ -43,6 +43,7 @@ import type { NoticeData } from '@/lib/notice';
 import { addressProblem, openHistory } from '@/lib/recipient-history';
 import {
   BOUNCE_DAYS,
+  MAX_SEARCH_BYTES,
   REACTIVATE_WARNING,
   REMOVE_WARNING,
   REASON_FILTERS,
@@ -64,6 +65,8 @@ import {
   removeSuppression,
   rowAction,
   rowDetail,
+  searchProblem,
+  searchRefusal,
   sectionParts,
   shortTime,
   softBounceReason,
@@ -96,9 +99,10 @@ function Address({ value }: { value: string }) {
   return <span className="text-sm break-all text-foreground">{value}</span>;
 }
 
-/** A view's list, its rows while they load (null), or its failure with Tekrar dene. */
+/** A view's list, its rows while they load (null), or its failure with Tekrar dene; a refused search is said under its box instead. */
 function Loaded<T>({ query, title, children }: { query: Query<Page<T>>; title: string; children: (page: Page<T> | null) => React.ReactNode }) {
   if (query.status === 'error') {
+    if (searchRefusal(query.error)) return null;
     return (
       <StateCard {...loadFailureArt(query.error)} tone="danger" title={`${title} yüklenemedi`} description={query.error.message}>
         <Button variant="outline" onClick={() => void query.reload()}>
@@ -147,6 +151,7 @@ export function SuppressionsPage() {
   const [page, setPage] = useState(1);
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeData | null>(null);
   const [asked, setAsked] = useState<Suppression | null>(null);
   const [removing, setRemoving] = useState<Suppression | null>(null);
@@ -170,15 +175,19 @@ export function SuppressionsPage() {
     if (next.search !== undefined) setSearch(next.search.trim());
     setPage(1);
     setNotice(null);
+    setProblem(null);
   };
 
   const submitSearch = (event: FormEvent) => {
     event.preventDefault();
-    show({ search: typed });
+    const wrong = searchProblem(typed);
+    if (wrong) setProblem(wrong);
+    else show({ search: typed });
   };
 
   const typeSearch = (next: string) => {
     setTyped(next);
+    setProblem(null);
     // Emptied (its clear button too): the whole list again, as an empty search would.
     if (!next.trim() && search) show({ search: '' });
   };
@@ -267,6 +276,7 @@ export function SuppressionsPage() {
   const total = current.status === 'success' ? current.data.total : null;
   const pageSize = view === 'soft' ? SOFT_BOUNCE_PAGE_SIZE : SUPPRESSION_PAGE_SIZE;
   const searched = search !== '';
+  const shownProblem = problem ?? (current.status === 'error' ? searchRefusal(current.error) : null);
 
   // As in Forms, the list keeps to the screen: its rows scroll, the paging stays at the foot.
   return (
@@ -289,8 +299,22 @@ export function SuppressionsPage() {
           ) : null}
         </div>
         {view !== 'reactivations' ? (
-          <form role="search" onSubmit={submitSearch} className="w-full sm:w-64">
-            <SearchInput aria-label="Adreste ara" value={typed} onValueChange={typeSearch} placeholder="Adreste ara" maxLength={254} autoComplete="off" />
+          <form role="search" onSubmit={submitSearch} className="flex w-full flex-col gap-1.5 sm:w-64" noValidate>
+            <SearchInput
+              aria-label="Adreste ara"
+              aria-invalid={shownProblem ? true : undefined}
+              aria-describedby={shownProblem ? 'suppression-search-problem' : undefined}
+              value={typed}
+              onValueChange={typeSearch}
+              placeholder="Adreste ara"
+              maxLength={MAX_SEARCH_BYTES}
+              autoComplete="off"
+            />
+            {shownProblem ? (
+              <p id="suppression-search-problem" className="text-xs text-destructive">
+                {shownProblem}
+              </p>
+            ) : null}
           </form>
         ) : null}
       </div>
@@ -490,7 +514,7 @@ function ReactivateDialog({
   const api = useApi();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState<string | null>(null);
+  const [refused, setRefused] = useState<{ text: string; atReason: boolean } | null>(null);
   const problem = reasonProblem(text);
 
   const close = () => {
@@ -514,7 +538,7 @@ function ReactivateDialog({
         setText('');
         await onDone({ tone: 'error', text: refusal.text });
       } else {
-        setRefused(refusal.text);
+        setRefused(refusal);
       }
     } finally {
       setBusy(false);
@@ -537,8 +561,9 @@ function ReactivateDialog({
           maxLength={500}
           autoComplete="off"
           disabled={busy}
-          error={refused ?? (text.trim() ? problem : null)}
+          error={refused?.atReason ? refused.text : text.trim() ? problem : null}
         />
+        {refused && !refused.atReason ? <Notice tone="danger">{refused.text}</Notice> : null}
       </div>
       <PrimaryActions onCancel={close} onConfirm={() => void confirm()} confirmLabel="Geri al" pendingLabel="Geri alınıyor…" isPending={busy} confirmDisabled={problem !== null} />
     </PanelDialog>

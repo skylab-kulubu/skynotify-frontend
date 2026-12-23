@@ -17,6 +17,8 @@ export default tseslint.config(
       "public/monaco",
       "test-results",
       "playwright-report",
+      // Its own project, with its own packages.
+      "module",
     ],
   },
   {

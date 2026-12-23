@@ -63,7 +63,10 @@ describe("the management term mail", () => {
     assert.equal(meta.system, true);
     // Names, Groups and dates: no code or link that acts as the recipient.
     assert.equal(meta.contentSensitive, false);
-    assert.equal(meta.notification, undefined);
+    assert.deepEqual(
+      meta.notification && { required: meta.notification.required, lane: meta.notification.lane, channels: meta.notification.defaultChannels },
+      { required: true, lane: "system", channels: ["email", "inbox"] },
+    );
     assert.deepEqual([...meta.variables].sort(), CORE_SENDS);
     assert.deepEqual(Object.keys(meta.sample).sort(), CORE_SENDS);
     assert.deepEqual((meta.requiredVariables ?? []).map(({ name }) => name), ["Notice"]);

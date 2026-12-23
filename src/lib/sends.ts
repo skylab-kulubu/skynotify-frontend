@@ -530,9 +530,9 @@ export function fetchAllRecipients(api: ApiClient, id: string, limit: number, si
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** A send by id. The API answers a malformed id with 500, so it is reported as the missing send it is. */
+/** A send by id. One that is not a UUID is refused as the API would, without a request. */
 export async function fetchSend(api: ApiClient, id: string, signal?: AbortSignal): Promise<Send> {
-  if (!UUID.test(id)) throw new ApiError(404, "server.not_found");
+  if (!UUID.test(id)) throw new ApiError(400, "request.id_invalid");
   return api.get<Send>(`/mail_tasks/${id}`, { signal });
 }
 

@@ -11,6 +11,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { templates } from "../emails";
+import { inboxTypes } from "../emails/inbox-types";
 import { fillSampleValues, renderComponent } from "../src/lib/mail-render";
 import {
   checkBackgroundLayersAreThemed,
@@ -65,6 +66,11 @@ function buildCatalogue(): string {
 
   for (const { meta } of templates) {
     lines.push(`- **${meta.name}** (\`${meta.key}\`) — ${meta.trigger}`);
+  }
+
+  lines.push("", "## Yalnız kutuya düşenler", "", "Postası ve şablonu yok; seed yalnız bildirim türünü yazar.", "");
+  for (const { key, variables, trigger } of inboxTypes) {
+    lines.push(`- \`${key}\` (${variables.map((name) => `\`${name}\``).join(", ")}) — ${trigger}`);
   }
 
   return lines.join("\n") + "\n";

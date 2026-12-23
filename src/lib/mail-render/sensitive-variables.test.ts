@@ -63,6 +63,7 @@ const LISTS: Record<string, string[]> = {
   "event.attendance-welcome": [],
   "event.waitlist-promoted": ["TicketCode", "TicketQrUrl", "TicketUrl"],
   "core.contact-consent-confirm": ["confirmUrl", "withdrawUrl"],
+  "club.team-invitation": ["DeclineUrl"],
 };
 
 /**

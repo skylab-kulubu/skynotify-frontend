@@ -35,7 +35,7 @@
  */
 import { Body, Head, Hr, Html, Img, Link, Preview } from "@react-email/components";
 import * as React from "react";
-import { elseBranch, end, ifSet, rangeOver, v } from "./go";
+import { cond, elseBranch, end, ifSet, rangeOver, v } from "./go";
 
 /** Forms' palette: the light theme, inline. */
 const ink = {
@@ -127,6 +127,12 @@ const KVKK = "https://yildizskylab.com/kvkk-metni.pdf";
  * shows a way to its preferences, and account mails go whatever they say.
  */
 const PREFERENCES = "https://my.yildizskylab.com/communication-preferences";
+/**
+ * The team task mails' footer opens that page on the team's own switch. The
+ * page wants the two parameters as they are here; without a TeamId there are
+ * none. The mailer (html/template) percent-encodes the id in the query.
+ */
+export const teamTaskPreferences = cond("TeamId", `?kanal=email&kategori=team:${v("TeamId")}:calisma`);
 /**
  * The recipient's own unsubscribe link, which SkyNotify passes to a mail of the
  * duyuru stream when the row has one (abonelik-cikisi 05). Account and
@@ -354,7 +360,17 @@ function BrandMark({ brand }: { brand: Brand }) {
   );
 }
 
-function Footer({ brand, reason, sender }: { brand: Brand; reason: React.ReactNode; sender?: React.ReactNode }) {
+function Footer({
+  brand,
+  reason,
+  sender,
+  preferencesQuery = "",
+}: {
+  brand: Brand;
+  reason: React.ReactNode;
+  sender?: React.ReactNode;
+  preferencesQuery?: string;
+}) {
   const { credit } = brands[brand];
   // Muted, not Forms' faint: the reason and the credit are text to read, and
   // faint is 2.5:1 on white (WCAG AA asks 4.5:1); muted is 4.7:1, 5.7:1 dark.
@@ -390,7 +406,7 @@ function Footer({ brand, reason, sender }: { brand: Brand; reason: React.ReactNo
             </a>
             {"  ·  "}
             {end}
-            <a href={PREFERENCES} {...FRAME_LINK} className="t-muted" style={quiet}>
+            <a href={PREFERENCES + preferencesQuery} {...FRAME_LINK} className="t-muted" style={quiet}>
               İletişim tercihleri
             </a>
           </>
@@ -635,6 +651,7 @@ export function Shell({
   brand = "skylab",
   reason,
   sender,
+  preferencesQuery,
   themed = false,
   children,
 }: {
@@ -652,6 +669,8 @@ export function Shell({
    * 06): a line under the reason. Left out, the footer has none.
    */
   sender?: React.ReactNode;
+  /** What the footer's preferences link adds to the page's address (teamTaskPreferences). */
+  preferencesQuery?: string;
   /**
    * Whether the event's theme frames the mail (Theme, EventBannerUrl): the
    * participant mails of an event. Left out, the mail is the club's look alone.
@@ -684,7 +703,7 @@ export function Shell({
                       {themed ? <ThemeBand /> : null}
                       {children}
                     </div>
-                    <Footer brand={brand} reason={reason === undefined ? defaultReason() : reason} sender={sender} />
+                    <Footer brand={brand} reason={reason === undefined ? defaultReason() : reason} sender={sender} preferencesQuery={preferencesQuery} />
                   </td>
                 </tr>
               </Table>

@@ -216,3 +216,66 @@ test("an empty list says so", async ({ page, skynotify, signIn }) => {
   await page.getByRole("searchbox", { name: "Adreste ara" }).press("Enter");
   await expect(page.getByText("Bu aramaya uyan adres yok.")).toBeVisible();
 });
+
+test("a search too long is said under the search box, in either list, and the list stays", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  seed(skynotify);
+  await page.goto("/suppressions");
+  await expect(list(page).getByText("kayip@ornek.com")).toBeVisible();
+
+  const box = page.getByRole("searchbox", { name: "Adreste ara" });
+  const said = page.getByText("Arama çok uzun. Adresin daha kısa bir bölümünü yaz.");
+  // 254 characters fit the box; a Turkish letter is two bytes and the API counts bytes.
+  await box.fill("ş".repeat(200));
+  await box.press("Enter");
+  await expect(said).toBeVisible();
+  await expect(box).toHaveAttribute("aria-invalid", "true");
+  await expect(list(page).getByText("kayip@ornek.com")).toBeVisible();
+
+  await box.fill("kayip");
+  await expect(said).toHaveCount(0);
+  await box.press("Enter");
+  await expect(page.getByText("1 adres")).toBeVisible();
+
+  await views(page).getByRole("button", { name: "Tekrarlayan yumuşak ret" }).click();
+  await box.fill("ş".repeat(200));
+  await box.press("Enter");
+  await expect(said).toBeVisible();
+});
+
+test("a search the API finds too long is said under the search box, not as a list that failed", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  seed(skynotify);
+  await page.route(/\/suppressions\?.*q=ornek/, (route) =>
+    route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ code: "suppression.query_too_long", message: "q is too long." }) }),
+  );
+  await page.goto("/suppressions");
+  const box = page.getByRole("searchbox", { name: "Adreste ara" });
+  await box.fill("ornek");
+  await box.press("Enter");
+  await expect(page.getByText("Arama çok uzun. Adresin daha kısa bir bölümünü yaz.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tekrar dene" })).toHaveCount(0);
+});
+
+test("a refused reversal is said under the reason only when the reason is what is wrong", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  seed(skynotify);
+  let code = "suppression.id_invalid";
+  await page.route(/\/suppressions\/s2\/reactivate$/, (route) =>
+    route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ code, message: "Refused." }) }),
+  );
+  await page.goto("/suppressions");
+  const menu = await rowMenu(page, "cikan@ornek.com");
+  await menu.getByRole("menuitem", { name: "Çıkışı geri al" }).click();
+  const back = page.getByRole("dialog", { name: "Çıkışı geri al" });
+  const reason = back.getByRole("textbox", { name: "Gerekçe" });
+  await reason.fill("Kişi telefonla geri almak istedi.");
+  await back.getByRole("button", { name: "Geri al" }).click();
+  await expect(back.getByText("Bu kayıt tanınmadı. Sayfayı yenileyip tekrar dene.")).toBeVisible();
+  await expect(reason).not.toHaveAttribute("aria-invalid", "true");
+
+  code = "suppression.reason_has_address";
+  await back.getByRole("button", { name: "Geri al" }).click();
+  await expect(back.getByText("Gerekçeye adres yazma.")).toBeVisible();
+  await expect(reason).toHaveAttribute("aria-invalid", "true");
+});
