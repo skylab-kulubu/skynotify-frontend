@@ -11,6 +11,7 @@
  * (ADR-0047). The run goes on with the others, lists the refused ones with
  * why and the command that forces each, and exits non-zero. Forcing writes
  * over the operator's change; their versions stay in the template's history.
+ * The same holds for a Notification type an operator changed.
  * What the run does is src/lib/template-seed; this is its command line:
  *
  *   --dry-run                       nothing is sent; lists what would be
@@ -63,7 +64,7 @@ function git(args: string[]): string | null {
 async function main(): Promise<number> {
   const args = parseSeedArgs(
     process.argv.slice(2),
-    templates.map(({ meta }) => meta.key),
+    [...templates.map(({ meta }) => meta.key), ...inboxTypes.map(({ key }) => key)],
   );
   if (!args.ok) {
     console.error(args.message);

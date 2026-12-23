@@ -2,9 +2,10 @@ import type { Brand } from "./theme";
 
 /**
  * What the seed script needs in order to put a template into SkyNotify, beside
- * the rendered HTML. `sample` is never sent: it is what the preview and the
- * design review render with, so a template is judged with realistic values
- * rather than with its own `{{.placeholders}}`.
+ * the rendered HTML. `sample` is what the preview and the design review render
+ * with, so a template is judged with realistic values rather than with its own
+ * `{{.placeholders}}`; a Notification type's goes with it, for an operator's
+ * inbox text to be checked and previewed with. No real person's values.
  */
 export interface TemplateMeta {
   /** Stable handle a service addresses this template by. */
@@ -86,6 +87,12 @@ export interface NotificationTypeMeta {
    * with its host written out.
    */
   inbox?: { title: string; summary: string; link: string };
+  /**
+   * One notification's variables as an example: the names an operator's inbox
+   * text may use, so only what the sender always gives. Left out, the
+   * template's `sample`.
+   */
+  sample?: Record<string, unknown>;
 }
 
 /** A Notification type that goes to the inbox alone, without a mail template (inbox-types.ts). */
@@ -96,7 +103,11 @@ export interface InboxTypeMeta {
   trigger: string;
   /** Variables the sender must provide. */
   variables: string[];
-  notification: NotificationTypeMeta & { defaultChannels: ["inbox"]; inbox: NonNullable<NotificationTypeMeta["inbox"]> };
+  notification: NotificationTypeMeta & {
+    defaultChannels: ["inbox"];
+    inbox: NonNullable<NotificationTypeMeta["inbox"]>;
+    sample: Record<string, unknown>;
+  };
 }
 
 /** A contract Required variable and why the mail needs it. */

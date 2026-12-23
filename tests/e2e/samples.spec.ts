@@ -53,5 +53,5 @@ test("a template the repo has previews with the values its file declares", async
   });
   await page.goto(`/templates/show/${id}`);
   // Not the guess a common variable gets, "Ayşe"
-  await expect(preview(page, "Posta önizlemesi")).toContainText("Merhaba Yusuf");
+  await expect(preview(page, "Posta önizlemesi")).toContainText("Merhaba Elif");
 });

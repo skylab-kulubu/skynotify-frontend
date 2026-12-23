@@ -19,7 +19,7 @@ export const meta: TemplateMeta = {
     { name: "EventId", reason: "Paneldeki Sertifikalar sekmesinin adresi; kaldırılırsa düzenleyen etkinliğe ulaşamaz." },
   ],
   sample: {
-    FirstName: "Yusuf",
+    FirstName: "Elif",
     EventName: "ARTLAB Yapay Zeka Zirvesi",
     EventId: "6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19",
     CertificateCount: "42",
