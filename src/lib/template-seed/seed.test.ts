@@ -727,7 +727,7 @@ describe("the Template seed's Notification types", () => {
 
   it("register every team work mail as an optional type of the team work category, by e-mail and the inbox", () => {
     const teamWork = repoTemplates.filter(({ meta }) => meta.key.startsWith("team."));
-    assert.equal(teamWork.length, 12);
+    assert.equal(teamWork.length, 13);
     for (const { meta: { key, notification: n } } of teamWork) {
       assert.deepEqual(
         n && { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category },

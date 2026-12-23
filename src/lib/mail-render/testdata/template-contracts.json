@@ -2961,6 +2961,76 @@
       "{{if .Venue}}"
     ]
   },
+  "team.meeting.changed": {
+    "subject": "{{.TeamName}}: {{if eq .Change `cancelled`}}toplantı iptal edildi{{else if eq .Change `restored`}}iptal edilen toplantı yapılacak{{else}}{{if .OldStartsAt}}{{if .OldVenue}}toplantının saati ve yeri değişti{{else}}toplantının saati değişti{{end}}{{else}}toplantının yeri değişti{{end}}{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "Change",
+      "MeetingTitle",
+      "MeetingId",
+      "OldStartsAt",
+      "StartsAt",
+      "OldVenue",
+      "Venue",
+      "Online"
+    ],
+    "requiredVariables": [
+      "Change",
+      "MeetingTitle",
+      "StartsAt",
+      "TeamId",
+      "MeetingId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Change",
+      "MeetingId",
+      "MeetingTitle",
+      "OldStartsAt",
+      "OldVenue",
+      "Online",
+      "StartsAt",
+      "TeamId",
+      "TeamName",
+      "Venue"
+    ],
+    "referenced": [
+      "Change",
+      "MeetingId",
+      "MeetingTitle",
+      "OldStartsAt",
+      "OldVenue",
+      "Online",
+      "StartsAt",
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl",
+      "Venue"
+    ],
+    "actions": [
+      "{{.MeetingId}}",
+      "{{.MeetingTitle}}",
+      "{{.OldStartsAt}}",
+      "{{.OldVenue}}",
+      "{{.StartsAt}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Venue}}",
+      "{{else if eq .Change `restored`}}",
+      "{{if .OldStartsAt}}",
+      "{{if .OldVenue}}",
+      "{{if .Online}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Venue}}",
+      "{{if eq .Change `cancelled`}}",
+      "{{if eq .Change `moved` `restored`}}"
+    ]
+  },
   "team.meeting.minutes_published": {
     "subject": "{{.TeamName}}: toplantı tutanağı yayımlandı",
     "system": true,

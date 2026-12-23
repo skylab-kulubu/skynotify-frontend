@@ -153,6 +153,8 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   MeetingTitle: { label: "Toplantı" },
   MeetingId: { label: "Toplantı kimliği" },
   Online: { label: "Çevrim içi bağlantısı var" },
+  OldStartsAt: { label: "Önceki başlangıç", description: "Değişmediyse boş." },
+  OldVenue: { label: "Önceki yer", description: "Değişmediyse boş." },
   PollTitle: { label: "Oylama" },
   PollId: { label: "Oylama kimliği" },
   WeekStart: { label: "Haftanın ilk günü" },

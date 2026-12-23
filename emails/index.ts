@@ -75,6 +75,7 @@ import TeamTaskReviewed, { meta as teamTaskReviewed } from "./team-task-reviewed
 import TeamTaskDueSoon, { meta as teamTaskDueSoon } from "./team-task-due-soon";
 import TeamTaskChanged, { meta as teamTaskChanged } from "./team-task-changed";
 import TeamMeetingReminder, { meta as teamMeetingReminder } from "./team-meeting-reminder";
+import TeamMeetingChanged, { meta as teamMeetingChanged } from "./team-meeting-changed";
 import TeamMeetingMinutesPublished, { meta as teamMeetingMinutesPublished } from "./team-meeting-minutes-published";
 import TeamPollOpened, { meta as teamPollOpened } from "./team-poll-opened";
 import TeamPollClosing, { meta as teamPollClosing } from "./team-poll-closing";
@@ -170,6 +171,7 @@ export const templates: EmailTemplate[] = [
   { meta: teamTaskDueSoon, Component: TeamTaskDueSoon },
   { meta: teamTaskChanged, Component: TeamTaskChanged },
   { meta: teamMeetingReminder, Component: TeamMeetingReminder },
+  { meta: teamMeetingChanged, Component: TeamMeetingChanged },
   { meta: teamMeetingMinutesPublished, Component: TeamMeetingMinutesPublished },
   { meta: teamPollOpened, Component: TeamPollOpened },
   { meta: teamPollClosing, Component: TeamPollClosing },

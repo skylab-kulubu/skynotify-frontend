@@ -63,6 +63,7 @@ const CONTRACTS: Record<string, string[]> = {
   "team.task.due_soon": ["TaskTitle", "DueAt", "TeamId", "TeamTaskId"],
   "team.task.changed": ["TaskTitle", "DueAt", "TeamId", "TeamTaskId"],
   "team.meeting.reminder": ["MeetingTitle", "StartsAt", "TeamId", "MeetingId"],
+  "team.meeting.changed": ["Change", "MeetingTitle", "StartsAt", "TeamId", "MeetingId"],
   "team.meeting.minutes_published": ["MeetingTitle", "TeamId", "MeetingId"],
   "team.poll.opened": ["PollTitle", "ClosesAt", "TeamId", "PollId"],
   "team.poll.closing": ["PollTitle", "ClosesAt", "TeamId", "PollId"],
