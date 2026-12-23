@@ -123,7 +123,11 @@
  * `trackSend`: the send reads `tracking: true`; `GET …/tracking` needs
  * mails:read and answers the report; `GET …/tracking/recipients` needs
  * mails:read or being the send's sender (403 otherwise; B8), answers 410 mail.tracking_expired once the report is retained, and filters
- * and pages the rows as the server does.
+ * and pages the rows as the server does. `openTracking` turns tracking on (tracking_available,
+ * tracking_always, purpose_available in the summary and in `GET /mail_tasks/tracking-mode`): a
+ * created send then answers whether it is tracked. Before it both are an older backend's.
+ * Every send carries `tracking_skip_reason`, null but for one that keeps no record of its
+ * recipient (`keepNoRecord`).
  *
  * Account erasure (skynotify-backend #34, ticket 27): `erase` does to the
  * mock's records what the Erasure command does to what the screens read.
@@ -278,6 +282,8 @@ type SendRecord = {
   counts?: Record<string, number | null>;
   /** Its opens and clicks, when a test tracked it (`trackSend`). */
   tracking?: TrackingFixture;
+  /** It keeps no record of its recipient (erase_after_send, `keepNoRecord`): never tracked. */
+  eraseAfterSend?: boolean;
   /** Who opened its masked content, newest first (`recordContentViews`). */
   contentViews?: ContentViewFixture[];
   /** Its history (`setEvents`): the events, or the answer the route gives instead. */
@@ -561,6 +567,8 @@ export class MockSkyNotify {
   private readonly sends = new Map<string, SendRecord>();
   /** The database's time while SkyNotify can schedule; null for a version that cannot. */
   private schedulesAt: number | null = null;
+  private skipReasons = true;
+  private trackingMode: { tracking_available: true; tracking_always: boolean; purpose_available: boolean } | null = null;
   private scheduleRefusal: Answer | null = null;
   private lost: { method: string; path: string; instead: Answer | null }[] = [];
   /** The backend gives a send's variables as base64 text, not as an object. */
@@ -927,6 +935,27 @@ export class MockSkyNotify {
   /** The send asked for tracking and got it; its read routes answer `fixture`. */
   trackSend(id: string, fixture: TrackingFixture) {
     this.sends.get(id)!.tracking = fixture;
+  }
+
+  /** The send keeps no record of its recipient (a service's erase_after_send): once sent its row names no one, and it is never tracked. */
+  keepNoRecord(id: string) {
+    const send = this.sends.get(id)!;
+    send.eraseAfterSend = true;
+    send.recipients = send.recipients.map((row) => (row.status === "pending" ? row : { ...row, full_name: ERASED_NAME, email: "" }));
+  }
+
+  /** An older backend: its sends do not carry `tracking_skip_reason`. */
+  omitSkipReason() {
+    this.skipReasons = false;
+  }
+
+  private skipReason(send: SendRecord) {
+    return this.skipReasons ? { tracking_skip_reason: send.eraseAfterSend ? "erase_after_send" : null } : {};
+  }
+
+  /** SKYNOTIFY_TRACKING=on; `always` is SKYNOTIFY_TRACKING_OPERATOR, `purposes` SKYNOTIFY_MAIL_PURPOSE. */
+  openTracking({ always = false, purposes = false }: { always?: boolean; purposes?: boolean } = {}) {
+    this.trackingMode = { tracking_available: true, tracking_always: always, purpose_available: purposes };
   }
 
   /** Who opened the send's content, newest first; its row ids are `${sendId}-${index}`. */
@@ -1611,6 +1640,7 @@ export class MockSkyNotify {
       }
       return this.page(sends.map((send) => this.readSend(send.id, false).body), query);
     }
+    if (method === "GET" && path === "/mail_tasks/tracking-mode" && this.trackingMode) return { status: 200, body: this.trackingMode };
     if (method === "GET" && path === "/mail_tasks/summary") {
       return can("skynotify:mails:read") ? this.sendSummary(query) : refuse(403, "server.forbidden");
     }
@@ -1866,7 +1896,8 @@ export class MockSkyNotify {
       cleared: false,
       masked: false,
     });
-    return { status: 201, body: { id } };
+    const mode = this.trackingMode;
+    return { status: 201, body: { id, ...(mode ? { tracking: mode.tracking_always || body.tracking === true } : {}) } };
   }
 
   private openListSend(body: Record<string, unknown>): Answer {
@@ -2062,6 +2093,7 @@ export class MockSkyNotify {
         time_zone: "Europe/Istanbul",
         queue_counts: { pending: rowsIn("pending"), processing: 0, sent: rowsIn("sent"), failed: rowsIn("failed") },
         sender_paused: this.senderPaused,
+        ...this.trackingMode,
         send_counts: {
           failed: sendsIn("failed"),
           sending: sendsIn("sending"),
@@ -2359,6 +2391,7 @@ export class MockSkyNotify {
         content_sensitive: this.sensitive(send),
         content_expires_at: content.expires_at,
         tracking: send.tracking !== undefined,
+        ...this.skipReason(send),
       },
     };
   }
@@ -2375,6 +2408,7 @@ export class MockSkyNotify {
         body: {
           tracking_available: true,
           tracking_requested: tracking !== undefined,
+          ...this.skipReason(send),
           retained: tracking?.summary.retained ?? false,
           withheld: false,
           recipients_readable: true,

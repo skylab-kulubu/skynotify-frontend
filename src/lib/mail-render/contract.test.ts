@@ -56,6 +56,17 @@ const CONTRACTS: Record<string, string[]> = {
   "club.access-request": ["Notice", "TeamName"],
   "club.access-review": ["Notice", "PendingCount", "ClosesAt"],
   "club.news": ["ReadMoreUrl", "UnsubscribeUrl"],
+  // core-backend internal/newsnotice; a notice of one News reads without any.
+  "news.review-requested": ["Items"],
+  "news.approval-requested": ["Items"],
+  "news.reminder": [],
+  "news.decided": [],
+  "news.dropped": [],
+  "news.published": [],
+  "news.restricted-digest": ["Items"],
+  "news.sync-failing": ["Items"],
+  "news.sync-drift": ["Items"],
+  "news.mail-failed": ["Items"],
   // The task and its page in the panel.
   "team.task.assigned": ["TaskTitle", "TeamId", "TeamTaskId"],
   "team.task.returned": ["TaskTitle", "TeamId", "TeamTaskId"],

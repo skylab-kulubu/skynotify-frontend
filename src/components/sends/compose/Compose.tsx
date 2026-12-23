@@ -48,15 +48,15 @@ import {
   templateChoices,
 } from '@/lib/send-form/send';
 import {
-  TRACKING_LABEL,
+  OPENS_ONLY,
   TRACKING_UNKNOWN,
+  bulkLaneNote,
   fetchTrackingMode,
+  opensOnly,
   peopleTrackingDropped,
-  templateTrackable,
   trackingAsked,
+  trackingLabel,
   trackingOffered,
-  untrackedCount,
-  untrackedRecipientsNote,
 } from '@/lib/send-form/tracking';
 import {
   CATEGORY_REFUSALS,
@@ -262,11 +262,7 @@ export function Compose({
   const trackingMode = trackingState.status === 'success' ? trackingState.data : TRACKING_UNKNOWN;
   const trackingShown = trackingOffered({ ...trackingMode, audience, template });
   const tracking = trackingAsked({ mode: trackingMode, audience, template, ticked: trackingTicked });
-  // A template that may not be tracked to this audience clears the box: going back to one that may does not tick it again.
-  const untrackable = template !== null && audience !== 'form' && audience !== 'team' && !templateTrackable(template, audience);
-  useEffect(() => {
-    if (untrackable) setTrackingTicked(false);
-  }, [untrackable]);
+  const countsOpensOnly = template !== null && opensOnly(template, audience, { always: trackingMode.always });
   // With an older backend, or SKYNOTIFY_MAIL_PURPOSE off, the form says and sends nothing of it.
   // Team mail's purpose is the server's, always shown fixed; only its statement is the sender's.
   const purposeShown = trackingMode.purpose && !team;
@@ -630,7 +626,12 @@ export function Compose({
       : check.plan.kind === 'people'
         ? check.plan.requests.some((request) => request.tracking === true)
         : trackingMode.available && trackingMode.always);
-  const untrackedNote = check.ok && tracked ? untrackedRecipientsNote(untrackedCount(check.plan, list, sizeKnown ?? null)) : null;
+  const trackingNotes = tracked
+    ? [
+        countsOpensOnly ? OPENS_ONLY : null,
+        bulkLaneNote({ mode: trackingMode, audience, purpose: purpose?.purpose ?? null, direct }),
+      ].filter((note) => note !== null)
+    : [];
   const guestsNote = purpose && audience !== 'team' ? guestsSkippedNote(purpose, audience, list, trackingMode.listConsent) : null;
   // What is rarely changed waits under "Diğer seçenekler": the category and the own event statement, and tracking.
   const categoryOffered = purposeShown && purposeOf(purposeChoice, audience) === 'duyuru';
@@ -826,7 +827,7 @@ export function Compose({
                 category={purpose ? categoryText(purpose, teamNames(lists)) : null}
                 ownEvent={purpose?.own_event_statement === true}
                 tracking={tracked ? 'on' : trackingShown ? 'off' : null}
-                untrackedNote={untrackedNote}
+                trackingNotes={trackingNotes}
                 warnings={check.warnings.lines}
                 guestsNote={guestsNote}
               />
@@ -862,7 +863,7 @@ export function Compose({
                           disabled={busy}
                           className="accent-skylab-500 h-4 w-4 shrink-0 cursor-pointer"
                         />
-                        {TRACKING_LABEL}
+                        {trackingLabel(countsOpensOnly)}
                       </label>
                     ) : null}
                   </div>

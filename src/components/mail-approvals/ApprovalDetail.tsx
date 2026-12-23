@@ -26,7 +26,7 @@ import { isBrokenLink } from '@/lib/api/errors';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { approvalViewer, viewerActions, type ViewerActions } from '@/lib/mail-approvals/actions';
 import { formatClubTime } from '@/lib/format';
-import { fetchTemplate, templateHref } from '@/lib/templates';
+import { templateHref } from '@/lib/templates';
 import { fetchTrackingMode } from '@/lib/send-form/tracking';
 import { approvalPurposeText, categoryTeam, ownEventText, statementText } from '@/lib/send-form/purpose';
 import { fetchList, listHref } from '@/lib/mailing-lists';
@@ -45,7 +45,6 @@ import {
   fetchApproval,
   isWaiting,
   approvalTracking,
-  approvalTrackingAudience,
   notificationNote,
   previewFailureNote,
   previewNote,
@@ -143,12 +142,6 @@ function ApprovalView({
         : { status: 'unreadable' };
   const source = pinnedSource.status === 'ready' ? pinnedSource.source : null;
   const fields = useMemo(() => approvalFields(source, approval.body_variables, approval.template.key), [source, approval]);
-  // "Takip: Kapalı" only where tracking could be on: a request to a list or to people of a trackable template, read when it is needed.
-  const asksTemplate = canReadTemplates && approval.tracking === false && approvalTrackingAudience(approval.audience.kind) !== null;
-  const trackingTemplate = useApiLoad(
-    (client, signal) => (asksTemplate ? fetchTemplate(client, approval.template.id, signal) : Promise.resolve(null)),
-    `tracking:${asksTemplate}:${approval.template.id}`,
-  );
   // While SkyNotify tracks every send, a waiting request is tracked once approved, whatever it asked.
   const canReadSummary = useCan('send.read');
   const trackingMode = useApiLoad(
@@ -240,7 +233,7 @@ function ApprovalView({
   }
 
   const audience = approvalAudience(approval, PEOPLE_NAMED);
-  const tracking = approvalTracking(approval, trackingTemplate.status === 'success' ? trackingTemplate.data : null, {
+  const tracking = approvalTracking(approval, {
     always: trackingMode.status === 'success' && trackingMode.data.available && trackingMode.data.always,
   });
   // The approver reads the purpose, category and statement as submitted; a list or group request is a duyuru.

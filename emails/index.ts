@@ -70,6 +70,17 @@ import ClubAccessRequest, { meta as clubAccessRequest } from "./club-access-requ
 import ClubAccessReview, { meta as clubAccessReview } from "./club-access-review";
 import ClubNews, { meta as clubNews } from "./club-news";
 
+import NewsReviewRequested, { meta as newsReviewRequested } from "./news-review-requested";
+import NewsApprovalRequested, { meta as newsApprovalRequested } from "./news-approval-requested";
+import NewsReminder, { meta as newsReminder } from "./news-reminder";
+import NewsDecided, { meta as newsDecided } from "./news-decided";
+import NewsDropped, { meta as newsDropped } from "./news-dropped";
+import NewsPublished, { meta as newsPublished } from "./news-published";
+import NewsRestrictedDigest, { meta as newsRestrictedDigest } from "./news-restricted-digest";
+import NewsSyncFailing, { meta as newsSyncFailing } from "./news-sync-failing";
+import NewsSyncDrift, { meta as newsSyncDrift } from "./news-sync-drift";
+import NewsMailFailed, { meta as newsMailFailed } from "./news-mail-failed";
+
 import TeamTaskAssigned, { meta as teamTaskAssigned } from "./team-task-assigned";
 import TeamTaskReturned, { meta as teamTaskReturned } from "./team-task-returned";
 import TeamTaskReviewed, { meta as teamTaskReviewed } from "./team-task-reviewed";
@@ -166,6 +177,17 @@ export const templates: EmailTemplate[] = [
   { meta: clubAccessRequest, Component: ClubAccessRequest },
   { meta: clubAccessReview, Component: ClubAccessReview },
   { meta: clubNews, Component: ClubNews },
+
+  { meta: newsReviewRequested, Component: NewsReviewRequested },
+  { meta: newsApprovalRequested, Component: NewsApprovalRequested },
+  { meta: newsReminder, Component: NewsReminder },
+  { meta: newsDecided, Component: NewsDecided },
+  { meta: newsDropped, Component: NewsDropped },
+  { meta: newsPublished, Component: NewsPublished },
+  { meta: newsRestrictedDigest, Component: NewsRestrictedDigest },
+  { meta: newsSyncFailing, Component: NewsSyncFailing },
+  { meta: newsSyncDrift, Component: NewsSyncDrift },
+  { meta: newsMailFailed, Component: NewsMailFailed },
 
   { meta: teamTaskAssigned, Component: TeamTaskAssigned },
   { meta: teamTaskReturned, Component: TeamTaskReturned },

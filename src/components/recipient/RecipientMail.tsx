@@ -54,7 +54,7 @@ import {
   type RecipientMail as Mail,
 } from '@/lib/recipient-mail';
 import { audienceLabel, fetchSend, formatSendTime, templateLabel, type Send } from '@/lib/sends';
-import { fetchTrackingSummary, skipReasonLabel, TRACKING_EXPIRED_TEXT } from '@/lib/tracking-report';
+import { fetchTrackingSummary, neverTrackedText, skipReasonLabel, TRACKING_EXPIRED_TEXT } from '@/lib/tracking-report';
 
 type Loaded = Readonly<{ send: Send; mail: Mail; sendLinks: readonly LinkFacts[] | null }>;
 
@@ -218,7 +218,7 @@ function MailView({ send, mail, sendLinks }: Loaded) {
             <Facts items={deliveryFacts(mail).map((fact) => ({ label: fact.label, value: factValue(fact.label, fact.value) }))} />
           </Section>
           <Section title="Takip" level={3}>
-            <TrackingFacts mail={mail} buttons={buttons} />
+            <TrackingFacts send={send} mail={mail} buttons={buttons} />
           </Section>
           <Section title="İçerik" level={3}>
             <p className="text-xs text-secondary-foreground">{contentText(mail)}</p>
@@ -244,11 +244,11 @@ function factValue(label: string, value: string): ReactNode {
   return value;
 }
 
-function TrackingFacts({ mail, buttons }: { mail: Mail; buttons: readonly string[] }) {
+function TrackingFacts({ send, mail, buttons }: { send: Send; mail: Mail; buttons: readonly string[] }) {
   if (!mail.tracked) {
     return (
       <p className="text-xs text-secondary-foreground">
-        {mail.tracking_skip_reason ? `Takip edilmedi: ${skipReasonLabel(mail.tracking_skip_reason)}` : 'Bu gönderimde takip kapalı.'}
+        {neverTrackedText(send) ?? (mail.tracking_skip_reason ? `Takip edilmedi: ${skipReasonLabel(mail.tracking_skip_reason)}` : 'Bu gönderimde takip kapalı.')}
       </p>
     );
   }

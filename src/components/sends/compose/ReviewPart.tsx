@@ -32,7 +32,7 @@ export function ReviewPart({
   category,
   ownEvent,
   tracking,
-  untrackedNote,
+  trackingNotes,
   warnings,
   guestsNote,
 }: {
@@ -51,7 +51,8 @@ export function ReviewPart({
   ownEvent: boolean;
   /** Open and click tracking: on, off where it may be asked for, or nothing to say. */
   tracking: 'on' | 'off' | null;
-  untrackedNote: string | null;
+  /** What a tracked send does not count or may wait for, a sentence each. */
+  trackingNotes: readonly string[];
   /** What may be a slip (sendPlan's warnings), in words. */
   warnings: readonly string[];
   guestsNote: string | null;
@@ -92,7 +93,13 @@ export function ReviewPart({
         {tracking ? (
           <Fact term="Açılma ve tıklama">
             {tracking === 'on' ? 'Takip edilir' : 'Takip edilmez'}
-            {tracking === 'on' && untrackedNote ? <span className="block text-xs text-muted-foreground">{untrackedNote}</span> : null}
+            {tracking === 'on'
+              ? trackingNotes.map((note) => (
+                  <span key={note} className="block text-xs text-muted-foreground">
+                    {note}
+                  </span>
+                ))
+              : null}
           </Fact>
         ) : null}
       </dl>

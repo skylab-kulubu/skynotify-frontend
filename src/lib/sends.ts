@@ -100,11 +100,12 @@ export type Send = Readonly<{
   /** When the content is emptied; null unless content_access is available or masked. */
   content_expires_at?: string | null;
   /**
-   * Whether the send asked for open and click tracking and got it (SkyNotify's
-   * tracking was on, and its template may be tracked). Missing from a backend
-   * before tracking.
+   * Whether the send is tracked (SkyNotify's tracking was on when it was
+   * queued). Missing from a backend before tracking.
    */
   tracking?: boolean;
+  /** Why it is never tracked, `erase_after_send` (tracking-report.ts neverTrackedText); null for any other send, absent from a backend before it. */
+  tracking_skip_reason?: string | null;
   /** While set, its pending recipients wait (send-controls.ts); absent from a backend before task controls. */
   paused_at?: string | null;
   /** `operator`: paused by hand; `failure_rate`: paused itself as its recipients failed past the threshold. */
