@@ -8,6 +8,9 @@
  * page (notification-type-edit.ts).
  */
 import type { ApiClient } from "@/lib/api/client";
+import { fillSampleValues } from "@/lib/mail-render/preview";
+import type { MailTemplate } from "@/lib/templates";
+import type { VariableLabel } from "@/lib/variable-labels";
 
 export type NotificationChannel = "email" | "inbox";
 
@@ -20,6 +23,8 @@ export type NotificationTypeSummary = Readonly<{
   archived: boolean;
   /** The inbox text's title as it is written, its variables unfilled; null for a type without one. */
   inboxTitle: string | null;
+  /** One notification's variables, made up: the names a text may use. Null when the type has none on record. */
+  sample: Readonly<Record<string, unknown>> | null;
 }>;
 
 /** The types' addresses, beside the templates: who may read those may read these. */
@@ -53,6 +58,7 @@ export function notificationTypeSummary(value: unknown): NotificationTypeSummary
     lane: value.lane,
     archived: value.archived_at !== null && value.archived_at !== undefined,
     inboxTitle: isRecord(value.inbox) && typeof value.inbox.title === "string" ? value.inbox.title : null,
+    sample: isRecord(value.sample_variables) ? value.sample_variables : null,
   };
 }
 
@@ -89,9 +95,48 @@ export function notificationTypeLine(type: NotificationTypeSummary): string {
   return `${notificationTypeKind(type)} · ${channelsLabel(type)}${type.archived ? " · arşivli" : ""}`;
 }
 
-/** The types whose key or inbox title holds what was typed, by key. */
-export function searchNotificationTypes(types: Iterable<NotificationTypeSummary>, q: string): NotificationTypeSummary[] {
+/** What naming a type takes of the template of its key: the name, and the variables' labels. */
+type NamingTemplate = Pick<MailTemplate, "name" | "variable_labels">;
+
+/**
+ * The inbox title as a person reads it, filled as the previews are: a
+ * variable's sample value, or «its label» without one. Null when there is
+ * nothing to read.
+ */
+function readableInboxTitle(type: NotificationTypeSummary, labels?: readonly VariableLabel[] | null): string | null {
+  return fillSampleValues(type.inboxTitle ?? "", type.sample ?? {}, { as: "text", labels }).trim() || null;
+}
+
+/** What a type is called, in the list and on its page: its template's name; without a template its inbox title; without either its key. */
+export function notificationTypeName(type: NotificationTypeSummary, template: NamingTemplate | null | undefined): string {
+  return template?.name ?? readableInboxTitle(type) ?? type.key;
+}
+
+/** A type as the list shows it. */
+export type NotificationTypeRow = NotificationTypeSummary &
+  Readonly<{
+    name: string;
+    /** The inbox title to read under the name; null when there is none, or when it is the name. */
+    title: string | null;
+  }>;
+
+/** The types with their names, each from the template of its key. */
+export function notificationTypeRows(
+  types: Iterable<NotificationTypeSummary>,
+  templates: readonly (NamingTemplate & Pick<MailTemplate, "key">)[],
+): NotificationTypeRow[] {
+  const byKey = new Map(templates.map((template) => [template.key, template]));
+  return [...types].map((type) => {
+    const template = byKey.get(type.key);
+    return { ...type, name: notificationTypeName(type, template), title: template ? readableInboxTitle(type, template.variable_labels) : null };
+  });
+}
+
+/** The types whose name, key or inbox title holds what was typed, by name. */
+export function searchNotificationTypes(types: readonly NotificationTypeRow[], q: string): NotificationTypeRow[] {
   const typed = q.trim().toLocaleLowerCase("tr-TR");
   const holds = (text: string | null) => text !== null && text.toLocaleLowerCase("tr-TR").includes(typed);
-  return [...types].filter((type) => holds(type.key) || holds(type.inboxTitle)).sort((a, b) => (a.key < b.key ? -1 : 1));
+  return types
+    .filter((type) => holds(type.name) || holds(type.key) || holds(type.title))
+    .sort((a, b) => a.name.localeCompare(b.name, "tr-TR") || (a.key < b.key ? -1 : 1));
 }
