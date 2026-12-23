@@ -14,6 +14,11 @@ on:
       - src/**
       - "!src/**/*.test.ts"
       - emails/**
+      # The render sandbox, built with the site's packages
+      - scripts/build-editor-assets.ts
+      - package.json
+      - yarn.lock
+      - tsconfig.json
       - .yarnrc.yml
       - .yarn/releases/**
       - .github/workflows/module-ghcr.yml

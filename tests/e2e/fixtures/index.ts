@@ -62,7 +62,7 @@ async function modelFor(page: Page, mode: "jsx" | "html") {
 
 /**
  * The text of the code editor's model for a mode. Monaco's own global (its
- * AMD build defines `monaco`) is the one way in: typing into it would go
+ * AMD build defines `monaco`, and the module as well) is the one way in: typing into it would go
  * through its bracket and tag completion.
  */
 export async function sourceIn(page: Page, mode: "jsx" | "html"): Promise<string> {

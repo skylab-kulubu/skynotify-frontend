@@ -11,8 +11,9 @@ import { fetchAccess, fetchAccessAgain, panelApi, type Known } from './api';
 /** Where the build's files are served (rsbuild.config.ts, `assetPrefix`). */
 declare const __webpack_public_path__: string;
 
-/** module/public, beside the module's own files. */
+/** module/public and the render sandbox (scripts/build.ts), beside the module's own files. */
 const MAIL_FRAME = `${__webpack_public_path__}mail-frame.html`;
+const RENDER_SANDBOX = `${__webpack_public_path__}render-sandbox/`;
 
 type State = Readonly<{ status: 'loading' } | { status: 'failed' } | { status: 'ready'; known: Known }>;
 
@@ -89,6 +90,7 @@ function KnownConsole({ known, children }: { known: Known; children: ReactNode }
       },
       pageAddress: href,
       mailFrameUrl: MAIL_FRAME,
+      renderSandboxUrl: RENDER_SANDBOX,
       setTabTitle: setTitle,
     }),
     [access, confirm, href, productUrl, setTitle, user],

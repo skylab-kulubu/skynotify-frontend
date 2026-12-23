@@ -419,8 +419,7 @@ test("one who may compose but not read the sends lands on their own requests, wi
   // On the site the top bar's button; the panel's top bar is its own, so the module has it first in its menu
   await expect(menu(page).getByRole("link", { name: "Yeni gönderim" })).toHaveCount(place === "panel" ? 1 : 0);
   await expect(menu(page).getByRole("link", { name: "Onaya sunduklarım" })).toHaveAttribute("aria-current", "page");
-  // The module has no templates yet
-  if (place === "site") await expect(menu(page).getByRole("link", { name: "Şablonlar" })).toBeVisible();
+  await expect(menu(page).getByRole("link", { name: "Şablonlar" })).toBeVisible();
   for (const name of ["Özet", "Gönderimler"]) await expect(menu(page).getByRole("link", { name })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Onaya sunduklarım" })).toBeVisible();
   await expect(page.getByRole("link", { name: SUBMITTED.Subject }).first()).toBeVisible();

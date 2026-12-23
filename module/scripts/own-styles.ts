@@ -7,6 +7,15 @@ import type { AtRule, Plugin, Rule } from 'postcss';
  */
 export const SCOPE = ":where([data-panel-modul='notify'],body>[data-base-ui-portal])";
 
+/** What Monaco reads out to a screen reader: the one element it adds to the end of the body and styles by a class. */
+export const MONACO_ARIA = '.monaco-aria-container';
+
+/** Monaco's own stylesheets, which are one more part of the build (src/monaco.ts). */
+const MONACO = /[\\/]node_modules[\\/]monaco-editor[\\/]/;
+
+/** A selector of Monaco's kept to the module; its page-wide values too. */
+const keptOfMonaco = (selector: string): string => (selector === MONACO_ARIA ? selector : selector === ':root' ? SCOPE : `${SCOPE} ${selector}`);
+
 const OURS = fileURLToPath(new URL('../src/styles.css', import.meta.url));
 
 /** A selector that starts at the page itself (tokens, theme, reduced motion), and what it goes on to inside the page. */
@@ -36,13 +45,20 @@ const inLayer = (rule: Rule, name: string): boolean => {
  * Keeps the module's stylesheet to the module. A stylesheet reaches the whole page, and Tailwind's
  * classes have the panel's names: a `.flex` that comes after the panel's own `max-lg:hidden` would
  * show what the panel hides. The base layer goes: the panel's page has it already. Runs after
- * Tailwind, on src/styles.css alone (the test panel's sheet is the page's).
+ * Tailwind, on src/styles.css and Monaco's (the test panel's sheet is the page's).
  */
 export function ownStyles(from = OURS): Plugin {
   return {
     postcssPlugin: 'module-own-styles',
     OnceExit(root) {
-      if (root.source?.input.file !== from) return;
+      const file = root.source?.input.file ?? '';
+      if (MONACO.test(file)) {
+        root.walkRules((rule) => {
+          if (isOwnRule(rule)) rule.selectors = rule.selectors.map(keptOfMonaco);
+        });
+        return;
+      }
+      if (file !== from) return;
       root.walkAtRules('layer', (layer) => {
         if (layer.params === 'base') layer.remove();
       });

@@ -5,17 +5,18 @@
  * Visual source has an editor of its own (src/components/visual-editor).
  *
  * Monaco loads from the panel itself — public/monaco/<version>/vs, copied
- * from the monaco-editor package by scripts/build-editor-assets.ts — not from the CDN
- * @monaco-editor/react defaults to: the editor works without a third party,
- * at the version yarn.lock pins, and a later CSP needs no outside host for it.
+ * from the monaco-editor package by scripts/build-editor-assets.ts; in the
+ * admin panel, the module's own files — not from the CDN @monaco-editor/react
+ * defaults to: the editor works without a third party, at the version
+ * yarn.lock pins, and the page's policy needs no outside host for it.
  * Imported only through next/dynamic, so it never renders on the server.
  */
-import Editor, { loader, type BeforeMount, type OnMount } from '@monaco-editor/react';
+import Editor, { type BeforeMount, type OnMount } from '@monaco-editor/react';
 import type { EditableMode } from '@/lib/template-editor/editor-state';
-import { MONACO_VS_PATH } from '@/lib/template-editor/monaco-path';
+import { prepareMonaco } from '@/lib/template-editor/monaco';
 import { useDocumentTheme } from '@/lib/ui/use-document-theme';
 
-loader.config({ paths: { vs: MONACO_VS_PATH } });
+prepareMonaco();
 
 /** The Authoring modes written as code. */
 export type CodeMode = Exclude<EditableMode, 'visual'>;
