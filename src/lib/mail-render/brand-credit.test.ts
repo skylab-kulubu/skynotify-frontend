@@ -53,6 +53,7 @@ const BRAND_OF: Record<string, Brand> = {
   "event.door-staff-added": "skylab",
   "mail.approval-requested": "mail",
   "mail.approval-resolved": "mail",
+  "mail.schedule-failed": "mail",
   "ops.send-failed": "mail",
   "club.team-membership": "account",
   "club.role-membership": "account",

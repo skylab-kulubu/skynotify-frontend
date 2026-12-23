@@ -20,7 +20,7 @@
  */
 import type { ApiClient } from "../api/client";
 import { ApiError } from "../api/errors";
-import { formatCount, type SendSummary } from "../sends";
+import { canSchedule, formatCount, type SendSummary } from "../sends";
 import type { MailTemplate } from "../templates";
 import type { ListRow } from "../mailing-lists";
 import { listConsentAvailable, purposeAvailable } from "./purpose";
@@ -44,20 +44,23 @@ export function trackingAlways(summary: Pick<SendSummary, "tracking_available" |
 /**
  * SkyNotify's tracking as the send form reads it: on (the box may be offered),
  * and always (no box, every send tracked); and, read from the same answer,
- * whether a send carries its purpose (purpose.ts).
+ * whether a send carries its purpose (purpose.ts), and whether SkyNotify can
+ * schedule one (schedule.ts): null when the answer does not say, as to one
+ * who may not read the summary.
  */
-export type TrackingMode = Readonly<{ available: boolean; always: boolean; purpose: boolean; listConsent: boolean }>;
+export type TrackingMode = Readonly<{ available: boolean; always: boolean; purpose: boolean; listConsent: boolean; schedules: boolean | null }>;
 
 /** What the form assumes while the summary loads, fails or may not be read: no box, nothing asked, no purpose. */
-export const TRACKING_UNKNOWN: TrackingMode = { available: false, always: false, purpose: false, listConsent: false };
+export const TRACKING_UNKNOWN: TrackingMode = { available: false, always: false, purpose: false, listConsent: false, schedules: false };
 
 type ModeAnswer = Pick<SendSummary, "tracking_available" | "tracking_always" | "purpose_available" | "list_consent_available">;
 
-const modeOf = (answer: ModeAnswer): TrackingMode => ({
+const modeOf = (answer: ModeAnswer, schedules: boolean | null): TrackingMode => ({
   available: trackingAvailable(answer),
   always: trackingAlways(answer),
   purpose: purposeAvailable(answer),
   listConsent: listConsentAvailable(answer),
+  schedules,
 });
 
 /**
@@ -77,10 +80,11 @@ const BEFORE_TRACKING_MODE: ReadonlySet<number> = new Set([403, 404, 500]);
  */
 export async function fetchTrackingMode(api: ApiClient, { canReadSummary, signal }: { canReadSummary: boolean; signal?: AbortSignal }): Promise<TrackingMode> {
   if (canReadSummary) {
-    return modeOf(await api.get<SendSummary>("/mail_tasks/summary", { query: { days: 1, recent: 1 }, signal }));
+    const summary = await api.get<SendSummary>("/mail_tasks/summary", { query: { days: 1, recent: 1 }, signal });
+    return modeOf(summary, canSchedule(summary));
   }
   try {
-    return modeOf(await api.get<ModeAnswer>("/mail_tasks/tracking-mode", { signal }));
+    return modeOf(await api.get<ModeAnswer>("/mail_tasks/tracking-mode", { signal }), null);
   } catch (error) {
     if (error instanceof ApiError && BEFORE_TRACKING_MODE.has(error.status)) return TRACKING_UNKNOWN;
     throw error;

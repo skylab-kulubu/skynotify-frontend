@@ -39,6 +39,7 @@ export default defineConfig<{ place: "site" | "panel" }>({
     "required-variables.spec.ts",
     "retry-failed.spec.ts",
     "samples.spec.ts",
+    "schedule.spec.ts",
     "send-detail.spec.ts",
     "send-form-news-skips.spec.ts",
     "send-form-phone.spec.ts",

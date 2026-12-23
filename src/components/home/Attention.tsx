@@ -2,14 +2,14 @@
 
 // Dikkat isteyenler: what waits, in one list. Requests waiting for the
 // approver's decision (an approver only), requests returned to the viewer,
-// sends with a problem in the last 30 days, and sends still going: at most
-// three of each, the whole list a row away when there are more. Each kind
+// sends with a problem in the last 30 days, scheduled ones that could not go,
+// and sends still going: at most three of each, the whole list a row away when there are more. Each kind
 // says its own failure in its own row, so one that does not load leaves
 // the rest. Nothing waiting is one line: "Bekleyen iş yok."
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { AlertTriangle, ChevronRight, ClipboardCheck, Loader, RotateCw, Undo2 } from 'lucide-react';
+import { AlertTriangle, CalendarX, ChevronRight, ClipboardCheck, Loader, RotateCw, Undo2 } from 'lucide-react';
 import { Button, ListItem, ListPanel, RelativeTime, Section } from '@skylab-kulubu/skylcn-ui';
 import { useCan } from '@/components/layout/ConsoleContext';
 import type { ApiPage } from '@/lib/api/client';
@@ -39,22 +39,34 @@ import { ATTENTION_ROWS, moreLabel } from './figures';
 
 const BASE_VIEW = readSendListView(new URLSearchParams());
 
-type Kind = 'pending' | 'returned' | 'failed' | 'sending';
+type Kind = 'pending' | 'returned' | 'failed' | 'fire_failed' | 'sending';
 
 /** What a kind failed to load says in its row. */
 const FAILED_TEXT: Readonly<Record<Kind, string>> = {
   pending: 'Kararını bekleyen istekler okunamadı.',
   returned: 'Sana geri gönderilen istekler okunamadı.',
   failed: 'Sorunlu gönderimler okunamadı.',
+  fire_failed: 'Başlatılamayan gönderimler okunamadı.',
   sending: 'Süren gönderimler okunamadı.',
 };
 
 /**
  * `failed` is the sends with a problem over the summary's days, which the
  * figures read too: null data until the summary says its first day, as
- * `failedHref` is null until then.
+ * `failedHref` is null until then. `notStarted` is the scheduled sends that
+ * could not go over the same days: null when the summary has none.
  */
-export function Attention({ failed, failedHref }: { failed: Query<ApiPage<Send> | null>; failedHref: string | null }) {
+export function Attention({
+  failed,
+  failedHref,
+  notStarted,
+  notStartedHref,
+}: {
+  failed: Query<ApiPage<Send> | null>;
+  failedHref: string | null;
+  notStarted: Query<ApiPage<Send> | null>;
+  notStartedHref: string;
+}) {
   const approver = useCan('approval.decide');
   const viewer = { approver };
   const pending = useApiLoad(
@@ -67,7 +79,7 @@ export function Attention({ failed, failedHref }: { failed: Query<ApiPage<Send> 
   );
   const sending = useApiLoad((api, signal) => fetchSendPage(api, { ...BASE_VIEW, status: 'sending' }, null, signal), 'home-sending');
 
-  const loading = [pending, returned, failed, sending].some((query) => query.status === 'loading') || (failed.status === 'success' && !failed.data);
+  const loading = [pending, returned, failed, notStarted, sending].some((query) => query.status === 'loading') || (failed.status === 'success' && !failed.data);
   const groups: ReactNode[] = [];
   let shown = 0;
 
@@ -84,7 +96,7 @@ export function Attention({ failed, failedHref }: { failed: Query<ApiPage<Send> 
     if (total > items.length) groups.push(<MoreRow key={`${kind}-more`} href={href} label={moreLabel(total, kind)} />);
     shown += items.length;
   };
-  const sends = (kind: 'failed' | 'sending', query: Query<ApiPage<Send> | null>, icon: ReactNode, lead: string, href: string) => {
+  const sends = (kind: 'failed' | 'fire_failed' | 'sending', query: Query<ApiPage<Send> | null>, icon: ReactNode, lead: string, href: string) => {
     if (query.status === 'error') {
       groups.push(<FailedRow key={kind} kind={kind} retry={query.reload} />);
       shown += 1;
@@ -113,6 +125,7 @@ export function Attention({ failed, failedHref }: { failed: Query<ApiPage<Send> 
     approvalListHref({ state: 'returned', mine: true, page: 1 }, viewer),
   );
   sends('failed', failed, <AlertTriangle className="h-4 w-4 text-destructive" aria-hidden />, 'Sorunlu', failedHref ?? sendListHref({ status: 'failed' }));
+  sends('fire_failed', notStarted, <CalendarX className="h-4 w-4 text-destructive" aria-hidden />, 'Başlatılamadı', notStartedHref);
   sends('sending', sending, <Loader className="h-4 w-4 text-warning" aria-hidden />, 'Sürüyor', sendListHref({ status: 'sending' }));
 
   return (
@@ -192,10 +205,12 @@ function SendRow({ send, icon, lead }: { send: Send; icon: ReactNode; lead: stri
         </span>
       }
       trailing={
-        <span className="text-2xs tabular-nums text-muted-foreground">
-          {formatCount(figures.reached)} / {formatCount(figures.total)}
-          {figures.notReached > 0 ? <span className="text-destructive"> · {formatCount(figures.notReached)} ulaşmadı</span> : null}
-        </span>
+        figures.total === 0 ? null : (
+          <span className="text-2xs tabular-nums text-muted-foreground">
+            {formatCount(figures.reached)} / {formatCount(figures.total)}
+            {figures.notReached > 0 ? <span className="text-destructive"> · {formatCount(figures.notReached)} ulaşmadı</span> : null}
+          </span>
+        )
       }
     />
   );

@@ -13,7 +13,7 @@ import type { MailTemplate } from '@/lib/templates';
  * is sandboxed with no flags (MailFrame): nothing in a body runs. With no
  * person named it reads as a sample recipient (`sampleName`), labelled as one.
  */
-export function SendPreview({ template, sample, sampleName = null }: { template: MailTemplate | null; sample: SampleValues; sampleName?: string | null }) {
+export function SendPreview({ template, sample, sampleName = null }: { template: Pick<MailTemplate, 'subject' | 'html_content' | 'variable_labels'> | null; sample: SampleValues; sampleName?: string | null }) {
   const [scheme, setScheme] = useState<MailScheme>('light');
   // Drawn beside the form and, on a phone, again in the drawer: each heading its own id.
   const heading = useId();

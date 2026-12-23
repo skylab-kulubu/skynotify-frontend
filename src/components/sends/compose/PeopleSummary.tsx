@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { RotateCcw, Send as SendIcon } from 'lucide-react';
 import { ToneBadge, type Tone } from '@/components/common/ToneBadge';
+import { scheduleWords } from '@/lib/send-schedule';
 import { SEND_LIST_PATH, formatCount, sendHref } from '@/lib/sends';
 import type { PersonOutcome } from '@/lib/send-form/send';
 import { Button, Notice } from '@skylab-kulubu/skylcn-ui';
@@ -15,17 +16,26 @@ const BADGE: Readonly<Record<PersonOutcome['status'], { tone: Tone; label: strin
   uncertain: { tone: 'busy', label: 'Açılmış olabilir' },
 };
 
+/** The same for a send that was scheduled. */
+const LATER_BADGE: typeof BADGE = {
+  sent: { tone: 'idle', label: 'Zamanlandı' },
+  final: { tone: 'bad', label: 'Zamanlanamadı' },
+  notSent: { tone: 'busy', label: 'Zamanlanmadı' },
+  uncertain: { tone: 'busy', label: 'Zamanlanmış olabilir' },
+};
+
 /** The outcomes in one sentence. */
-function summaryOf(outcomes: readonly PersonOutcome[]): string {
+function summaryOf(outcomes: readonly PersonOutcome[], later: boolean): string {
   const count = (status: PersonOutcome['status']) => outcomes.filter((outcome) => outcome.status === status).length;
   const sent = count('sent');
-  if (sent === outcomes.length) return `${formatCount(sent)} kişinin hepsine gönderim açıldı.`;
+  const opened = later ? 'zamanlandı' : 'açıldı';
+  if (sent === outcomes.length) return `${formatCount(sent)} kişinin hepsine gönderim ${opened}.`;
   const parts = [
-    count('final') > 0 ? `${formatCount(count('final'))} kişiye açılamadı` : null,
-    count('notSent') > 0 ? `${formatCount(count('notSent'))} kişiye gönderilmedi` : null,
-    count('uncertain') > 0 ? `${formatCount(count('uncertain'))} kişiye açılıp açılmadığı belli değil` : null,
+    count('final') > 0 ? `${formatCount(count('final'))} kişiye ${later ? 'zamanlanamadı' : 'açılamadı'}` : null,
+    count('notSent') > 0 ? `${formatCount(count('notSent'))} kişiye ${later ? 'zamanlanmadı' : 'gönderilmedi'}` : null,
+    count('uncertain') > 0 ? `${formatCount(count('uncertain'))} kişiye ${later ? 'zamanlanıp zamanlanmadığı' : 'açılıp açılmadığı'} belli değil` : null,
   ].filter(Boolean);
-  return `${formatCount(outcomes.length)} kişiden ${formatCount(sent)} kişiye gönderim açıldı; ${parts.join(', ')}.`;
+  return `${formatCount(outcomes.length)} kişiden ${formatCount(sent)} kişiye gönderim ${opened}; ${parts.join(', ')}.`;
 }
 
 /**
@@ -36,6 +46,7 @@ function summaryOf(outcomes: readonly PersonOutcome[]): string {
  */
 export function PeopleSummary({
   what,
+  later = false,
   outcomes,
   canOpen,
   canRetry,
@@ -46,6 +57,8 @@ export function PeopleSummary({
 }: {
   /** What was sent, in words. */
   what: string;
+  /** It was scheduled, not sent. */
+  later?: boolean;
   outcomes: readonly PersonOutcome[];
   /** The viewer may open a send's page (`mails:read`). */
   canOpen: boolean;
@@ -57,6 +70,7 @@ export function PeopleSummary({
   onRetry: () => void;
   onNew: () => void;
 }) {
+  const badge = later ? LATER_BADGE : BADGE;
   const allSent = outcomes.every((outcome) => outcome.status === 'sent');
   return (
     <section aria-labelledby="people-summary-heading" className="space-y-4">
@@ -67,7 +81,7 @@ export function PeopleSummary({
         <p className="text-xs text-subtle-foreground">{what}</p>
       </div>
       <Notice tone={allSent && !trackingNote ? 'success' : 'warning'}>
-        {summaryOf(outcomes)}
+        {summaryOf(outcomes, later)}
         {trackingNote ? ` ${trackingNote}` : ''}
       </Notice>
       <ul className="divide-y divide-border-subtle rounded-lg border border-border" aria-label="Kişiler">
@@ -76,12 +90,14 @@ export function PeopleSummary({
             <div className="min-w-0">
               <p className="text-sm break-words text-foreground">{outcome.name || outcome.email}</p>
               {outcome.name ? <p className="text-xs break-all text-subtle-foreground">{outcome.email}</p> : null}
-              {outcome.status === 'sent' ? null : (
+              {outcome.status === 'sent' ? (
+                outcome.at ? <p className="mt-1 text-xs text-muted-foreground">Gidiş: {scheduleWords(outcome.at)}</p> : null
+              ) : (
                 <p className={`mt-1 text-xs ${outcome.status === 'final' ? 'text-destructive' : 'text-warning'}`}>{outcome.reason}</p>
               )}
             </div>
             <div className="flex shrink-0 items-center gap-3">
-              <ToneBadge tone={BADGE[outcome.status].tone} label={BADGE[outcome.status].label} />
+              <ToneBadge tone={badge[outcome.status].tone} label={badge[outcome.status].label} />
               {outcome.status === 'sent' && canOpen ? (
                 <Link href={sendHref(outcome.sendId)} className="text-skylab-300 text-xs hover:underline">
                   Gönderimi gör
@@ -95,7 +111,7 @@ export function PeopleSummary({
         {canRetry ? (
           <Button variant="primary" onClick={onRetry} disabled={busy}>
             <RotateCcw className="h-4 w-4" aria-hidden />
-            Yeniden gönder…
+            {later ? 'Yeniden zamanla…' : 'Yeniden gönder…'}
           </Button>
         ) : null}
         <Button variant="outline" onClick={onNew} disabled={busy}>

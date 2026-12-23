@@ -24,7 +24,8 @@ import {
   KIND_TABS,
   peopleLabel,
   statusFilters,
-  fetchSenderPaused,
+  fetchSmallSummary,
+  canSchedule,
   formatSendTime,
   noRecipientsNote,
   readRecipientView,
@@ -106,22 +107,22 @@ describe("a paused sender", () => {
   it("is asked of the smallest summary by a screen that shows none", async () => {
     const { api, calls } = scriptedClient(json(200, summary({ sender_paused: true })), json(200, summary()));
 
-    assert.equal(await fetchSenderPaused(api), true);
-    assert.equal(await fetchSenderPaused(api), false);
+    assert.equal(senderPaused(await fetchSmallSummary(api)), true);
+    assert.equal(senderPaused(await fetchSmallSummary(api)), false);
     assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks/summary?days=1&recent=1`);
   });
 
   it("is not paused when the fetched summary has no field", async () => {
     const { api } = scriptedClient(json(200, withoutPausedField()));
 
-    assert.equal(await fetchSenderPaused(api), false);
+    assert.equal(senderPaused(await fetchSmallSummary(api)), false);
   });
 
   // The screen shows nothing then; its own request reports the problem.
   it("passes a refused summary on as the API's error", async () => {
     const { api } = scriptedClient(json(403, { code: "server.forbidden", message: "Forbidden" }));
 
-    const error = await fetchSenderPaused(api).catch((reason: unknown) => reason);
+    const error = await fetchSmallSummary(api).catch((reason: unknown) => reason);
 
     assert.ok(error instanceof ApiError);
     assert.equal(error.status, 403);
@@ -151,6 +152,22 @@ describe("the send list's address", () => {
         ["failed", "Sorunlu"],
       ],
     );
+  });
+
+  it("adds Zamanlandı where SkyNotify can schedule, Başlatılamadı while there is one, and either for a link that asks", () => {
+    const values = (...args: Parameters<typeof statusFilters>) => statusFilters(...args).map((filter) => filter.value);
+    assert.deepEqual(values("all", { schedules: true }), ["all", "scheduled", "sending", "failed"]);
+    assert.deepEqual(values("all", { schedules: true, fireFailed: true }), ["all", "scheduled", "sending", "failed", "fire_failed"]);
+    assert.deepEqual(values("fire_failed"), ["all", "sending", "failed", "fire_failed"]);
+    assert.equal(readSendListView(params("status=scheduled")).status, "scheduled");
+    assert.equal(canSchedule(summary()), false);
+    assert.equal(canSchedule(summary({ engine: { schedules: { waiting: 0, next_7_days: 0, next_at: null } } })), true);
+  });
+
+  it("reads İptal edildi from a link that asks for it, and offers it there alone", () => {
+    assert.equal(readSendListView(params("status=cancelled")).status, "cancelled");
+    assert.deepEqual(statusFilters("cancelled").at(-1), { value: "cancelled", label: "İptal edildi" });
+    assert.equal(statusFilters("all", { schedules: true, fireFailed: true }).some((filter) => filter.value === "cancelled"), false);
   });
 
   it("keeps Gönderildi for an old link that asks for it", () => {
@@ -578,9 +595,19 @@ describe("a send's recipients", () => {
 
   // mail_task_status: no queue rows is sending for a minute, then failed.
   it("explain a send that queued no one", () => {
-    const created = "2026-09-23T06:00:00Z";
+    const created = { created_at: "2026-09-23T06:00:00Z" };
     assert.match(noRecipientsNote(created, new Date("2026-09-23T06:00:30Z")), /sıraya alınıyor/);
     assert.match(noRecipientsNote(created, new Date("2026-09-23T06:05:00Z")), /Kimseye posta gitmedi/);
+  });
+
+  it("explain a scheduled send that has queued no one yet, or never did", () => {
+    const at = (state: "scheduled" | "firing" | "fired" | "fire_failed" | "cancelled") =>
+      noRecipientsNote({ created_at: "2026-09-20T06:00:00Z", schedule: { scheduled_at: "2026-09-23T06:00:00Z", state, fired_at: "2026-09-23T06:00:05Z" } }, new Date("2026-09-23T06:00:30Z"));
+    assert.match(at("scheduled"), /gidiş saatinde/);
+    assert.match(at("fire_failed"), /başlatılamadı/);
+    assert.match(at("cancelled"), /iptal edildi/);
+    // Once it went, its minute starts when it went.
+    assert.match(at("fired"), /sıraya alınıyor/);
   });
 });
 

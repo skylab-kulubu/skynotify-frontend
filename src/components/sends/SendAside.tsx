@@ -16,6 +16,7 @@ import { fetchList, listHref } from '@/lib/mailing-lists';
 import { actorName, fetchSendEvents, type SendEvent } from '@/lib/send-events';
 import { categoryTeam, purposeText, type StoredPurpose } from '@/lib/send-form/purpose';
 import { uncertainCount } from '@/lib/send-retry';
+import { neverWentOut } from '@/lib/send-schedule';
 import { audienceLabel, contentNote, formatCount, formatSendTime, sendFigures, templateLabel, type Send } from '@/lib/sends';
 import { sendTracked } from '@/lib/tracking-report';
 import { ContentViewsSection } from './ContentViews';
@@ -65,7 +66,8 @@ function FactsBlock({ send, events }: { send: Send; events: Query<SendEvent[]> }
   const audience = audienceLabel(send.audience);
   // A Forms form's respondents: the way to its answers in the Forms console, as the send list had it.
   const formHref = audience.formId && formsUrl ? formResponsesHref(formsUrl, audience.formId) : null;
-  const note = contentNote(send);
+  // What a send that never went out would have held is not kept as sent: nothing opens.
+  const note = neverWentOut(send) ? null : contentNote(send);
   const by = sender(events);
   // The purpose and category the API gives with the send (absent from a backend before them). A team
   // category names its group by id: the send's own group is named already, any other is read (lists).
@@ -115,6 +117,7 @@ function FactsBlock({ send, events }: { send: Send; events: Query<SendEvent[]> }
     },
     ...(by ? [{ label: 'Gönderen', value: by }] : []),
     { label: 'Oluşturuldu', value: formatSendTime(send.created_at) },
+    ...(send.schedule ? [{ label: 'Gidiş', value: `${formatSendTime(send.schedule.scheduled_at)} (İstanbul)` }] : []),
     { label: 'Takip', value: sendTracked(send) ? 'Açık' : 'Kapalı' },
     ...(purpose ? [{ label: 'Amaç', value: purpose }] : []),
     ...(note ? [{ label: 'İçerik', value: note.text }] : []),
@@ -128,10 +131,11 @@ function FactsBlock({ send, events }: { send: Send; events: Query<SendEvent[]> }
 
 /** The column's part under the recipients on a phone: Ayrıntılar, Geçmiş, İçeriği açanlar. */
 export function SendAsideRest({ send }: { send: Send }) {
-  // One read of the history for Gönderen and the Geçmiş; a pause, a resume, a cancel or a retry reads it again.
+  // One read of the history for Gönderen and the Geçmiş; a pause, a resume, a cancel, a retry or a new time reads it again.
+  const { schedule } = send;
   const events = useApiLoad(
     (api, signal) => fetchSendEvents(api, send.id, signal),
-    `${send.id}:events:${send.paused_at ?? ''}:${send.cancelled_at ?? ''}:${send.retry_rounds ?? 0}`,
+    `${send.id}:events:${send.paused_at ?? ''}:${send.cancelled_at ?? ''}:${send.retry_rounds ?? 0}:${schedule?.state ?? ''}:${schedule?.scheduled_at ?? ''}`,
   );
   return (
     <div className="space-y-6">
@@ -139,7 +143,7 @@ export function SendAsideRest({ send }: { send: Send }) {
       <Section id={SECTION_ID.history} aria-label="Geçmiş" title="Geçmiş" level={2}>
         <SendHistory events={events} />
       </Section>
-      <ContentViewsSection send={send} />
+      {neverWentOut(send) ? null : <ContentViewsSection send={send} />}
     </div>
   );
 }
