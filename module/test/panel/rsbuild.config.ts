@@ -13,7 +13,9 @@ export default defineConfig({
   root: here('.'),
   source: { entry: { index: './main.tsx' } },
   html: { title: 'Notify modülü' },
+  // The page's own scripts carry the policy's nonce (tests/e2e/fixtures/panel.ts); what they load does not need it
+  security: { nonce: 'panel-e2e' },
   output: { distPath: { root: here('../../dist-test') }, cleanDistPath: true },
   // Every page of the module is this one document
-  server: { port: 3101, strictPort: true, historyApiFallback: true },
+  server: { port: 3101, strictPort: true, historyApiFallback: true, publicDir: { name: here('../../public') } },
 });

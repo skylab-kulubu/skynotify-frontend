@@ -7,6 +7,12 @@ import type { Access } from '@/lib/access';
 import { ApiProvider } from '@/lib/api/react';
 import { fetchAccess, fetchAccessAgain, panelApi, type Known } from './api';
 
+/** Where the build's files are served (rsbuild.config.ts, `assetPrefix`). */
+declare const __webpack_public_path__: string;
+
+/** module/public, beside the module's own files. */
+const MAIL_FRAME = `${__webpack_public_path__}mail-frame.html`;
+
 type State = Readonly<{ status: 'loading' } | { status: 'failed' } | { status: 'ready'; known: Known }>;
 
 /** Asks what the person may do; no page is drawn before that is known. */
@@ -78,6 +84,7 @@ function KnownConsole({ known, children }: { known: Known; children: ReactNode }
         return productUrl('forms');
       },
       pageAddress: href,
+      mailFrameUrl: MAIL_FRAME,
       setTabTitle: setTitle,
     }),
     [access, confirm, href, productUrl, setTitle, user],

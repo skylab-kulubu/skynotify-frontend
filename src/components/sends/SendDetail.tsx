@@ -131,7 +131,8 @@ function SendView({
             // On a phone every action is under "⋯", so the title keeps the row.
             // From md up the sidebar takes its share of the window: back to "⋯" alone there, until lg gives the room.
             <div className="flex w-9 justify-end sm:w-[45vw] md:w-9 lg:w-auto">
-              <OverflowActions aria-label="Gönderim eylemleri" size="sm" actions={actions} />
+              {/* It compares whole pixels, and at lg its room is just its buttons: 4px more, or a rounded width folds them for good. */}
+              <OverflowActions aria-label="Gönderim eylemleri" size="sm" actions={actions} className="lg:-ml-1 lg:pl-1" />
             </div>
           ) : undefined
         }

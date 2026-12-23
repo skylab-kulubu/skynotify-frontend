@@ -105,7 +105,8 @@ test('the output check passes pinned files and names everything else', () => {
     ['no-entry', { 'js/a.js': chunk }, /remoteEntry\.js is missing/],
     ['unpinned', { [ENTRY]: '', 'js/a.js': chunk }, /does not carry its digest/],
     ['css', { [ENTRY]: digestOf('body{}'), 'css/a.css': 'body{}' }, /reaches the whole panel \(body\)/],
-    ['map', { [ENTRY]: '', 'js/a.js.map': '{}' }, /only JavaScript and stylesheets are served/],
+    ['map', { [ENTRY]: '', 'js/a.js.map': '{}' }, /only JavaScript, stylesheets and mail-frame\.html are served/],
+    ['frame', { [ENTRY]: '', 'mail-frame.html': '<meta content="script-src \'unsafe-inline\'"><script>1</script>' }, /must allow 'sha256-/],
     ['react', { [ENTRY]: 'Symbol.for("react.transitional.element")' }, /React's own code/],
     ['host', { [ENTRY]: 'fetch("https://sandbox-api.yildizskylab.com/v1")' }, /names sandbox-api\.yildizskylab\.com/],
   ];
