@@ -209,7 +209,9 @@ jobs:
 
       - name: Install Chromium
         if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: yarn playwright install --with-deps --only-shell chromium
+        # No --with-deps: the runner image has Chrome, so Chromium's libraries are there; apt would add
+        # only fonts no test looks at, and a slow mirror took minutes
+        run: yarn playwright install --only-shell chromium
 
       - name: Save the Playwright browser
         if: steps.pw-cache.outputs.cache-hit != 'true'
@@ -217,10 +219,6 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.pw-cache.outputs.cache-primary-key }}
-
-      - name: Install Chromium's system packages
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: yarn playwright install-deps chromium
 
       # The config's webServer builds the panel and starts it on its own port.
       - name: yarn test:e2e
@@ -305,7 +303,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-shell
 
       - name: Install Chromium
-        run: yarn playwright install --with-deps --only-shell chromium
+        run: yarn playwright install --only-shell chromium
 
       - name: yarn test:e2e
         run: yarn test:e2e
