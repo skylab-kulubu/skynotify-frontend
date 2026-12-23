@@ -9,6 +9,7 @@
 
 import { useId, type ReactNode } from 'react';
 import { COMMERCIAL_STATEMENT } from '@/lib/send-form/purpose';
+import { membersLeftOut } from '@/lib/send-form/skips';
 import {
   TEAM_ADDRESSES_NOTE,
   TEAM_PURPOSE_NOTE,
@@ -96,6 +97,8 @@ function TeamRow({
   onChange: (on: boolean) => void;
 }) {
   const detailId = useId();
+  // Each Team's own, never summed: a person may be in two of them.
+  const leftOut = membersLeftOut(team.group_skipped);
   return (
     <label
       className={`has-[:checked]:border-skylab-400/50 has-[:checked]:bg-skylab-500/10 has-[:focus-visible]:ring-skylab-400/40 flex items-start gap-3 rounded-md border border-transparent px-3 py-2 has-[:focus-visible]:ring-2 ${fixed ? 'cursor-default' : 'cursor-pointer hover:bg-accent'}`}
@@ -115,6 +118,7 @@ function TeamRow({
         <span className="text-sm break-words text-foreground">{teamName(team)}</span>
         <span id={detailId} className="text-2xs mt-0.5 block text-subtle-foreground">
           {fixed ? `${teamCountText(team)} · Üst ekiple birlikte gider` : teamCountText(team)}
+          {leftOut ? <span className="block">{leftOut}</span> : null}
         </span>
       </span>
     </label>
