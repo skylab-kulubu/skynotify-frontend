@@ -26,7 +26,7 @@ async function pending(ctx: PanelContext): Promise<number | undefined> {
 export default {
   section: { id: 'notify', label: 'Notify' },
   async links(ctx) {
-    const access = await fetchAccess(ctx.bff);
+    const { access } = await fetchAccess(ctx.bff);
     const items = visibleNavigation(access).filter(({ href }) => DRAWN.has(href));
     const badge = access.can['approval.decide'] && items.some(({ href }) => href === APPROVAL_LIST_PATH) ? await pending(ctx) : undefined;
     return items.map(
