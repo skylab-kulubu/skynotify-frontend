@@ -991,7 +991,7 @@ export class MockSkyNotify {
   writeDraft(content: Record<string, unknown>, id: string = this.nextId("7d2f4a00"), owner: string = VIEWER.sub): string {
     this.openDrafts();
     const before = this.sendDrafts!.get(id);
-    const blank = { template_id: null, mail_list_id: null, recipients: [], body_variables: {}, tracking: false, scheduled_at: null };
+    const blank = { template_id: null, mail_list_id: null, recipients: [], body_variables: {}, tracking: false, scheduled_at: null, channels: null, inbox: null };
     this.sendDrafts!.set(id, { ...blank, ...before, ...content, id, owner, revision: (before?.revision ?? 0) + 1, updated_at: this.now(), sent: null });
     return id;
   }

@@ -22,6 +22,8 @@ const content = (subject: string): DraftContent => ({
   commercial_content_absent: null,
   own_event_statement: null,
   scheduled_at: null,
+  channels: null,
+  inbox: null,
 });
 const saved = (revision: number) => json(revision === 1 ? 201 : 200, { revision, updated_at: AT });
 const refused = (status: number, code: string, params?: Record<string, unknown>) => json(status, { code, message: "x", params });

@@ -5,9 +5,9 @@
  * asked, that a draft goes out once whatever becomes of the answer, and that
  * a server without drafts leaves the form as it was.
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { asksFirst, expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { MEMBER } from "./fixtures/session";
 
@@ -45,7 +45,6 @@ const draftRequests = (skynotify: MockSkyNotify, method: string) => skynotify.re
 const names = (skynotify: MockSkyNotify) => skynotify.drafted().map((draft) => (draft.body_variables as Record<string, string>).EventName);
 
 async function axe(page: Page) {
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).exclude("iframe").analyze();
   expect(result.violations, JSON.stringify(result.violations, null, 2)).toEqual([]);
 }

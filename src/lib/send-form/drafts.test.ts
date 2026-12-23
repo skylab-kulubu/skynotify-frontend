@@ -6,7 +6,7 @@ import type { ListRow } from "../mailing-lists";
 import { accessOf } from "../roles";
 import type { MailTemplate } from "../templates";
 import { sendAccess } from "./access";
-import { draftAudience, draftName, draftPrefill, fetchDrafts, formDraft, sendContent, worthKeeping, type DraftForm, type StoredDraft } from "./drafts";
+import { draftAudience, draftName, draftPrefill, fetchDrafts, formDraft, sendContent, storedContent, worthKeeping, type DraftForm, type StoredDraft } from "./drafts";
 import { PURPOSE_START } from "./purpose";
 
 const template = (over: Partial<MailTemplate> = {}) =>
@@ -41,6 +41,8 @@ describe("the form as a draft", () => {
       commercial_content_absent: null,
       own_event_statement: null,
       scheduled_at: null,
+      channels: null,
+      inbox: null,
     });
     assert.deepEqual([left, problem], [[], null]);
   });
@@ -136,6 +138,32 @@ describe("a draft in the form", () => {
     const people = draftPrefill(stored({ mail_list_id: null, recipients: [{ email: "ali@ornek.com", full_name: "Ali" }] }), catalog);
     assert.deepEqual([people.audience, people.people], ["people", [{ name: "Ali", email: "ali@ornek.com" }]]);
     assert.equal(draftPrefill(stored({ mail_list_id: null }), catalog).audience, null);
+  });
+});
+
+describe("a draft that names the inbox", () => {
+  const access = sendAccess(accessOf(["skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:mails:write"]).can);
+  const catalog = { templates: [template()], lists: [{ id: "l", name: "Üyeler", external: false }] as ListRow[], access };
+  const email = formDraft(FORM).content;
+  const draft = (over: Partial<StoredDraft>): StoredDraft => ({
+    ...email, id: "d", template_name: null, mail_list_name: "Üyeler", recipient_count: 0, revision: 1, updated_at: "2026-12-23T11:32:00Z", ...over,
+  });
+  const inbox = { title: "Bahar şenliği", summary: "", link: "" };
+
+  it("is not what the form sends, so it is written again as e-mail before it goes", () => {
+    const sent = sendContent([{ template_id: "t", mail_list_id: "l", body_variables: email.body_variables, tracking: true }], null);
+    assert.deepEqual(sent, email);
+    for (const over of [{ channels: ["inbox"], inbox }, { channels: ["email", "inbox"] }, { inbox }]) {
+      assert.notEqual(JSON.stringify(storedContent(draft(over))), JSON.stringify(sent));
+      assert.match(draftPrefill(draft(over), catalog).notes.join(), /yalnız e-posta gönderir/);
+    }
+  });
+
+  it("is an e-mail's where it names none, or e-mail alone, also from a backend without channels", () => {
+    for (const over of [{}, { channels: ["email"] }, { channels: undefined, inbox: undefined }]) {
+      assert.equal(JSON.stringify(storedContent(draft(over))), JSON.stringify(email));
+      assert.deepEqual(draftPrefill(draft(over), catalog).notes, []);
+    }
   });
 });
 

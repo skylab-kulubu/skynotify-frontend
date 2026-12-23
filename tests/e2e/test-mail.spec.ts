@@ -4,9 +4,9 @@
  * is that a test is never the send: the window asks `POST /mail_tasks/test`
  * and no other, whatever comes back, and says which fields are empty.
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { VIEWER } from "./fixtures/session";
 
@@ -57,7 +57,6 @@ test("a test goes to the addresses written, says the empty field and what became
   // The sender's own address to start with; the panel does not tell it.
   await expect(addresses(page)).toHaveValue(place === "panel" ? "" : VIEWER.email);
   await addresses(page).fill(`${VIEWER.email}\neski@ornek.com`);
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const checked = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).exclude("iframe").analyze();
   expect(checked.violations, JSON.stringify(checked.violations, null, 2)).toEqual([]);
   await send(page);

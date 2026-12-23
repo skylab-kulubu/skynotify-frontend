@@ -5,7 +5,8 @@
  * before it is sent.
  *
  * A draft holds what a send to a list or to people carries. A Forms source
- * expires and Teams go only for approval: neither is kept with it.
+ * expires and Teams go only for approval: neither is kept with it. The form
+ * sends e-mail alone, so what it writes never names the in-app inbox.
  */
 import type { ApiClient } from "../api/client";
 import { asApiError } from "../api/errors";
@@ -43,7 +44,13 @@ export type DraftContent = Readonly<{
   commercial_content_absent: boolean | null;
   own_event_statement: boolean | null;
   scheduled_at: string | null;
+  /** Where it goes, `email` or `inbox`; null is e-mail alone. */
+  channels: readonly string[] | null;
+  /** What its inbox items say. */
+  inbox: InboxText | null;
 }>;
+
+type InboxText = Readonly<{ title: string; summary: string; link: string }>;
 
 /** A draft as the list has it. */
 export type DraftRow = Readonly<{
@@ -68,6 +75,9 @@ export type StoredDraft = DraftRow &
     body_variables: Readonly<Record<string, unknown>> | null;
     tracking: boolean;
     scheduled_at: string | null;
+    /** Absent from a backend whose drafts have no channels; as is `inbox`. */
+    channels?: readonly string[] | null;
+    inbox?: InboxText | null;
   }>;
 
 const at = (id: string) => `${PATH}/${encodeURIComponent(id)}`;
@@ -109,6 +119,7 @@ export async function sendDraft(api: ApiClient, id: string, revision: number, ke
 // The form as a draft
 
 const NO_PURPOSE = { purpose: null, category: null, transactional_statement: null, commercial_content_absent: null, own_event_statement: null };
+const EMAIL_ALONE = { channels: null, inbox: null };
 
 /** What the form holds that a draft keeps. */
 export type DraftForm = Readonly<{
@@ -183,6 +194,7 @@ export function formDraft(form: DraftForm): FormDraft {
           }
         : {}),
       scheduled_at: form.scheduledAt,
+      ...EMAIL_ALONE,
     },
     left,
     problem,
@@ -202,6 +214,9 @@ export const storedContent = (draft: StoredDraft): DraftContent => ({
   commercial_content_absent: draft.commercial_content_absent ?? null,
   own_event_statement: draft.own_event_statement ?? null,
   scheduled_at: draft.scheduled_at,
+  // One that names the inbox is never what the form holds: it is written again before it is sent.
+  channels: draft.channels?.includes("inbox") ? draft.channels : null,
+  inbox: draft.inbox ?? null,
 });
 
 /** Whether a draft holds something its author typed: a template or a list picked alone is not worth one. */
@@ -224,6 +239,7 @@ export function sendContent(requests: readonly [ListSendRequest] | readonly Sing
     commercial_content_absent: first.commercial_content_absent ?? null,
     own_event_statement: first.own_event_statement ?? null,
     scheduled_at: scheduledAt,
+    ...EMAIL_ALONE,
   };
 }
 
@@ -241,6 +257,9 @@ export function draftPrefill(draft: StoredDraft, { templates, lists, access }: {
     listId = access.list ? (lists.find((list) => list.id === draft.mail_list_id)?.id ?? null) : null;
     if (listId === null) notes.push(access.list ? "Taslağın listesi artık yok ya da arşivlenmiş. Bir liste seç." : "Taslağın listesini artık göremiyorsun. Kişi ekle.");
   }
+
+  const { channels, inbox } = storedContent(draft);
+  if (channels || inbox) notes.push("Taslak uygulama içi kutu için de yazılmış. Bu form yalnız e-posta gönderir; değiştirirsen ya da gönderirsen kutu metni silinir.");
 
   const variables = draft.body_variables ?? {};
   let values: Record<string, string> = {};
