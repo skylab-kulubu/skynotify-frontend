@@ -189,6 +189,21 @@ export function formDraft(form: DraftForm): FormDraft {
   };
 }
 
+/** What the server holds of a draft, as a write would send it. */
+export const storedContent = (draft: StoredDraft): DraftContent => ({
+  template_id: draft.template_id,
+  mail_list_id: draft.mail_list_id,
+  recipients: draft.recipients,
+  body_variables: (draft.body_variables ?? {}) as Record<string, string>,
+  tracking: draft.tracking,
+  purpose: draft.purpose ?? null,
+  category: draft.category ?? null,
+  transactional_statement: draft.transactional_statement ?? null,
+  commercial_content_absent: draft.commercial_content_absent ?? null,
+  own_event_statement: draft.own_event_statement ?? null,
+  scheduled_at: draft.scheduled_at,
+});
+
 /** Whether a draft holds something its author typed: a template or a list picked alone is not worth one. */
 export const worthKeeping = (content: DraftContent) => content.recipients.length > 0 || Object.values(content.body_variables).some((value) => value !== "");
 

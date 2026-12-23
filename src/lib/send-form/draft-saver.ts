@@ -6,12 +6,15 @@
  * stops, until its author says which stays.
  *
  * It also sends the draft. A draft is sent once: whatever becomes of the
- * answer, asking again gives the first answer and mails nobody twice.
+ * answer, asking again gives the first answer and mails nobody twice. What
+ * goes without it (for approval, or as a send of its own) goes only once the
+ * draft is written again: the server takes no write of one that was sent, and
+ * after one it takes no send of the revision before, still on its way or not.
  */
 import type { ApiClient } from "../api/client";
 import { asApiError, type ApiError } from "../api/errors";
 import { unanswered } from "../send-schedule";
-import { deleteDraft, keepsNoDrafts, saveDraft, sendDraft, type DraftContent } from "./drafts";
+import { deleteDraft, keepsNoDrafts, saveDraft, sendDraft, storedContent, type DraftContent, type StoredDraft } from "./drafts";
 import type { CreatedSend } from "./send";
 
 export type DraftStatus =
@@ -31,15 +34,19 @@ export type DraftStatus =
 /** `kept`: the server has all that was given to keep. */
 export type DraftState = Readonly<{ status: DraftStatus; kept: boolean }>;
 
-/** What came of sending through the draft. */
-export type DraftSending =
-  | Readonly<{ kind: "sent"; tasks: readonly CreatedSend[] }>
-  /** The draft could not be written, for a reason of its own: nothing was sent, and the send may go without a draft. */
+/** Whether what is on the form may go without the draft. */
+export type DraftStanding =
+  /** Nothing was sent, and the draft is this one's still, or there is none. */
   | Readonly<{ kind: "without" }>
   /** Changed, sent or deleted elsewhere: nothing was sent now; `status` says which. */
   | Readonly<{ kind: "stopped" }>
   /** Nothing was sent: the draft did not reach the server. */
-  | Readonly<{ kind: "unsaved"; error: ApiError }>
+  | Readonly<{ kind: "unsaved"; error: ApiError }>;
+
+/** What came of sending through the draft; `without`: the draft could not be written, for a reason of its own. */
+export type DraftSending =
+  | Readonly<{ kind: "sent"; tasks: readonly CreatedSend[] }>
+  | DraftStanding
   /** The server refused the send, or its answer was lost (unanswered): asked again, it goes once. */
   | Readonly<{ kind: "failed"; error: ApiError }>;
 
@@ -62,6 +69,8 @@ export class DraftSaver {
   private revision: number;
   /** What the server is known to hold, as text. */
   private saved: string | null = null;
+  /** The next write goes even if it says what was saved: another tab has written over it. */
+  private forced = false;
   /** The form as it is now; null until something is to be kept. */
   private latest: DraftContent | null = null;
   /** A write whose answer was lost: it is written again as it was before anything else, so that one that did arrive is not taken for another tab's. */
@@ -80,13 +89,14 @@ export class DraftSaver {
       opened = null,
       settleMs = SETTLE_MS,
       wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    }: { opened?: Readonly<{ id: string; revision: number; updated_at: string }> | null; settleMs?: number; wait?: (ms: number) => Promise<void> } = {},
+    }: { opened?: StoredDraft | null; settleMs?: number; wait?: (ms: number) => Promise<void> } = {},
   ) {
     this.api = api;
     this.settleMs = settleMs;
     this.wait = wait;
     this.id = opened?.id ?? crypto.randomUUID();
     this.revision = opened?.revision ?? 0;
+    this.saved = opened ? JSON.stringify(storedContent(opened)) : null;
     this.state = { status: opened ? { kind: "saved", at: opened.updated_at } : { kind: "idle" }, kept: opened !== null };
   }
 
@@ -114,7 +124,7 @@ export class DraftSaver {
   }
 
   private get dirty(): boolean {
-    return this.latest !== null && JSON.stringify(this.latest) !== this.saved;
+    return this.latest !== null && (this.forced || JSON.stringify(this.latest) !== this.saved);
   }
 
   private get stopped(): boolean {
@@ -172,6 +182,7 @@ export class DraftSaver {
       const row = await saveDraft(this.api, this.id, content, this.revision);
       this.revision = row.revision;
       this.saved = JSON.stringify(content);
+      this.forced = false;
       this.doubtful = null;
       this.show({ kind: "saved", at: row.updated_at });
       return "ok";
@@ -223,7 +234,7 @@ export class DraftSaver {
     const { status } = this.state;
     if (status.kind !== "changed" || status.revision === null) return;
     this.revision = status.revision;
-    this.saved = null;
+    this.forced = true;
     this.show({ kind: "saving" });
     await this.flush();
   }
@@ -245,6 +256,7 @@ export class DraftSaver {
     this.id = crypto.randomUUID();
     this.revision = 0;
     this.saved = null;
+    this.forced = false;
     this.doubtful = null;
     this.key = null;
     this.done = false;
@@ -263,6 +275,42 @@ export class DraftSaver {
     if (!this.stopped && this.dirty) this.later(this.settleMs);
   }
 
+  /**
+   * Before what is on the form goes without the draft: it is written once
+   * more over the revision last read, so that one changed, sent, submitted or
+   * deleted elsewhere is found first. Changes wait until `release`.
+   */
+  async check(content: DraftContent): Promise<DraftStanding> {
+    if (this.state.status.kind === "off") return { kind: "without" };
+    if (this.stopped) return { kind: "stopped" };
+    this.hold();
+    return this.alone(async () => {
+      if (!this.exists) return { kind: "without" };
+      this.latest = content;
+      for (const next of [this.doubtful, content]) {
+        const left = next && (await this.unwritten(next));
+        if (left) return left;
+      }
+      return { kind: "without" };
+    });
+  }
+
+  /** Writes `content`; null once it is, else where the draft stands without it. */
+  private async unwritten(content: DraftContent): Promise<DraftStanding | null> {
+    const written = await this.write(content);
+    if (written === "ok") return null;
+    if (written === "stopped") return { kind: "stopped" };
+    if (written === "lost") return { kind: "unsaved", error: this.lastError! };
+    if (this.revision === 0 || this.saved === null) return { kind: "without" };
+    // The content was refused before the server looked at the draft: what it holds, written again as it is, tells whether it still does.
+    const { status } = this.state;
+    const again = await this.write(JSON.parse(this.saved) as DraftContent);
+    if (again === "stopped") return { kind: "stopped" };
+    if (again !== "ok") return { kind: "unsaved", error: this.lastError! };
+    this.show(status);
+    return { kind: "without" };
+  }
+
   /** Writes `content`, the send as it was confirmed, and sends it. */
   async send(content: DraftContent): Promise<DraftSending> {
     if (this.state.status.kind === "off") return { kind: "without" };
@@ -278,11 +326,9 @@ export class DraftSaver {
   private async writeAndSend(content: DraftContent): Promise<DraftSending> {
     this.latest = content;
     for (const next of [this.doubtful, content]) {
-      if (!next || (JSON.stringify(next) === this.saved && this.revision > 0)) continue;
-      const written = await this.write(next);
-      if (written === "stopped") return { kind: "stopped" };
-      if (written === "lost") return { kind: "unsaved", error: this.lastError! };
-      if (written === "refused") return { kind: "without" };
+      if (!next || (JSON.stringify(next) === this.saved && this.revision > 0 && !this.forced)) continue;
+      const left = await this.unwritten(next);
+      if (left) return left;
     }
     // A key of its own for each revision: a repeat of the same send has the same one.
     if (this.key?.revision !== this.revision) this.key = { revision: this.revision, value: crypto.randomUUID() };
@@ -306,11 +352,13 @@ export class DraftSaver {
     this.done = true;
     this.cancel();
     while (this.running) await this.running;
-    if (stops(this.state.status) || (this.revision === 0 && this.doubtful === null)) return true;
+    if (stops(this.state.status) || !this.exists) return true;
+    // The form may start over meanwhile, with a draft of its own.
+    const { id } = this;
     for (const ms of DELETE_WAITS_MS) {
       if (ms > 0) await this.wait(ms);
       try {
-        await deleteDraft(this.api, this.id);
+        await deleteDraft(this.api, id);
         return true;
       } catch (failure) {
         if (unanswered(asApiError(failure)) === null && asApiError(failure).status !== 429) return false;

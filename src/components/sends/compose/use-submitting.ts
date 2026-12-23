@@ -27,16 +27,23 @@ export function useSubmitting() {
   /**
    * Submits `request`, or resubmits the request `resubmitId`; `said` is what
    * the request's page says of it, `people` the form's rows it was made
-   * from; `went` is done once it did, before its page opens, and gives what
-   * to add. Whether it went: on its way to the request's page, or refused and
+   * from. `before` is done first, and what it gives stops it: why, or '' for
+   * what the form says already. `went` is done once it did, before its page
+   * opens, and gives what to add. Whether it went: on its way to the request's page, or refused and
    * said so here.
    */
   async function submit(
     request: ApprovalRequest,
-    { resubmitId, said, people, went }: { resubmitId: string | null; said: string; people: readonly PersonRow[]; went?: () => Promise<string | null> },
+    { resubmitId, said, people, before, went }: { resubmitId: string | null; said: string; people: readonly PersonRow[]; before?: () => Promise<string | null>; went?: () => Promise<string | null> },
   ): Promise<boolean> {
     setBusy(true);
     setFailure(null);
+    const stopped = (await before?.()) ?? null;
+    if (stopped !== null) {
+      if (stopped) setFailure({ text: stopped, reload: false, addresses: null });
+      setBusy(false);
+      return false;
+    }
     try {
       const approval = resubmitId
         ? await api.post<MailApproval>(`/mail_approvals/${encodeURIComponent(resubmitId)}/resubmit`, request)

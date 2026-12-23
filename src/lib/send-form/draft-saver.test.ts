@@ -7,7 +7,7 @@ import { afterEach, describe, it } from "node:test";
 import { createApiClient } from "../api/client";
 import { json, scriptedFetch } from "../api/testing";
 import { DraftSaver } from "./draft-saver";
-import type { DraftContent } from "./drafts";
+import type { DraftContent, StoredDraft } from "./drafts";
 
 const AT = "2026-12-23T11:32:00Z";
 const content = (subject: string): DraftContent => ({
@@ -37,11 +37,16 @@ afterEach(() => {
 });
 
 /** A saver whose changes are written when the test flushes. */
-function saver(...answers: Parameters<typeof scriptedFetch>) {
+type Answers = Parameters<typeof scriptedFetch>;
+function saver(...given: Answers | [{ opened: StoredDraft }, ...Answers]) {
+  const [first] = given;
+  const stored = first && "opened" in first ? first.opened : null;
+  const answers = (stored ? given.slice(1) : given) as Answers;
   const { fetch, calls } = scriptedFetch(...answers);
   const api = createApiClient({ baseUrl: "https://api.example.test/v1", fetch, getSession: async () => ({ accessToken: "token" }) });
   const waits: number[] = [];
   const draft = new DraftSaver(api, {
+    opened: stored,
     settleMs: 3_600_000,
     wait: async (ms) => {
       waits.push(ms);
@@ -199,10 +204,64 @@ describe("sending the draft", () => {
     assert.deepEqual(await draft.send(content("a")), { kind: "without" });
   });
 
+  it("does not go without a draft whose send may have gone: what it held is written again first", async () => {
+    // The send went, its answer lost; what is on the form now, no draft takes.
+    const went = saver(saved(1), lost, refused(413, "mail_task_draft.too_large"), refused(409, "mail_task_draft.sent", { task_ids: ["s1"] }));
+    assert.equal((await went.draft.send(content("a"))).kind, "failed");
+    assert.deepEqual(await went.draft.send(content("b")), { kind: "stopped" });
+    assert.deepEqual(went.subjects(), [[0, "a"], [1, "b"], [1, "a"]]);
+    assert.deepEqual(went.draft.snapshot().status, { kind: "sent", taskIds: ["s1"] });
+
+    // It did not: written again, the draft takes no send of the revision before.
+    const not = saver(saved(1), lost, refused(413, "mail_task_draft.too_large"), saved(2));
+    await not.draft.send(content("a"));
+    assert.deepEqual(await not.draft.send(content("b")), { kind: "without" });
+    const { status, kept } = not.draft.snapshot();
+    assert.deepEqual([status.kind, kept], ["failed", false]);
+
+    // Nor is it known: nothing goes.
+    const unknown = saver(saved(1), lost, refused(413, "mail_task_draft.too_large"), lost);
+    await unknown.draft.send(content("a"));
+    assert.equal((await unknown.draft.send(content("b"))).kind, "unsaved");
+  });
+
   it("says one sent elsewhere meanwhile, and sends nothing", async () => {
     const { draft } = saver(saved(1), refused(409, "mail_task_draft.sent", { task_ids: ["s9"] }));
     assert.deepEqual(await draft.send(content("a")), { kind: "stopped" });
     assert.deepEqual(draft.snapshot().status, { kind: "sent", taskIds: ["s9"] });
+  });
+});
+
+describe("a draft whose content is to go another way", () => {
+  const stored = { ...content("a"), id: "d", template_name: null, mail_list_name: null, recipient_count: 0, revision: 3, updated_at: AT };
+
+  it("is written over the revision read first, though nothing changed, and holds what changes after", async () => {
+    const { draft, subjects } = saver({ opened: stored }, saved(4));
+    assert.deepEqual(await draft.check(content("a")), { kind: "without" });
+    draft.change(content("b"));
+    await draft.flush();
+    assert.deepEqual(subjects(), [[3, "a"]]);
+  });
+
+  for (const [name, answer, status] of [
+    ["changed", refused(409, "mail_task_draft.changed", { revision: 4 }), { kind: "changed", revision: 4 }],
+    ["sent", refused(409, "mail_task_draft.sent", { task_ids: ["s1"] }), { kind: "sent", taskIds: ["s1"] }],
+    ["submitted or deleted", refused(404, "server.not_found"), { kind: "deleted" }],
+  ] as const) {
+    it(`does not go once it was ${name} elsewhere`, async () => {
+      const { draft } = saver({ opened: stored }, answer);
+      assert.deepEqual(await draft.check(content("a")), { kind: "stopped" });
+      assert.deepEqual(draft.snapshot().status, status);
+      assert.deepEqual(await draft.check(content("a")), { kind: "stopped" });
+    });
+  }
+
+  it("does not go while the server is not reached, and goes where no draft is kept", async () => {
+    const unreached = saver({ opened: stored }, lost);
+    assert.equal((await unreached.draft.check(content("a"))).kind, "unsaved");
+    const none = saver();
+    assert.deepEqual(await none.draft.check(content("a")), { kind: "without" });
+    assert.deepEqual(none.asked(), []);
   });
 });
 

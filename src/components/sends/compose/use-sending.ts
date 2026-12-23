@@ -11,12 +11,14 @@
 //
 // A send to a list or to people goes through its draft (draft-saver.ts) where
 // the server keeps one: written as confirmed, then sent once, so one whose
-// answer was lost is simply sent again. Where it keeps none, they go as above.
+// answer was lost is simply sent again. Where it keeps none, they go as above;
+// so does what a draft cannot hold, once the draft is known not to have gone.
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { asApiError, apiErrorMessage, type ApiError } from '@/lib/api/errors';
 import type { DraftSaver, DraftSending } from '@/lib/send-form/draft-saver';
+import { APPROVAL_PEOPLE_LIMIT } from '@/lib/mail-approvals/approvals';
 import { sendContent } from '@/lib/send-form/drafts';
 import { useApi } from '@/lib/api/react';
 import { flashNotice } from '@/lib/notice';
@@ -46,7 +48,7 @@ import { trackingDropped } from '@/lib/send-form/tracking';
 export type Progress = Readonly<{ done: number; total: number }>;
 
 /** How a send to people went, and what it sent; `later`: it was scheduled. */
-export type PeopleResult = Readonly<{ what: string; requests: readonly SingleSendRequest[]; outcomes: readonly PersonOutcome[]; later: boolean }>;
+export type PeopleResult = Readonly<{ what: string; requests: readonly SingleSendRequest[]; outcomes: readonly PersonOutcome[]; later: boolean; note?: string | null }>;
 
 const QUEUED = 'Gönderime alındı';
 const SCHEDULED = 'Zamanlandı';
@@ -54,9 +56,12 @@ const SCHEDULED = 'Zamanlandı';
 /** Said when the draft of what went without it could not be deleted. */
 export const DRAFT_LEFT = 'Taslağı silinemedi; Taslaklar sayfasından sil.';
 
+/** Said when the draft did not reach the server, so nothing was asked. */
+export const draftUnsaved = (error: ApiError) => `${unanswered(error) ?? error.message} Tekrar dene.`;
+
 /** Why a send through its draft did not go, or may have. */
 function draftFailure({ kind, error }: Extract<DraftSending, { error: ApiError }>, to: 'list' | 'person', { later, canSeeSends }: { later: boolean; canSeeSends: boolean }): SendFailure & { again?: boolean } {
-  if (kind === 'unsaved') return { kind: 'notSent', reason: `${unanswered(error) ?? error.message} Tekrar dene.` };
+  if (kind === 'unsaved') return { kind: 'notSent', reason: draftUnsaved(error) };
   const cause = unanswered(error);
   if (cause && error.code !== 'mail_task.preference_unavailable') {
     return { kind: 'uncertain', again: true, reason: `${cause} ${later ? 'Yeniden zamanlarsan ikinci kez zamanlanmaz.' : 'Yeniden gönderirsen ikinci kez gitmez.'}` };
@@ -81,18 +86,29 @@ export function useSending({ canSeeSends, draft }: { canSeeSends: boolean; draft
 
   /** The send through its draft, for `at` or now; null when it goes without one. */
   async function throughDraft(requests: readonly [ListSendRequest] | readonly SingleSendRequest[], at: string | null): Promise<Exclude<DraftSending, { kind: 'without' }> | null> {
-    const content = draft && sendContent(requests, at);
-    if (!draft || !content) return null;
-    const sending = await draft.send(content);
+    if (!draft) return null;
+    const content = sendContent(requests, at);
+    const sending = content ? await draft.send(content) : await checked(draft, requests as readonly SingleSendRequest[], at);
     return sending.kind === 'without' ? null : sending;
+  }
+
+  /** More people than a draft holds go without it, once it is known to be as it was left; written with those it holds. */
+  async function checked(draft: DraftSaver, requests: readonly SingleSendRequest[], at: string | null) {
+    const standing = await draft.check(sendContent(requests.slice(0, APPROVAL_PEOPLE_LIMIT), at)!);
+    draft.release();
+    return standing;
   }
 
   /** What went without its draft leaves none behind; what to say of one that could not be deleted. */
   const withoutDraft = async () => ((await draft?.discard()) === false ? DRAFT_LEFT : null);
 
-  /** People sent to without the draft: whoever is left is sent to again from the summary, not from it. One nobody got stays. */
-  function forgetIfAnyWent(outcomes: readonly PersonOutcome[]) {
-    if (outcomes.some(({ status }) => status === 'sent' || status === 'uncertain')) void draft?.discard();
+  /** What became of people sent to without the draft. Whoever is left is sent to again from the summary, so the draft goes with the first who got it; one nobody got stays. */
+  async function showOutcomes(result: PeopleResult) {
+    setPeople(result);
+    if (!result.outcomes.some(({ status }) => status === 'sent' || status === 'uncertain')) return;
+    const note = await withoutDraft();
+    // Not over the summary of a try made meanwhile.
+    setPeople((shown) => (shown === result ? { ...result, note } : shown));
   }
 
   /** A send to a list opened, or was scheduled for `at`: on to its page, or said here for who may not open it. */
@@ -167,8 +183,7 @@ export function useSending({ canSeeSends, draft }: { canSeeSends: boolean; draft
     const refused = categoryRefused(outcomes);
     if (refused) setListFailure(refused);
     else {
-      setPeople({ what, requests, outcomes, later: false });
-      forgetIfAnyWent(outcomes);
+      void showOutcomes({ what, requests, outcomes, later: false });
     }
   }
 
@@ -205,7 +220,7 @@ export function useSending({ canSeeSends, draft }: { canSeeSends: boolean; draft
       onEach: (done) => setProgress({ done, total: requests.length }),
     });
     setProgress(null);
-    setPeople({ ...people, outcomes: mergeOutcomes(people.outcomes, again) });
+    void showOutcomes({ ...people, outcomes: mergeOutcomes(people.outcomes, again) });
   }
 
   /** A refused schedule that left nothing behind: what is wrong with the time, for the open window; null for anything else, kept for the form. */
@@ -276,8 +291,7 @@ export function useSending({ canSeeSends, draft }: { canSeeSends: boolean; draft
         onEach: (done) => setProgress({ done, total: requests.length }),
       });
       if (refused) return scheduleRefused(refused, { templateId: requests[0].template_id, list: null });
-      setPeople({ what, requests, outcomes, later: true });
-      forgetIfAnyWent(outcomes);
+      void showOutcomes({ what, requests, outcomes, later: true });
       return null;
     });
   }
@@ -301,7 +315,7 @@ export function useSending({ canSeeSends, draft }: { canSeeSends: boolean; draft
       });
       // Refused for the first, it is refused for all of them: what became of them before still stands.
       if (refused) return timeRefusal(refused) ?? scheduleFailure(refused, 'list', { canSeeSends }).reason;
-      setPeople({ ...people, outcomes: mergeOutcomes(people.outcomes, outcomes) });
+      void showOutcomes({ ...people, outcomes: mergeOutcomes(people.outcomes, outcomes) });
       return null;
     });
   }

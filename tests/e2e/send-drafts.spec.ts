@@ -225,6 +225,98 @@ test("a send submitted for approval leaves no draft: a delete that fails is trie
   expect(skynotify.approvalRequests()).toHaveLength(1);
 });
 
+test("a draft changed, submitted or deleted in another tab is not submitted for approval: the form says so", async ({ page, skynotify, signIn }) => {
+  await signIn("member");
+  const { template, list } = seed(skynotify);
+  const submitButton = page.getByRole("button", { name: "Onaya sun…", exact: true });
+  const submit = page.getByRole("dialog", { name: "Onaya sun" }).getByRole("button", { name: "Onaya sun", exact: true });
+  const open = async () => {
+    const id = skynotify.writeDraft({ template_id: template, mail_list_id: list, body_variables: { EventName: "GECEKODU" } }, undefined, MEMBER.sub);
+    await page.goto(`/mail-tasks/create?draft=${id}`);
+    await next(page);
+    await submitButton.click();
+    return id;
+  };
+
+  const changed = await open();
+  skynotify.writeDraft({ body_variables: { EventName: "Öteki sekme" } }, changed, MEMBER.sub);
+  await submit.click();
+  const notice = conflict(page, "Bu taslak başka bir sekmede değişti.");
+  await expect(notice).toBeVisible();
+  // Until one is chosen, the button is closed.
+  await expect(submitButton).toBeDisabled();
+  await expect(page.getByText("Önce taslağın hangi hâlinin kalacağını seç.")).toBeVisible();
+  expect(names(skynotify)).toEqual(["Öteki sekme"]);
+  skynotify.dropDraft(changed);
+
+  // Submitted in another tab, the draft is gone, as when it is deleted.
+  const submitted = await open();
+  skynotify.dropDraft(submitted);
+  await submit.click();
+  await expect(conflict(page, "Bu taslak silinmiş.")).toBeVisible();
+  await expect(submitButton).toBeDisabled();
+  expect(skynotify.approvalRequests()).toEqual([]);
+
+  // Chosen, it is submitted once.
+  await page.getByRole("button", { name: "Yeni taslak olarak kaydet" }).click();
+  await expect(kept(page)).toBeVisible();
+  await submitButton.click();
+  await submit.click();
+  await expect(page).toHaveURL(/\/mail-approvals\/show\//);
+  expect(skynotify.approvalRequests()).toHaveLength(1);
+  expect(skynotify.drafted()).toEqual([]);
+});
+
+test("a send that may have gone is not made again past its draft for one person more", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const { template } = seed(skynotify);
+  const recipients = Array.from({ length: 100 }, (_, n) => ({ email: `kisi${n}@ornek.com`, full_name: `Kişi ${n}` }));
+  const id = skynotify.writeDraft({ template_id: template, recipients, body_variables: { EventName: "GECEKODU" } });
+  await page.goto(`/mail-tasks/create?draft=${id}`);
+  await next(page);
+  skynotify.loseAnswer("POST", `/mail_task_drafts/${id}/send`);
+  await gonder(page).click();
+  await confirmation(page).getByRole("button", { name: "Gönder", exact: true }).click();
+  await expect(page.getByText("Yeniden gönderirsen ikinci kez gitmez.")).toBeVisible();
+
+  const back = page.getByRole("button", { name: "Geri", exact: true });
+  await back.click();
+  await back.click();
+  await page.getByRole("button", { name: "Kişi ekle" }).click();
+  await page.getByLabel("101. kişinin e-posta adresi").fill("yeni@ornek.com");
+  await next(page);
+  await next(page);
+  await gonder(page).click();
+  await confirmation(page).getByRole("button", { name: "Gönder", exact: true }).click();
+  await expect(conflict(page, "Bu taslak gönderilmiş.")).toBeVisible();
+  expect(skynotify.sendRequests()).toEqual([]);
+  expect(draftRequests(skynotify, "POST")).toHaveLength(1);
+});
+
+test("people sent to without the draft and got only from the summary leave none; one left behind is said", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const { template } = seed(skynotify);
+  const id = skynotify.writeDraft({ template_id: template, recipients: PEOPLE, body_variables: { EventName: "GECEKODU" } });
+  skynotify.draftTooLarge = "ARTLAB";
+  for (const { email } of PEOPLE) skynotify.refuseSingle(email, { status: 503, body: { code: "mail_task.preference_unavailable", message: "x" } });
+  await page.goto(`/mail-tasks/create?draft=${id}`);
+  await field(page).fill("ARTLAB");
+  await next(page);
+  await gonder(page).click();
+  await confirmation(page).getByRole("button", { name: "Gönder", exact: true }).click();
+  const summary = page.getByRole("region", { name: "Gönderim sonucu" });
+  await expect(summary).toContainText("2 kişiden 0 kişiye gönderim açıldı");
+  // Nobody got it: the draft stays.
+  expect(draftRequests(skynotify, "DELETE")).toEqual([]);
+
+  for (let time = 0; time < 3; time += 1) skynotify.loseAnswer("DELETE", `/mail_task_drafts/${id}`, { status: 500, body: { code: "server.internal_server_error", message: "x" } });
+  await summary.getByRole("button", { name: "Yeniden gönder…" }).click();
+  await page.getByRole("dialog", { name: "Kişilere yeniden gönder" }).getByRole("button", { name: /yeniden gönder$/i }).click();
+  await expect(summary).toContainText("2 kişinin hepsine gönderim açıldı.");
+  await expect(summary).toContainText("Taslağı silinemedi; Taslaklar sayfasından sil.");
+  expect(draftRequests(skynotify, "DELETE")).toHaveLength(3);
+});
+
 test("a time given with a draft is asked of the draft, and a wrong one stays in the window", async ({ page, skynotify, signIn }) => {
   await page.clock.setFixedTime(new Date(NOW));
   await signIn("sender");

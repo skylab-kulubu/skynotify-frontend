@@ -51,7 +51,7 @@ export function PeopleSummary({
   canOpen,
   canRetry,
   busy,
-  trackingNote = null,
+  note = null,
   onRetry,
   onNew,
 }: {
@@ -65,8 +65,8 @@ export function PeopleSummary({
   /** Someone has not got the mail for sure. */
   canRetry: boolean;
   busy: boolean;
-  /** A send that asked for tracking and came back untracked. */
-  trackingNote?: string | null;
+  /** What else to say: a send that asked for tracking and came back untracked, a draft left behind. */
+  note?: string | null;
   onRetry: () => void;
   onNew: () => void;
 }) {
@@ -80,9 +80,9 @@ export function PeopleSummary({
         </h2>
         <p className="text-xs text-subtle-foreground">{what}</p>
       </div>
-      <Notice tone={allSent && !trackingNote ? 'success' : 'warning'}>
+      <Notice tone={allSent && !note ? 'success' : 'warning'}>
         {summaryOf(outcomes, later)}
-        {trackingNote ? ` ${trackingNote}` : ''}
+        {note ? ` ${note}` : ''}
       </Notice>
       <ul className="divide-y divide-border-subtle rounded-lg border border-border" aria-label="Kişiler">
         {outcomes.map((outcome) => (

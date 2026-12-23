@@ -920,6 +920,9 @@ export class MockSkyNotify {
     this.sendDrafts ??= new Map();
   }
 
+  /** A draft that says `text` anywhere is refused as too large. */
+  draftTooLarge: string | null = null;
+
   /** The drafts there are, not yet sent. */
   drafted(): DraftFixture[] {
     return [...(this.sendDrafts?.values() ?? [])].filter((draft) => draft.sent === null);
@@ -993,6 +996,8 @@ export class MockSkyNotify {
     }
     const [, id, sending] = /^\/mail_task_drafts\/([^/]+)(\/send)?$/.exec(path) ?? [];
     if (!id || !UUID.test(id)) return refuse(400, "request.id_invalid", { field: "id" });
+    // Before the draft is looked at, as the server does.
+    if (method === "PUT" && this.draftTooLarge && JSON.stringify(body).includes(this.draftTooLarge)) return refuse(413, "mail_task_draft.too_large");
     const found = drafts.get(id);
     const draft = found?.owner === viewer.sub ? found : undefined;
     const sent = draft?.sent ?? null;
