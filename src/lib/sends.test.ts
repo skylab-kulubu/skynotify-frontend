@@ -26,7 +26,6 @@ import {
   statusFilters,
   fetchSmallSummary,
   canSchedule,
-  sendState,
   formatSendTime,
   noRecipientsNote,
   readRecipientView,
@@ -165,11 +164,10 @@ describe("the send list's address", () => {
     assert.equal(canSchedule(summary({ engine: { schedules: { waiting: 0, next_7_days: 0, next_at: null } } })), true);
   });
 
-  it("reads one cancelled before its time as cancelled, not as a send with a problem", () => {
-    const at = "2026-09-23T06:00:00Z";
-    assert.equal(sendState({ status: "failed", schedule: { scheduled_at: at, state: "cancelled" } }), "cancelled");
-    assert.equal(sendState({ status: "failed", schedule: { scheduled_at: at, state: "fired" } }), "failed");
-    assert.equal(sendState({ status: "failed" }), "failed");
+  it("reads İptal edildi from a link that asks for it, and offers it there alone", () => {
+    assert.equal(readSendListView(params("status=cancelled")).status, "cancelled");
+    assert.deepEqual(statusFilters("cancelled").at(-1), { value: "cancelled", label: "İptal edildi" });
+    assert.equal(statusFilters("all", { schedules: true, fireFailed: true }).some((filter) => filter.value === "cancelled"), false);
   });
 
   it("keeps Gönderildi for an old link that asks for it", () => {

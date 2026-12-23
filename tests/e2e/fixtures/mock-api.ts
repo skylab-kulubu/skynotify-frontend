@@ -61,7 +61,7 @@
  *  - Zamanla (skynotify-backend docs/zamanlanmis-gonderim.md) once a test
  *    opened it (`openSchedules`): `POST /mail_tasks/scheduled/list` and
  *    `/scheduled/single`, `PATCH /mail_tasks/:id/schedule`, the cancel of a
- *    scheduled send and `status=scheduled|fire_failed`. Before that they are
+ *    scheduled send and `status=scheduled|fire_failed|cancelled`. Before that they are
  *    the 404s and 400s of a server that cannot schedule. Nothing here fires a
  *    schedule.
  *
@@ -1171,7 +1171,7 @@ export class MockSkyNotify {
       if (kinds.some((kind) => !["bulk", "single", "system"].includes(kind))) {
         return refuse(400, "validation.error", { kind: "must be one of bulk, single, system" });
       }
-      const statuses = ["failed", "sending", "sent", ...(this.schedulesAt === null ? [] : ["scheduled", "fire_failed"])];
+      const statuses = ["failed", "sending", "sent", ...(this.schedulesAt === null ? [] : ["scheduled", "fire_failed", "cancelled"])];
       if (query.get("status") && !statuses.includes(query.get("status")!)) return refuse(400, "validation.error", { status: `must be one of ${statuses.join(", ")}` });
       const sort = query.get("_sort") ?? "created_at";
       const order = query.get("_order") ?? "desc";
@@ -1636,7 +1636,7 @@ export class MockSkyNotify {
           failed: sendsIn("failed"),
           sending: sendsIn("sending"),
           sent: sendsIn("sent"),
-          ...(this.schedulesAt === null ? {} : { scheduled: sendsIn("scheduled"), fire_failed: sendsIn("fire_failed") }),
+          ...(this.schedulesAt === null ? {} : { scheduled: sendsIn("scheduled"), fire_failed: sendsIn("fire_failed"), cancelled: sendsIn("cancelled") }),
         },
         ...(this.schedulesAt === null ? {} : { engine: { schedules: this.schedulesWaiting(all) } }),
         daily_sent: daily,
@@ -1911,9 +1911,10 @@ export class MockSkyNotify {
               recipient_full_name: single?.full_name ?? null,
               recipient_email: single?.email ?? null,
             },
-        // A scheduled send cancelled before its time is among the failed ones, as any without recipients is for a version that cannot schedule.
+        // To a version that cannot schedule, a scheduled send is one without recipients: failed.
         status:
-          schedule?.state === "cancelled" || (send.schedule && !schedule) ? "failed"
+          send.schedule && !schedule ? "failed"
+          : schedule?.state === "cancelled" ? "cancelled"
           : schedule?.state === "fire_failed" ? "fire_failed"
           : schedule && schedule.state !== "fired" ? "scheduled"
           : counts.failed > 0 ? "failed"

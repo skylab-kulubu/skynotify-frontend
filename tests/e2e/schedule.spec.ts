@@ -180,6 +180,13 @@ test("a send to a list is scheduled in Istanbul's time, found in the list, moved
   await expect(page.getByRole("heading", { level: 1 }).locator("..").getByText("İptal edildi")).toBeVisible();
   await expect(toolbar(page).getByRole("button", { name: /Düzenle|İptal et/ })).toHaveCount(0);
   expect(paths(skynotify)).toEqual(["/mail_tasks/scheduled/list", expect.stringMatching(/\/cancel$/)]);
+
+  // It is not a send with a problem.
+  await page.goto("/mail-tasks?status=cancelled");
+  await expect(page.getByRole("row").filter({ hasText: LIST })).toContainText("İptal edildi");
+  await page.getByRole("group", { name: "Durum" }).getByRole("button", { name: "Sorunlu" }).click();
+  await expect(page).toHaveURL("/mail-tasks?status=failed");
+  await expect(page.getByRole("row").filter({ hasText: LIST })).toHaveCount(0);
 });
 
 test("without a time, or with one that passed, nothing is asked; one the server will not take keeps the window open", async ({ page, skynotify, signIn }) => {

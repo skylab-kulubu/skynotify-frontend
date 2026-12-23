@@ -12,9 +12,9 @@
  * summary's recent sends are the same object, audience included, so a
  * Keycloak group carries the same name on every screen.
  *
- * A scheduled send (send-schedule.ts) has two more: `scheduled` until it
- * goes, `fire_failed` when it could not. One cancelled before its time reads
- * `failed` from the API and "İptal edildi" here (sendState).
+ * A scheduled send (send-schedule.ts) has three more: `scheduled` until it
+ * goes, `fire_failed` when it could not, `cancelled` when it was cancelled
+ * before its time. One cancelled later has its recipients' status.
  */
 import type { ApiClient, ApiPage } from "./api/client";
 import { ApiError } from "./api/errors";
@@ -28,7 +28,7 @@ import type { SendSchedule } from "./send-schedule";
 export const SEND_PAGE_SIZE = 25;
 export const RECIPIENT_PAGE_SIZE = 25;
 
-export type SendStatus = "failed" | "sending" | "sent" | "scheduled" | "fire_failed";
+export type SendStatus = "failed" | "sending" | "sent" | "scheduled" | "fire_failed" | "cancelled";
 export type RecipientStatus = "pending" | "processing" | "sent" | "failed";
 
 /**
@@ -183,7 +183,7 @@ export type SendSummary = Readonly<{
   /** The sender engine as it stands. `schedules`: the scheduled sends that wait; absent from a backend that cannot schedule. */
   engine?: Readonly<{ schedules?: Readonly<{ waiting: number; next_7_days: number; next_at: string | null }> }>;
   /** The scheduled ones only from a backend that can schedule. */
-  send_counts: Readonly<Record<"failed" | "sending" | "sent", number> & Partial<Record<"scheduled" | "fire_failed", number>>>;
+  send_counts: Readonly<Record<"failed" | "sending" | "sent", number> & Partial<Record<"scheduled" | "fire_failed" | "cancelled", number>>>;
   /** Oldest first, ending today; `date` is a calendar day in `time_zone` (`YYYY-MM-DD`). */
   daily_sent: ReadonlyArray<Readonly<{ date: string; sent: number }>>;
   recent_sends: readonly Send[];
@@ -219,12 +219,8 @@ export const SEND_STATUS_LABEL: Readonly<Record<SendStatus, string>> = {
   failed: "Sorunlu",
   scheduled: "Zamanlandı",
   fire_failed: "Başlatılamadı",
+  cancelled: "İptal edildi",
 };
-
-/** A send's state as its badge says it: one cancelled before its time is not a send with a problem. */
-export function sendState(send: Pick<Send, "status" | "schedule">): SendStatus | "cancelled" {
-  return send.schedule?.state === "cancelled" ? "cancelled" : send.status;
-}
 
 export const RECIPIENT_STATUS_LABEL: Readonly<Record<RecipientStatus, string>> = {
   pending: "Bekliyor",
@@ -335,8 +331,9 @@ export function canSchedule(summary: Pick<SendSummary, "engine">): boolean {
 
 /**
  * Tümü · Gönderiliyor · Sorunlu, and Zamanlandı where SkyNotify can schedule
- * (an older one refuses the status); Gönderildi and Başlatılamadı only for a
- * link that asks for them, and Başlatılamadı while there is one.
+ * (an older one refuses the status); Gönderildi, Başlatılamadı and İptal
+ * edildi only for a link that asks for them, and Başlatılamadı while there is
+ * one.
  */
 export function statusFilters(
   current: SendFilter,
@@ -350,6 +347,7 @@ export function statusFilters(
   if (current === "sent") filters.splice(2, 0, { value: "sent", label: SEND_STATUS_LABEL.sent });
   if (schedules || current === "scheduled") filters.splice(1, 0, { value: "scheduled", label: SEND_STATUS_LABEL.scheduled });
   if (fireFailed || current === "fire_failed") filters.push({ value: "fire_failed", label: SEND_STATUS_LABEL.fire_failed });
+  if (current === "cancelled") filters.push({ value: "cancelled", label: SEND_STATUS_LABEL.cancelled });
   return filters;
 }
 
