@@ -239,7 +239,7 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
     setTestNote(null);
     try {
       await testNewsMail(api, draft);
-      setTestNote({ tone: 'success', text: 'Deneme postası kendi adresine gönderildi. Konusu “[Deneme]” ile başlar.' });
+      setTestNote({ tone: 'success', text: 'Deneme postası sıraya alındı. Konusu “[Deneme]” ile başlar.' });
     } catch (error) {
       setTestNote({ tone: 'danger', text: apiErrorMessage(error) });
     } finally {

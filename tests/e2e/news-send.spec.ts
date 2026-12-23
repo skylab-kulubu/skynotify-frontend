@@ -91,7 +91,7 @@ test("YK mails a News record step by step: the record, the audience with its cou
   await expect(review).toContainText(/Biçim\s*Özet \+ bağlantı/);
   await expect(review).toContainText("https://yildizskylab.com/haberler/bahar-kayitlari");
   await review.getByRole("button", { name: "Kendime deneme gönder" }).click();
-  await expect(review.getByText("Deneme postası kendi adresine gönderildi.", { exact: false })).toBeVisible();
+  await expect(review.getByText("Deneme postası sıraya alındı.", { exact: false })).toBeVisible();
   const send = review.getByRole("button", { name: "Haberden gönder" });
   await expect(send).toBeDisabled();
   await expect(review.getByRole("list", { name: "Olası yanlışlar" })).toContainText("Beyan kutusunu işaretle");

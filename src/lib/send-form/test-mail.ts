@@ -92,7 +92,7 @@ const SKIPPED: ReadonlyMap<string, string> = new Map([
 export function testOutcomes(addresses: readonly string[], { recipients }: TestMailAnswer): { address: string; text: string }[] {
   return addresses.map((address, index) => {
     const outcome = recipients[index];
-    if (outcome?.queued) return { address, text: "gönderildi" };
+    if (outcome?.queued) return { address, text: "sıraya alındı" };
     const why = SKIPPED.get(outcome?.skip_reason ?? "");
     return { address, text: why ? `gönderilmedi, ${why}` : "gönderilmedi" };
   });

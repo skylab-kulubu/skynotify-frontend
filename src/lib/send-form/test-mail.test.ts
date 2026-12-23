@@ -60,7 +60,7 @@ describe("what the window says", () => {
     };
     assert.deepEqual(
       testOutcomes(["a@example.com", "b@example.com", "c@example.com"], answer).map(({ address, text }) => `${address}: ${text}`),
-      ["a@example.com: gönderildi", "b@example.com: gönderilmedi, engellenen adres", "c@example.com: gönderilmedi"],
+      ["a@example.com: sıraya alındı", "b@example.com: gönderilmedi, engellenen adres", "c@example.com: gönderilmedi"],
     );
   });
 

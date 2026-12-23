@@ -62,7 +62,7 @@ test("a test goes to the addresses written, says the empty field and what became
   expect(checked.violations, JSON.stringify(checked.violations, null, 2)).toEqual([]);
   await send(page);
 
-  await expect(outcomes(page)).toHaveText([`${VIEWER.email}: gönderildi`, "eski@ornek.com: gönderilmedi, engellenen adres"]);
+  await expect(outcomes(page)).toHaveText([`${VIEWER.email}: sıraya alındı`, "eski@ornek.com: gönderilmedi, engellenen adres"]);
   await expect(dialog(page)).toContainText("Bu saat 19 test hakkın kaldı.");
   expect(skynotify.sendRequests().map(({ path, body }) => ({ path, body }))).toEqual([
     {
