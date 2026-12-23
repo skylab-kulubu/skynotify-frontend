@@ -2,10 +2,11 @@
  * Open and click tracking on the send form (people too). skynotify-backend
  * takes `tracking: true` on `POST /mail_tasks`, on a person's `POST
  * /mail_tasks/single` and on a request for approval to a list or to people,
- * and answers whether the send got it. It tracks only while
- * `SKYNOTIFY_TRACKING=on` (`GET /mail_tasks/summary` tracking_available) and
- * never a System template (account and transaction mails) or a sensitive one;
- * to people, a template that says nothing of its content counts as sensitive.
+ * and answers whether the send got it: always while `SKYNOTIFY_TRACKING=on`
+ * (`GET /mail_tasks/summary` tracking_available), whatever the template. A
+ * System template (account and transaction mails) or a sensitive one gets the
+ * open pixel only, none of its links counted (opensOnly); to people, a
+ * template that says nothing of its content counts as sensitive.
  * Each recipient is then decided on their own: a person typed in is tracked
  * only if Keycloak has one enabled account with that verified primary e-mail
  * (the backend looks it up when the send is queued); an internal list's
@@ -23,13 +24,21 @@ import { ApiError } from "../api/errors";
 import { canSchedule, formatCount, type SendSummary } from "../sends";
 import type { MailTemplate } from "../templates";
 import type { ListRow } from "../mailing-lists";
-import { listConsentAvailable, purposeAvailable } from "./purpose";
+import { listConsentAvailable, purposeAvailable, type Purpose } from "./purpose";
 import type { PersonOutcome, SendPlan, SingleSendRequest } from "./send";
 
 export const TRACKING_LABEL = "Açılma ve tıklama takibi";
+/** The box's label for a send whose links are not counted. */
+export const OPENS_LABEL = "Açılma takibi";
+
+/** Beside a tracked send whose template gets the open pixel alone. */
+export const OPENS_ONLY = "Yalnız açılma sayılır, bağlantılar sayılmaz.";
+
+/** Beside a send to people that tracking moves to the bulk lane. */
+export const TRACKING_WAITS = "Takip edilen posta toplu sırada bekleyebilir.";
 
 /** What a send that asked for tracking says when it came back untracked. */
-export const TRACKING_NOT_APPLIED = "Takip açılmadı: Notify'da takip kapalı ya da bu şablon takip edilmiyor.";
+export const TRACKING_NOT_APPLIED = "Takip açılmadı: Notify'da takip kapalı.";
 
 /** Whether the summary says SkyNotify's tracking is on: only a `true` does; a missing field (an older backend) does not. */
 export function trackingAvailable(summary: Pick<SendSummary, "tracking_available">): boolean {
@@ -91,20 +100,26 @@ export async function fetchTrackingMode(api: ApiClient, { canReadSummary, signal
   }
 }
 
-/** A template's sends may be tracked: neither a System template nor sensitive (skynotify-backend GetTemplateTrackingExclusion). */
-export type TrackableTemplate = Pick<MailTemplate, "system" | "content_sensitive" | "content_sensitive_locked">;
+/** What the form reads of a template to say what tracking counts in it. */
+export type TrackedTemplate = Pick<MailTemplate, "system" | "content_sensitive" | "content_sensitive_locked">;
 
-/** Who a send goes to, as tracking reads it: a list, or people one by one. */
-export type TrackingAudience = "list" | "people";
+type FormAudience = "list" | "people" | "form" | "team";
 
 /**
- * Whether a template's sends to `audience` may be tracked: never a System or
- * sensitive template; to people, only one that says its content may be shown
- * (a template that says nothing counts as sensitive for one person).
+ * Whether a tracked send counts opens only, none of its links
+ * (skynotify-backend GetMailTaskClickExclusion): a sensitive template's; to
+ * people, also one that says nothing of its content; and a System template's,
+ * unless every send is tracked (`always`), when only the content decides.
  */
-export function templateTrackable(template: TrackableTemplate, audience: TrackingAudience = "list"): boolean {
-  if (template.system || template.content_sensitive === true || template.content_sensitive_locked === true) return false;
-  return audience === "list" || template.content_sensitive === false;
+export function opensOnly(template: TrackedTemplate, audience: FormAudience, { always = false }: { always?: boolean } = {}): boolean {
+  if (template.content_sensitive === true || template.content_sensitive_locked === true) return true;
+  if (audience === "people" && template.content_sensitive !== false) return true;
+  return template.system && !always;
+}
+
+/** The box's label: what this send would count. */
+export function trackingLabel(opens: boolean): string {
+  return opens ? OPENS_LABEL : TRACKING_LABEL;
 }
 
 /** Whether the form offers the tracking box for this send: never while every send is tracked anyway. */
@@ -116,12 +131,36 @@ export function trackingOffered({
 }: {
   available: boolean;
   always?: boolean;
-  audience: "list" | "people" | "form" | "team";
-  template: TrackableTemplate | null;
+  audience: FormAudience;
+  template: TrackedTemplate | null;
 }): boolean {
   // Team mail (ekip-postasi 05) carries no tracking choice: its request has no such field.
   if (audience === "form" || audience === "team") return false;
-  return available && !always && template !== null && templateTrackable(template, audience);
+  return available && !always && template !== null;
+}
+
+/**
+ * What to say of a send that may wait for its tracking: while SkyNotify does
+ * not track every send (tracking_always), a mail to people sent at once goes
+ * in the system lane, and one that asks for tracking in the bulk lane. Null
+ * where tracking changes nothing: every send tracked, a duyuru, a list, or a
+ * request for approval, all of which go in the bulk lane anyway.
+ */
+export function bulkLaneNote({
+  mode,
+  audience,
+  purpose,
+  direct,
+}: {
+  mode: Pick<TrackingMode, "available" | "always">;
+  audience: FormAudience;
+  /** The purpose the send carries; null while the backend takes none. */
+  purpose: Purpose | null;
+  /** Sent at once, not submitted for approval. */
+  direct: boolean;
+}): string | null {
+  if (!mode.available || mode.always || !direct || audience !== "people" || purpose === "duyuru") return null;
+  return TRACKING_WAITS;
 }
 
 /**
@@ -136,8 +175,8 @@ export function trackingAsked({
   ticked,
 }: {
   mode: Pick<TrackingMode, "available" | "always">;
-  audience: "list" | "people" | "form" | "team";
-  template: TrackableTemplate | null;
+  audience: FormAudience;
+  template: TrackedTemplate | null;
   ticked: boolean;
 }): boolean {
   if (audience === "form" || audience === "team") return false;

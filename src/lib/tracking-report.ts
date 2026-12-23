@@ -140,9 +140,19 @@ export function fetchTrackingRecipients(
   return api.get<TrackingRecipientPage>(`/mail_tasks/${sendId}/tracking/recipients`, { query, signal });
 }
 
-/** Whether the send's page shows the section at all: only a send that asked for tracking and got it. */
-export function sendTracked(send: Pick<Send, "tracking">): boolean {
-  return send.tracking === true;
+/**
+ * Why a send is never tracked, in words (its `tracking_skip_reason`): a mail
+ * that keeps no record of its recipient (erase_after_send) has nothing to
+ * count an open on. Null for any other send, for a reason the panel does not
+ * know and for a backend that does not say.
+ */
+export function neverTrackedText(send: Pick<Send, "tracking_skip_reason">): string | null {
+  return send.tracking_skip_reason === "erase_after_send" ? "Takip edilmiyor: alıcı bilgisi posta gidince siliniyor." : null;
+}
+
+/** Whether the send's page shows the counts at all: only a send that asked for tracking and got it. */
+export function sendTracked(send: Pick<Send, "tracking" | "tracking_skip_reason">): boolean {
+  return send.tracking === true && neverTrackedText(send) === null;
 }
 
 /**

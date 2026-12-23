@@ -30,7 +30,6 @@ import { ApiError } from "../api/errors";
 import { pageRange, readPage, readSearch, viewHref } from "../list-view";
 import { isErasedSubject, personLabel, recipientLabel, samePerson } from "../people";
 import { RECIPIENT_STATUS_LABEL, SEND_LIST_PATH, audienceLabel, formatCount, type AudienceLabel, type SendAudience } from "../sends";
-import { templateTrackable, type TrackableTemplate, type TrackingAudience } from "../send-form/tracking";
 import type { StoredPurpose } from "../send-form/purpose";
 
 export const APPROVAL_PAGE_SIZE = 25;
@@ -505,36 +504,26 @@ const NOTIFICATION_PROBLEM: ReadonlyMap<string, (notification: ApprovalNotificat
   ["enqueue_failed", () => "Bildirim e-postası gönderime alınamadı; kimseye haber gitmedi."],
 ]);
 
-/** Who a request goes to, as tracking reads it; null for a Forms source, which has no box (tracked only while SkyNotify tracks every send). */
-export function approvalTrackingAudience(kind: SendAudience["kind"]): TrackingAudience | null {
-  if (kind === "mailing_list") return "list";
-  return kind === "single" || kind === "people" ? "people" : null;
-}
-
 /**
- * What the request's page says of its tracking, only where it could have
- * any: Açık for one that got it (skynotify-backend keeps it only for a
- * trackable one); Kapalı for a request to a list or to people of a template
- * that may be tracked to them (`template` null when it cannot be read). Null
- * otherwise, and for a backend that does not say (before tracking). While
- * SkyNotify tracks every send (`always`, tracking_always), a request still
- * waiting is tracked once it is approved, whatever it asked: Açık
+ * What the request's page says of its tracking: Açık for one that got it;
+ * Kapalı for one to a list or to people that did not, whatever its template.
+ * Null for a Forms source, which has no box (tracked only while SkyNotify
+ * tracks every send), and for a backend that does not say (before tracking).
+ * While SkyNotify tracks every send (`always`, tracking_always), a request
+ * still waiting is tracked once it is approved, whatever it asked: Açık
  * (onaylanınca).
  */
 export function approvalTracking(
   approval: Pick<ApprovalItem, "tracking"> &
     Partial<Pick<ApprovalItem, "state" | "deadline_at">> &
     Readonly<{ audience: Pick<SendAudience, "kind"> }>,
-  template: TrackableTemplate | null,
   { always = false, now = new Date() }: { always?: boolean; now?: Date } = {},
 ): "Açık" | "Açık (onaylanınca)" | "Kapalı" | null {
   if (always && approval.state && approval.deadline_at && isWaiting(effectiveState({ state: approval.state, deadline_at: approval.deadline_at }, now))) {
     return "Açık (onaylanınca)";
   }
   if (approval.tracking === true) return "Açık";
-  const audience = approvalTrackingAudience(approval.audience.kind);
-  if (approval.tracking === false && audience && template && templateTrackable(template, audience)) return "Kapalı";
-  return null;
+  return approval.tracking === false && approval.audience.kind !== "form" ? "Kapalı" : null;
 }
 
 /** Who an action's notification did not reach, and why; null when it reached everyone it was for. */

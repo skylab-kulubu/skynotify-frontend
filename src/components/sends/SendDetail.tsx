@@ -39,7 +39,7 @@ import {
   templateLabel,
   type Send,
 } from '@/lib/sends';
-import { fetchTrackingSummary, sendTracked, trackingPeopleView, type TrackingSummary } from '@/lib/tracking-report';
+import { fetchTrackingSummary, neverTrackedText, sendTracked, trackingPeopleView, type TrackingSummary } from '@/lib/tracking-report';
 import { DownloadCsv } from '@/components/common/DownloadCsv';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { loadFailureArt } from '@/components/common/load-failure';
@@ -48,7 +48,7 @@ import { SentContentDialog } from './SentContentDialog';
 import { SendControlBadge, SendControlNotice, useSendControls } from './SendControls';
 import { useRetryFailed } from './RetryFailed';
 import { ScheduleEdit } from './ScheduleEdit';
-import { TrackingBlock } from '@/components/send/tracking/TrackingBlock';
+import { NeverTrackedBlock, TrackingBlock } from '@/components/send/tracking/TrackingBlock';
 import { DeliveryBlock, SendAsideRest } from './SendAside';
 import { SendRecipients } from './SendRecipients';
 import { mailButtonNames, SECTION_ID } from './send-detail';
@@ -114,6 +114,7 @@ function SendView({
   const { access: { can }, user } = useConsole();
   const unsent = neverWentOut(send);
   const tracked = !unsent && sendTracked(send);
+  const neverTracked = unsent ? null : neverTrackedText(send);
   // One summary for the recipients' opens and clicks; an untracked send asks for none.
   const summary = useApiLoad<TrackingSummary | null>(
     (api, signal) => (tracked ? fetchTrackingSummary(api, send.id, signal) : Promise.resolve(null)),
@@ -189,7 +190,7 @@ function SendView({
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
         <div className="space-y-6 lg:col-start-2 lg:row-start-1">
           {unsent ? null : <DeliveryBlock send={send} />}
-          {tracked ? <TrackingBlock summary={summary} /> : null}
+          {tracked ? <TrackingBlock summary={summary} /> : neverTracked ? <NeverTrackedBlock text={neverTracked} /> : null}
         </div>
         {schedule ? (
           <ScheduleEdit

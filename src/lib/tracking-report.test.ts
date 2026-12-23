@@ -11,6 +11,7 @@ import {
   fetchTrackingRecipients,
   fetchTrackingSummary,
   mayReadTrackingRecipients,
+  neverTrackedText,
   sendTracked,
   trackingPeopleView,
   shareOf,
@@ -30,6 +31,16 @@ describe("the section", () => {
     assert.equal(sendTracked({ tracking: true }), true);
     assert.equal(sendTracked({ tracking: false }), false);
     assert.equal(sendTracked({}), false);
+  });
+
+  it("says why a send that keeps no record of its recipient is never tracked, in place of the counts", () => {
+    assert.equal(neverTrackedText({ tracking_skip_reason: "erase_after_send" }), "Takip edilmiyor: alıcı bilgisi posta gidince siliniyor.");
+    assert.equal(sendTracked({ tracking: true, tracking_skip_reason: "erase_after_send" }), false);
+  });
+
+  it("says nothing for any other send, a reason it does not know and a backend that does not give the field", () => {
+    for (const send of [{}, { tracking_skip_reason: null }, { tracking_skip_reason: "yeni_neden" }]) assert.equal(neverTrackedText(send), null);
+    assert.equal(sendTracked({ tracking: true, tracking_skip_reason: null }), true);
   });
 });
 

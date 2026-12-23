@@ -27,6 +27,15 @@ export function TrackingBlock({ summary }: { summary: Query<TrackingSummary | nu
   );
 }
 
+/** In the block's place for a send that is never tracked: why, and no counts. */
+export function NeverTrackedBlock({ text }: { text: string }) {
+  return (
+    <Section id={TRACKING_SECTION_ID} aria-label="Açılma ve tıklama" title="Açılma ve tıklama" level={2}>
+      <p className="text-xs text-muted-foreground">{text}</p>
+    </Section>
+  );
+}
+
 function TrackingBody({ summary }: { summary: Query<TrackingSummary | null> }) {
   if (summary.status === 'loading') return <div className="shimmer-block h-24 rounded-md" aria-label="Takip bilgisi yükleniyor" role="status" />;
   if (summary.status === 'error') {

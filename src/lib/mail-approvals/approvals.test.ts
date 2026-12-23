@@ -458,30 +458,18 @@ describe("who a request goes to", () => {
 
 describe("whether a request asks for tracking", () => {
   const list = { kind: "mailing_list" } as const;
-  const ordinary = { system: false, content_sensitive: null };
-  it("says Açık for a request that got it: only a trackable one does", () => {
-    assert.equal(approvalTracking({ tracking: true, audience: list }, null), "Açık");
-  });
-  it("says Kapalı only for a list request of a template that may be tracked", () => {
-    assert.equal(approvalTracking({ tracking: false, audience: list }, ordinary), "Kapalı");
-    assert.equal(approvalTracking({ tracking: false, audience: list }, { ...ordinary, system: true }), null);
-    assert.equal(approvalTracking({ tracking: false, audience: list }, { ...ordinary, content_sensitive: true }), null);
-    assert.equal(approvalTracking({ tracking: false, audience: list }, { ...ordinary, content_sensitive_locked: true }), null);
-    assert.equal(approvalTracking({ tracking: false, audience: list }, null), null);
-    assert.equal(approvalTracking({ tracking: false, audience: { kind: "form" } }, ordinary), null);
-  });
-  it("says Kapalı for a request to people only of a template that says its content may be shown", () => {
-    const shown = { ...ordinary, content_sensitive: false };
-    for (const kind of ["single", "people"] as const) {
-      assert.equal(approvalTracking({ tracking: true, audience: { kind } }, null), "Açık");
-      assert.equal(approvalTracking({ tracking: false, audience: { kind } }, shown), "Kapalı");
-      // To one person a template that says nothing counts as sensitive.
-      assert.equal(approvalTracking({ tracking: false, audience: { kind } }, ordinary), null);
-      assert.equal(approvalTracking({ tracking: false, audience: { kind } }, { ...shown, system: true }), null);
+  it("says Açık for a request that got it, Kapalı for one to a list or to people that did not", () => {
+    for (const kind of ["mailing_list", "single", "people"] as const) {
+      assert.equal(approvalTracking({ tracking: true, audience: { kind } }), "Açık");
+      assert.equal(approvalTracking({ tracking: false, audience: { kind } }), "Kapalı");
     }
   });
+  it("says nothing of a Forms source that was not tracked: it has no box", () => {
+    assert.equal(approvalTracking({ tracking: false, audience: { kind: "form" } }), null);
+    assert.equal(approvalTracking({ tracking: true, audience: { kind: "form" } }), "Açık");
+  });
   it("says nothing for a backend that does not give it", () => {
-    assert.equal(approvalTracking({ audience: list }, ordinary), null);
+    assert.equal(approvalTracking({ audience: list }), null);
   });
   it("says Açık (onaylanınca) for a waiting request while every send is tracked, whatever it asked", () => {
     const now = new Date("2026-10-21T12:00:00Z");
@@ -489,17 +477,17 @@ describe("whether a request asks for tracking", () => {
     for (const kind of ["mailing_list", "single", "people", "form"] as const) {
       for (const state of ["pending", "returned"] as const) {
         assert.equal(
-          approvalTracking({ tracking: false, state, deadline_at: later, audience: { kind } }, { ...ordinary, system: true }, { always: true, now }),
+          approvalTracking({ tracking: false, state, deadline_at: later, audience: { kind } }, { always: true, now }),
           "Açık (onaylanınca)",
         );
       }
     }
     // Decided, it says what the send got; past its deadline it is no longer waiting.
-    assert.equal(approvalTracking({ tracking: true, state: "approved", deadline_at: later, audience: list }, null, { always: true, now }), "Açık");
-    assert.equal(approvalTracking({ tracking: false, state: "rejected", deadline_at: later, audience: list }, null, { always: true, now }), null);
-    assert.equal(approvalTracking({ tracking: false, state: "pending", deadline_at: "2026-10-20T12:00:00Z", audience: list }, null, { always: true, now }), null);
+    assert.equal(approvalTracking({ tracking: true, state: "approved", deadline_at: later, audience: list }, { always: true, now }), "Açık");
+    assert.equal(approvalTracking({ tracking: false, state: "rejected", deadline_at: later, audience: list }, { always: true, now }), "Kapalı");
+    assert.equal(approvalTracking({ tracking: false, state: "pending", deadline_at: "2026-10-20T12:00:00Z", audience: list }, { always: true, now }), "Kapalı");
     // Not always, as before.
-    assert.equal(approvalTracking({ tracking: false, state: "pending", deadline_at: later, audience: list }, ordinary, { now }), "Kapalı");
+    assert.equal(approvalTracking({ tracking: false, state: "pending", deadline_at: later, audience: list }, { now }), "Kapalı");
   });
 });
 

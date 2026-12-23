@@ -414,6 +414,57 @@ test("the statement a send needs stays in view; its category and tracking wait u
   ]);
 });
 
+/** From Kime to Gözden geçir with Etkinlik hatırlatması, to one person: to people it counts as sensitive, as it says nothing of its content. */
+async function reminderToOnePerson(page: Page) {
+  await page.goto("/mail-tasks/create");
+  await page.getByRole("radio", { name: "Kişiler", exact: true }).click();
+  await page.getByLabel("1. kişinin adı soyadı").fill("Ayşe Yılmaz");
+  await page.getByLabel("1. kişinin e-posta adresi").fill("ayse@ornek.com");
+  await next(page);
+  await pickReminder(page);
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU");
+  await page.getByLabel("Details url").fill("https://skyl.app/gecekodu");
+  await next(page);
+}
+
+test("a sensitive mail to one person may be tracked: opens only, and it may wait in the bulk lane", async ({ page, skynotify, signIn }) => {
+  await signIn("sender");
+  freeBasic(skynotify);
+  reminder(skynotify);
+  skynotify.openTracking();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await reminderToOnePerson(page);
+
+  await expect(review(page)).toContainText("Takip edilmez");
+  await expect(review(page)).not.toContainText("Yalnız açılma sayılır");
+  // By the keyboard: the options open, and the box is ticked.
+  await page.locator("summary", { hasText: "Diğer seçenekler" }).press("Enter");
+  const box = page.getByRole("checkbox", { name: "Açılma takibi", exact: true });
+  await box.press("Space");
+  await expect(box).toBeChecked();
+  await expect(review(page)).toContainText("Takip edilir");
+  await expect(review(page)).toContainText("Yalnız açılma sayılır, bağlantılar sayılmaz.");
+  await expect(review(page)).toContainText("Takip edilen posta toplu sırada bekleyebilir.");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+  await send(page).click();
+  await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
+  await expect.poll(() => skynotify.requests.filter((request) => request.method === "POST" && request.path === "/mail_tasks/single").map((request) => (request.body as { tracking?: boolean }).tracking)).toEqual([true]);
+});
+
+test("while every send is tracked there is no box, and nothing is said of waiting", async ({ page, skynotify, signIn }) => {
+  await signIn("sender");
+  freeBasic(skynotify);
+  reminder(skynotify);
+  skynotify.openTracking({ always: true });
+  await reminderToOnePerson(page);
+
+  await expect(review(page)).toContainText("Takip edilir");
+  await expect(review(page)).toContainText("Yalnız açılma sayılır, bağlantılar sayılmaz.");
+  await expect(review(page)).not.toContainText("toplu sırada");
+  await expect(page.getByText("Diğer seçenekler")).toHaveCount(0);
+});
+
 test("a list send that may already be open is held back until a re-send is confirmed", async ({ page, skynotify, signIn }) => {
   await signIn("sender");
   freeBasic(skynotify);

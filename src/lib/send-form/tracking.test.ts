@@ -1,12 +1,11 @@
 /**
  * Open and click tracking on the send form (people too): the box is offered
  * only while SkyNotify's tracking is on (`GET /mail_tasks/summary`
- * tracking_available) and only for a send the backend may track — to a list
- * or to people, of a template that is neither a System template (account and
- * transaction mails) nor sensitive; to people, only a template that says its
- * content may be shown. Forms sends never get it. The box starts unticked; a
- * send that asked for it but came back untracked says so, and the
- * confirmation says who will not be tracked for want of a known account.
+ * tracking_available), for a send to a list or to people of any template; a
+ * System or sensitive one's counts opens only, and the form says so. Forms
+ * sends never get it. The box starts unticked; a send that asked for it but
+ * came back untracked says so, and the review says who will not be tracked
+ * for want of a known account.
  * While SkyNotify tracks every send a person makes (summary tracking_always)
  * there is no box and every list and people send asks.
  */
@@ -17,10 +16,15 @@ import { TEST_BASE_URL, json, scriptedClient } from "../api/testing";
 import type { MailTemplate } from "../templates";
 import type { SendPlan } from "./send";
 import {
+  OPENS_LABEL,
+  OPENS_ONLY,
   TRACKING_LABEL,
   TRACKING_NOT_APPLIED,
   TRACKING_UNKNOWN,
+  TRACKING_WAITS,
+  bulkLaneNote,
   fetchTrackingMode,
+  opensOnly,
   peopleTrackingDropped,
   untrackedCount,
   untrackedRecipientsNote,
@@ -28,7 +32,7 @@ import {
   trackingAsked,
   trackingAvailable,
   trackingDropped,
-  templateTrackable,
+  trackingLabel,
   trackingOffered,
 } from "./tracking";
 
@@ -65,13 +69,14 @@ describe("the tracking box", () => {
     assert.equal(offered({ available: false }), false);
   });
 
-  it("is offered for people only with a template that says its content may be shown", () => {
-    assert.equal(offered({ audience: "people", template: template({ content_sensitive: false }) }), true);
-    assert.equal(offered({ audience: "people" }), false);
-    assert.equal(offered({ audience: "people", template: template({ content_sensitive: true }) }), false);
-    assert.equal(offered({ audience: "people", template: template({ content_sensitive: false, system: true }) }), false);
-    assert.equal(offered({ audience: "people", template: template({ content_sensitive: false, content_sensitive_locked: true }) }), false);
-    assert.equal(offered({ audience: "people", available: false, template: template({ content_sensitive: false }) }), false);
+  it("is offered whatever the template, to a list and to people, once one is picked", () => {
+    for (const audience of ["list", "people"] as const) {
+      for (const overrides of [{}, { content_sensitive: false }, { content_sensitive: true }, { content_sensitive_locked: true }, { system: true, key: "account.login_code" }]) {
+        assert.equal(offered({ audience, template: template(overrides) }), true, `${audience} ${JSON.stringify(overrides)}`);
+      }
+      assert.equal(offered({ audience, template: null }), false);
+      assert.equal(offered({ audience, available: false, template: template({ content_sensitive: true }) }), false);
+    }
   });
 
   it("is never offered for a Forms source", () => {
@@ -79,27 +84,61 @@ describe("the tracking box", () => {
     assert.equal(offered({ audience: "form", template: template({ content_sensitive: false }) }), false);
   });
 
-  it("is never offered for a System or sensitive template, nor before a template is picked", () => {
-    assert.equal(offered({ template: template({ system: true, key: "account.login_code" }) }), false);
-    assert.equal(offered({ template: template({ content_sensitive: true }) }), false);
-    assert.equal(offered({ template: template({ content_sensitive_locked: true }) }), false);
-    assert.equal(offered({ template: null }), false);
-  });
-
-  it("reads a template's trackability as the backend does", () => {
-    assert.equal(templateTrackable(template()), true);
-    assert.equal(templateTrackable(template({ system: true })), false);
-    assert.equal(templateTrackable(template({ content_sensitive: true })), false);
-    assert.equal(templateTrackable(template({ content_sensitive_locked: true })), false);
-    // To people a template that says nothing counts as sensitive.
-    assert.equal(templateTrackable(template(), "people"), false);
-    assert.equal(templateTrackable(template({ content_sensitive: false }), "people"), true);
-    assert.equal(templateTrackable(template({ content_sensitive: false }), "list"), true);
-  });
-
   it("is labelled shortly, without the word for reading", () => {
     assert.equal(TRACKING_LABEL, "Açılma ve tıklama takibi");
-    for (const text of [TRACKING_LABEL, TRACKING_NOT_APPLIED]) assert.doesNotMatch(text.toLocaleLowerCase("tr-TR"), /oku/);
+    assert.equal(trackingLabel(false), TRACKING_LABEL);
+    assert.equal(trackingLabel(true), OPENS_LABEL);
+    for (const text of [TRACKING_LABEL, OPENS_LABEL, OPENS_ONLY, TRACKING_WAITS, TRACKING_NOT_APPLIED]) assert.doesNotMatch(text.toLocaleLowerCase("tr-TR"), /oku/);
+  });
+});
+
+describe("what a tracked send counts", () => {
+  it("is opens only for a sensitive template, to anyone and whatever SkyNotify tracks", () => {
+    for (const audience of ["list", "people", "form", "team"] as const) {
+      for (const always of [false, true]) {
+        assert.equal(opensOnly(template({ content_sensitive: true }), audience, { always }), true);
+        assert.equal(opensOnly(template({ content_sensitive: false, content_sensitive_locked: true }), audience, { always }), true);
+        assert.equal(opensOnly(template({ content_sensitive: false }), audience, { always }), false);
+      }
+    }
+  });
+
+  it("is opens only to people for a template that says nothing of its content", () => {
+    for (const always of [false, true]) {
+      assert.equal(opensOnly(template(), "people", { always }), true);
+      for (const audience of ["list", "form", "team"] as const) assert.equal(opensOnly(template(), audience, { always }), false);
+    }
+  });
+
+  it("is opens only for a System template that was asked for; while every send is tracked its content decides", () => {
+    const system = template({ system: true, content_sensitive: false });
+    assert.equal(opensOnly(system, "list"), true);
+    assert.equal(opensOnly(system, "people"), true);
+    assert.equal(opensOnly(system, "list", { always: true }), false);
+    assert.equal(opensOnly(template({ system: true, content_sensitive: true }), "list", { always: true }), true);
+  });
+});
+
+describe("a send that may wait for its tracking", () => {
+  const asked = { available: true, always: false } as const;
+  const note = (overrides: Partial<Parameters<typeof bulkLaneNote>[0]> = {}) =>
+    bulkLaneNote({ mode: asked, audience: "people", purpose: null, direct: true, ...overrides });
+
+  it("is one to people, sent at once, that is no duyuru", () => {
+    assert.equal(note(), TRACKING_WAITS);
+    assert.equal(note({ purpose: "islem" }), TRACKING_WAITS);
+  });
+
+  it("is none that goes in the bulk lane anyway", () => {
+    assert.equal(note({ mode: { available: true, always: true } }), null);
+    assert.equal(note({ purpose: "duyuru" }), null);
+    assert.equal(note({ direct: false }), null);
+    for (const audience of ["list", "form", "team"] as const) assert.equal(note({ audience }), null);
+  });
+
+  it("is none while tracking is off or unknown", () => {
+    assert.equal(note({ mode: { available: false, always: false } }), null);
+    assert.equal(note({ mode: TRACKING_UNKNOWN }), null);
   });
 });
 
@@ -232,8 +271,9 @@ describe("while every send is tracked", () => {
     const on = { available: true, always: false } as const;
     assert.equal(asked({ mode: on, ticked: true }), true);
     assert.equal(asked({ mode: on, ticked: false }), false);
-    assert.equal(asked({ mode: on, ticked: true, template: template({ system: true }) }), false);
-    assert.equal(asked({ mode: on, ticked: true, audience: "people" }), false);
+    assert.equal(asked({ mode: on, ticked: true, template: template({ system: true }) }), true);
+    assert.equal(asked({ mode: on, ticked: true, audience: "people" }), true);
+    assert.equal(asked({ mode: on, ticked: true, template: null }), false);
     assert.equal(asked({ mode: TRACKING_UNKNOWN, ticked: true }), false);
     assert.equal(asked({ mode: { available: false, always: true }, ticked: true }), false);
   });
