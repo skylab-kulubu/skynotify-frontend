@@ -1,17 +1,22 @@
 import * as React from "react";
 import { Context, Cta, Paragraph, RowItem, Rows, RowsEnd, Shell, Title } from "./theme";
-import { elseBranch, end, ifEq, ifSet, titled, v } from "./go";
+import { elseBranch, elseIfEq, end, ifEq, ifSet, titled, v } from "./go";
 import type { TemplateMeta } from "./types";
 
 export const meta: TemplateMeta = {
   key: "news.reminder",
   name: "Haber · Onay Hatırlatması",
-  subject: titled("Onay bekliyor", "Hatırlatma: onay bekleyen haber ya da duyuru var"),
+  // Leaders asked about a version that waits for YK are those of a site it
+  // asks for; their own Team's version waits in leader_review.
+  subject:
+    ifEq("Decision", "leader_review") + titled("Onay bekliyor", "Hatırlatma: onay bekleyen haber ya da duyuru var") +
+    elseIfEq("Audience", "leaders") + titled("Ekip siten için yanıt bekliyor", "Hatırlatma: ekip siten için yanıt bekleyen haber ya da duyuru var") +
+    elseBranch + titled("Onay bekliyor", "Hatırlatma: onay bekleyen haber ya da duyuru var") + end,
   system: true,
   contentSensitive: false,
   brand: "skylab",
   trigger:
-    "core-backend, bir sürüm 48 saattir karar bekliyorsa bir kez: lider ön onayındaysa (Decision `leader_review`) sahip ekibin liderlerine, YK onayındaysa (`in_review`) haber onaylayanlara. Zorunlu bildirim türü, yalnız e-posta, system şeridi (POST /v1/notifications).",
+    "core-backend, bir sürüm 48 saattir karar bekliyorsa bir kez: lider ön onayındaysa (Decision `leader_review`) sahip ekibin liderlerine, YK onayındaysa (`in_review`) haber onaylayanlara (Audience `approvers`) ve yayımlanmak istediği ekip sitelerinden yanıt vermeyenlerin liderlerine (Audience `leaders`, adres onay kuyruğu). Zorunlu bildirim türü, yalnız e-posta, system şeridi (POST /v1/notifications).",
   // core-backend internal/newsnotice Sender: every news.* notice has these.
   // The fields of the News above Items are the first item's.
   variables: ["Title", "NewsKind", "TeamName", "Decision", "Late", "Live", "Audience", "Count", "Items", "Url"],
@@ -36,16 +41,25 @@ export const meta: TemplateMeta = {
 /** A version that waited 48 hours, to those who decide where it waits. */
 export default function NewsReminder() {
   const kind = ifEq("NewsKind", "duyuru") + "duyuru" + elseBranch + "haber" + end;
+  const leader = ifEq("Decision", "leader_review");
+  const site = elseIfEq("Audience", "leaders");
 
   return (
-    <Shell preview="48 saattir karar bekliyor." brand="skylab" reason={null}>
+    <Shell preview={`48 saattir ${leader}karar${site}yanıtını${elseBranch}karar${end} bekliyor.`} brand="skylab" reason={null}>
       <Context tone="wait">Haberler ve duyurular</Context>
+      {leader}
       <Title>Onay Bekliyor</Title>
-
+      <Paragraph>Bir {kind} 48 saattir lider ön onayını bekliyor. Karar verilmezse taslağa döner.</Paragraph>
+      {site}
+      <Title>Ekip Siten İçin Yanıt Bekleniyor</Title>
       <Paragraph>
-        Bir {kind} 48 saattir {ifEq("Decision", "leader_review")}lider ön onayını{elseBranch}YK onayını{end} bekliyor. Karar verilmezse taslağa
-        döner.
+        Başka bir ekibin {ifEq("NewsKind", "duyuru")}duyurusu{elseBranch}haberi{end} 48 saattir ekip sitenin yanıtını bekliyor. Yanıt gelmezse
+        YK onu ekip siten olmadan onaylayabilir.
       </Paragraph>
+      {elseBranch}
+      <Title>Onay Bekliyor</Title>
+      <Paragraph>Bir {kind} 48 saattir YK onayını bekliyor. Karar verilmezse taslağa döner.</Paragraph>
+      {end}
 
       {ifSet("Title")}
       <Rows>
@@ -64,7 +78,9 @@ export default function NewsReminder() {
       {end}
 
       {ifSet("Url")}
-      <Cta href={v("Url")}>Kaydı Aç</Cta>
+      <Cta href={v("Url")}>
+        {leader}Kaydı Aç{site}Panelde Aç{elseBranch}Kaydı Aç{end}
+      </Cta>
       {end}
     </Shell>
   );

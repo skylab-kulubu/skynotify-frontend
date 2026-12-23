@@ -105,12 +105,64 @@ describe("the notices of a News version", () => {
   });
 
   it("list all that wait, with their kind and Team, and count them", async () => {
-    for (const key of ["news.review-requested", "news.approval-requested"]) {
+    const lists: Record<string, RegExp> = {
+      "news.review-requested": /Duyuru Ön onay bekliyor Kayıt 1 Haber · AIRLAB Ön onay bekliyor Kayıt 2 /,
+      "news.approval-requested": /Duyuru Kayıt 1 Haber · AIRLAB Kayıt 2 /,
+    };
+    for (const [key, list] of Object.entries(lists)) {
       const { subject, html, shown } = await received(key, sent([item(1), item(2, { NewsKind: "haber", TeamName: "AIRLAB" })], { Count: 23 }));
       assert.match(subject, /bekleyen haber ya da duyuru var$/);
       assert.match(shown, / 23 haber ya da duyuru /);
-      assert.match(shown, /Duyuru Kayıt 1 Haber · AIRLAB Kayıt 2 /);
+      assert.match(shown, list);
       for (const href of [`${PANEL}/n-1`, `${PANEL}/n-2`, `${PANEL}/queue`]) assert.ok(html.includes(`href="${href}"`), `${key}: ${href}`);
+    }
+  });
+
+  it("ask a Team's Leaders for what its members sent, for its site, or for both in one mail", async () => {
+    const leaders = { Audience: "leaders" };
+    const queue = `${PANEL}/queue`;
+    const site = (n: number, more: Partial<Item> = {}) => item(n, { TeamName: "AIRLAB", Change: "site", Url: queue, ...more });
+
+    const own = await received("news.review-requested", sent([item(1)], leaders));
+    assert.equal(own.subject, "Ön onay bekliyor: Kayıt 1");
+    assert.match(own.shown, /Bir duyuru lider ön onayını bekliyor\. Uygunsa YK'ya ilet, değilse geri gönder\./);
+    assert.doesNotMatch(own.shown + own.plain, /[Ee]kip site/);
+
+    for (const [NewsKind, says] of [["duyuru", "duyurusu"], ["haber", "haberi"]]) {
+      const one = await received("news.review-requested", sent([site(1, { NewsKind })], leaders));
+      assert.equal(one.subject, "Ekip sitende yayımlanmak istiyor: Kayıt 1");
+      assert.ok(one.shown.includes(`Başka bir ekibin ${says} ekip sitende yayımlanmak istiyor. Kabul et ya da geri çevir.`), one.shown);
+      assert.doesNotMatch(one.shown + one.plain, /[Öö]n onay|YK/);
+      assert.ok(one.html.includes(`href="${queue}"`));
+    }
+    assert.equal((await received("news.review-requested", sent([site(1, { Title: "" })], leaders))).subject, "Ekip sitende yayımlanmak isteyen haber ya da duyuru var");
+
+    // Whichever comes first, the subject speaks of neither and each says what it waits for.
+    const waits = { own: "Duyuru Ön onay bekliyor Kayıt 1", site: "Duyuru · AIRLAB Ekip sitende yayımlanmak istiyor Kayıt 2" };
+    for (const [items, list] of [
+      [[item(1), site(2)], `${waits.own} ${waits.site} `],
+      [[site(2), item(1)], `${waits.site} ${waits.own} `],
+    ] as const) {
+      const both = await received("news.review-requested", sent([...items], leaders));
+      assert.equal(both.subject, "Senden karar bekleyen haber ya da duyuru var");
+      assert.ok(both.shown.includes(list), both.shown);
+      assert.match(both.shown, / 2 haber ya da duyuru senden karar bekliyor\./);
+    }
+    const sites = await received("news.review-requested", sent([site(1), site(2)], leaders));
+    assert.equal(sites.subject, "Senden karar bekleyen haber ya da duyuru var");
+    assert.doesNotMatch(sites.shown, /Ön onay bekliyor/);
+  });
+
+  it("remind a site's Leaders of their answer, not of YK's", async () => {
+    const waiting = [item(1, { Change: "in_review", NewsKind: "haber", TeamName: "AIRLAB", Url: `${PANEL}/queue` })];
+    const site = await received("news.reminder", sent(waiting, { Audience: "leaders" }));
+    assert.equal(site.subject, "Ekip siten için yanıt bekliyor: Kayıt 1");
+    assert.match(site.shown, /Başka bir ekibin haberi 48 saattir ekip sitenin yanıtını bekliyor\. Yanıt gelmezse YK onu ekip siten olmadan onaylayabilir\./);
+    assert.doesNotMatch(site.shown + site.plain, /YK onayını|ön onay|taslağa döner|Kaydı Aç/);
+    for (const [Change, Audience] of [["in_review", "approvers"], ["leader_review", "leaders"]]) {
+      const other = await received("news.reminder", sent([item(1, { Change })], { Audience }));
+      assert.equal(other.subject, "Onay bekliyor: Kayıt 1");
+      assert.doesNotMatch(other.shown + other.plain, /[Ee]kip site/);
     }
   });
 
@@ -127,6 +179,8 @@ describe("the notices of a News version", () => {
       leader_returned: ["Sana geri döndü", "Sana Geri Döndü"],
       rejected: ["Reddedildi", "Reddedildi"],
       leader_rejected: ["Reddedildi", "Reddedildi"],
+      surface_declined: ["Ekip sitesine alınmadı", "Ekip Sitesine Alınmadı"],
+      surface_removed: ["Ekip sitesinden kaldırıldı", "Ekip Sitesinden Kaldırıldı"],
       later_decision: ["Karar verildi", "Karar Verildi"],
     };
     const titles = new Set(Object.values(said).map(([, title]) => title));
@@ -141,6 +195,14 @@ describe("the notices of a News version", () => {
     }
   });
 
+  it("say another Team's site left it out or took it off, and that the rest stays", async () => {
+    const declined = await received("news.decided", sent([item(1, { Change: "surface_declined" })]));
+    assert.match(declined.shown, /Gönderdiğin duyuru bir ekibin sitesine alınmadı\. Öteki yayın yerleri etkilenmez\. Gerekçe yazıldıysa panelde\./);
+    const removed = await received("news.decided", sent([item(1, { Change: "surface_removed", NewsKind: "haber" })]));
+    assert.match(removed.shown, /Gönderdiğin haber bir ekibin sitesinden kaldırıldı\. Öteki yayın yerleri etkilenmez\. Yalnız o sitedeyse yayından kalkmış ya da taslağa dönmüş olabilir;/);
+    for (const { subject, shown, plain } of [declined, removed]) assert.doesNotMatch(subject + shown + plain, /[Yy]ayında(?!n)|[Rr]eddedildi/);
+  });
+
   it("say an approval that put it live, late or not", async () => {
     const approved = [item(1, { Change: "approved" })];
     const live = await received("news.decided", sent(approved, { Live: "yes" }));
@@ -152,7 +214,7 @@ describe("the notices of a News version", () => {
 
   it("say what happened to each of the day's changes and the failures", async () => {
     const lists: Record<string, [codes: string[], says: string]> = {
-      "news.restricted-digest": [["unpublished", "restricted", "later"], "Yayından kaldırıldı Kayıt 1 Kısıtlandı Kayıt 2 Değiştirildi Kayıt 3 "],
+      "news.restricted-digest": [["unpublished", "restricted", "surface_removed", "later"], "Yayından kaldırıldı Kayıt 1 Kısıtlandı Kayıt 2 Ekip sitesinden kaldırıldı Kayıt 3 Değiştirildi Kayıt 4 "],
       "news.sync-failing": [["timeout", "forbidden", "core", "later"], "Yeniden deneniyor Kayıt 1 Yazma durdu, incelenmeli Kayıt 2 Yeniden deneniyor Kayıt 3 Durumu panelden kontrol et Kayıt 4 "],
       "news.mail-failed": [
         ["expired", "news_send.no_recipients", "team_gone", "news_send.team_unknown", "news_send.not_published", "refused"],
@@ -163,7 +225,7 @@ describe("the notices of a News version", () => {
       const { shown } = await received(key, sent(codes.map((Change, at) => item(at + 1, { Change }))));
       assert.ok(shown.includes(says), `${key}: ${shown}`);
     }
-    for (const [Change, prefix] of [["unpublished", "Yayından kaldırıldı"], ["restricted", "Kısıtlandı"]]) {
+    for (const [Change, prefix] of [["unpublished", "Yayından kaldırıldı"], ["restricted", "Kısıtlandı"], ["surface_removed", "Ekip sitesinden kaldırıldı"]]) {
       assert.equal((await received("news.restricted-digest", sent([item(1, { Change })]))).subject, `${prefix}: Kayıt 1`);
     }
   });
