@@ -38,6 +38,7 @@ import {
 } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useConsole } from '@/components/layout/ConsoleContext';
+import { DownloadCsv } from '@/components/common/DownloadCsv';
 import { NavButton } from '@/components/common/NavButton';
 import { AudienceCell, SEND_COLUMNS } from '@/components/common/send-columns';
 import { sectionLabel } from '@/lib/access';
@@ -62,6 +63,7 @@ import {
   sendHref,
   sendListFiltered,
   sendListHref,
+  sendsCsv,
   sortValue,
   statusFilters,
   templateLabel,
@@ -332,9 +334,12 @@ export function SendList() {
             }}
           />
           <DataListFooter>
-            {/* Present from the start, so a screen reader hears the count change with the filter. */}
-            <span className="tabular-nums" aria-live="polite">
-              {total !== null && rows > 0 ? `${formatCount(total)} gönderimden ${formatCount(first)}–${formatCount(first + rows - 1)}` : ''}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              {/* Present from the start, so a screen reader hears the count change with the filter. */}
+              <span className="tabular-nums" aria-live="polite">
+                {total !== null && rows > 0 ? `${formatCount(total)} gönderimden ${formatCount(first)}–${formatCount(first + rows - 1)}` : ''}
+              </span>
+              {can['send.read'] ? <DownloadCsv source={sendsCsv(view, viewer)} disabled={rows === 0} /> : null}
             </span>
             {(lastPage ?? 1) > 1 ? (
               <Pagination

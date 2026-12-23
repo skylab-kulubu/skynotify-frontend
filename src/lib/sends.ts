@@ -14,6 +14,7 @@
  */
 import type { ApiClient, ApiPage } from "./api/client";
 import { ApiError } from "./api/errors";
+import type { CsvSource } from "./csv-download";
 import { formatClubTime } from "./format";
 import { pageRange } from "./list-view";
 import { mailRecipientLabel, recipientLabel } from "./people";
@@ -35,12 +36,16 @@ export type RecipientCounts = Readonly<Record<RecipientStatus, number> & { cance
 /**
  * A send's recipients by status, and what the suppression list did to them
  * (skynotify-backend QueueTotals; missing from an older backend): undelivered
- * were sent and a report said the address does not exist (in sent);
- * suppressed were never sent (in failed); suppressed_but_sent were account
- * mail sent to a suppressed address anyway, flagged (in their status).
+ * are the addresses that do not take the mail, null when SkyNotify does not
+ * know them. The relay refused some while sending (`refused`, in failed too;
+ * null when not known) and a report said the rest later (in sent):
+ * returnedCount. suppressed were never sent (in failed); suppressed_but_sent
+ * were account mail sent to a suppressed address anyway, flagged (in their
+ * status).
  */
 export type SendRecipientCounts = RecipientCounts &
-  Readonly<Partial<Record<"undelivered" | "suppressed" | "suppressed_but_sent", number>>>;
+  Readonly<Partial<Record<"suppressed" | "suppressed_but_sent", number>>> &
+  Readonly<Partial<Record<"undelivered" | "refused", number | null>>>;
 
 /** Who a send went to. Fields that do not apply to the kind are null. */
 export type SendAudience = Readonly<{
@@ -409,6 +414,16 @@ function listQuery(view: ListQueryView, viewer: string | null): Record<string, s
   return query;
 }
 
+/** The sends a view lists, every page of them, as a CSV file; the API gives them newest first whatever the list's order. */
+export function sendsCsv(view: Omit<ListQueryView, "sort">, viewer: string | null): CsvSource {
+  return { path: "/mail_tasks.csv", query: listQuery({ ...view, sort: DEFAULT_SEND_SORT }, viewer), name: "gonderimler.csv" };
+}
+
+/** Every recipient of a send, as a CSV file. */
+export function recipientsCsv(id: string): CsvSource {
+  return { path: `/mail_tasks/${encodeURIComponent(id)}/recipients.csv`, name: "gonderim-alicilari.csv" };
+}
+
 export function fetchSendPage(api: ApiClient, view: SendListView, viewer: string | null, signal?: AbortSignal): Promise<ApiPage<Send>> {
   return api.getPage<Send>("/mail_tasks", { query: { ...listQuery(view, viewer), ...pageRange(view.page, SEND_PAGE_SIZE) }, signal });
 }
@@ -495,6 +510,13 @@ export function recipientShownStatus(row: Pick<RecipientRow, "status" | "undeliv
   return row.undelivered ? "failed" : recipientStatus(row.status);
 }
 
+/** How many of a send's mails came back after they went out (in sent); null when SkyNotify does not know, which is not zero. */
+export function returnedCount(counts: SendRecipientCounts): number | null {
+  if (counts.undelivered === null) return null;
+  // The refused ones never went out: they are in failed, and counting them here would count them twice.
+  return Math.max(0, (counts.undelivered ?? 0) - (counts.refused ?? 0));
+}
+
 /** The four figures over a send: who it reached, who opened and clicked (a tracked send), who it did not reach. */
 export function sendFigures(counts: SendRecipientCounts): {
   total: number;
@@ -504,19 +526,22 @@ export function sendFigures(counts: SendRecipientCounts): {
   notReachedHint: string | undefined;
 } {
   const { total } = recipientSummary(counts);
-  const undelivered = counts.undelivered ?? 0;
+  const returned = returnedCount(counts);
   const waiting = counts.pending + counts.processing;
   const reachedParts: string[] = [];
   if (waiting) reachedParts.push(`${formatCount(waiting)} sırada`);
   if (counts.suppressed_but_sent) reachedParts.push(`${formatCount(counts.suppressed_but_sent)} engellenen adrese gitti`);
   const notReachedParts: string[] = [];
-  if (undelivered) notReachedParts.push(`${formatCount(undelivered)} geri döndü`);
+  if (returned) notReachedParts.push(`${formatCount(returned)} geri döndü`);
+  // A mail that never went out cannot come back.
+  else if (returned === null && counts.sent > 0) notReachedParts.push("geri dönen bilinmiyor");
+  if (counts.refused) notReachedParts.push(`${formatCount(counts.refused)} gönderilirken reddedildi`);
   if (counts.suppressed) notReachedParts.push(`${formatCount(counts.suppressed)} engellenen adres`);
   if (counts.cancelled) notReachedParts.push(`${formatCount(counts.cancelled)} iptal edildi`);
   return {
     total,
-    reached: Math.max(0, counts.sent - undelivered),
-    notReached: counts.failed + undelivered,
+    reached: Math.max(0, counts.sent - (returned ?? 0)),
+    notReached: counts.failed + (returned ?? 0),
     reachedHint: reachedParts.length > 0 ? reachedParts.join(" · ") : undefined,
     notReachedHint: notReachedParts.length > 0 ? notReachedParts.join(" · ") : undefined,
   };
