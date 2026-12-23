@@ -14,7 +14,11 @@
     "noUnusedParameters": true,
     "types": ["node", "@rsbuild/core/types"],
     "paths": {
-      "@/lib/*": ["../src/lib/*"],
+      "@/*": ["../src/*"],
+      "react": ["./node_modules/@types/react/index.d.ts"],
+      "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime.d.ts"],
+      "@skylab-kulubu/skylcn-ui": ["./node_modules/@skylab-kulubu/skylcn-ui/dist/index.d.ts"],
+      "lucide-react": ["./node_modules/lucide-react"],
       "next/link": ["./node_modules/@skylab-kulubu/panel-modul/dist/next-shim/link.d.ts"],
       "next/navigation": ["./node_modules/@skylab-kulubu/panel-modul/dist/next-shim/navigation.d.ts"]
     }

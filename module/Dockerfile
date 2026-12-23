@@ -1,5 +1,5 @@
 # The panel module's files behind a static file server. One image for sandbox and production: nothing
-# in it names either. Built from the repository's root, because the screens use src/lib, and it emails/:
+# in it names either. Built from the repository's root, because the screens are src/'s, and src/lib reads emails/:
 #   docker build -f module/Dockerfile --build-arg MODULE_COMMIT="$(git rev-parse HEAD)" .
 FROM node:26.15.1-alpine3.25@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /repo

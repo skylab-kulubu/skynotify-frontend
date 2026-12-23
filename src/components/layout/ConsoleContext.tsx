@@ -22,8 +22,8 @@ export type Console = Readonly<{
   access: Access;
   /** Reads `access` again now, for what was granted since; PermissionGate asks before it says no. */
   confirmAccess: () => Promise<unknown>;
-  /** What a page that takes `permission` tells one who does not have it, before where to ask for it. */
-  missing: (permission: Permission | null) => string;
+  /** What a page that takes `permission` tells one who does not have it, before where to ask for it; null where roles have no names to say. */
+  missing: (permission: Permission | null) => string | null;
   /** Whether the session is still `user`'s, read now; rejects when it cannot be read. */
   isStillSignedIn: () => Promise<boolean>;
   /** Forms in this environment, for the links to a form's answers and the Forms handoff's origin; null draws no link. */

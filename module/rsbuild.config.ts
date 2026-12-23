@@ -15,8 +15,8 @@ export const source: RsbuildConfig = {
     // tsconfig.json sends next/* to the shims' types, which are no code
     aliasStrategy: 'prefer-alias',
     alias: {
-      // src/lib alone: checks.yml and module-ghcr.yml run for what is named here
-      '@/lib': here('../src/lib'),
+      // The app's own source: checks.yml and module-ghcr.yml run for all of it
+      '@': here('../src'),
       'next/link$': '@skylab-kulubu/panel-modul/next-shim/link',
       'next/navigation$': '@skylab-kulubu/panel-modul/next-shim/navigation',
     },
