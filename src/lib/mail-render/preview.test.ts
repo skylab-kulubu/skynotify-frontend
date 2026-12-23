@@ -155,6 +155,13 @@ describe("a preview with sample values", () => {
     assert.equal(fillSampleValues(cut, { Title: "Ş&ğ<Ali>" }), "Ş&amp;ğ&lt;…");
   });
 
+  // core.certificate-revoked's inbox text: a variable that may not come, and one too long for the title.
+  it("asks whether a value came, and how many bytes it has", () => {
+    const body = "{{if index . `Award`}}{{if le (len .Award) 6}}{{.Award}}{{end}}{{if gt (len .Award) 6}}uzun{{end}}{{else}}yok{{end}}";
+    const read = (sample: Record<string, unknown>) => fillSampleValues(body, sample, { as: "text" });
+    assert.deepEqual([{}, { Award: "" }, { Award: "Ödül" }, { Award: "Ödüllü" }].map(read), ["yok", "yok", "Ödül", "uzun"]);
+  });
+
   it("prints how many elements a list sample has, and leaves any other len as written", () => {
     assert.equal(
       fillSampleValues("<td>{{len .answers}} soru · {{ len $.forms }} form</td>", { answers: [{}, {}, {}], forms: [] }),

@@ -503,12 +503,13 @@
     ]
   },
   "core.certificate-revoked": {
-    "subject": "{{.EventName}} sertifikan iptal edildi",
+    "subject": "{{.EventName}}{{if .AwardName}}: {{printf `%.60s` .AwardName}}{{if ne (printf `%.60s` .AwardName) .AwardName}}…{{end}}{{end}} sertifikan iptal edildi",
     "system": true,
     "contentSensitive": false,
     "variables": [
       "FirstName",
       "EventName",
+      "AwardName",
       "Serial",
       "OwnerTeam",
       "Theme",
@@ -520,6 +521,7 @@
     ],
     "sensitiveVariables": null,
     "sampleKeys": [
+      "AwardName",
       "EventBannerUrl",
       "EventName",
       "FirstName",
@@ -528,6 +530,7 @@
       "Theme"
     ],
     "referenced": [
+      "AwardName",
       "EventBannerUrl",
       "EventName",
       "FirstName",
@@ -537,6 +540,7 @@
       "UnsubscribeUrl"
     ],
     "actions": [
+      "{{.AwardName}}",
       "{{.EventBannerUrl}}",
       "{{.EventName}}",
       "{{.FirstName}}",
@@ -544,6 +548,7 @@
       "{{.Serial}}",
       "{{.UnsubscribeUrl}}",
       "{{end -}}",
+      "{{if .AwardName}}",
       "{{if .EventBannerUrl}}",
       "{{if .FirstName}}",
       "{{if .OwnerTeam}}",

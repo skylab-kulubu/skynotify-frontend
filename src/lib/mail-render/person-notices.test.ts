@@ -105,6 +105,28 @@ describe("core.certificate-revoked", () => {
     assert.ok(html.includes('href="https://yildizskylab.com/sertifika/S-1"'), "the button");
     assert.doesNotMatch((await received("core.certificate-revoked", { FirstName: "" })).shown, /Merhaba/);
   });
+
+  it("reads as a participation certificate's with an empty AwardName and with none", async () => {
+    for (const AwardName of ["", undefined]) {
+      const { subject, shown } = await received("core.certificate-revoked", { AwardName });
+      assert.equal(subject, "GECEKODU 2026 sertifikan iptal edildi");
+      assert.match(shown, /GECEKODU 2026 katılım sertifikan iptal edildi/);
+      assert.doesNotMatch(shown, /Ödül|etkinliğindeki|«/);
+    }
+  });
+
+  it("names the award of an Award certificate, cut in the subject alone", async () => {
+    const third = await received("core.certificate-revoked", { AwardName: "Üçüncülük Ödülü" });
+    assert.equal(third.subject, "GECEKODU 2026: Üçüncülük Ödülü sertifikan iptal edildi");
+    assert.match(third.shown, /Merhaba Ada, GECEKODU 2026 etkinliğindeki Üçüncülük Ödülü sertifikan iptal edildi ve artık geçerli değil\./);
+    assert.match(third.shown, /Ödül Üçüncülük Ödülü Düzenleyen/);
+    assert.doesNotMatch(third.shown, /katılım/);
+
+    const AwardName = "Şehir İçi Ulaşım Özel Ödülü ".repeat(7).trim();
+    const long = await received("core.certificate-revoked", { AwardName });
+    assert.equal(long.subject, `GECEKODU 2026: ${[...AwardName].slice(0, 60).join("")}… sertifikan iptal edildi`);
+    assert.ok(long.shown.includes(`etkinliğindeki ${AwardName} sertifikan`));
+  });
 });
 
 describe("app.problem-reported", () => {
