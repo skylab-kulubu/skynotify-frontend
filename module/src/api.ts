@@ -1,4 +1,5 @@
 import type { PanelContext } from '@skylab-kulubu/panel-modul';
+import type { Access } from '@/lib/access';
 import { createApiClient, type ApiClient } from '@/lib/api/client';
 
 /**
@@ -15,8 +16,6 @@ export function panelApi(ctx: PanelContext): ApiClient {
 }
 
 /** What the person may do in SkyNotify (`GET /v1/me/access`): named permissions, never roles. */
-export type Access = Readonly<{ entry: 'roles' | 'team_seat' | 'none'; can: Readonly<Record<string, boolean>> }>;
-
 export async function fetchAccess(ctx: PanelContext): Promise<Access> {
   const access = await panelApi(ctx).get<Access>('/me/access');
   // Without this answer nobody can be told what they may open: the panel offers to try again

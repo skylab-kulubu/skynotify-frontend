@@ -19,7 +19,7 @@ import { ActiveFilters, AppShellFill, Badge, Button, DataList, DataListFooter, F
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Audience } from '@/components/sends/Audience';
-import { approvalsLabel, hasAnyRole, hasRole, isApprover, readsLists, requiredRolesFor, ROLE, seesOwnRequestsOnly } from '@/lib/access';
+import { approvalsLabel, seesOwnRequestsOnly } from '@/lib/access';
 import { useApiLoad } from '@/lib/api/react';
 import { MAX_LIST_SEARCH, knownPageCount } from '@/lib/list-view';
 import { formatClubTime } from '@/lib/format';
@@ -72,14 +72,15 @@ function remaining(item: Pick<ApprovalItem, 'state' | 'deadline_at'>, now: Date)
 
 export function ApprovalList() {
   const router = useRouter();
-  const { roles, teamSeat, setTabTitle } = useConsole();
+  const { access: { can, entry }, setTabTitle } = useConsole();
+  const teamSeat = entry === 'team_seat';
   // One who reads the sends (DK, ADMIN, /ROLLER/SKYNOTIFY-MAILS-READ) reads everyone's requests and decides none.
-  const approver = isApprover(roles);
-  const viewer = { approver, reader: !approver && hasRole(roles, ROLE.mailsRead) };
-  const title = approvalsLabel(roles);
-  const ownOnly = seesOwnRequestsOnly(roles);
+  const approver = can['approval.decide'];
+  const viewer = { approver, reader: !approver && can['send.read'] };
+  const title = approvalsLabel(can);
+  const ownOnly = seesOwnRequestsOnly(can);
   // One who only submits lands here (their home): a new send starts here, as in their menu.
-  const canCompose = ownOnly && (sendAccess(roles).people || teamSeat !== null);
+  const canCompose = ownOnly && (sendAccess(can).people || teamSeat);
   const composeLabel = teamSeat ? TEAM_SEAT_SEND_LABEL : 'Yeni gönderim';
   // The address names the page for everyone; one who only submits calls it by their menu's name.
   useEffect(() => {
@@ -116,7 +117,7 @@ export function ApprovalList() {
   const empty = tab === 'all' && !readsEveryone(viewer) ? EMPTY_TEXT.mine : EMPTY_TEXT[tab ?? 'filtered'];
 
   // A list's name links to its page for one who reads the lists and whom the gate lets in (#248, ticket 01).
-  const linkLists = readsLists(roles) && hasAnyRole(roles, requiredRolesFor(listHref.show('-')));
+  const linkLists = can['list.read'];
   const columns: DataListColumn<ApprovalItem>[] = [
     {
       id: 'subject',

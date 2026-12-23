@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ROLE } from "./access";
+import { accessOf, ROLE } from "./roles";
 import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
 import {
   CONTENT_VIEWS_PAGE_SIZE,
@@ -17,13 +17,13 @@ const SEND = "3f1c2b4a-1d2e-4f5a-8b9c-0d1e2f3a4b5c";
 
 describe("who reads who opened a sensitive send's content", () => {
   it("is the audit role, with SkyNotify's access", () => {
-    assert.equal(readsContentViews([ROLE.access, ROLE.auditRead]), true);
-    assert.equal(readsContentViews([ROLE.auditRead]), false);
+    assert.equal(readsContentViews(accessOf([ROLE.access, ROLE.auditRead]).can), true);
+    assert.equal(readsContentViews(accessOf([ROLE.auditRead]).can), false);
   });
 
   it("is not a role that opens the content", () => {
     // Those audited do not read their own record.
-    assert.equal(readsContentViews([ROLE.access, ROLE.mailsRead, ROLE.mailsWrite, "skynotify:mails:tracking:read", "skynotify:system-mails:read"]), false);
+    assert.equal(readsContentViews(accessOf([ROLE.access, ROLE.mailsRead, ROLE.mailsWrite, "skynotify:mails:tracking:read", "skynotify:system-mails:read"]).can), false);
   });
 });
 

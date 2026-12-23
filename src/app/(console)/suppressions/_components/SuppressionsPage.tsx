@@ -2,12 +2,11 @@
 
 // Engellenen adresler (src/lib/suppressions.ts): the blocked addresses, the
 // addresses with repeated soft bounces and the reversed unsubscribes, in one
-// list with views. skynotify:suppressions:manage removes a bounce and reads the
-// bounce rate and the soft bounces (one permanent failure suppresses an
-// address; soft bounces are only recorded, and an address with several in 30
-// days is flagged); skynotify:unsubscribes:reactivate reverses an unsubscribe
-// and reads the reversals. One who reads the sends (mails:read, DK; #248, #188) reads all of
-// it and changes nothing: a row offers them Kişi geçmişi alone.
+// list with views. suppression.remove removes a bounce; one permanent failure
+// suppresses an address, soft bounces are only recorded, and an address with
+// several in 30 days is flagged. suppression.reactivate reverses an
+// unsubscribe. One who reads the sends (send.read, DK) reads all of it and
+// changes nothing: a row offers them Kişi geçmişi alone.
 
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
@@ -29,14 +28,14 @@ import {
   StateCard,
   type DataListColumn,
 } from '@skylab-kulubu/skylcn-ui';
-import { useCan, useConsole } from '@/components/layout/ConsoleContext';
+import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { FigureStrip, type StripFigure } from '@/components/common/FigureStrip';
 import { FormField } from '@/components/common/FormField';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { DangerActions, PanelDialog, PrimaryActions } from '@/components/common/PanelDialog';
 import { loadFailureArt } from '@/components/common/load-failure';
-import { ROLE, sectionLabel } from '@/lib/access';
+import { sectionLabel } from '@/lib/access';
 import { useApi, useApiLoad, type Query } from '@/lib/api/react';
 import { pageCount } from '@/lib/list-view';
 import type { NoticeData } from '@/lib/notice';
@@ -114,7 +113,7 @@ function Loaded<T>({ query, title, children }: { query: Query<Page<T>>; title: s
   return <>{children(query.status === 'success' ? query.data : null)}</>;
 }
 
-/** What a row's "⋯" offers: Kişi geçmişi (mails:read), then Kaldır (manage) or Çıkışı geri al (reactivate). */
+/** What a row's "⋯" offers: Kişi geçmişi (send.read), then Kaldır or Çıkışı geri al (rowAction). */
 type RowMenuAction = Readonly<{ key: string; label: string; onSelect: () => void; destructive?: boolean }>;
 
 function RowMenu({ address, actions }: { address: string; actions: readonly RowMenuAction[] }) {
@@ -137,15 +136,10 @@ function RowMenu({ address, actions }: { address: string; actions: readonly RowM
 }
 
 export function SuppressionsPage() {
-  const canReactivate = useCan(ROLE.unsubscribesReactivate);
-  const canManage = useCan(ROLE.suppressionsManage);
-  // One who reads the sends (DK) reads the whole section and changes nothing in it (#248).
-  const canRead = useCan(ROLE.mailsRead);
-  const powers = { canManage, canReactivate };
-  const own = sectionParts(powers);
-  const parts = { bounceRate: own.bounceRate || canRead, softBounces: own.softBounces || canRead, reactivations: own.reactivations || canRead };
+  const { access: { can }, user } = useConsole();
+  const parts = sectionParts(can);
   const router = useRouter();
-  const sub = useConsole().user.sub ?? null;
+  const sub = user.sub ?? null;
   const [view, setView] = useState<'list' | 'soft' | 'reactivations'>('list');
   const [reason, setReason] = useState<ReasonFilter>('all');
   const [page, setPage] = useState(1);
@@ -201,7 +195,7 @@ export function SuppressionsPage() {
 
   /** Kişi geçmişi for a reader of the sends: the address kept in the tab, never in the link. */
   const history = (address: string): RowMenuAction[] =>
-    canRead && sub && addressProblem(address) === null
+    can['send.read'] && sub && addressProblem(address) === null
       ? [
           {
             key: 'history',
@@ -215,7 +209,7 @@ export function SuppressionsPage() {
       : [];
 
   const listActions = (row: Suppression): RowMenuAction[] => {
-    const action = rowAction(row, powers);
+    const action = rowAction(row, can);
     return [
       ...history(row.address),
       ...(action === 'remove' ? [{ key: 'remove', label: 'Kaldır', destructive: true, onSelect: () => setRemoving(row) }] : []),

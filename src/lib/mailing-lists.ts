@@ -9,7 +9,7 @@
  * Keycloak group is a list too: read-only, its members are the group's
  * members, and the API hands its path over as the `description`.
  */
-import { ROLE, hasRole } from "./access";
+import type { Can } from "./access";
 import type { ApiClient } from "./api/client";
 import { ApiError } from "./api/errors";
 import { listViewQuery, pageRange, type ListView } from "./list-view";
@@ -107,15 +107,15 @@ export type ListActions = Readonly<{
   readOnly: boolean;
 }>;
 
-export function listActions(row: ListRow, roles: readonly string[]): ListActions {
+export function listActions(row: ListRow, can: Can): ListActions {
   const archived = row.archivedAt !== null;
   const owned = !row.external && !archived;
-  const canWrite = hasRole(roles, ROLE.listsWrite);
+  const canWrite = can["list.write"];
   return {
     open: true,
     change: owned && canWrite,
     restore: archived && canWrite,
-    compose: !archived && sendAccess(roles).list,
+    compose: !archived && sendAccess(can).list,
     readOnly: row.external,
   };
 }

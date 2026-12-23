@@ -18,8 +18,7 @@ import { FormField } from '@/components/common/FormField';
 import { Badge, Button, StateCard, Tab, Tabs, TabsList, TabsPanel } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { RoleGate } from '@/components/layout/RoleGate';
-import { ROLE } from '@/lib/access';
+import { PermissionGate } from '@/components/layout/PermissionGate';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { formatClubTime } from '@/lib/format';
 import { flashNotice, useFlashNotice, type NoticeData } from '@/lib/notice';
@@ -80,9 +79,9 @@ type Loaded = { template: MailTemplate; version: TemplateVersion | null; loadedA
  */
 export function TemplateEditor({ id, startVisual = false }: { id: string; startVisual?: boolean }) {
   return (
-    <RoleGate role={ROLE.templatesWrite}>
+    <PermissionGate permission="template.write">
       <EditorLoader id={id} startVisual={startVisual} />
-    </RoleGate>
+    </PermissionGate>
   );
 }
 

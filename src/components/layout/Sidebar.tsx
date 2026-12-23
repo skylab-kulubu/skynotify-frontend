@@ -4,7 +4,7 @@
 // (core-frontend AdminSidebar): the brand with the club console switcher and
 // the sections. The signed-in person's menu sits at the top right
 // (UserMenu, ConsoleShell), never at the foot of the sidebar.
-// The menu is gated by role (src/lib/access.ts): every section the viewer may
+// The menu is gated by permission (src/lib/access.ts): every section the viewer may
 // open, the day's work on top, then a Yönetim section for templates, lists and
 // blocked addresses, as Forms' sidebar has one. Yeni gönderim is not here: it
 // is the top bar's button (ConsoleShell). An approver's Onaylar carries how
@@ -17,7 +17,7 @@ import { SidebarBrand, SidebarContent, SidebarFooter, SidebarItem, SidebarSectio
 import { Ban, ChevronRight, ClipboardCheck, FileText, Home, List, Send, UserSearch } from 'lucide-react';
 import { DeveloperCredit } from '@/components/auth/DeveloperCredit';
 import { useConsole } from '@/components/layout/ConsoleContext';
-import { activeNavHref, isApprover, navigationSections, visibleNavigation, type NavItem } from '@/lib/access';
+import { activeNavHref, navigationSections, visibleNavigation, type NavItem } from '@/lib/access';
 import { useApiLoad } from '@/lib/api/react';
 import { clubConsoles as configuredConsoles } from '@/lib/club-consoles';
 import { clubConsoles, launcherApps, SELF_APP, type ShellApp } from '@/lib/shell-apps';
@@ -80,14 +80,14 @@ function SidebarCredit() {
  */
 export function Sidebar({ apps = [], consoles: configured }: { apps?: readonly ShellApp[]; consoles: readonly ConsoleLink[] }) {
   const pathname = usePathname() || '/';
-  const { roles, teamSeat } = useConsole();
+  const { access } = useConsole();
   const consoles = useMemo(
     () => (apps.length > 0 ? clubConsoles(launcherApps(apps)) : configuredConsoles(configured)),
     [apps, configured],
   );
-  const items = visibleNavigation(roles, { teamSeat: teamSeat !== null });
+  const items = visibleNavigation(access);
   const activeHref = activeNavHref(pathname, items);
-  const pendingApprovals = usePendingApprovals(isApprover(roles));
+  const pendingApprovals = usePendingApprovals(access.can['approval.decide']);
   const { main, admin } = navigationSections(items);
 
   const link = (item: NavItem) => {
