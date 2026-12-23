@@ -15,8 +15,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FormField } from '@/components/common/FormField';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { RoleGate } from '@/components/layout/RoleGate';
-import { ROLE } from '@/lib/access';
+import { PermissionGate } from '@/components/layout/PermissionGate';
 import { useApi } from '@/lib/api/react';
 import { flashNotice } from '@/lib/notice';
 import { renderOf } from '@/lib/mail-render/save';
@@ -47,9 +46,9 @@ const NO_REPO_SAMPLE = {};
 
 export function TemplateCreate() {
   return (
-    <RoleGate role={ROLE.templatesWrite}>
+    <PermissionGate permission="template.write">
       <CreateForm />
-    </RoleGate>
+    </PermissionGate>
   );
 }
 

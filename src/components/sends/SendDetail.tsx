@@ -15,7 +15,6 @@ import { Eye, Inbox, SearchX } from 'lucide-react';
 import { Button, OverflowActions, Section, StateCard, type OverflowAction } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useConsole } from '@/components/layout/ConsoleContext';
-import { readsLists } from '@/lib/access';
 import { isBrokenLink } from '@/lib/api/errors';
 import { useApiLoad } from '@/lib/api/react';
 import { listHref } from '@/lib/mailing-lists';
@@ -85,7 +84,7 @@ function SendView({
   onDismiss: () => void;
   onChanged: () => Promise<void>;
 }) {
-  const { roles, user } = useConsole();
+  const { access: { can }, user } = useConsole();
   const tracked = sendTracked(send);
   // One summary for the recipients' opens and clicks; an untracked send asks for none.
   const summary = useApiLoad<TrackingSummary | null>(
@@ -93,7 +92,7 @@ function SendView({
     `${send.id}:${tracked}`,
   );
   const report = summary.status === 'success' && summary.data?.tracking_requested ? summary.data : null;
-  const people = report ? trackingPeopleView(roles, user.sub, send, report) : 'none';
+  const people = report ? trackingPeopleView(can, user.sub, send, report) : 'none';
   const figures = sendFigures(send.recipient_counts);
   const buttons = mailButtonNames(report?.report?.clicks_by_link);
 
@@ -209,11 +208,11 @@ function useSectionFromTab() {
 
 /** "GECEKODU üyeleri · 24 Kas 14:02": who it went to (a list linked for one who reads lists, a person's address) and when. */
 function SendLine({ send }: { send: Send }) {
-  const { roles } = useConsole();
+  const { can } = useConsole().access;
   const audience = audienceLabel(send.audience);
   return (
     <p className="min-w-0 text-xs break-words text-muted-foreground">
-      {audience.listId && readsLists(roles) ? (
+      {audience.listId && can['list.read'] ? (
         <Link href={listHref.show(audience.listId)} className="hover:text-skylab-300 transition-colors">
           {audience.name}
         </Link>

@@ -48,7 +48,7 @@ import { approvalRequest } from "../mail-approvals/edit";
 import { NAME_EXPECTED } from "./audience";
 import { variableFields } from "./fields";
 import { directSend, sendAccess } from "./access";
-import { ROLE } from "../access";
+import { accessOf, ROLE } from "../roles";
 
 const LIST_ID = "3f0c1a52-7b7e-4c1d-9a55-0d6f3b2c1e10";
 const TASK_ID = "b1c2d3e4-0000-4000-8000-000000000001";
@@ -122,10 +122,10 @@ describe("a persistent Forms audience", () => {
     assert.equal(sendPlan(draft({ audience: "form", list: null })).ok, false);
   });
   it("uses write and template-read, without requiring list-read", () => {
-    assert.equal(directSend(sendAccess([ROLE.access, ROLE.templatesRead, ROLE.mailsWrite]), "form"), true);
-    assert.equal(directSend(sendAccess([ROLE.access, ROLE.templatesRead, ROLE.mailsSend]), "form"), false);
-    assert.equal(directSend(sendAccess([ROLE.access, ROLE.templatesRead]), "form"), false);
-    assert.equal(directSend(sendAccess([ROLE.access, ROLE.mailsWrite]), "form"), false);
+    assert.equal(directSend(sendAccess(accessOf([ROLE.access, ROLE.templatesRead, ROLE.mailsWrite]).can), "form"), true);
+    assert.equal(directSend(sendAccess(accessOf([ROLE.access, ROLE.templatesRead, ROLE.mailsSend]).can), "form"), false);
+    assert.equal(directSend(sendAccess(accessOf([ROLE.access, ROLE.templatesRead]).can), "form"), false);
+    assert.equal(directSend(sendAccess(accessOf([ROLE.access, ROLE.mailsWrite]).can), "form"), false);
   });
 });
 
@@ -588,6 +588,6 @@ describe("a Team request", () => {
   });
 
   it("goes only for approval, whatever the viewer may send", () => {
-    assert.equal(directSend(sendAccess([ROLE.access, ROLE.templatesRead, ROLE.listsRead, ROLE.mailsWrite]), "team"), false);
+    assert.equal(directSend(sendAccess(accessOf([ROLE.access, ROLE.templatesRead, ROLE.listsRead, ROLE.mailsWrite]).can), "team"), false);
   });
 });

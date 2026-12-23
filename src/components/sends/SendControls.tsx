@@ -47,11 +47,11 @@ export function useSendControls(
   onChanged: () => Promise<void>,
 ): { actions: OverflowAction[]; dialog: ReactNode; problem: string | null; busy: boolean } {
   const api = useApi();
-  const { roles, user } = useConsole();
+  const { access: { can }, user } = useConsole();
   const [busy, setBusy] = useState<SendControl | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const controls = sendControls(send, { roles, sub: user.sub });
+  const controls = sendControls(send, { can, sub: user.sub });
 
   async function run(control: SendControl) {
     setBusy(control);

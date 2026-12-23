@@ -11,6 +11,8 @@ import { ConsoleContextProvider, type Console, type ConsoleUser } from '@/compon
 import { createApiClient } from '@/lib/api/client';
 import { ApiProvider } from '@/lib/api/react';
 import { checkWhileShown, createRoleSync, sameRoles, type RoleSync } from '@/lib/auth/role-sync';
+import type { Permission } from '@/lib/access';
+import { accessOf, rolesFor } from '@/lib/roles';
 import type { PublicConfig } from '@/lib/runtime-config';
 import type { TeamAudience } from '@/lib/send-form/teams';
 
@@ -95,13 +97,20 @@ export function useLiveRoles(
   return [roles, sync] as const;
 }
 
+const missing = (permission: Permission | null) => `Bu sayfa için ${rolesFor(permission).join(' ya da ')} rolü gerekiyor.`;
+
 const pageAddress = (path: string) => path;
 
 const setTabTitle = (title: string) => {
   document.title = `${title} | SKY LAB Notify`;
 };
 
-/** The signed-in person, their roles (kept current, see useLiveRoles) and what the runtime config says of the other consoles. */
+/**
+ * The signed-in person, what their roles let them do (kept current, see
+ * useLiveRoles) and what the runtime config says of the other consoles.
+ * `teamSeat`: the Teams of a Leader without skynotify:access, as the layout's
+ * check read them; null for anyone else.
+ */
 export function SessionConsole({
   children,
   roles: rendered,
@@ -126,10 +135,10 @@ export function SessionConsole({
   }, [sub]);
   const value = useMemo<Console>(
     () => ({
-      roles,
       user,
-      teamSeat,
-      confirmRoles: sync.confirm,
+      access: accessOf(roles, { teamSeat: teamSeat !== null }),
+      confirmAccess: sync.confirm,
+      missing,
       isStillSignedIn,
       formsUrl: config.consoles.find((item) => item.id === 'forms')?.href ?? null,
       pageAddress,

@@ -31,7 +31,7 @@ export function useRetryFailed(
   onNotice: (notice: NoticeData) => void,
 ): { action: OverflowAction | null; dialog: ReactNode } {
   const api = useApi();
-  const { roles, user } = useConsole();
+  const { access: { can }, user } = useConsole();
   // The send as the dialog opened on it: a refusal reads the send again, and the dialog keeps saying what was asked.
   const [opened, setOpened] = useState<Send | null>(null);
   const [withUncertain, setWithUncertain] = useState(false);
@@ -39,10 +39,10 @@ export function useRetryFailed(
   const [problem, setProblem] = useState<string | null>(null);
   // Refused for what the send holds (409) or for the viewer's role (403): asking again would get the same answer.
   const [refused, setRefused] = useState(false);
-  const button = retryButton(send, { roles, sub: user.sub });
+  const button = retryButton(send, { can, sub: user.sub });
 
   const shown = opened ?? send;
-  const offers = offersUncertain(shown, roles);
+  const offers = offersUncertain(shown, can);
   // With only the uncertain rows left, they are the one choice: the box is ticked and stays so.
   const onlyUncertain = (shown.retryable ?? 0) === 0;
   const chosen = offers && (withUncertain || onlyUncertain);

@@ -7,13 +7,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { json, scriptedClient, TEST_BASE_URL } from "./api/testing";
+import { accessOf } from "./roles";
 import { bulkHeldText, cancelConfirmText, controlNotice, controlSend, sendControls } from "./send-controls";
 import { recipientSummary, type Send, type SendSummary } from "./sends";
 
 const SENDER = "31ef736f-72da-4a40-8791-d523199cf9f0";
-const WRITER = ["skynotify:access", "skynotify:mails:read", "skynotify:mails:write"];
+const WRITER = accessOf(["skynotify:access", "skynotify:mails:read", "skynotify:mails:write"]).can;
 /** YK: a direct sender (mails:write and mails:send). */
-const ANNOUNCER = ["skynotify:access", "skynotify:mails:read", "skynotify:mails:write", "skynotify:mails:send"];
+const ANNOUNCER = accessOf(["skynotify:access", "skynotify:mails:read", "skynotify:mails:write", "skynotify:mails:send"]).can;
 
 function send(overrides: Partial<Send> = {}): Send {
   return {
@@ -37,26 +38,26 @@ function send(overrides: Partial<Send> = {}): Send {
 
 describe("which controls a send shows", () => {
   it("pause and cancel while it is going out, to its sender with mails:write", () => {
-    assert.deepEqual(sendControls(send(), { roles: WRITER, sub: SENDER }), ["pause", "cancel"]);
+    assert.deepEqual(sendControls(send(), { can: WRITER, sub: SENDER }), ["pause", "cancel"]);
   });
 
   it("resume and cancel once paused", () => {
-    assert.deepEqual(sendControls(send({ paused_at: "2026-10-27T10:05:00Z", paused_reason: "operator" }), { roles: WRITER, sub: SENDER }), ["resume", "cancel"]);
+    assert.deepEqual(sendControls(send({ paused_at: "2026-10-27T10:05:00Z", paused_reason: "operator" }), { can: WRITER, sub: SENDER }), ["resume", "cancel"]);
   });
 
   it("none to another list sender; all to who sends to everyone", () => {
-    assert.deepEqual(sendControls(send(), { roles: WRITER, sub: "other" }), []);
-    assert.deepEqual(sendControls(send(), { roles: ANNOUNCER, sub: "other" }), ["pause", "cancel"]);
+    assert.deepEqual(sendControls(send(), { can: WRITER, sub: "other" }), []);
+    assert.deepEqual(sendControls(send(), { can: ANNOUNCER, sub: "other" }), ["pause", "cancel"]);
   });
 
   it("none for a single mail, a cancelled send or one with nothing left to send", () => {
     const single = send({ audience: { ...send().audience, kind: "single" } });
-    assert.deepEqual(sendControls(single, { roles: ANNOUNCER, sub: SENDER }), []);
-    assert.deepEqual(sendControls(send({ cancelled_at: "2026-10-27T10:06:00Z" }), { roles: ANNOUNCER, sub: SENDER }), []);
+    assert.deepEqual(sendControls(single, { can: ANNOUNCER, sub: SENDER }), []);
+    assert.deepEqual(sendControls(send({ cancelled_at: "2026-10-27T10:06:00Z" }), { can: ANNOUNCER, sub: SENDER }), []);
     const done = send({ status: "sent", recipient_counts: { pending: 0, processing: 0, sent: 182, failed: 0 } });
-    assert.deepEqual(sendControls(done, { roles: ANNOUNCER, sub: SENDER }), []);
+    assert.deepEqual(sendControls(done, { can: ANNOUNCER, sub: SENDER }), []);
     // A paused send whose rows are all handled may still be resumed (nothing to cancel).
-    assert.deepEqual(sendControls({ ...done, paused_at: "x", paused_reason: "operator" }, { roles: ANNOUNCER, sub: SENDER }), ["resume"]);
+    assert.deepEqual(sendControls({ ...done, paused_at: "x", paused_reason: "operator" }, { can: ANNOUNCER, sub: SENDER }), ["resume"]);
   });
 });
 

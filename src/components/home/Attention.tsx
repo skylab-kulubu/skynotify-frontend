@@ -11,8 +11,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AlertTriangle, ChevronRight, ClipboardCheck, Loader, RotateCw, Undo2 } from 'lucide-react';
 import { Button, ListItem, ListPanel, RelativeTime, Section } from '@skylab-kulubu/skylcn-ui';
-import { useConsole } from '@/components/layout/ConsoleContext';
-import { isApprover } from '@/lib/access';
+import { useCan } from '@/components/layout/ConsoleContext';
 import type { ApiPage } from '@/lib/api/client';
 import { useApiLoad, type Query } from '@/lib/api/react';
 import {
@@ -56,8 +55,7 @@ const FAILED_TEXT: Readonly<Record<Kind, string>> = {
  * `failedHref` is null until then.
  */
 export function Attention({ failed, failedHref }: { failed: Query<ApiPage<Send> | null>; failedHref: string | null }) {
-  const { roles } = useConsole();
-  const approver = isApprover(roles);
+  const approver = useCan('approval.decide');
   const viewer = { approver };
   const pending = useApiLoad(
     (api, signal) => (approver ? fetchApprovalPage(api, { state: 'pending', mine: false, page: 1 }, viewer, signal) : Promise.resolve(null)),

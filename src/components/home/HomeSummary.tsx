@@ -41,7 +41,7 @@ const RECENT_COLUMNS = SEND_COLUMNS.map((column) => ({ ...column, sortable: fals
 const BASE_VIEW = readSendListView(new URLSearchParams());
 
 export function HomeSummary() {
-  const { roles } = useConsole();
+  const { can } = useConsole().access;
   // The sends people make: the mail services send by themselves (codes, tickets) stay on the list's other tab.
   const state = useApiQuery<SendSummary>('/mail_tasks/summary', { days: SUMMARY_DAYS, recent: RECENT, kind: MANUAL_KINDS });
   const summary = state.data;
@@ -51,7 +51,7 @@ export function HomeSummary() {
     (api, signal) => (from ? fetchSendPage(api, { ...BASE_VIEW, status: 'failed', from }, null, signal) : Promise.resolve(null)),
     `home-failed:${from ?? ''}`,
   );
-  const canCompose = sendAccess(roles).people;
+  const canCompose = sendAccess(can).people;
 
   const failedCount = failed.status === 'success' && failed.data ? (failed.data.total ?? failed.data.items.length) : failed.status === 'error' ? 'error' : null;
   const figures = useMemo(() => (summary ? homeFigures(summary, failedCount) : null), [summary, failedCount]);
