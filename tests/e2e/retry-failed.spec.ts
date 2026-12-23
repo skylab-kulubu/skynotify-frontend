@@ -23,7 +23,7 @@ async function open(page: Page) {
   return fixture;
 }
 
-test("who oversees every send retries the failures, the mails that may have gone out too when asked", async ({ page, skynotify, signIn }) => {
+test("who oversees every send retries the failures, the mails that may have gone out too when asked", async ({ page, skynotify, signIn, linkTo }) => {
   void skynotify;
   await signIn("approver");
   const fixture = await open(page);
@@ -58,7 +58,7 @@ test("who oversees every send retries the failures, the mails that may have gone
   // The row's earlier error is on the person's mail (Posta takibi), where the row leads.
   await expect(rows(page).filter({ hasText: "Deneme Altı" }).getByRole("link", { name: "Deneme Altı" })).toHaveAttribute(
     "href",
-    `/mail-tasks/show/${RETRY_SEND_ID}/recipients/${RETRY_SEND_ID}-5`,
+    linkTo(`/mail-tasks/show/${RETRY_SEND_ID}/recipients/${RETRY_SEND_ID}-5`),
   );
 
   const last = page.getByRole("region", { name: "Geçmiş" }).getByRole("listitem").last();

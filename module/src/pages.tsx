@@ -3,6 +3,12 @@ import { MailingListCreate } from '@/app/(console)/mailing-lists/_components/Mai
 import { MailingListEdit } from '@/app/(console)/mailing-lists/_components/MailingListEdit';
 import { MailingListShow } from '@/app/(console)/mailing-lists/_components/MailingListShow';
 import { MailingListsPage } from '@/app/(console)/mailing-lists/_components/MailingListsPage';
+import { SuppressionsPage } from '@/app/(console)/suppressions/_components/SuppressionsPage';
+import { HomeScreen } from '@/components/home/HomeScreen';
+import { PersonHistory } from '@/components/people/PersonHistory';
+import { RecipientMail } from '@/components/recipient/RecipientMail';
+import { SendDetail } from '@/components/sends/SendDetail';
+import { SendList } from '@/components/sends/SendList';
 import { sectionLabel } from '@/lib/access';
 
 type Page = Readonly<{
@@ -16,13 +22,17 @@ type Page = Readonly<{
 
 /** The pages the module has. The menu shows a section only when its page is here. */
 const PAGES: readonly Page[] = [
+  { path: '/', title: sectionLabel('/'), draw: () => <HomeScreen /> },
+  { path: '/mail-tasks', title: sectionLabel('/mail-tasks'), draw: () => <SendList /> },
+  { path: '/mail-tasks/show/:id', title: 'Gönderim', draw: (id) => <SendDetail id={id} /> },
+  { path: '/mail-tasks/show/:id/recipients/:id', title: 'Posta takibi', draw: (sendId, rowId) => <RecipientMail sendId={sendId} rowId={rowId} /> },
+  { path: '/people', title: sectionLabel('/people'), draw: () => <PersonHistory /> },
   { path: '/mailing-lists', title: sectionLabel('/mailing-lists'), draw: () => <MailingListsPage /> },
   { path: '/mailing-lists/create', title: 'Yeni liste', draw: () => <MailingListCreate /> },
   { path: '/mailing-lists/show/:id', title: 'Liste', draw: (id) => <MailingListShow id={id} /> },
   { path: '/mailing-lists/edit/:id', title: 'Listeyi düzenle', draw: (id) => <MailingListEdit id={id} /> },
+  { path: '/suppressions', title: sectionLabel('/suppressions'), draw: () => <SuppressionsPage /> },
 ];
-
-export const hasPage = (path: string): boolean => PAGES.some((page) => page.path === path);
 
 /** The page at an address, by its decoded segments; null when the module has none there. */
 export function pageAt(segments: readonly string[]): { title: string; content: ReactNode } | null {

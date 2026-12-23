@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<!--
+  A mail's preview in the admin panel (src/components/mail-preview/MailPreview.tsx). The panel's own
+  policy would drop a mail's <style> and pictures from an srcdoc frame, which inherits it; this page
+  has a policy of its own: the script below by its digest, no other script, no form, no base address.
+  A sent mail's own policy, which comes with it, keeps its pictures off until they are asked for.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-H3tjh7lOEWp8nDVN4dqL4qksmBNz2lHbFCtvLSuMVNI='; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: https:; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Posta önizlemesi</title>
+<script>
+  // Written once, by the page that has the frame; a new mail gets a new frame.
+  // Only in a sandboxed frame: on the panel's own origin nobody may put a page together here.
+  if (origin === 'null') {
+    addEventListener('message', ({ source, data }) => {
+      if (source !== parent || typeof data !== 'string') return;
+      document.open();
+      document.write(data);
+      document.close();
+    }, { once: true });
+  }
+</script>
+</head>
+<body></body>
+</html>

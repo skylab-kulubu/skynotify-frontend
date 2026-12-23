@@ -104,7 +104,7 @@ const events = (page: Page) => page.getByRole("region", { name: "Olaylar" });
 const details = (page: Page) => page.getByRole("complementary", { name: "Postanın ayrıntıları" });
 
 test.describe("Posta takibi", () => {
-  test("YK reads an opened, clicked mail: its events, delivery, tracking, content and Message-ID", async ({ page, skynotify, signIn }) => {
+  test("YK reads an opened, clicked mail: its events, delivery, tracking, content and Message-ID", async ({ page, skynotify, signIn, linkTo }) => {
     await signIn("yk");
     const { send, row } = seed(skynotify);
     await page.goto(mailPath(send, row(0)));
@@ -112,7 +112,7 @@ test.describe("Posta takibi", () => {
     await expect(page.getByRole("heading", { name: "Ali Can", level: 1 })).toBeVisible();
     await expect(page.getByText("Ulaştı", { exact: true })).toBeVisible();
     await expect(page.getByText(/ali\.can@example\.test · /)).toBeVisible();
-    await expect(page.getByRole("link", { name: "Eylül bülteni" })).toHaveAttribute("href", `/mail-tasks/show/${send}`);
+    await expect(page.getByRole("link", { name: "Eylül bülteni" })).toHaveAttribute("href", linkTo(`/mail-tasks/show/${send}`));
     await expect(page.getByText(LIST, { exact: false }).first()).toBeVisible();
 
     const timeline = events(page);
@@ -246,7 +246,7 @@ test.describe("Posta takibi", () => {
     await expect(page.getByRole("searchbox", { name: "E-posta adresi" })).toHaveValue("ali.can@example.test");
   });
 
-  test("the way back to the send keeps its filter and page", async ({ page, skynotify, signIn }) => {
+  test("the way back to the send keeps its filter and page", async ({ page, skynotify, signIn, linkTo }) => {
     await signIn("yk");
     const { send, row } = seed(skynotify);
     await page.goto(`/mail-tasks/show/${send}?status=failed`);
@@ -259,7 +259,7 @@ test.describe("Posta takibi", () => {
     await expect.poll(() => page.evaluate(() => sessionStorage.getItem("skynotify:send-view"))).toBe(`/mail-tasks/show/${send}?status=failed`);
     await page.evaluate((href) => sessionStorage.setItem("skynotify:send-view", href), `/mail-tasks/show/${send}?status=failed&page=2`);
     await page.goto(mailPath(send, row(1)));
-    await expect(page.getByRole("link", { name: "Eylül bülteni" })).toHaveAttribute("href", `/mail-tasks/show/${send}?status=failed&page=2`);
+    await expect(page.getByRole("link", { name: "Eylül bülteni" })).toHaveAttribute("href", linkTo(`/mail-tasks/show/${send}?status=failed&page=2`));
   });
 
   for (const profile of ["leader", "individual"] as const) {

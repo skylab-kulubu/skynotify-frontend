@@ -102,6 +102,8 @@ export function SessionConsole({
       isStillSignedIn,
       formsUrl: config.consoles.find((item) => item.id === 'forms')?.href ?? null,
       pageAddress,
+      // The site's own policy lets a preview's styles and pictures through (content-security-policy.ts)
+      mailFrameUrl: null,
       setTabTitle,
     }),
     [roles, user, config, teamSeat, sync, isStillSignedIn],

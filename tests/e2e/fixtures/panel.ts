@@ -13,7 +13,22 @@ import { accessToken, personOf, type Profile } from "./session";
 export const PANEL_PREFIX = "/notify";
 
 const MODULE = join(import.meta.dirname, "../../../module");
-const TYPES: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
+const TYPES: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".html": "text/html" };
+
+/** The panel's content policy in production (core-frontend src/lib/security/content-security-policy.ts), its API and media addresses aside: the module must work under it. */
+const POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'nonce-panel-e2e' 'strict-dynamic'",
+  "style-src 'self' 'nonce-panel-e2e'",
+  "style-src-attr 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "worker-src 'self' blob:",
+  "frame-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'none'",
+].join("; ");
 
 export async function servePanel(page: Page) {
   await page.route(`${E2E_BASE_URL}/**`, async (route) => {
@@ -24,7 +39,7 @@ export async function servePanel(page: Page) {
     if (file) return route.fulfill({ body: readFileSync(file), contentType: TYPES[extname(file)] });
     // Every page of the module is the panel's one document
     if (route.request().resourceType() === "document") {
-      return route.fulfill({ body: readFileSync(join(MODULE, "dist-test/index.html")), contentType: "text/html" });
+      return route.fulfill({ body: readFileSync(join(MODULE, "dist-test/index.html")), contentType: "text/html", headers: { "Content-Security-Policy": POLICY } });
     }
     return route.fulfill({ status: 404 });
   });

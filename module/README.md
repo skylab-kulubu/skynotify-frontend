@@ -10,7 +10,7 @@ Ekranlar burada yazılmaz. `notify.` sitesinin ekranları (`src/`) burada da der
 
 Bir ekran oturumu, rolleri, sunucu eylemlerini ve sitenin kabuğunu içe aktaramaz; ESLint kuralı durdurur. Gerekeni `useConsole()`'dan alır.
 
-Bugün modülde **Listeler** vardır: liste, yeni liste, liste, listeyi düzenle.
+Bugün modülde Özet, Gönderimler, Kişi geçmişi, Listeler ve Engellenen adresler vardır. Yeni gönderim, Onaylar ve Şablonlar uygulamadadır.
 
 ## Komutlar
 
@@ -66,7 +66,18 @@ Modül kendi stil dosyasını getirir: [`src/styles.css`](src/styles.css), siten
 - Renkler, tema ve temel stiller (`:root`, `[data-theme]`, `@layer base`) dosyaya girmez; sayfada panelin olanlar vardır. Koyu ve açık tema panelinkidir.
 - Panelin kendi açtığı pencereler (hesap menüsü, arama) de aynı yerdedir. Onlar bozulmasın diye dosyada skylcn-ui'nin bütün bileşenleri vardır, yalnız ekranların kullandıkları değil.
 
+Ekranlar panelin çerçevesinde de sitedeki gibi durur:
+
+- Panel sayfalarına daha büyük alanlar verir (`ControlSizeProvider`). Modül skylcn-ui'nin kendi boyuna döner; ekranlar o boyla dizilmiştir.
+- Sayfaya sığan listeler (`AppShellFill`) modülün yerinin yüksekliğini kullanır. Panel o yere yükseklik vermezse liste kendi içinde değil, sayfayla birlikte kayar.
+
 Panel, modülden çıkılınca dosyayı kapatır. Modülün derlendiği skylcn-ui ile panelinki aynı sürüm olmalıdır: bileşenleri panel verir, sınıflarını bu dosya. `yarn panel:diff` fark varsa söyler.
+
+## Posta önizlemesi
+
+Bir posta kendi stilleri ve uzaktaki resimleriyle gösterilir; panelin içerik güvenliği politikası ikisini de engeller ve sayfa içine yazılan bir çerçeve (`srcdoc`) o politikayı devralır. Bu yüzden önizleme modülün dosyalarının yanındaki [`public/mail-frame.html`](public/mail-frame.html) sayfasına yazılır. Sayfanın kendi politikası vardır: yalnız kendi betiği çalışır, postanınki çalışmaz; kökeni yoktur, panelin oturumuna ulaşamaz. Sitede önizleme eskisi gibi sayfanın içindedir.
+
+Kenar yönlendiricisi `/_mf/` yanıtlarına çerçevelemeyi yasaklayan bir başlık (`X-Frame-Options: DENY`) eklememelidir.
 
 ## İmaj
 
