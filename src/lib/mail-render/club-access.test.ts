@@ -2,7 +2,7 @@
  * The mails about who gets into a team and who stays: club.team-invitation,
  * club.access-request and club.access-review. core-backend sends every
  * variable below on every mail, empty (or 0, or an empty list) when it does
- * not apply; Notice says which mail it is. Counts are JSON numbers, YtuLogin the
+ * not apply, but WaitingCount only on a mail about several requests; Notice says which mail it is. Counts are JSON numbers, YtuLogin the
  * text yes or no, Items a list; dates are "dd.MM.yyyy" in Istanbul.
  */
 import assert from "node:assert/strict";
@@ -13,7 +13,7 @@ import { expandRanges, words } from "./testing";
 
 const CORE_SENDS: Record<string, string[]> = {
   "club.team-invitation": ["InviterName", "TeamName", "ExpiresAt", "InvitationsUrl", "DeclineUrl", "YtuLogin", "NoticeUrl"],
-  "club.access-request": ["Notice", "RequesterName", "TeamName", "RequestsUrl", "ExpiresAt"],
+  "club.access-request": ["Notice", "WaitingCount", "RequesterName", "TeamName", "RequestsUrl", "ExpiresAt"],
   "club.access-review": ["Notice", "PendingCount", "TeamCount", "ClosesAt", "ReviewUrl", "KeptCount", "RemovedCount", "NotAppliedCount", "Items"],
 };
 
@@ -232,6 +232,17 @@ describe("the access request mail", () => {
   }
 
   for (const Notice of ["new", "reminder"]) {
+    it(`${Notice}: several requests are a count and the first last day, without a name`, async () => {
+      const mail = await received("club.access-request", { ...request, Notice, WaitingCount: 3 });
+      assert.equal(mail.subject, "Yanıt bekleyen 3 katılma talebi");
+      says(
+        mail,
+        ["3 Katılma Talebi Yanıt Bekliyor", "İlk son gün 05.01.2027; yanıtlanmayan talebin süresi dolar.", "Talepleri Panelde Aç"],
+        ["Ada Lovelace", request.TeamName, "Taleplerimi"],
+      );
+      assert.ok(mail.rawHtml.includes(`href="${request.RequestsUrl}"`));
+    });
+
     it(`${Notice}: someone core cannot name is "Bir kişi"`, async () => {
       says(await send({ Notice, RequesterName: "" }), ["Bir kişi, WEBLAB · Web Geliştirme ekibine katılmak istiyor"], ["Talep eden"]);
     });

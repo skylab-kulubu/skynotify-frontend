@@ -2451,11 +2451,12 @@
     ]
   },
   "club.access-request": {
-    "subject": "{{if eq .Notice `denied`}}Katılma talebin reddedildi{{else if eq .Notice `expired`}}Katılma talebinin süresi doldu{{else if eq .Notice `reminder`}}Yanıt bekleyen katılma talebi{{else}}Ekibe katılma talebi{{end}}: {{.TeamName}}",
+    "subject": "{{if .WaitingCount}}Yanıt bekleyen {{.WaitingCount}} katılma talebi{{else}}{{if eq .Notice `denied`}}Katılma talebin reddedildi{{else if eq .Notice `expired`}}Katılma talebinin süresi doldu{{else if eq .Notice `reminder`}}Yanıt bekleyen katılma talebi{{else}}Ekibe katılma talebi{{end}}: {{.TeamName}}{{end}}",
     "system": true,
     "contentSensitive": false,
     "variables": [
       "Notice",
+      "WaitingCount",
       "RequesterName",
       "TeamName",
       "RequestsUrl",
@@ -2471,25 +2472,29 @@
       "Notice",
       "RequesterName",
       "RequestsUrl",
-      "TeamName"
+      "TeamName",
+      "WaitingCount"
     ],
     "referenced": [
       "ExpiresAt",
       "Notice",
       "RequesterName",
       "RequestsUrl",
-      "TeamName"
+      "TeamName",
+      "WaitingCount"
     ],
     "actions": [
       "{{.ExpiresAt}}",
       "{{.RequesterName}}",
       "{{.RequestsUrl}}",
       "{{.TeamName}}",
+      "{{.WaitingCount}}",
+      "{{else if eq .Notice `denied`}}",
       "{{else if eq .Notice `expired`}}",
       "{{else if eq .Notice `reminder`}}",
       "{{if .RequesterName}}",
       "{{if .RequestsUrl}}",
-      "{{if eq .Notice `denied`}}"
+      "{{if .WaitingCount}}"
     ]
   },
   "club.access-review": {
