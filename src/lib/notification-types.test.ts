@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { channelsLabel, notificationTypeLine, notificationTypeRows, parseNotificationTypes, searchNotificationTypes } from "./notification-types";
+import { inboxTypes } from "../../emails/inbox-types";
+import { channelsLabel, notificationTypeLine, notificationTypeRows, parseNotificationTypes, searchNotificationTypes, textFromSend } from "./notification-types";
 
 const ticket = {
   key: "event.ticket-created",
@@ -73,6 +74,26 @@ describe("notification types", () => {
     };
     const rows = rowsOf([group, { ...ticket, key: "account.closed", inbox: null }], []);
     assert.deepEqual(rows.map(({ name, title }) => [name, title]), [["ARTLAB grubuna eklendin", null], ["account.closed", null]]);
+  });
+
+  it("calls the types a send made by hand writes by what they are, not by a sample title", () => {
+    const seeded = inboxTypes.map(({ key, notification }) => ({
+      ...ticket,
+      key,
+      required: notification.required,
+      default_channels: notification.defaultChannels,
+      inbox: notification.inbox,
+      sample_variables: notification.sample,
+    }));
+    const named = Object.fromEntries(rowsOf(seeded, []).map(({ key, name, title }) => [key, [name, title]]));
+    assert.deepEqual(named["operator.send"], ["Elle gönderim", null]);
+    assert.deepEqual(named["news.sent"], ["Haber gönderimi", null]);
+    assert.deepEqual(named["core.guest-items-linked"], ["Misafir kayıtların hesabına eklendi", null]);
+    // Exactly the types whose title is the send's own have their text from it.
+    assert.deepEqual(
+      inboxTypes.filter(({ key }) => textFromSend(key)).map(({ key }) => key),
+      inboxTypes.filter(({ notification }) => notification.inbox.title === "{{.Title}}").map(({ key }) => key),
+    );
   });
 
   it("finds a type by its name, its key or its inbox title, and orders them by name", () => {

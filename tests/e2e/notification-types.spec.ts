@@ -273,6 +273,28 @@ test("a type with no sample values is saved with its names unchecked", async ({ 
   await expect(page.getByText(/değişken adları denetlenemedi/)).toBeVisible();
 });
 
+test("the types a send made by hand writes have names of their own, and their unused text cannot be changed", async ({ page, skynotify, signIn }) => {
+  await signIn("writer");
+  const inbox = { title: "{{.Title}}", summary: "{{.Summary}}", link: "" };
+  skynotify.addNotificationType({ key: "operator.send", default_channels: ["inbox"], lane: "bulk", inbox, sample_variables: { Title: "Buluşma cuma günü", Summary: "Saat 18.00, Davutpaşa" } });
+  skynotify.addNotificationType({ key: "news.sent", default_channels: ["inbox"], lane: "bulk", inbox, sample_variables: { Title: "Bahar kayıtları açıldı", Summary: "Başvurular açık" } });
+
+  await page.goto("/templates/types");
+  await expect(page.getByRole("link", { name: "Elle gönderim", exact: true })).toBeVisible();
+  await expect(page.getByText(/Buluşma cuma günü|Bahar kayıtları açıldı/)).toHaveCount(0);
+  for (const [name, key] of [["Elle gönderim", "operator.send"], ["Haber gönderimi", "news.sent"]]) {
+    await page.goto("/templates/types");
+    await page.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/templates/types/${key}$`));
+    await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    await expect(page.getByText("Metin gönderimde yazılır; buradaki metin kullanılmaz.")).toBeVisible();
+    for (const label of ["Başlık", "Özet", "Bağlantı"] as const) await expect(field(page, label)).not.toBeEditable();
+    await expect(channel(page, /Uygulama içi kutu/)).toBeDisabled();
+    await expect(save(page)).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Değişken ekle" })).toHaveCount(0);
+  }
+});
+
 test("a reader sees the type and changes nothing", async ({ page, skynotify, signIn }) => {
   await signIn("reader");
   seedTicket(skynotify);

@@ -7,7 +7,8 @@
  * the template of the same key, in the template editor.
  *
  * Where the server cannot change a type yet (no `revision`), the page shows
- * it and offers nothing.
+ * it and offers nothing; nor does it for a type whose items take their text
+ * from the send.
  */
 import Link from 'next/link';
 import { useState } from 'react';
@@ -37,7 +38,7 @@ import {
   type TypeDraft,
   type TypeProblem,
 } from '@/lib/notification-type-edit';
-import { CHANNEL_LABEL, notificationTypeHref, notificationTypeName, type NotificationChannel } from '@/lib/notification-types';
+import { CHANNEL_LABEL, notificationTypeHref, notificationTypeName, textFromSend, type NotificationChannel } from '@/lib/notification-types';
 import { UNKNOWN_AUTHOR, templateHref, type MailTemplate } from '@/lib/templates';
 import { useUnsavedChanges } from '@/lib/ui/use-unsaved-changes';
 import { EditorNote, Panel } from '../editor/EditorParts';
@@ -102,7 +103,8 @@ function TypeEditor({
 
   const { revision } = type;
   const name = notificationTypeName(type, template);
-  const canWrite = can['template.write'] && revision !== null;
+  const unused = textFromSend(type.key);
+  const canWrite = can['template.write'] && revision !== null && !unused;
   const change = changeOf(type, draft);
   const dirty = change !== null;
   const leaving = useUnsavedChanges(dirty);
@@ -208,7 +210,8 @@ function TypeEditor({
           Son değişiklik: {type.changedBy ?? UNKNOWN_AUTHOR}, {formatClubTime(type.changedAt)}. Depodaki sürüm bunun üzerine yazılmaz.
         </EditorNote>
       ) : null}
-      {revision === null && can['template.write'] ? <EditorNote>Bu tür şimdilik buradan değiştirilemiyor.</EditorNote> : null}
+      {unused ? <EditorNote>Metin gönderimde yazılır; buradaki metin kullanılmaz.</EditorNote> : null}
+      {revision === null && can['template.write'] && !unused ? <EditorNote>Bu tür şimdilik buradan değiştirilemiyor.</EditorNote> : null}
 
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <div className="min-w-0 space-y-4">

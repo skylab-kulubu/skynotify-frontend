@@ -107,9 +107,24 @@ function readableInboxTitle(type: NotificationTypeSummary, labels?: readonly Var
   return fillSampleValues(type.inboxTitle ?? "", type.sample ?? {}, { as: "text", labels }).trim() || null;
 }
 
-/** What a type is called, in the list and on its page: its template's name; without a template its inbox title; without either its key. */
+/**
+ * The types of the inbox items a send made by hand writes (skynotify-backend
+ * inbox_channel.go), by what they are called. Their items carry the send's own
+ * text, never the type's, whose title is only a variable: it names nothing.
+ */
+const HAND_SEND_TYPES: ReadonlyMap<string, string> = new Map([
+  ["operator.send", "Elle gönderim"],
+  ["news.sent", "Haber gönderimi"],
+]);
+
+/** Whether the type's items take their text from the send: the type's own is used nowhere. */
+export function textFromSend(key: string): boolean {
+  return HAND_SEND_TYPES.has(key);
+}
+
+/** What a type is called, in the list and on its page: its template's name; without a template a hand send's name, or its inbox title; without any its key. */
 export function notificationTypeName(type: NotificationTypeSummary, template: NamingTemplate | null | undefined): string {
-  return template?.name ?? readableInboxTitle(type) ?? type.key;
+  return template?.name ?? HAND_SEND_TYPES.get(type.key) ?? readableInboxTitle(type) ?? type.key;
 }
 
 /** A type as the list shows it. */
