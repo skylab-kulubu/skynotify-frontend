@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ApiError, createApiClient, type ClientSession } from "./client";
-import { TEST_BASE_URL, json, scriptedFetch } from "./testing";
+import { TEST_BASE_URL, json, scriptedClient, scriptedFetch } from "./testing";
 
 const BASE_URL = TEST_BASE_URL;
 
@@ -391,6 +391,71 @@ describe("the end of a session", () => {
     unsubscribe();
     await api.get("/templates").catch(() => undefined);
 
+    assert.equal(announced, 1);
+  });
+});
+
+describe("a file", () => {
+  const FILE = "\uFEFFAd;E-posta\r\nEce Ak;ece@ornek.com\r\n";
+  const csv = (headers: Record<string, string> = {}) => new Response(FILE, { status: 200, headers: { "Content-Type": "text/csv; charset=utf-8", ...headers } });
+
+  it("comes whole, byte order mark too, with the name the API gives it", async () => {
+    const { api, calls } = scriptedClient(csv({ "Content-Disposition": 'attachment; filename="gonderimler-20261223-1504.csv"' }));
+    const file = await api.download("/mail_tasks.csv", { query: { status: "failed" } });
+
+    assert.equal(calls[0].url, `${BASE_URL}/mail_tasks.csv?status=failed`);
+    assert.equal(calls[0].headers.get("Authorization"), "Bearer token");
+    assert.match(calls[0].headers.get("Accept") ?? "", /^text\/csv/);
+    assert.equal(file.name, "gonderimler-20261223-1504.csv");
+    assert.deepEqual(Buffer.from(await file.blob.arrayBuffer()), Buffer.from(FILE));
+  });
+
+  it("has the UTF-8 name before the plain one, and none when the API names none", async () => {
+    const { api } = scriptedClient(
+      csv({ "Content-Disposition": "attachment; filename=\"liste.csv\"; filename*=UTF-8''g%C3%B6nderimler.csv" }),
+      csv({ "Content-Disposition": "attachment; filename=liste.csv" }),
+      csv({ "Content-Disposition": "attachment" }),
+      csv(),
+    );
+    const names = [];
+    for (let index = 0; index < 4; index += 1) names.push((await api.download("/suppressions.csv")).name);
+    assert.deepEqual(names, ["gönderimler.csv", "liste.csv", null, null]);
+  });
+
+  it("whose connection breaks halfway is an error, not a short file", async () => {
+    const broken = new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("Ad;E-posta\r\n"));
+        },
+        pull(controller) {
+          controller.error(new TypeError("network error"));
+        },
+      }),
+      { status: 200, headers: { "Content-Type": "text/csv" } },
+    );
+    const { api } = scriptedClient(broken);
+    const error = await api.download("/mail_tasks.csv").catch((reason: unknown) => reason);
+
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.code, "download.interrupted");
+    assert.match(error.message, /yarıda kesildi/);
+  });
+
+  it("refused says why, and a 401 that the session is over", async () => {
+    const { api } = scriptedClient(
+      new Response(JSON.stringify({ code: "csv.download_limit" }), { status: 429, headers: { "Content-Type": "application/problem+json", "Retry-After": "10" } }),
+      json(401, { code: "server.unauthorized" }),
+    );
+    let announced = 0;
+    api.onSessionEnded(() => (announced += 1));
+
+    const limit = await api.download("/mail_tasks.csv").catch((reason: unknown) => reason);
+    assert.ok(limit instanceof ApiError);
+    assert.equal(limit.message, "Şu an başka bir indirme sürüyor. Biraz sonra tekrar dene.");
+    assert.equal(announced, 0);
+
+    await assert.rejects(api.download("/mail_tasks.csv"), /Oturumun sona erdi/);
     assert.equal(announced, 1);
   });
 });

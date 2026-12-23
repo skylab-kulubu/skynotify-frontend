@@ -24,6 +24,7 @@ import {
   searchRefusal,
   sectionParts,
   shortTime,
+  suppressionsCsv,
   softBounceReason,
   sourceLabel,
   type Suppression,
@@ -44,6 +45,11 @@ describe("the suppression list", () => {
     await fetchSuppressionPage(api, { reason: "bounce", page: 1, q: "   " });
     assert.equal(calls[0].url, `${TEST_BASE_URL}/suppressions?reason=bounce&q=ali%40&_start=0&_end=50`);
     assert.equal(calls[1].url, `${TEST_BASE_URL}/suppressions?reason=bounce&_start=0&_end=50`);
+  });
+
+  it("asks for the same addresses as a file, with the reason and the search and no page", () => {
+    assert.deepEqual(suppressionsCsv({ reason: "bounce", q: "  ali@ " }), { path: "/suppressions.csv", query: { reason: "bounce", q: "ali@" }, name: "engellenen-adresler.csv" });
+    assert.deepEqual(suppressionsCsv({ reason: "all" }).query, {});
   });
 
   it("does not search for more than the API takes, counted in bytes", () => {

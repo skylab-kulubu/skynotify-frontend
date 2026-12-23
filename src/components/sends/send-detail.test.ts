@@ -17,7 +17,7 @@ describe("a send's recipient filters", () => {
   });
 
   it("add the open filters where the opens are joined in, counted, and Ulaşmayan counts the returned mail there", () => {
-    const opens = { opened: 6, notOpened: 4, automatedOnly: 2, clicked: 3 };
+    const opens = { notReached: 4, opened: 6, notOpened: 4, automatedOnly: 2, clicked: 3 };
     assert.deepEqual(
       detailFilters(counts, "all", { opens }).map((filter) => [filter.value, filter.label, filter.count]),
       [
@@ -144,7 +144,7 @@ describe("a joined list's filters", () => {
   const buttons = new Map([[2, "Haberi oku"]]);
 
   it("count who opened, who did not, who only showed automatic opens and who pressed one of the mail's buttons", () => {
-    assert.deepEqual(openCounts(items, buttons), { opened: 2, notOpened: 3, automatedOnly: 2, clicked: 1 });
+    assert.deepEqual(openCounts(items, buttons), { notReached: 1, opened: 2, notOpened: 3, automatedOnly: 2, clicked: 1 });
   });
 
   it("count no click on a link that is not the mail's button (the frame's, or one before B-2)", () => {

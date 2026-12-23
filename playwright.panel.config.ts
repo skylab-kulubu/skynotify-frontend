@@ -19,6 +19,7 @@ export default defineConfig<{ place: "site" | "panel" }>({
     "archived-read-only.spec.ts",
     "broken-links.spec.ts",
     "content-views.spec.ts",
+    "csv-download.spec.ts",
     "editor-policy.spec.ts",
     "erased-user.spec.ts",
     "home.spec.ts",

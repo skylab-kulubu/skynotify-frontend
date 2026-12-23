@@ -30,6 +30,7 @@ import {
 } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { DownloadCsv } from '@/components/common/DownloadCsv';
 import { FigureStrip, type StripFigure } from '@/components/common/FigureStrip';
 import { FormField } from '@/components/common/FormField';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
@@ -69,6 +70,7 @@ import {
   sectionParts,
   shortTime,
   softBounceReason,
+  suppressionsCsv,
   type BounceSummary,
   type Page,
   type ReasonFilter,
@@ -291,6 +293,7 @@ export function SuppressionsPage() {
               {COUNT.format(total)} {view === 'reactivations' ? 'kayıt' : 'adres'}
             </p>
           ) : null}
+          {view === 'list' ? <DownloadCsv source={suppressionsCsv({ reason, q: search })} disabled={!total} /> : null}
         </div>
         {view !== 'reactivations' ? (
           <form role="search" onSubmit={submitSearch} className="flex w-full flex-col gap-1.5 sm:w-64" noValidate>
