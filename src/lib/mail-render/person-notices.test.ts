@@ -89,6 +89,15 @@ describe("the competition entry mails", () => {
   });
 });
 
+describe("core.award-certificate", () => {
+  it("names the award and its competition and opens the certificate's page", async () => {
+    const { subject, html, shown } = await received("core.award-certificate", { VerifyURL: "https://skyl.app/c/S-1" });
+    assert.equal(subject, "Birincilik sertifikan hazır");
+    assert.match(shown, /Merhaba Ada, Haftalık Yarışma 5 yarışmasındaki Birincilik sertifikan hazır\./);
+    assert.ok(html.includes('href="https://skyl.app/c/S-1"'), "the button");
+  });
+});
+
 describe("core.certificate-revoked", () => {
   it("says the certificate no longer counts and opens its page", async () => {
     const { html, shown } = await received("core.certificate-revoked", { Serial: "S-1" });

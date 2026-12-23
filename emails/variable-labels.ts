@@ -121,6 +121,8 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   Attended: { label: "Katıldığı oturum sayısı" },
   AttendeeNote: { label: "Katılımcı notu" },
   AttendeeNoteParts: { label: "Katılımcı notunun parçaları" },
+  AwardName: { label: "Ödül" },
+  CompetitionName: { label: "Yarışma adı" },
   CertificateCount: { label: "Sertifika sayısı" },
   CertificateLine: { label: "Sertifika koşulu" },
   CertificateNote: { label: "Sertifika notu" },

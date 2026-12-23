@@ -30,6 +30,7 @@ const THEMED = [
   "event.changed",
   "core.event-cancelled",
   "core.event-reinstated",
+  "core.award-certificate",
   "core.certificate-revoked",
   "competition.entry-added",
   "competition.entry-removed",

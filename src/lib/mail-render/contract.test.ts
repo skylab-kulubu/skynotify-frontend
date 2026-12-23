@@ -38,6 +38,7 @@ const CONTRACTS: Record<string, string[]> = {
   "keycloak.generic": [],
   "core.welcome": [],
   "core.certificate": ["VerifyURL"],
+  "core.award-certificate": ["VerifyURL"],
   "core.certificate-revoked": ["EventName", "Serial"],
   "core.certificate-auto-finalized": ["EventId"],
   "core.event-cancelled": ["EventName"],

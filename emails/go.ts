@@ -7,6 +7,12 @@
  */
 export const v = (name: string) => `{{.${name}}}`;
 
+/** `{{.Name}}` cut at 60 characters with a `…`: an inbox title over 200 leaves the person without the item. */
+export const short = (name: string) => {
+  const cut = `printf \`%.60s\` .${name}`;
+  return `{{${cut}}}{{if ne (${cut}) .${name}}}…{{end}}`;
+};
+
 export const ifSet = (name: string) => `{{if .${name}}}`;
 
 export const ifNotSet = (name: string) => `{{if not .${name}}}`;
