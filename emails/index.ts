@@ -22,6 +22,7 @@ import KeycloakGeneric, { meta as keycloakGeneric } from "./keycloak-generic";
 
 import CoreWelcome, { meta as coreWelcome } from "./core-welcome";
 import CoreCertificate, { meta as coreCertificate } from "./core-certificate";
+import CoreAwardCertificate, { meta as coreAwardCertificate } from "./core-award-certificate";
 import CoreCertificateRevoked, { meta as coreCertificateRevoked } from "./core-certificate-revoked";
 import CoreCertificateAutoFinalized, { meta as coreCertificateAutoFinalized } from "./core-certificate-auto-finalized";
 import CoreEventCancelled, { meta as coreEventCancelled } from "./core-event-cancelled";
@@ -107,6 +108,7 @@ export const templates: EmailTemplate[] = [
 
   { meta: coreWelcome, Component: CoreWelcome },
   { meta: coreCertificate, Component: CoreCertificate },
+  { meta: coreAwardCertificate, Component: CoreAwardCertificate },
   { meta: coreCertificateRevoked, Component: CoreCertificateRevoked },
   { meta: coreCertificateAutoFinalized, Component: CoreCertificateAutoFinalized },
   { meta: coreEventCancelled, Component: CoreEventCancelled },

@@ -444,6 +444,64 @@
       "{{if and .Theme (eq .Theme `artlab`)}}"
     ]
   },
+  "core.award-certificate": {
+    "subject": "{{.AwardName}} sertifikan hazır",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "FirstName",
+      "AwardName",
+      "CompetitionName",
+      "EventName",
+      "VerifyURL",
+      "Serial",
+      "OwnerTeam",
+      "Theme",
+      "EventBannerUrl"
+    ],
+    "requiredVariables": [
+      "VerifyURL"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "AwardName",
+      "CompetitionName",
+      "EventBannerUrl",
+      "EventName",
+      "FirstName",
+      "OwnerTeam",
+      "Serial",
+      "Theme",
+      "VerifyURL"
+    ],
+    "referenced": [
+      "AwardName",
+      "CompetitionName",
+      "EventBannerUrl",
+      "EventName",
+      "FirstName",
+      "OwnerTeam",
+      "Serial",
+      "Theme",
+      "UnsubscribeUrl",
+      "VerifyURL"
+    ],
+    "actions": [
+      "{{.AwardName}}",
+      "{{.CompetitionName}}",
+      "{{.EventBannerUrl}}",
+      "{{.EventName}}",
+      "{{.FirstName}}",
+      "{{.OwnerTeam}}",
+      "{{.Serial}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.VerifyURL}}",
+      "{{end -}}",
+      "{{if .EventBannerUrl}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if and .Theme (eq .Theme `artlab`)}}"
+    ]
+  },
   "core.certificate-revoked": {
     "subject": "{{.EventName}} sertifikan iptal edildi",
     "system": true,

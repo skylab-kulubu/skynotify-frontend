@@ -23,6 +23,7 @@ const BRAND_OF: Record<string, Brand> = {
   "keycloak.generic": "account",
   "core.welcome": "skylab",
   "core.certificate": "skylab",
+  "core.award-certificate": "skylab",
   "core.certificate-revoked": "skylab",
   "core.certificate-auto-finalized": "skylab",
   "core.event-cancelled": "skylab",
