@@ -4,9 +4,8 @@
 // addresses, to the holder of test_mail.read alone (DK). No address is kept.
 
 import { useConsole } from '@/components/layout/ConsoleContext';
-import { formatCount } from '@/lib/sends';
 import { fetchTestMails, readsTestMails, testMailNote, type TestMailRecord } from '@/lib/test-mail-records';
-import { AuditRecords } from './AuditRecords';
+import { AuditRecords, countColumn, RECORD_WIDTH, RecordCell } from './AuditRecords';
 
 export function TestMailsSection() {
   const { can } = useConsole().access;
@@ -20,17 +19,13 @@ export function TestMailsSection() {
       fetchPage={fetchTestMails}
       columns={[
         {
-          key: 'template_name',
+          id: 'template_name',
+          width: RECORD_WIDTH,
           header: 'Şablon',
-          render: (value: string | null, record) => (
-            <span className="flex flex-col">
-              {value ?? '—'}
-              {testMailNote(record) ? <span className="text-2xs text-subtle-foreground">{testMailNote(record)}</span> : null}
-            </span>
-          ),
+          cell: (record) => <RecordCell note={testMailNote(record)}>{record.template_name ?? '—'}</RecordCell>,
         },
-        { key: 'recipients', header: 'Adres', render: (value: number) => <span className="tabular-nums">{formatCount(value)}</span> },
-        { key: 'queued', header: 'Giden', render: (value: number) => <span className="tabular-nums">{formatCount(value)}</span> },
+        countColumn('recipients', 'Adres', (record) => record.recipients),
+        countColumn('queued', 'Giden', (record) => record.queued),
       ]}
     />
   );

@@ -61,6 +61,35 @@ async function testPenceresi(page: Page, gonder: boolean) {
   await dialog.getByRole("list", { name: "Test sonucu" }).waitFor();
 }
 
+const csvKayitlari = async (_page: Page, skynotify: MockSkyNotify) =>
+  skynotify.recordCsvDownloads([
+    { id: 4, actor: { sub: "s-ayse", name: "Ayşe Yönetici" }, kind: "suppressions", task_id: null, row_count: 18, filters: { reason: "unsubscribed" }, created_at: "2026-12-22T14:05:00Z" },
+    {
+      id: 3,
+      actor: { sub: "s-mert", name: "Mert Yönetici" },
+      kind: "sends",
+      task_id: null,
+      row_count: 46,
+      filters: { status: "failed", kind: ["bulk"], from: "2026-10-31T21:00:00Z", before: "2026-11-30T21:00:00Z", q: true },
+      created_at: "2026-12-21T09:40:00Z",
+    },
+    { id: 2, actor: { sub: "s-ayse", name: "Ayşe Yönetici" }, kind: "recipients", task_id: "5c0de000-0000-4000-8000-000000000001", row_count: 312, filters: {}, created_at: "2026-12-20T17:12:00Z" },
+    { id: 1, actor: { sub: "00000000-0000-4000-8000-000000000000", name: "Silinmiş kullanıcı" }, kind: "sends", task_id: null, row_count: 128, filters: {}, created_at: "2026-12-18T08:30:00Z" },
+  ]);
+
+const testKayitlari = async (_page: Page, skynotify: MockSkyNotify) =>
+  skynotify.recordTestMails([
+    { id: 3, actor: { sub: "s-ayse", name: "Ayşe Yönetici" }, kind: "send", template_id: "t-1", template_name: "Eylül bülteni", template_version_seq: 4, recipients: 3, queued: 2, created_at: "2026-12-22T14:05:00Z" },
+    { id: 2, actor: { sub: "s-mert", name: "Mert Yönetici" }, kind: "news", template_id: "t-2", template_name: "Serbest Gönderim", template_version_seq: 12, recipients: 1, queued: 1, created_at: "2026-12-21T09:40:00Z" },
+    { id: 1, actor: { sub: "00000000-0000-4000-8000-000000000000", name: "Silinmiş kullanıcı" }, kind: "send", template_id: "t-3", template_name: "Etkinlik hatırlatması", template_version_seq: 7, recipients: 5, queued: 5, created_at: "2026-12-18T08:30:00Z" },
+  ]);
+
+/** Özet'in kapalı bölümünü açar; eski ekranda bölüm yok. */
+async function bolumuAc(page: Page, name: string) {
+  const toggle = page.getByRole("button", { name });
+  if (await toggle.count()) await toggle.click();
+}
+
 const SHOTS: readonly Shot[] = [
   { name: "01-ozet-yk", profile: "yk", path: () => "/" },
   { name: "01m-ozet-yk-telefon", profile: "yk", path: () => "/", mobile: true },
@@ -95,47 +124,10 @@ const SHOTS: readonly Shot[] = [
   { name: "17-liste-ayrinti", profile: "yk", path: (ids) => `/mailing-lists/show/${ids.gecekodu}` },
   { name: "18-engellenenler-yk", profile: "yk", path: () => "/suppressions", before: (page) => mockSuppressions(page) },
   { name: "19-ozet-dk", profile: "dk", path: () => "/" },
-  {
-    name: "19a-ozet-dk-csv-indirmeleri",
-    profile: "dk",
-    path: () => "/",
-    before: async (_page, skynotify) =>
-      skynotify.recordCsvDownloads([
-        { id: 4, actor: { sub: "s-ayse", name: "Ayşe Yönetici" }, kind: "suppressions", task_id: null, row_count: 18, filters: { reason: "unsubscribed" }, created_at: "2026-12-22T14:05:00Z" },
-        {
-          id: 3,
-          actor: { sub: "s-mert", name: "Mert Yönetici" },
-          kind: "sends",
-          task_id: null,
-          row_count: 46,
-          filters: { status: "failed", kind: ["bulk"], from: "2026-10-31T21:00:00Z", before: "2026-11-30T21:00:00Z", q: true },
-          created_at: "2026-12-21T09:40:00Z",
-        },
-        { id: 2, actor: { sub: "s-ayse", name: "Ayşe Yönetici" }, kind: "recipients", task_id: "5c0de000-0000-4000-8000-000000000001", row_count: 312, filters: {}, created_at: "2026-12-20T17:12:00Z" },
-        { id: 1, actor: { sub: "00000000-0000-4000-8000-000000000000", name: "Silinmiş kullanıcı" }, kind: "sends", task_id: null, row_count: 128, filters: {}, created_at: "2026-12-18T08:30:00Z" },
-      ]),
-    prepare: async (page) => {
-      // Eski ekranda bölüm yok.
-      const toggle = page.getByRole("button", { name: "CSV indirmeleri" });
-      if (await toggle.count()) await toggle.click();
-    },
-  },
-  {
-    name: "19b-ozet-dk-test-postalari",
-    profile: "dk",
-    path: () => "/",
-    before: async (_page, skynotify) =>
-      skynotify.recordTestMails([
-        { id: 3, actor: { sub: "s-ayse", name: "Ayşe Yönetici" }, kind: "send", template_id: "t-1", template_name: "Eylül bülteni", template_version_seq: 4, recipients: 3, queued: 2, created_at: "2026-12-22T14:05:00Z" },
-        { id: 2, actor: { sub: "s-mert", name: "Mert Yönetici" }, kind: "news", template_id: "t-2", template_name: "Serbest Gönderim", template_version_seq: 12, recipients: 1, queued: 1, created_at: "2026-12-21T09:40:00Z" },
-        { id: 1, actor: { sub: "00000000-0000-4000-8000-000000000000", name: "Silinmiş kullanıcı" }, kind: "send", template_id: "t-3", template_name: "Etkinlik hatırlatması", template_version_seq: 7, recipients: 5, queued: 5, created_at: "2026-12-18T08:30:00Z" },
-      ]),
-    prepare: async (page) => {
-      // Eski ekranda bölüm yok.
-      const toggle = page.getByRole("button", { name: "Test postaları" });
-      if (await toggle.count()) await toggle.click();
-    },
-  },
+  { name: "19a-ozet-dk-csv-indirmeleri", profile: "dk", path: () => "/", before: csvKayitlari, prepare: (page) => bolumuAc(page, "CSV indirmeleri") },
+  { name: "19am-ozet-dk-csv-indirmeleri-telefon", profile: "dk", path: () => "/", mobile: true, before: csvKayitlari, prepare: (page) => bolumuAc(page, "CSV indirmeleri") },
+  { name: "19b-ozet-dk-test-postalari", profile: "dk", path: () => "/", before: testKayitlari, prepare: (page) => bolumuAc(page, "Test postaları") },
+  { name: "19bm-ozet-dk-test-postalari-telefon", profile: "dk", path: () => "/", mobile: true, before: testKayitlari, prepare: (page) => bolumuAc(page, "Test postaları") },
   { name: "20-ozet-lider", profile: "leader", path: () => "/" },
   { name: "20a-ozet-admin", profile: "adminGroup", path: () => "/" },
   {

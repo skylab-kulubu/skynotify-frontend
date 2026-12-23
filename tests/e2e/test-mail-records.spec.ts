@@ -44,6 +44,13 @@ test("DK sees who sent a test mail, of which template and to how many", async ({
   await expect(rows.nth(1).getByRole("cell").nth(4)).toHaveText("2");
   await expect(rows.nth(2)).toContainText("Haber denemesi");
   await expect(rows.nth(3)).toContainText("Silinmiş kullanıcı");
+
+  // Its name is read whole, on a phone too, where nothing runs past the page.
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    expect(await toggle.locator("span").evaluate((name) => name.scrollWidth - name.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
 });
 
 test("the section stays open from one page to the next", async ({ page, skynotify, signIn }) => {

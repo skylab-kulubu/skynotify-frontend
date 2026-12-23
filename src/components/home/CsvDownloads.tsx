@@ -6,8 +6,8 @@
 import Link from 'next/link';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { CSV_FILE_LABEL, csvFiltersText, fetchCsvDownloads, readsCsvDownloads, type CsvDownloadRecord } from '@/lib/csv-download-records';
-import { formatCount, sendHref } from '@/lib/sends';
-import { AuditRecords } from './AuditRecords';
+import { sendHref } from '@/lib/sends';
+import { AuditRecords, countColumn, RECORD_WIDTH, RecordCell } from './AuditRecords';
 
 export function CsvDownloadsSection() {
   const { can } = useConsole().access;
@@ -20,8 +20,8 @@ export function CsvDownloadsSection() {
       emptyText="Henüz dosya indirilmedi."
       fetchPage={fetchCsvDownloads}
       columns={[
-        { key: 'kind', header: 'Dosya', render: (_, record) => <CsvFile record={record} /> },
-        { key: 'row_count', header: 'Satır', render: (value: number) => <span className="tabular-nums">{formatCount(value)}</span> },
+        { id: 'kind', width: RECORD_WIDTH, header: 'Dosya', cell: (record) => <CsvFile record={record} /> },
+        countColumn('row_count', 'Satır', (record) => record.row_count),
       ]}
     />
   );
@@ -30,9 +30,8 @@ export function CsvDownloadsSection() {
 /** The file, a link to its send for one's recipients, with what narrowed it. */
 function CsvFile({ record }: { record: CsvDownloadRecord }) {
   const label = CSV_FILE_LABEL[record.kind] ?? record.kind;
-  const filters = csvFiltersText(record);
   return (
-    <span className="flex flex-col">
+    <RecordCell note={csvFiltersText(record)}>
       {record.task_id ? (
         <Link href={sendHref(record.task_id)} className="hover:text-skylab-300 underline-offset-4 hover:underline">
           {label}
@@ -40,7 +39,6 @@ function CsvFile({ record }: { record: CsvDownloadRecord }) {
       ) : (
         label
       )}
-      {filters ? <span className="text-2xs text-subtle-foreground">{filters}</span> : null}
-    </span>
+    </RecordCell>
   );
 }

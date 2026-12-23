@@ -44,6 +44,13 @@ test("DK sees who downloaded which file, with what narrowed it", async ({ page, 
   await expect(rows.nth(2).getByRole("link", { name: "Gönderimin alıcıları" })).toHaveAttribute("href", linkTo(`/mail-tasks/show/${SEND}`));
   await expect(rows.nth(3)).toContainText("Silinmiş kullanıcı");
   await expect(rows.nth(3)).toContainText("Engellenen adresler");
+
+  // Its name is read whole, on a phone too, where nothing runs past the page.
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    expect(await toggle.locator("span").evaluate((name) => name.scrollWidth - name.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
 });
 
 test("the section stays open from one page to the next", async ({ page, skynotify, signIn }) => {
