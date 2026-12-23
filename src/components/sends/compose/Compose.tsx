@@ -217,9 +217,11 @@ export function Compose({
   const [newsSlug, setNewsSlug] = useState('');
   const [newsProblem, setNewsProblem] = useState<string | null>(null);
   const toNews = newsOffered && newsPicked;
+  const retry = sending.people ? retryOf(sending.people.requests, sending.people.outcomes) : null;
   useAskBeforeLosing([values, rich, people, newsSlug], {
     sending: sending.progress !== null || submitting.busy,
-    sent: sending.people !== null || sending.queued !== null,
+    // Someone who may be sent to again is named only on this page
+    sent: retry ? retry.requests.length === 0 : sending.queued !== null,
   });
 
   const template = what === 'free' ? free : (choices.find((choice) => choice.id === templateId) ?? null);
@@ -465,8 +467,7 @@ export function Compose({
     />
   );
 
-  if (sending.people) {
-    const retry = retryOf(sending.people.requests, sending.people.outcomes);
+  if (sending.people && retry) {
     return (
       <div className="space-y-6">
         <PageHeader title={SEND_FORM_TITLE} />

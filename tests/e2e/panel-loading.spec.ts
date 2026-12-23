@@ -1,13 +1,18 @@
 /**
- * A part of the module that did not come (playwright.panel.config.ts): it is said where the part would
- * stand, and asked for again there. On the site Next.js loads the parts.
+ * What only the module loads (playwright.panel.config.ts): a part that did not come is said where it
+ * would stand, and asked for again there; a mail's preview waits for its mail. On the site Next.js loads
+ * the parts, and a preview is in the page.
  */
-import { expect, sourceIn, test } from "./fixtures";
+import { expect, preview, sourceIn, test } from "./fixtures";
 
 test("an editor the network lost comes with Tekrar dene, and what was written beside it stays", async ({ page, skynotify, signIn }) => {
   await signIn("writer");
   const html = "<p>Merhaba</p>";
   skynotify.addTemplate({ name: "Eylül bülteni", subject: "Eylül", mainMode: "html", html, htmlContent: html, plainText: "Merhaba" });
+  const told: string[] = [];
+  page.on("console", (message) => {
+    if (message.text().startsWith("panel module error")) told.push(message.text());
+  });
   await page.goto("/templates");
   const template = page.getByRole("link", { name: "Eylül bülteni" });
   await expect(template).toBeVisible();
@@ -17,6 +22,8 @@ test("an editor the network lost comes with Tekrar dene, and what was written be
   await page.route(parts, (route) => route.abort());
   await template.click();
   await expect(page.getByText("Bu bölüm yüklenemedi")).toBeVisible();
+  // The panel hears of it (module/test/panel/main.tsx writes what it is told to the console)
+  await expect.poll(() => told.length).toBe(1);
   await page.getByLabel("Konu").fill("Ekim");
   await page.getByRole("button", { name: "Tekrar dene" }).click();
   await expect(page.getByText("Bu bölüm yüklenemedi")).toBeVisible();
@@ -25,4 +32,23 @@ test("an editor the network lost comes with Tekrar dene, and what was written be
   await page.getByRole("button", { name: "Tekrar dene" }).click();
   expect(await sourceIn(page, "html")).toBe(html);
   await expect(page.getByLabel("Konu")).toHaveValue("Ekim");
+});
+
+test("the preview's page waits for its mail past a message of another's", async ({ page, skynotify, signIn }) => {
+  await signIn("writer");
+  const html = "<p>Merhaba</p>";
+  const { id } = skynotify.addTemplate({ name: "Eylül bülteni", subject: "Eylül", mainMode: "html", html, htmlContent: html, plainText: "Merhaba" });
+  await page.goto(`/templates/edit/${id}`);
+  const src = await page.locator('iframe[title="Posta önizlemesi"]').getAttribute("src");
+  await page.evaluate((address) => {
+    const frame = document.createElement("iframe");
+    frame.title = "Ayrı önizleme";
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.src = address!;
+    frame.onload = () => {
+      for (const message of ["başka bir mesaj", { html: "<p>beklenen posta</p>", scheme: "light" }]) frame.contentWindow!.postMessage(message, "*");
+    };
+    document.body.append(frame);
+  }, src);
+  await expect(preview(page, "Ayrı önizleme")).toContainText("beklenen posta");
 });

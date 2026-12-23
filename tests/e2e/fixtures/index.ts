@@ -84,6 +84,9 @@ export async function writeSource(page: Page, mode: "jsx" | "html", text: string
   );
 }
 
+/** Whether the browser would ask before the page goes. */
+export const asksFirst = (page: Page) => page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+
 /** The mail a preview's `frame` shows; in the panel it is in a frame of the module's own page (module/public/mail-frame.html). */
 export function mailIn(frame: Locator): FrameLocator {
   const { place } = base.info().project.use as Partial<Pick<Fixtures, "place">>;

@@ -29,8 +29,13 @@ const MAIL_PICTURES = 'cdn.yildizskylab.com';
  */
 const SETTING = /process\??\.env\b(?:\??\.\w+|(?:\?\.)?\[[^\]]*\])?/;
 
-/** The ways Monaco and Module Federation read settings of their own: they ask first whether there are any. */
-const OWN_SETTINGS = /get env\(\)\{return process\.env\}|process\.env\?process\.env:\{\}|(?:process\.env&&)?process\.env\??\.(?:VSCODE_|FEDERATION_)\w+/g;
+/**
+ * The settings Monaco and Module Federation have of their own, as they read them: only where a server's
+ * process is, or asking first whether there are any. FEDERATION_RUNTIME hands on all of them, so it
+ * passes once, in the entry, where Module Federation's runtime is.
+ */
+const OWN_SETTINGS = /get env\(\)\{return process\.env\},cwd(?:\(\)\{return |:\(\)=>)process\.env\.VSCODE_CWD\b|(?:process\.env&&)?process\.env\.FEDERATION_\w+/g;
+const FEDERATION_RUNTIME = 'process.env?process.env:{}';
 
 export const integrityOf = (bytes: Uint8Array): string => `sha384-${createHash('sha384').update(bytes).digest('base64')}`;
 
@@ -83,7 +88,7 @@ export function problems(dir: string): string[] {
     if (REACT.test(code)) found.push(`${file}: React's own code is in it; the panel gives React`);
     const host = code.match(ENVIRONMENT)?.find((name) => name !== MAIL_PICTURES);
     if (host) found.push(`${file}: names ${host}; one build serves sandbox and production`);
-    const own = code.replace(OWN_SETTINGS, '');
+    const own = (file === ENTRY ? code.replace(FEDERATION_RUNTIME, '') : code).replace(OWN_SETTINGS, '');
     const setting = SETTING.exec(own);
     if (setting) {
       const around = own.slice(Math.max(0, setting.index - 60), setting.index + 90);

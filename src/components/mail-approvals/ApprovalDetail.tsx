@@ -70,6 +70,7 @@ import { useFlashNotice, type NoticeData } from '@/lib/notice';
 import { recipientLabel } from '@/lib/people';
 import { fieldWarnings, type FieldInput, type VariableField } from '@/lib/send-form/fields';
 import { formatCount, sendHref } from '@/lib/sends';
+import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 import { ApprovalStateBadge, Deadline, SendsLink, Submitter } from './ApprovalParts';
 import { ApprovalHistory } from './ApprovalHistory';
 import { DecisionDialog } from './DecisionDialog';
@@ -673,6 +674,7 @@ function EditPanel({
   onSend: () => void;
 }) {
   const { current } = editing;
+  useAskBeforeLosing(current, { sending: busy });
   const inexact = fields.filter((field) => editing.inexact.includes(field.name));
   return (
     <>

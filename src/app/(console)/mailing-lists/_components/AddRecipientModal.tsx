@@ -11,6 +11,7 @@ import {
   type Recipient,
   type RecipientInput,
 } from '@/lib/mailing-lists';
+import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 import { Button } from '@skylab-kulubu/skylcn-ui';
 
 const EMPTY: RecipientInput = { full_name: '', email: '' };
@@ -48,6 +49,7 @@ function AddRecipientForm({
   const [errors, setErrors] = useState<Partial<Record<keyof RecipientInput, string>>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  useAskBeforeLosing(input, { sending: saving });
 
   async function submit(event: FormEvent) {
     event.preventDefault();

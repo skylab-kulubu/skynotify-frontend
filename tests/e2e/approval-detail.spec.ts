@@ -8,7 +8,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, preview as frame, test } from "./fixtures";
+import { asksFirst, expect, preview as frame, test } from "./fixtures";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { MEMBER } from "./fixtures/session";
 
@@ -77,6 +77,19 @@ test("while the approver edits, the preview beside the fields is the edit", asyn
   await page.getByLabel("Konu").fill("");
   await expect(preview(page)).toContainText("Alanlar düzelince önizleme düzenlemeyi gösterir.");
   await expect(frame(page, "İsteğin önizlemesi")).toContainText("GECEKODU başvuruları açıldı");
+});
+
+test("where the page goes to the sign-in by itself, an edited request is asked for first", async ({ page, skynotify, signIn, place }) => {
+  await signIn("approver");
+  const { id } = seed(skynotify);
+  await page.goto(`/mail-approvals/show/${id}`);
+  await decision(page).getByRole("button", { name: "Düzenle" }).click();
+  await expect(page.getByLabel("Konu")).toBeVisible();
+  expect(await asksFirst(page)).toBe(false);
+  await page.getByLabel("Konu").fill("GECEKODU 2026 başvuruları açıldı");
+  await expect.poll(() => asksFirst(page)).toBe(place === "panel");
+  await decision(page).getByRole("button", { name: "Vazgeç" }).click();
+  await expect.poll(() => asksFirst(page)).toBe(false);
 });
 
 test("on a phone one column: the decision, the preview, the details, the history", async ({ page, skynotify, signIn }) => {
