@@ -7,25 +7,24 @@
  * System template (account and transaction mails) or a sensitive one gets the
  * open pixel only, none of its links counted (opensOnly); to people, a
  * template that says nothing of its content counts as sensitive.
- * Each recipient is then decided on their own: a person typed in is tracked
- * only if Keycloak has one enabled account with that verified primary e-mail
- * (the backend looks it up when the send is queued); an internal list's
- * addresses are not looked up (no_account). A Forms send is not offered the
- * box. The box starts unticked.
+ * Every recipient is tracked, one without an account too (a list's address,
+ * a person typed in), so the form names no one as left out; only core's no
+ * (an inactive account, or its brake) leaves a recipient untracked, which the
+ * send's own page says. A Forms send is not offered the box. The box starts
+ * unticked.
  *
  * While SkyNotify tracks every send a person makes (`SKYNOTIFY_TRACKING_OPERATOR`,
  * summary `tracking_always`: no box, no opting out per
  * send) the form shows no box: every list and people send asks for tracking
  * and the backend tracks it whatever the template (a sensitive one with the
- * open pixel only). A Forms send is still not tracked.
+ * open pixel only), a Forms send too, though its request does not ask.
  */
 import type { ApiClient } from "../api/client";
 import { ApiError } from "../api/errors";
-import { canSchedule, formatCount, type SendSummary } from "../sends";
+import { canSchedule, type SendSummary } from "../sends";
 import type { MailTemplate } from "../templates";
-import type { ListRow } from "../mailing-lists";
 import { listConsentAvailable, purposeAvailable, type Purpose } from "./purpose";
-import type { PersonOutcome, SendPlan, SingleSendRequest } from "./send";
+import type { PersonOutcome, SingleSendRequest } from "./send";
 
 export const TRACKING_LABEL = "Açılma ve tıklama takibi";
 /** The box's label for a send whose links are not counted. */
@@ -182,30 +181,6 @@ export function trackingAsked({
   if (audience === "form" || audience === "team") return false;
   if (mode.available && mode.always) return true;
   return ticked && trackingOffered({ available: mode.available, audience, template });
-}
-
-/**
- * How many of a tracked send's recipients have no account, and so are not
- * tracked, as far as the form knows before it goes: every member of an
- * internal list (null while its size is unknown), none of a Keycloak group's;
- * of people typed in, and of a Forms source's respondents, it cannot know —
- * the backend finds their accounts when the send is queued — so null.
- */
-export function untrackedCount(plan: SendPlan, list: Pick<ListRow, "external"> | null, size: number | null): number | null {
-  if (plan.kind === "list") return list?.external ? 0 : size;
-  // A Team's members are Keycloak accounts, as a group's are.
-  if (plan.kind === "team") return 0;
-  return null;
-}
-
-/**
- * What the confirmation says of the recipients a tracked send will not
- * track for want of an account: `count` of them, or the rule alone when the
- * count is not known before the send. A Keycloak group's members all have one.
- */
-export function untrackedRecipientsNote(count: number | null): string | null {
-  if (count === 0) return null;
-  return count === null ? "Hesabı olmayan alıcılar takip edilmez." : `Hesabı bilinmeyen ${formatCount(count)} alıcı takip edilmez.`;
 }
 
 /** What to say of a send that asked for tracking and was answered untracked; null otherwise, or when the answer has no field. */

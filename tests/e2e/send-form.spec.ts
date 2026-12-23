@@ -391,7 +391,9 @@ test("the statement a send needs stays in view; its category and tracking wait u
   await page.getByRole("button", { name: "Haber", exact: true }).click();
   await page.getByLabel("Açılma ve tıklama takibi").check();
   await expect(review(page)).toContainText(/Kategori\s*Kulüp geneli · Haber/);
+  // Every recipient is tracked, with an account or not: no one is said to be left out.
   await expect(review(page)).toContainText("Takip edilir");
+  await expect(review(page)).not.toContainText(/takip edilmez/i);
   // The own event statement lifts the guests' consent: the read-back says so, and no guest is skipped.
   await page.getByLabel("Bu posta listenin oluşturulduğu etkinlik ya da çalışmayla ilgili (oturum saati, yer değişikliği, iptal).").check();
   await expect(review(page)).toContainText(/Beyan\s*Listenin etkinliği ya da çalışmasıyla ilgili; duyuru izni olmayan misafirlere de gider\./);
@@ -443,6 +445,7 @@ test("a sensitive mail to one person may be tracked: opens only, and it may wait
   await box.press("Space");
   await expect(box).toBeChecked();
   await expect(review(page)).toContainText("Takip edilir");
+  await expect(review(page)).not.toContainText(/takip edilmez/i);
   await expect(review(page)).toContainText("Yalnız açılma sayılır, bağlantılar sayılmaz.");
   await expect(review(page)).toContainText("Takip edilen posta toplu sırada bekleyebilir.");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
@@ -460,6 +463,7 @@ test("while every send is tracked there is no box, and nothing is said of waitin
   await reminderToOnePerson(page);
 
   await expect(review(page)).toContainText("Takip edilir");
+  await expect(review(page)).not.toContainText(/takip edilmez/i);
   await expect(review(page)).toContainText("Yalnız açılma sayılır, bağlantılar sayılmaz.");
   await expect(review(page)).not.toContainText("toplu sırada");
   await expect(page.getByText("Diğer seçenekler")).toHaveCount(0);

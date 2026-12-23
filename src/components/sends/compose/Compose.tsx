@@ -55,8 +55,6 @@ import {
   trackingAsked,
   trackingLabel,
   trackingOffered,
-  untrackedCount,
-  untrackedRecipientsNote,
 } from '@/lib/send-form/tracking';
 import {
   CATEGORY_REFUSALS,
@@ -559,10 +557,8 @@ export function Compose({
       : check.plan.kind === 'people'
         ? check.plan.requests.some((request) => request.tracking === true)
         : trackingMode.available && trackingMode.always);
-  const untrackedNote = check.ok && tracked ? untrackedRecipientsNote(untrackedCount(check.plan, list, sizeKnown ?? null)) : null;
   const trackingNotes = tracked
     ? [
-        untrackedNote,
         countsOpensOnly ? OPENS_ONLY : null,
         bulkLaneNote({ mode: trackingMode, audience, purpose: purpose?.purpose ?? null, direct }),
       ].filter((note) => note !== null)

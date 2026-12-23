@@ -4,8 +4,7 @@
  * tracking_available), for a send to a list or to people of any template; a
  * System or sensitive one's counts opens only, and the form says so. Forms
  * sends never get it. The box starts unticked; a send that asked for it but
- * came back untracked says so, and the review says who will not be tracked
- * for want of a known account.
+ * came back untracked says so.
  * While SkyNotify tracks every send a person makes (summary tracking_always)
  * there is no box and every list and people send asks.
  */
@@ -14,7 +13,6 @@ import { describe, it } from "node:test";
 import { ApiError } from "../api/errors";
 import { TEST_BASE_URL, json, scriptedClient } from "../api/testing";
 import type { MailTemplate } from "../templates";
-import type { SendPlan } from "./send";
 import {
   OPENS_LABEL,
   OPENS_ONLY,
@@ -26,8 +24,6 @@ import {
   fetchTrackingMode,
   opensOnly,
   peopleTrackingDropped,
-  untrackedCount,
-  untrackedRecipientsNote,
   trackingAlways,
   trackingAsked,
   trackingAvailable,
@@ -302,31 +298,5 @@ describe("a send to people that asked for tracking", () => {
     assert.equal(peopleTrackingDropped([{}], [{ ...sent, tracking: false }]), null);
     assert.equal(peopleTrackingDropped([{ tracking: true }], [sent]), null);
     assert.equal(peopleTrackingDropped([{ tracking: true }], [{ name: "Ali", email: "ali@ornek.com", status: "final", reason: "x" }]), null);
-  });
-});
-
-describe("who a tracked send will not track", () => {
-  const person = (email: string) => ({ template_id: "t", recipient_email: email, recipient_full_name: "", body_variables: {}, tracking: true });
-  const people: SendPlan = { kind: "people", requests: [person("a@ornek.com"), person("b@ornek.com"), person("c@ornek.com")] };
-  const listPlan: SendPlan = { kind: "list", request: { template_id: "t", mail_list_id: "l", body_variables: {}, tracking: true } };
-  it("cannot count people typed in, nor a Forms source's respondents: their accounts are found when the send is queued", () => {
-    assert.equal(untrackedCount(people, null, null), null);
-    const form = { kind: "form", request: { template_id: "t", form_source_id: "f", body_variables: {} }, source: {} } as unknown as SendPlan;
-    assert.equal(untrackedCount(form, null, null), null);
-    // A Team request's members are accounts: tracked while every send is (tracking_always), nobody left out for want of one.
-    const toTeams = { kind: "team" as const, teams: [], request: { template_id: "t", team_ids: ["a"], body_variables: {}, commercial_content_absent: true as const } };
-    assert.equal(untrackedRecipientsNote(untrackedCount(toTeams, null, null)), null);
-    assert.equal(untrackedRecipientsNote(untrackedCount(people, null, null)), "Hesabı olmayan alıcılar takip edilmez.");
-  });
-  it("counts an internal list's members, unknown while its size is; a Keycloak group's members all have an account", () => {
-    assert.equal(untrackedCount(listPlan, { external: false }, 12), 12);
-    assert.equal(untrackedCount(listPlan, { external: false }, null), null);
-    assert.equal(untrackedCount(listPlan, { external: true }, 40), 0);
-  });
-  it("says it in one short sentence, without a number when it is not known, and nothing when there are none", () => {
-    assert.equal(untrackedRecipientsNote(3), "Hesabı bilinmeyen 3 alıcı takip edilmez.");
-    assert.equal(untrackedRecipientsNote(1532), "Hesabı bilinmeyen 1.532 alıcı takip edilmez.");
-    assert.equal(untrackedRecipientsNote(null), "Hesabı olmayan alıcılar takip edilmez.");
-    assert.equal(untrackedRecipientsNote(0), null);
   });
 });
