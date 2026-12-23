@@ -38,7 +38,7 @@ export const meta: TemplateMeta = {
 /** An approved News e-mail that did not go, to those who approve News. */
 export default function NewsMailFailed() {
   return (
-    <Shell preview="Yeniden göndermek için yeni bir sürümü onaya sun." brand="skylab" reason={null}>
+    <Shell preview="Nedeni her birinin yanında yazıyor." brand="skylab" reason={null}>
       <Context tone="bad">Haberler ve duyurular</Context>
       <Title>E-posta Gitmedi</Title>
 
@@ -52,7 +52,7 @@ export default function NewsMailFailed() {
               {ifEq("Change", "expired")}
               Bir gün boyunca gönderilemedi
               {elseIfEq("Change", "news_send.no_recipients")}
-              Gönderilecek kimse yok
+              Gönderilecek yeni alıcı yok
               {elseIfEq("Change", "team_gone", "news_send.team_unknown")}
               Seçilen ekip artık yok
               {elseIfEq("Change", "news_send.not_published")}

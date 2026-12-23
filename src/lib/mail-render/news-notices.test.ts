@@ -156,7 +156,7 @@ describe("the notices of a News version", () => {
       "news.sync-failing": [["timeout", "forbidden", "core", "later"], "Yeniden deneniyor Kayıt 1 Yazma durdu, incelenmeli Kayıt 2 Yeniden deneniyor Kayıt 3 Durumu panelden kontrol et Kayıt 4 "],
       "news.mail-failed": [
         ["expired", "news_send.no_recipients", "team_gone", "news_send.team_unknown", "news_send.not_published", "refused"],
-        "Bir gün boyunca gönderilemedi Kayıt 1 Gönderilecek kimse yok Kayıt 2 Seçilen ekip artık yok Kayıt 3 Seçilen ekip artık yok Kayıt 4 Artık yayında değil Kayıt 5 Gönderilemedi Kayıt 6 ",
+        "Bir gün boyunca gönderilemedi Kayıt 1 Gönderilecek yeni alıcı yok Kayıt 2 Seçilen ekip artık yok Kayıt 3 Seçilen ekip artık yok Kayıt 4 Artık yayında değil Kayıt 5 Gönderilemedi Kayıt 6 ",
       ],
     };
     for (const [key, [codes, says]] of Object.entries(lists)) {
