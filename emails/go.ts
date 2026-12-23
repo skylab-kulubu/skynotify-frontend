@@ -16,8 +16,8 @@ export const ifEq = (name: string, ...values: [string, ...string[]]) => `{{if eq
 
 export const elseBranch = "{{else}}";
 
-/** `{{else if eq .Name `value`}}` — the chain Go templates use in place of a switch. */
-export const elseIfEq = (name: string, value: string) => `{{else if eq .${name} \`${value}\`}}`;
+/** `{{else if eq .Name `a` `b`}}` — the chain Go templates use in place of a switch; true for any of the values, as ifEq. */
+export const elseIfEq = (name: string, ...values: [string, ...string[]]) => `{{else if eq .${name} ${values.map((value) => `\`${value}\``).join(" ")}}}`;
 
 /** `{{range .Name}}`: what follows up to `end` repeats per element, with dot bound to the element. */
 export const rangeOver = (name: string) => `{{range .${name}}}`;

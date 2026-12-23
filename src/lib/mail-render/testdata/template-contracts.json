@@ -2691,6 +2691,271 @@
       "{{safeHTML .BodyHtml}}"
     ]
   },
+  "news.review-requested": {
+    "subject": "Ön onayını bekleyen haber ya da duyuru var",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Items"
+    ],
+    "requiredVariables": [
+      "Items"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Items"
+    ],
+    "referenced": [
+      "Items",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.UnsubscribeUrl}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{len .Items}}"
+    ]
+  },
+  "news.approval-requested": {
+    "subject": "YK onayı bekleyen haber ya da duyuru var",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Items"
+    ],
+    "requiredVariables": [
+      "Items"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Items"
+    ],
+    "referenced": [
+      "Items",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.UnsubscribeUrl}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{len .Items}}"
+    ]
+  },
+  "news.reminder": {
+    "subject": "Hatırlatma: onay bekleyen haber ya da duyuru var",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "newsId",
+      "versionNumber",
+      "decision",
+      "at"
+    ],
+    "requiredVariables": [
+      "newsId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "at",
+      "decision",
+      "newsId",
+      "versionNumber"
+    ],
+    "referenced": [
+      "UnsubscribeUrl",
+      "decision",
+      "newsId",
+      "versionNumber"
+    ],
+    "actions": [
+      "{{.UnsubscribeUrl}}",
+      "{{.newsId}}",
+      "{{.versionNumber}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if eq .decision `leader_review`}}"
+    ]
+  },
+  "news.decided": {
+    "subject": "{{if eq .decision `forwarded`}}Gönderdiğin haber ya da duyuru YK onayına iletildi{{else if eq .decision `approved`}}Gönderdiğin haber ya da duyuru onaylandı{{else if eq .decision `returned` `leader_returned`}}Gönderdiğin haber ya da duyuru sana geri döndü{{else if eq .decision `rejected` `leader_rejected`}}Gönderdiğin haber ya da duyuru reddedildi{{else}}Gönderdiğin haber ya da duyuru hakkında karar verildi{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "newsId",
+      "versionNumber",
+      "decision",
+      "late",
+      "at"
+    ],
+    "requiredVariables": [
+      "newsId",
+      "decision"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "at",
+      "decision",
+      "newsId",
+      "versionNumber"
+    ],
+    "referenced": [
+      "UnsubscribeUrl",
+      "decision",
+      "late",
+      "newsId",
+      "versionNumber"
+    ],
+    "actions": [
+      "{{.UnsubscribeUrl}}",
+      "{{.newsId}}",
+      "{{.versionNumber}}",
+      "{{else if eq .decision `approved`}}",
+      "{{else if eq .decision `rejected` `leader_rejected`}}",
+      "{{else if eq .decision `returned` `leader_returned`}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .late}}",
+      "{{if eq .decision `forwarded`}}"
+    ]
+  },
+  "news.dropped": {
+    "subject": "Gönderdiğin haber ya da duyuru taslağa döndü",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "newsId",
+      "versionNumber",
+      "at"
+    ],
+    "requiredVariables": [
+      "newsId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "at",
+      "newsId",
+      "versionNumber"
+    ],
+    "referenced": [
+      "UnsubscribeUrl",
+      "newsId",
+      "versionNumber"
+    ],
+    "actions": [
+      "{{.UnsubscribeUrl}}",
+      "{{.newsId}}",
+      "{{.versionNumber}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "news.published": {
+    "subject": "Gönderdiğin haber ya da duyuru yayında",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "newsId",
+      "versionNumber",
+      "late",
+      "at"
+    ],
+    "requiredVariables": [
+      "newsId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "at",
+      "newsId",
+      "versionNumber"
+    ],
+    "referenced": [
+      "UnsubscribeUrl",
+      "newsId",
+      "versionNumber"
+    ],
+    "actions": [
+      "{{.UnsubscribeUrl}}",
+      "{{.newsId}}",
+      "{{.versionNumber}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "news.restricted-digest": {
+    "subject": "Kısıtlanan ya da yayından kaldırılan haber ve duyurular",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Items"
+    ],
+    "requiredVariables": [
+      "Items"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Items"
+    ],
+    "referenced": [
+      "Items",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.UnsubscribeUrl}}",
+      "{{.newsId}}",
+      "{{.versionNumber}}",
+      "{{else if eq .decision `restricted`}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if eq .decision `unpublished`}}",
+      "{{range .Items}}"
+    ]
+  },
+  "news.sync-failing": {
+    "subject": "Haber ya da duyuru sitelere yazılamıyor",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Items"
+    ],
+    "requiredVariables": [
+      "Items"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Items"
+    ],
+    "referenced": [
+      "Items",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.UnsubscribeUrl}}",
+      "{{.newsId}}",
+      "{{.versionNumber}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if eq .decision `unauthorized` `forbidden` `moved` `alias` `taken` `not_found`}}",
+      "{{range .Items}}"
+    ]
+  },
+  "news.sync-drift": {
+    "subject": "Sitedeki haber ya da duyuru panel dışından değiştirilmiş",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Items"
+    ],
+    "requiredVariables": [
+      "Items"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Items"
+    ],
+    "referenced": [
+      "Items",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.UnsubscribeUrl}}",
+      "{{.newsId}}",
+      "{{.versionNumber}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{range .Items}}"
+    ]
+  },
   "team.task.assigned": {
     "subject": "{{.TeamName}}: sana görev verildi",
     "system": true,

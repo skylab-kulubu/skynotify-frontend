@@ -164,6 +164,13 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   Alerts: { label: "Uyarılar" },
   LastStatusAt: { label: "Son ekip durumu tarihi", description: "Hiç yazılmadıysa boş." },
 
+  // The notices of a News version, by core's own names.
+  newsId: { label: "Haber ya da duyuru kimliği" },
+  versionNumber: { label: "Sürüm" },
+  decision: { label: "Karar" },
+  late: { label: "Yayın zamanı geçmişti" },
+  at: { label: "Olay zamanı" },
+
   // Apps: a role given in one, problem reports.
   AppName: { label: "Uygulama adı" },
   RoleName: { label: "Uygulama rolü" },
