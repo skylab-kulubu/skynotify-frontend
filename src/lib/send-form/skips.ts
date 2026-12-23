@@ -21,8 +21,8 @@ export type SkipCount = Readonly<{
   no_consent: number;
   /** What core did not answer about, so is not counted: preference, consent. */
   unknown: readonly string[];
-  /** `handlers.GroupSkipped`: a Keycloak group's members the send leaves out, in no other count here. Absent for anything else, and from an older backend. */
-  group_skipped?: Readonly<{ disabled: number; no_email: number; unverified: number }>;
+  /** In no other count here; absent for anything but a group, and from an older backend. */
+  group_skipped?: GroupSkipped;
 }>;
 
 /** `requests.SkipCount`: the send as it would go. */
@@ -58,9 +58,13 @@ export function fetchSkipCount(api: ApiClient, request: SkipCountRequest, signal
 /** Gözden geçir's line: how many, and why in a few words. */
 export type SkipLine = Readonly<{ count: string; reasons: string | null; /** The group's members left out, said under its name; absent when none are. */ members?: string }>;
 
-function membersLeftOut({ group_skipped }: SkipCount): string | null {
-  if (!group_skipped) return null;
-  const { disabled, no_email, unverified } = group_skipped;
+/** `handlers.GroupSkipped`: a Keycloak group's members a send leaves out. */
+export type GroupSkipped = Readonly<{ disabled: number; no_email: number; unverified: number }>;
+
+/** How many of the group's members are left out and why; null when none are, or the backend does not say. */
+export function membersLeftOut(skipped: GroupSkipped | undefined): string | null {
+  if (!skipped) return null;
+  const { disabled, no_email, unverified } = skipped;
   const parts: Array<[number, string]> = [[disabled, "hesabı kapalı"], [no_email, "e-postası yok"], [unverified, "e-postası doğrulanmamış"]];
   const reasons = parts.filter(([n]) => n > 0).map(([n, text]) => `${formatCount(n)} ${text}`);
   return reasons.length > 0 ? `${formatCount(disabled + no_email + unverified)} üye atlanacak: ${reasons.join(", ")}` : null;
@@ -82,7 +86,7 @@ export function skipLine(count: SkipCount): SkipLine {
       : count.unknown.includes("consent") ? "rıza okunamadı" : "tercih okunamadı";
     reasons.push(unknown);
   }
-  const members = membersLeftOut(count);
+  const members = membersLeftOut(count.group_skipped);
   return {
     ...(members ? { members } : {}),
     count: count.not_sent === 0 && count.unknown.length === 0 ? "Yok" : `${formatCount(count.not_sent)} kişi`,

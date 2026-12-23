@@ -29,6 +29,7 @@ import type { ApiClient, ApiPage } from "../api/client";
 import { ApiError } from "../api/errors";
 import { pageRange, readPage, readSearch, viewHref } from "../list-view";
 import { isErasedSubject, personLabel, recipientLabel, samePerson } from "../people";
+import type { GroupSkipped } from "../send-form/skips";
 import { RECIPIENT_STATUS_LABEL, SEND_LIST_PATH, audienceLabel, formatCount, type AudienceLabel, type SendAudience } from "../sends";
 import { templateTrackable, type TrackableTemplate, type TrackingAudience } from "../send-form/tracking";
 import type { StoredPurpose } from "../send-form/purpose";
@@ -174,6 +175,8 @@ export type MailApproval = ApprovalItem &
   Readonly<{
     /** How many it would reach now; null when Keycloak did not say in time. */
     recipient_count: number | null;
+    /** The group's members it would leave out now, not in the count. */
+    group_skipped?: GroupSkipped;
     preview: ApprovalPreview | null;
     preview_error: string | null;
     /** Who the preview is rendered for — the first person, or for a list the submitter — given even when it does not render. */

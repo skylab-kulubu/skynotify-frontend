@@ -393,7 +393,7 @@ describe("a failed send, in plain words", () => {
     const emptyGroup = scriptedClient(json(200, template()), json(200, { id: LIST_ID, name: "Grup", source: "keycloak" }));
     assert.equal(
       await whyNotFound(emptyGroup.api, { templateId: "t", list: { id: LIST_ID, name: "Grup", external: true } }),
-      "Kulüp grubunda üye yok; boş bir gruba gönderim açılmaz.",
+      "Bu grupta posta gönderilebilecek kimse yok (hesap kapalı, e-posta yok ya da doğrulanmamış).",
     );
   });
 });
