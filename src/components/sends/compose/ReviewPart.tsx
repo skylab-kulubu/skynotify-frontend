@@ -68,6 +68,7 @@ export function ReviewPart({
           ) : (
             '—'
           )}
+          {skips && skips !== 'counting' && skips.members ? <span className="block text-muted-foreground">{skips.members}</span> : null}
         </Fact>
         {skips ? (
           <Fact term="Gitmeyecek">
