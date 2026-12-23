@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
-import { csvFiltersText, fetchCsvDownloads, readsCsvDownloads, showsCsvDownloads } from "./csv-download-records";
+import { csvFiltersText, fetchCsvDownloads, readsCsvDownloads, showsCsvDownloads, type CsvDownloadRecord } from "./csv-download-records";
 import { accessOf, ROLE } from "./roles";
 
 describe("who downloaded a CSV file", () => {
@@ -27,15 +27,34 @@ describe("who downloaded a CSV file", () => {
     assert.equal(showsCsvDownloads({ status: "error", code: 403 }, true), false);
   });
 
-  it("says what narrowed the file, the last day included, a search only as given", () => {
-    const text = (filters: Parameters<typeof csvFiltersText>[0]["filters"]) => csvFiltersText({ filters });
+  const text = (filters: CsvDownloadRecord["filters"], created_at = "2026-12-21T09:40:00Z") => csvFiltersText({ filters, created_at });
+
+  it("says what narrowed the file, a search and a sender only as given", () => {
     assert.equal(text({}), "");
     assert.equal(
-      text({ status: "failed", kind: ["bulk", "single"], from: "2026-10-31T21:00:00Z", before: "2026-11-30T21:00:00Z", q: true, sent_by: true }),
-      "Toplu, Tek kişiye · Sorunlu · 1 Kas – 30 Kas · tek gönderen · arama",
+      text({ status: "failed", kind: ["bulk"], from: "2026-10-31T21:00:00Z", before: "2026-11-30T21:00:00Z", q: true, sent_by: true }),
+      "Toplu · Sorunlu · 1 Kas – 30 Kas · tek gönderen · arama",
     );
-    assert.equal(text({ from: "2026-10-31T21:00:00Z", before: "2026-11-01T21:00:00Z" }), "1 Kas");
-    assert.equal(text({ before: "2026-11-30T21:00:00Z", template_id: "t", list_id: "l" }), "30 Kas öncesi · tek şablon · tek liste");
+    assert.equal(text({ template_id: "t", list_id: "l" }), "tek şablon · tek liste");
     assert.equal(text({ reason: "unsubscribed" }), "Abonelikten çıkan");
+  });
+
+  it("names the send list's first tab as the list does, not as a filter by two kinds", () => {
+    assert.equal(text({ kind: ["bulk", "single"] }), "Elle gönderilenler");
+    assert.equal(text({ kind: ["single"] }), "Tek kişiye");
+    assert.equal(text({ kind: ["system"] }), "Otomatik");
+  });
+
+  it("counts the first and the last day in", () => {
+    assert.equal(text({ from: "2026-10-31T21:00:00Z" }), "1 Kas ve sonrası");
+    assert.equal(text({ before: "2026-11-30T21:00:00Z" }), "30 Kas ve öncesi");
+    assert.equal(text({ from: "2026-10-31T21:00:00Z", before: "2026-11-01T21:00:00Z" }), "1 Kas");
+  });
+
+  it("writes a day's year when the file was downloaded in another, by the club's clock", () => {
+    const winter = { from: "2026-12-27T21:00:00Z", before: "2027-01-03T21:00:00Z" };
+    assert.equal(text(winter, "2027-01-05T09:00:00Z"), "28 Ara 2026 – 3 Oca");
+    assert.equal(text({ from: winter.from }, "2026-12-31T20:59:00Z"), "28 Ara ve sonrası");
+    assert.equal(text({ from: winter.from }, "2026-12-31T21:01:00Z"), "28 Ara 2026 ve sonrası");
   });
 });
