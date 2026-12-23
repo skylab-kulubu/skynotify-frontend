@@ -77,6 +77,8 @@ import {
   type SendManualType,
 } from '@/lib/sends';
 import { useLastPage } from '@/lib/ui/use-last-page';
+import { DraftsLink } from './drafts/DraftsLink';
+import { useDraftsKept } from './drafts/use-drafts-kept';
 import { SenderPausedNotice } from './SenderPaused';
 import { SCROLL_BOX } from '@/components/tables/scroll-box';
 import { loadFailureArt } from '@/components/common/load-failure';
@@ -130,6 +132,7 @@ export function SendList() {
   // Anyone who can pick a template may compose: what they cannot send goes for approval.
   const { access: { can }, user } = useConsole();
   const canCompose = sendAccess(can).people;
+  const keepsDrafts = useDraftsKept();
   const canNews = newsAccess(can).prepare;
   // Kime's list is a link for one whom a list's page opens for: no link lands on "yetkin yok".
   const columns = columnsFor(can['list.read']);
@@ -220,6 +223,7 @@ export function SendList() {
         actions={
           canCompose || canNews ? (
             <>
+              {keepsDrafts ? <DraftsLink /> : null}
               {/* Yeni gönderim offers News on Kime; who cannot open it keeps this way in. */}
               {canNews && !canCompose ? (
                 <NavButton variant="outline" href={newsSendHref('')}>

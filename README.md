@@ -234,6 +234,7 @@ Her sayfa `skynotify:access` ister; tablo ondan sonrakini yazar
 |---|---|---|
 | `/` | Özet | yalnız `access`; sayılar ve dikkat isteyenler `mails:read` ile, yoksa gönderim yolu (Onaya sunduklarım) |
 | `/mail-tasks/create` | Yeni gönderim | yalnız `access`; şablon seçmek `templates:read` ister, yetkisi olmayanın gönderimi onaya gider |
+| `/mail-tasks/drafts` | Taslaklar (kişinin kendi gönderim taslakları) | `mails:write`, `mails:send` ya da `templates:read` |
 | `/mail-tasks`, `/mail-tasks/show/{id}` | Gönderimler, gönderim ayrıntısı | `mails:read` |
 | `/mail-tasks/show/{id}/recipients/{satır}` | Posta takibi (bir alıcıya giden tek ileti) | `mails:read` |
 | `/mail-approvals` (+ `show`, `edit`) | Onaylar | yalnız `access`; onaycı herkesinkini karara bağlar, `mails:read` herkesinkini salt okur, öteki herkes kendi isteklerini görür |

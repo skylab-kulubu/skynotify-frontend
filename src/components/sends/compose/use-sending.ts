@@ -8,13 +8,19 @@
 // sure. Scheduling a send (Zamanla) keeps the same state, through functions of
 // its own that only ever schedule. The rules are send.ts's and schedule.ts's;
 // this is their state.
+//
+// A send to a list or to people goes through its draft (draft-saver.ts) where
+// the server keeps one: written as confirmed, then sent once, so one whose
+// answer was lost is simply sent again. Where it keeps none, they go as above.
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { asApiError, apiErrorMessage, type ApiError } from '@/lib/api/errors';
+import type { DraftSaver, DraftSending } from '@/lib/send-form/draft-saver';
+import { sendContent } from '@/lib/send-form/drafts';
 import { useApi } from '@/lib/api/react';
 import { flashNotice } from '@/lib/notice';
-import { scheduleWords, timeRefusal } from '@/lib/send-schedule';
+import { scheduleWords, timeRefusal, unanswered } from '@/lib/send-schedule';
 import { sendHref } from '@/lib/sends';
 import { scheduleFailure, scheduleToList, scheduleToPeople } from '@/lib/send-form/schedule';
 import {
@@ -27,6 +33,7 @@ import {
   sendToFormSource,
   whyNotFound,
   type ChosenList,
+  type CreatedSend,
   type ListSendRequest,
   type PersonOutcome,
   type SendFailure,
@@ -44,12 +51,26 @@ export type PeopleResult = Readonly<{ what: string; requests: readonly SingleSen
 const QUEUED = 'Gönderime alındı';
 const SCHEDULED = 'Zamanlandı';
 
-export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
+/** Said when the draft of what went without it could not be deleted. */
+export const DRAFT_LEFT = 'Taslağı silinemedi; Taslaklar sayfasından sil.';
+
+/** Why a send through its draft did not go, or may have. */
+function draftFailure({ kind, error }: Extract<DraftSending, { error: ApiError }>, to: 'list' | 'person', { later, canSeeSends }: { later: boolean; canSeeSends: boolean }): SendFailure & { again?: boolean } {
+  if (kind === 'unsaved') return { kind: 'notSent', reason: `${unanswered(error) ?? error.message} Tekrar dene.` };
+  const cause = unanswered(error);
+  if (cause && error.code !== 'mail_task.preference_unavailable') {
+    return { kind: 'uncertain', again: true, reason: `${cause} ${later ? 'Yeniden zamanlarsan ikinci kez zamanlanmaz.' : 'Yeniden gönderirsen ikinci kez gitmez.'}` };
+  }
+  // Each of a draft's sends goes or none does: what is refused is refused for the whole.
+  return later ? scheduleFailure(error, 'list', { canSeeSends }) : sendFailure(error, to, { canSeeSends });
+}
+
+export function useSending({ canSeeSends, draft }: { canSeeSends: boolean; draft: DraftSaver | null }) {
   const api = useApi();
   const router = useRouter();
   const [progress, setProgress] = useState<Progress | null>(null);
-  /** Why the last send to a list or a Forms source did not open, or may not have; a people send's refusal for all of them too. `later`: it was to be scheduled. */
-  const [listFailure, setListFailure] = useState<(SendFailure & { later?: boolean }) | null>(null);
+  /** Why the last send to a list or a Forms source did not open, or may not have; a people send's refusal for all of them too. `later`: it was to be scheduled; `again`: asked again it goes once, so nothing is held. */
+  const [listFailure, setListFailure] = useState<(SendFailure & { later?: boolean; again?: boolean }) | null>(null);
   /** A send to a list that may be open: the same one waits for a confirmed re-send. */
   const [uncertain, setUncertain] = useState<UncertainListSend | null>(null);
   /** A list send that opened or was scheduled, for a sender who cannot open its page. */
@@ -58,20 +79,62 @@ export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
   /** The schedule on its way. */
   const underway = useRef<Promise<string | null> | null>(null);
 
+  /** The send through its draft, for `at` or now; null when it goes without one. */
+  async function throughDraft(requests: readonly [ListSendRequest] | readonly SingleSendRequest[], at: string | null): Promise<Exclude<DraftSending, { kind: 'without' }> | null> {
+    const content = draft && sendContent(requests, at);
+    if (!draft || !content) return null;
+    const sending = await draft.send(content);
+    return sending.kind === 'without' ? null : sending;
+  }
+
+  /** What went without its draft leaves none behind; what to say of one that could not be deleted. */
+  const withoutDraft = async () => ((await draft?.discard()) === false ? DRAFT_LEFT : null);
+
+  /** People sent to without the draft: whoever is left is sent to again from the summary, not from it. One nobody got stays. */
+  function forgetIfAnyWent(outcomes: readonly PersonOutcome[]) {
+    if (outcomes.some(({ status }) => status === 'sent' || status === 'uncertain')) void draft?.discard();
+  }
+
+  /** A send to a list opened, or was scheduled for `at`: on to its page, or said here for who may not open it. */
+  function listOpened({ id, tracking }: CreatedSend, request: ListSendRequest, list: ChosenList, what: string, at: string | null, left: string | null) {
+    const notes = [trackingDropped(request.tracking, tracking), left].filter((note): note is string => note !== null);
+    const said = at ? `${what}, “${list.name}” listesine ${scheduleWords(at)} gidecek.` : `Gönderime alındı: ${what}, “${list.name}” listesine.`;
+    const text = [said, ...notes].join(' ');
+    setUncertain(null);
+    if (!canSeeSends) {
+      setQueued({ title: at ? SCHEDULED : QUEUED, text });
+      return;
+    }
+    flashNotice(sendHref(id), { tone: notes.length > 0 ? 'warning' : 'success', text: at ? `${SCHEDULED}: ${text}` : text });
+    router.push(sendHref(id));
+  }
+
+  const personOutcomes = (requests: readonly SingleSendRequest[], tasks: readonly CreatedSend[], at?: string): PersonOutcome[] =>
+    requests.map((request, index) => ({
+      name: request.recipient_full_name,
+      email: request.recipient_email,
+      status: 'sent',
+      sendId: tasks[index].id,
+      ...(tasks[index].tracking === undefined ? {} : { tracking: tasks[index].tracking }),
+      ...(at ? { at } : {}),
+    }));
+
   async function toList(request: ListSendRequest, list: ChosenList, what: string) {
     setProgress({ done: 0, total: 1 });
     setListFailure(null);
+    const drafted = await throughDraft([request], null);
+    if (drafted) {
+      if (drafted.kind === 'sent') {
+        listOpened(drafted.tasks[0], request, list, what, null, null);
+        if (canSeeSends) return;
+      } else if (drafted.kind !== 'stopped') setListFailure(draftFailure(drafted, 'list', { later: false, canSeeSends }));
+      setProgress(null);
+      return;
+    }
     try {
-      const { id, tracking } = await sendToList(api, request);
-      const dropped = trackingDropped(request.tracking, tracking);
-      const text = `Gönderime alındı: ${what}, “${list.name}” listesine.${dropped ? ` ${dropped}` : ''}`;
-      setUncertain(null);
-      if (canSeeSends) {
-        flashNotice(sendHref(id), { tone: dropped ? 'warning' : 'success', text });
-        router.push(sendHref(id));
-        return;
-      }
-      setQueued({ title: QUEUED, text });
+      const created = await sendToList(api, request);
+      listOpened(created, request, list, what, null, await withoutDraft());
+      if (canSeeSends) return;
     } catch (error) {
       // A 404 is final either way; asking for the template and the list says which of them is gone.
       const failure: SendFailure =
@@ -88,6 +151,13 @@ export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
   async function toPeople(requests: readonly SingleSendRequest[], what: string) {
     setProgress({ done: 0, total: requests.length });
     setListFailure(null);
+    const drafted = await throughDraft(requests, null);
+    if (drafted) {
+      setProgress(null);
+      if (drafted.kind === 'sent') setPeople({ what, requests, outcomes: personOutcomes(requests, drafted.tasks), later: false });
+      else if (drafted.kind !== 'stopped') setListFailure(draftFailure(drafted, 'person', { later: false, canSeeSends }));
+      return;
+    }
     const outcomes = await sendToPeople(api, requests, {
       canSeeSends,
       onEach: (done) => setProgress({ done, total: requests.length }),
@@ -96,7 +166,10 @@ export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
     // A refused category sent to nobody: the form stays, the refusal under the category.
     const refused = categoryRefused(outcomes);
     if (refused) setListFailure(refused);
-    else setPeople({ what, requests, outcomes, later: false });
+    else {
+      setPeople({ what, requests, outcomes, later: false });
+      forgetIfAnyWent(outcomes);
+    }
   }
 
   async function toFormSource(request: FormSourceSendRequest, title: string, what: string) {
@@ -164,16 +237,18 @@ export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
   function scheduleList(request: ListSendRequest, at: string, list: ChosenList, what: string): Promise<string | null> {
     return once(1, async (leave) => {
       setListFailure(null);
+      const drafted = await throughDraft([request], at);
+      if (drafted?.kind === 'sent') {
+        if (canSeeSends) leave();
+        listOpened(drafted.tasks[0], request, list, what, at, null);
+        return null;
+      }
+      if (drafted) return draftNotScheduled(drafted);
       try {
-        const { id, tracking } = await scheduleToList(api, request, at);
-        const dropped = trackingDropped(request.tracking, tracking);
-        const text = `${what}, “${list.name}” listesine ${scheduleWords(at)} gidecek.${dropped ? ` ${dropped}` : ''}`;
-        setUncertain(null);
-        if (canSeeSends) {
-          flashNotice(sendHref(id), { tone: dropped ? 'warning' : 'success', text: `${SCHEDULED}: ${text}` });
-          leave();
-          router.push(sendHref(id));
-        } else setQueued({ title: SCHEDULED, text });
+        const created = await scheduleToList(api, request, at);
+        const left = await withoutDraft();
+        if (canSeeSends) leave();
+        listOpened(created, request, list, what, at, left);
         return null;
       } catch (error) {
         const refusal = asApiError(error);
@@ -190,14 +265,30 @@ export function useSending({ canSeeSends }: { canSeeSends: boolean }) {
   function schedulePeople(requests: readonly SingleSendRequest[], at: string, what: string): Promise<string | null> {
     return once(requests.length, async () => {
       setListFailure(null);
+      const drafted = await throughDraft(requests, at);
+      if (drafted?.kind === 'sent') {
+        setPeople({ what, requests, outcomes: personOutcomes(requests, drafted.tasks, at), later: true });
+        return null;
+      }
+      if (drafted) return draftNotScheduled(drafted);
       const { outcomes, refused } = await scheduleToPeople(api, requests, at, {
         canSeeSends,
         onEach: (done) => setProgress({ done, total: requests.length }),
       });
       if (refused) return scheduleRefused(refused, { templateId: requests[0].template_id, list: null });
       setPeople({ what, requests, outcomes, later: true });
+      forgetIfAnyWent(outcomes);
       return null;
     });
+  }
+
+  /** A schedule through its draft that did not go: what is wrong with the time, for the open window; null for anything else, kept for the form. */
+  function draftNotScheduled(drafted: Exclude<DraftSending, { kind: 'sent' | 'without' }>): string | null {
+    if (drafted.kind === 'stopped') return null;
+    const time = timeRefusal(drafted.error);
+    if (time) return time;
+    setListFailure({ ...draftFailure(drafted, 'list', { later: true, canSeeSends }), later: true });
+    return null;
   }
 
   /** Schedules again for some of the people scheduled for; the sender has confirmed who. What is wrong, or null. */

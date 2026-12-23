@@ -121,6 +121,10 @@ describe("the trail in the shell header", () => {
       ["Gönderimler", "/mail-tasks"],
       ["Yeni gönderim", "/mail-tasks/create"],
     ]);
+    assert.deepEqual(trail("/mail-tasks/drafts"), [
+      ["Gönderimler", "/mail-tasks"],
+      ["Taslaklar", "/mail-tasks/drafts"],
+    ]);
     assert.deepEqual(
       shellCrumbs("/mail-tasks/create", { teamSeat: true }).map((c) => [c.label, c.href]),
       [["Ekibime gönder", "/mail-tasks/create"]],
@@ -136,6 +140,7 @@ describe("the trail in the shell header", () => {
   it("names the mail approvals Onaya sunduklarım to one who only submits, and leaves Gönderimler off the send form", () => {
     const own = (path: string) => shellCrumbs(path, { ownRequests: true }).map((c) => [c.label, c.href]);
     assert.deepEqual(own("/mail-tasks/create"), [["Yeni gönderim", "/mail-tasks/create"]]);
+    assert.deepEqual(own("/mail-tasks/drafts"), [["Taslaklar", "/mail-tasks/drafts"]]);
     assert.deepEqual(own(`/mail-approvals/show/${ID}`), [
       ["Onaya sunduklarım", "/mail-approvals"],
       ["Detay", `/mail-approvals/show/${ID}`],

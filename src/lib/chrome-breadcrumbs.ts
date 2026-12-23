@@ -30,6 +30,7 @@ function formatSegment(part: string): string {
     show: 'Detay',
     history: 'Sürüm geçmişi',
     types: 'Bildirim türleri',
+    drafts: 'Taslaklar',
   };
   if (known[part]) return known[part];
   return part.replace(/[-_]/g, ' ').replace(/^\S/u, (ch) => ch.toLocaleUpperCase('tr-TR'));
@@ -38,14 +39,15 @@ function formatSegment(part: string): string {
 /**
  * The address contract: a section (`/mailing-lists`) and, under it,
  * `create`, `edit/:id` and `show/:id` — and a Mail template's
- * `history/:id`, and the Notification types (`types`, `types/:key`).
+ * `history/:id`, the Notification types (`types`, `types/:key`) and the
+ * drafts of the sends (`/mail-tasks/drafts`).
  * `show` or `edit` alone, or an id alone, has no page.
  */
 function isPage(parts: readonly string[]): boolean {
   if (!(`/${parts[0]}` in CHROME_CRUMB_LABELS)) return false;
   if (parts.length === 1) return true;
   if (parts[0] === 'templates' && parts[1] === 'types') return parts.length <= 3;
-  if (parts.length === 2) return parts[1] === 'create';
+  if (parts.length === 2) return parts[1] === 'create' || (parts[0] === 'mail-tasks' && parts[1] === 'drafts');
   if (parts.length === 3) return parts[1] === 'edit' || parts[1] === 'show' || (parts[0] === 'templates' && parts[1] === 'history');
   return false;
 }
@@ -74,7 +76,8 @@ export function chromeCrumbs(pathname: string): ChromeCrumb[] {
  * `ownRequests`: one who only submits (access.ts seesOwnRequestsOnly; a team
  * leader, the team seat): their menu is Onaya sunduklarım (and the templates
  * they read), the send form theirs from the top bar. The mail approvals carry
- * that name, and the send form stands alone: Gönderimler is not theirs.
+ * that name, and the send form and the drafts stand alone: Gönderimler is
+ * not theirs.
  */
 export function shellCrumbs(
   pathname: string,
@@ -97,6 +100,7 @@ export function shellCrumbs(
   }
   // A Leader without skynotify:access (ekip-postasi 06): the send form is "Ekibime gönder".
   if (teamSeat && pathname === TEAM_SEAT_SEND_PATH) return [{ href: TEAM_SEAT_SEND_PATH, label: TEAM_SEAT_SEND_LABEL }];
+  if (ownRequests && pathname === '/mail-tasks/drafts') return [{ href: pathname, label: 'Taslaklar' }];
   if (ownRequests && pathname === TEAM_SEAT_SEND_PATH) return [{ href: TEAM_SEAT_SEND_PATH, label: CHROME_CRUMB_LABELS[TEAM_SEAT_SEND_PATH] }];
   // Posta takibi, one recipient's mail: Gönderimler › Gönderim › the recipient's name.
   const mail = /^\/mail-tasks\/show\/([^/]+)\/recipients\/[^/]+$/.exec(pathname);

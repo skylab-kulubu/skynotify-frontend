@@ -165,6 +165,14 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["mail_task.cancelled", "Gönderim iptal edildi; duraklatılamaz ya da sürdürülemez."],
   ["mail_task.finished", "Gönderimin bütün alıcıları bitti; duraklatacak ya da iptal edecek bir şey kalmadı."],
   ["mail_task.not_started", "Gönderim daha başlamadı; duraklatılamaz ya da sürdürülemez."],
+  // A draft of a send (skynotify-backend docs/gonderim-taslagi.md); one changed or sent in another tab is send-form/draft-saver.ts's.
+  ["mail_task_draft.too_many", "En çok 50 taslak saklanır. Birini sil."],
+  ["mail_task_draft.too_large", "Taslak çok büyük."],
+  ["mail_task_draft.changed", "Bu taslak başka bir sekmede değişti."],
+  ["mail_task_draft.sent", "Bu taslak gönderilmiş."],
+  ["mail_task_draft.incomplete", "Şablon ya da kitle seçilmemiş."],
+  ["mail_task_draft.template_unavailable", "Şablon arşivlenmiş ya da artık yok."],
+  ["mail_task_draft.audience_unavailable", "Liste arşivlenmiş ya da listede, grupta kimse yok."],
   // A scheduled send; send-schedule.ts adds the time or the reason the API names.
   ["schedule.too_soon", "Seçilen saat çok yakın; en az 10 dakika sonrası seçilebilir."],
   ["schedule.too_far", "Seçilen gün çok uzak; en geç 30 gün sonrası seçilebilir."],

@@ -27,12 +27,13 @@ export function useSubmitting() {
   /**
    * Submits `request`, or resubmits the request `resubmitId`; `said` is what
    * the request's page says of it, `people` the form's rows it was made
-   * from. Whether it went: on its way to the request's page, or refused and
+   * from; `went` is done once it did, before its page opens, and gives what
+   * to add. Whether it went: on its way to the request's page, or refused and
    * said so here.
    */
   async function submit(
     request: ApprovalRequest,
-    { resubmitId, said, people }: { resubmitId: string | null; said: string; people: readonly PersonRow[] },
+    { resubmitId, said, people, went }: { resubmitId: string | null; said: string; people: readonly PersonRow[]; went?: () => Promise<string | null> },
   ): Promise<boolean> {
     setBusy(true);
     setFailure(null);
@@ -40,9 +41,11 @@ export function useSubmitting() {
       const approval = resubmitId
         ? await api.post<MailApproval>(`/mail_approvals/${encodeURIComponent(resubmitId)}/resubmit`, request)
         : await api.post<MailApproval>('/mail_approvals', request);
-      const problems = [notificationNote(approval.notification), trackingDropped('tracking' in request ? request.tracking : undefined, approval.tracking)].filter(
-        (problem): problem is string => problem !== null,
-      );
+      const problems = [
+        notificationNote(approval.notification),
+        trackingDropped('tracking' in request ? request.tracking : undefined, approval.tracking),
+        (await went?.()) ?? null,
+      ].filter((problem): problem is string => problem !== null);
       flashNotice(approvalHref(approval.id), { tone: problems.length > 0 ? 'warning' : 'success', text: [said, ...problems].join(' ') });
       approvalsChanged();
       // Busy until the request's page takes over.

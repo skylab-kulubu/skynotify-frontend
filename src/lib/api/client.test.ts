@@ -133,6 +133,14 @@ describe("a successful answer", () => {
     assert.equal(calls[0].headers.get("Content-Type"), "application/json");
     assert.equal(calls[0].body, JSON.stringify({ name: "Duyurular" }));
   });
+
+  it("carries the request's own headers beside the client's", async () => {
+    const { fetch, calls } = scriptedFetch(json(201, {}));
+    const api = createApiClient({ baseUrl: BASE_URL, fetch, getSession: signedIn });
+    await api.post("/x", {}, { headers: { "Idempotency-Key": "k", Authorization: "no" } });
+    assert.equal(calls[0].headers.get("Idempotency-Key"), "k");
+    assert.equal(calls[0].headers.get("Authorization"), "Bearer token");
+  });
 });
 
 describe("an answer whose status says what happened", () => {
