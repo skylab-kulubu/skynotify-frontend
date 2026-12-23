@@ -138,6 +138,7 @@ import type { Page, Route } from "@playwright/test";
 import { referencedVariables } from "../../../src/lib/mail-render/go-template";
 import { fillSampleValues } from "../../../src/lib/mail-render/preview";
 import { accessOf } from "../../../src/lib/roles";
+import type { SendEngineState } from "../../../src/lib/sends";
 import { isVariableName } from "../../../src/lib/template-editor/required-variables";
 import type { VariableLabel } from "../../../src/lib/variable-labels";
 import { E2E_API_URL } from "./env";
@@ -514,6 +515,24 @@ function renderInbox(text: InboxFixture, variables: Record<string, unknown>) {
   return { rendered, errors };
 }
 
+/** The summary's `engine`, as internal/handlers/send_summary.go gives it. */
+export type SendEngineFixture = Required<SendEngineState> & {
+  last_24_hours: { throttles: number; failure_pauses: number; retry_requests: number; uncertain: number; schedules_fired: number; schedule_failures: number };
+};
+
+const IDLE_LANE = { pending: 0, processing: 0, oldest_pending_seconds: null };
+
+/** Nothing waits and nothing went out, under the limits the relay is kept to. */
+const IDLE_ENGINE: SendEngineFixture = {
+  lanes: { bulk: IDLE_LANE, system: IDLE_LANE },
+  budget: { minute: { used: 0, limit: 25, bulk_used: 0, bulk_limit: 17 }, day: { used: 0, limit: 9000, bulk_used: 0, bulk_limit: 6300 } },
+  paused_sends: { operator: 0, failure_rate: 0 },
+  uncertain_recipients: 0,
+  retryable_recipients: 0,
+  schedules: { waiting: 0, next_7_days: 0, next_at: null },
+  last_24_hours: { throttles: 0, failure_pauses: 0, retry_requests: 0, uncertain: 0, schedules_fired: 0, schedule_failures: 0 },
+};
+
 export class MockSkyNotify {
   readonly requests: Recorded[] = [];
   private readonly rows = new Map<string, Row>();
@@ -533,6 +552,9 @@ export class MockSkyNotify {
   private readonly approvalRefusals = new Map<string, Answer>();
   private notificationProblem: string | null = null;
   private senderPaused = false;
+  /** What the summary's `engine` says; null for a version that does not tell the engine's state. */
+  private engine: SendEngineFixture | null = null;
+  private bulkHeldUntil: string | null = null;
   private csv: "open" | "busy" | "absent" = "open";
   private readonly recipientDetails = new Map<string, Record<string, unknown>>();
   private csvDownloads: CsvDownloadFixture[] | null = null;
@@ -812,6 +834,12 @@ export class MockSkyNotify {
   /** SkyNotify runs with MAIL_SENDER=paused, or no longer does: what the summary's `sender_paused` says. */
   pauseSender(paused = true) {
     this.senderPaused = paused;
+  }
+
+  /** SkyNotify tells the sender engine's state in the summary; what is not given is zero. `bulkHeldUntil`: the relay throttled the account until then. */
+  tellEngine({ bulkHeldUntil = null, ...state }: Partial<SendEngineFixture> & { bulkHeldUntil?: string | null } = {}) {
+    this.engine = { ...IDLE_ENGINE, ...state };
+    this.bulkHeldUntil = bulkHeldUntil;
   }
 
   /** What the CSV routes do: answer, say another download runs (429), or are not there (a backend before them). */
@@ -1902,7 +1930,7 @@ export class MockSkyNotify {
           sent: sendsIn("sent"),
           ...(this.schedulesAt === null ? {} : { scheduled: sendsIn("scheduled"), fire_failed: sendsIn("fire_failed"), cancelled: sendsIn("cancelled") }),
         },
-        ...(this.schedulesAt === null ? {} : { engine: { schedules: this.schedulesWaiting(all) } }),
+        ...(this.engine ? { engine: this.engine, bulk_held_until: this.bulkHeldUntil } : this.schedulesAt === null ? {} : { engine: { schedules: this.schedulesWaiting(all) } }),
         daily_sent: daily,
         recent_sends: sends.map((send) => send.id).reverse().slice(0, recent).map((id) => this.readSend(id, false).body),
       },

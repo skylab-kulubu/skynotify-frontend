@@ -84,6 +84,22 @@ const testKayitlari = async (_page: Page, skynotify: MockSkyNotify) =>
     { id: 1, actor: { sub: "00000000-0000-4000-8000-000000000000", name: "Silinmiş kullanıcı" }, kind: "send", template_id: "t-3", template_name: "Etkinlik hatırlatması", template_version_seq: 7, recipients: 5, queued: 5, created_at: "2026-12-18T08:30:00Z" },
   ]);
 
+/** Bir listeye gönderim sürerken gönderim motoru; `sakin`: kuyruk ve bütçe boş. Eski ekranda bölüm yok. */
+const motor = (sakin = false) => async (_page: Page, skynotify: MockSkyNotify) =>
+  skynotify.tellEngine(
+    sakin
+      ? {}
+      : {
+          lanes: { bulk: { pending: 164, processing: 10, oldest_pending_seconds: 540 }, system: { pending: 6, processing: 1, oldest_pending_seconds: 8 } },
+          budget: { minute: { used: 21, limit: 25, bulk_used: 17, bulk_limit: 17 }, day: { used: 2140, limit: 9000, bulk_used: 1720, bulk_limit: 6300 } },
+          paused_sends: { operator: 0, failure_rate: 1 },
+          uncertain_recipients: 2,
+          retryable_recipients: 14,
+          schedules: { waiting: 3, next_7_days: 2, next_at: "2026-12-24T07:00:00Z" },
+          last_24_hours: { throttles: 1, failure_pauses: 1, retry_requests: 0, uncertain: 2, schedules_fired: 1, schedule_failures: 1 },
+        },
+  );
+
 /** Özet'in kapalı bölümünü açar; eski ekranda bölüm yok. */
 async function bolumuAc(page: Page, name: string) {
   const toggle = page.getByRole("button", { name });
@@ -128,6 +144,9 @@ const SHOTS: readonly Shot[] = [
   { name: "19am-ozet-dk-csv-indirmeleri-telefon", profile: "dk", path: () => "/", mobile: true, before: csvKayitlari, prepare: (page) => bolumuAc(page, "CSV indirmeleri") },
   { name: "19b-ozet-dk-test-postalari", profile: "dk", path: () => "/", before: testKayitlari, prepare: (page) => bolumuAc(page, "Test postaları") },
   { name: "19bm-ozet-dk-test-postalari-telefon", profile: "dk", path: () => "/", mobile: true, before: testKayitlari, prepare: (page) => bolumuAc(page, "Test postaları") },
+  { name: "19c-ozet-gonderim-motoru", profile: "yk", path: () => "/", before: motor() },
+  { name: "19cm-ozet-gonderim-motoru-telefon", profile: "yk", path: () => "/", mobile: true, before: motor() },
+  { name: "19d-ozet-gonderim-motoru-bos", profile: "yk", path: () => "/", before: motor(true) },
   { name: "20-ozet-lider", profile: "leader", path: () => "/" },
   { name: "20a-ozet-admin", profile: "adminGroup", path: () => "/" },
   {
