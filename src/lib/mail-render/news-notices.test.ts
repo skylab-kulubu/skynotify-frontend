@@ -152,7 +152,7 @@ describe("the notices of a News version", () => {
   it("say what happened to each of the day's changes and the failures", async () => {
     const lists: Record<string, [codes: string[], says: string]> = {
       "news.restricted-digest": [["unpublished", "restricted", "later"], "Yayından kaldırıldı Kayıt 1 Kısıtlandı Kayıt 2 Değiştirildi Kayıt 3 "],
-      "news.sync-failing": [["timeout", "forbidden", "core"], "Yeniden deneniyor Kayıt 1 Yazma durdu, incelenmeli Kayıt 2 Yeniden deneniyor Kayıt 3 "],
+      "news.sync-failing": [["timeout", "forbidden", "core", "later"], "Yeniden deneniyor Kayıt 1 Yazma durdu, incelenmeli Kayıt 2 Yeniden deneniyor Kayıt 3 Durumu panelden kontrol et Kayıt 4 "],
     };
     for (const [key, [codes, says]] of Object.entries(lists)) {
       const { shown } = await received(key, sent(codes.map((Change, at) => item(at + 1, { Change }))));

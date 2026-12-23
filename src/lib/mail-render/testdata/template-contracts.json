@@ -3093,6 +3093,7 @@
       "{{.Title}}",
       "{{.UnsubscribeUrl}}",
       "{{.Url}}",
+      "{{else if eq .Change `timeout` `unreachable` `server` `token` `invalid` `conflict` `archived` `answer` `core`}}",
       "{{if .UnsubscribeUrl}}",
       "{{if .Url}}",
       "{{if eq .Change `unauthorized` `forbidden` `moved` `alias` `taken` `not_found`}}",

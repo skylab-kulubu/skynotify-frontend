@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Context, Cta, Paragraph, RowItem, Rows, RowsEnd, Shell, TextLink, Title } from "./theme";
-import { elseBranch, end, ifEq, ifOne, ifSet, rangeOver, titled, v } from "./go";
+import { elseBranch, elseIfEq, end, ifEq, ifOne, ifSet, rangeOver, titled, v } from "./go";
 import type { TemplateMeta } from "./types";
 
 export const meta: TemplateMeta = {
@@ -12,7 +12,7 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "skylab",
   trigger:
-    "core-backend, bir haberin ya da duyurunun sitelere yazılması bir saattir başarısızsa ya da durduysa, hata başına bir kez, haber onaylayanlara; aynı anda düşenler tek posta olur. Öğenin Change'i hatanın sınıfıdır: yazmayı durduranlar gövdede sayılır (core-backend internal/news publisher.go, stops), ötekiler yeniden denenir. Zorunlu bildirim türü, yalnız e-posta, system şeridi (POST /v1/notifications).",
+    "core-backend, bir haberin ya da duyurunun sitelere yazılması bir saattir başarısızsa ya da durduysa, hata başına bir kez, haber onaylayanlara; aynı anda düşenler tek posta olur. Öğenin Change'i hatanın sınıfıdır: yazmayı durduranlar (core-backend internal/news publisher.go, stops) ve yeniden denenenler gövdede sayılır, tanınmayan sınıf için panele bakılması istenir. Zorunlu bildirim türü, yalnız e-posta, system şeridi (POST /v1/notifications).",
   // core-backend internal/newsnotice Sender: every news.* notice has these.
   // The fields of the News above Items are the first item's.
   variables: ["Title", "NewsKind", "TeamName", "Decision", "Late", "Live", "Audience", "Count", "Items", "Url"],
@@ -51,8 +51,10 @@ export default function NewsSyncFailing() {
             <>
               {ifEq("Change", "unauthorized", "forbidden", "moved", "alias", "taken", "not_found")}
               Yazma durdu, incelenmeli
-              {elseBranch}
+              {elseIfEq("Change", "timeout", "unreachable", "server", "token", "invalid", "conflict", "archived", "answer", "core")}
               Yeniden deneniyor
+              {elseBranch}
+              Durumu panelden kontrol et
               {end}
             </>
           }
