@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Context, Cta, LinkFallback, Paragraph, RowItem, Rows, RowsEnd, Shell, Strong, Title } from "./theme";
-import { v } from "./go";
+import { short, v } from "./go";
 import type { TemplateMeta } from "./types";
 
 export const meta: TemplateMeta = {
@@ -21,7 +21,7 @@ export const meta: TemplateMeta = {
     defaultChannels: ["email", "inbox"],
     lane: "system",
     inbox: {
-      title: `${v("AwardName")} sertifikan hazır`,
+      title: `${short("AwardName")} sertifikan hazır`,
       summary: v("CompetitionName"),
       link: `https://yildizskylab.com/sertifika/${v("Serial")}`,
     },

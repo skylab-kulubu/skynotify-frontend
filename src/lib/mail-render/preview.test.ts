@@ -147,6 +147,14 @@ describe("a preview with sample values", () => {
   });
 
   // forms.form-copy and forms.pending-reminder count the rows their range lists.
+  it("reads a list of one, and a value cut at so many characters", () => {
+    const one = "{{if eq (len .Items) 1}}tek{{else}}çok{{end}}";
+    assert.equal(fillSampleValues(one, { Items: [{}] }) + fillSampleValues(one, { Items: [{}, {}] }), "tekçok");
+    const cut = "{{printf `%.4s` .Title}}{{if ne (printf `%.4s` .Title) .Title}}…{{end}}";
+    assert.equal(fillSampleValues(cut, { Title: "Şule" }), "Şule");
+    assert.equal(fillSampleValues(cut, { Title: "Ş&ğ<Ali>" }), "Ş&amp;ğ&lt;…");
+  });
+
   it("prints how many elements a list sample has, and leaves any other len as written", () => {
     assert.equal(
       fillSampleValues("<td>{{len .answers}} soru · {{ len $.forms }} form</td>", { answers: [{}, {}, {}], forms: [] }),
