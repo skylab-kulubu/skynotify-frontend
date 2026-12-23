@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { apiErrorFromResponse } from "./api/errors";
+import { ApiError, apiErrorFromResponse } from "./api/errors";
 import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
 import {
   REASON_LABEL,
@@ -19,6 +19,8 @@ import {
   removeSuppression,
   rowAction,
   rowDetail,
+  searchProblem,
+  searchRefusal,
   sectionParts,
   shortTime,
   softBounceReason,
@@ -41,6 +43,21 @@ describe("the suppression list", () => {
     await fetchSuppressionPage(api, { reason: "bounce", page: 1, q: "   " });
     assert.equal(calls[0].url, `${TEST_BASE_URL}/suppressions?reason=bounce&q=ali%40&_start=0&_end=50`);
     assert.equal(calls[1].url, `${TEST_BASE_URL}/suppressions?reason=bounce&_start=0&_end=50`);
+  });
+
+  it("does not search for more than the API takes, counted in bytes", () => {
+    const tooLong = "Arama çok uzun. Adresin daha kısa bir bölümünü yaz.";
+    assert.equal(searchProblem(""), null);
+    assert.equal(searchProblem(` ${"a".repeat(254)} `), null);
+    assert.equal(searchProblem("a".repeat(255)), tooLong);
+    assert.equal(searchProblem("ş".repeat(127)), null);
+    assert.equal(searchProblem("ş".repeat(128)), tooLong);
+  });
+
+  it("tells a refused search from a list that could not be read", () => {
+    assert.equal(searchRefusal(new ApiError(400, "suppression.query_too_long")), "Arama çok uzun. Adresin daha kısa bir bölümünü yaz.");
+    assert.equal(searchRefusal(new ApiError(400, "suppression.reason_invalid")), null);
+    assert.equal(searchRefusal(new ApiError(503, "server.service_unavailable")), null);
   });
 
   it("says where a row came from with its codes, never a text", () => {
@@ -114,11 +131,14 @@ describe("reversing an unsubscribe", () => {
 
   it("says the backend's 400, 403 and 409 in words", () => {
     const refusal = (status: number, code: string) => reactivateRefusal(apiErrorFromResponse(status, JSON.stringify({ code })));
-    assert.deepEqual(refusal(400, "suppression.reason_required"), { text: "Gerekçe tek satır ve 10–500 karakter olmalı.", reload: false });
-    assert.deepEqual(refusal(400, "suppression.reason_has_address"), { text: "Gerekçeye adres yazma.", reload: false });
-    assert.deepEqual(refusal(403, "server.forbidden"), { text: "Geri alma yetkin yok.", reload: false });
-    assert.deepEqual(refusal(409, "suppression.use_delete"), { text: "Bu kayıt kalıcı ret; geri alınmaz, kaldırılır.", reload: true });
+    assert.deepEqual(refusal(400, "suppression.reason_required"), { text: "Gerekçe tek satır ve 10–500 karakter olmalı.", reload: false, atReason: true });
+    assert.deepEqual(refusal(400, "suppression.reason_has_address"), { text: "Gerekçeye adres yazma.", reload: false, atReason: true });
+    assert.deepEqual(refusal(403, "server.forbidden"), { text: "Geri alma yetkin yok.", reload: false, atReason: false });
+    assert.deepEqual(refusal(409, "suppression.use_delete"), { text: "Bu kayıt kalıcı ret; geri alınmaz, kaldırılır.", reload: true, atReason: false });
     assert.equal(refusal(404, "server.not_found").reload, true);
+    // Not about the reason: said in the dialog, not under the field. The older backend has no code of its own for it.
+    assert.equal(refusal(400, "suppression.id_invalid").atReason, false);
+    assert.equal(refusal(400, "server.unknown_error").atReason, false);
   });
 
   it("lists who reversed one, without an address", async () => {

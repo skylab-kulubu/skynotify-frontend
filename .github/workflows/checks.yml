@@ -7,7 +7,8 @@ name: Checks
 #   rewrite-2026-12 whose tree main has not tested, and pull requests into main labelled full-ci.
 #   ghcr.yml and the tested mode read only main's push runs.
 # - fast: pull requests into main. verify and e2e run unless only documentation changed
-#   (docs/, examples/, *.md, LICENSE).
+#   (docs/, examples/, *.md, LICENSE) or the panel module (module/). The module's own job runs only
+#   for module/, for the part of src/ the module is built from (src/lib/, and emails/ which it reads) and for its workflows.
 # - tested: pull requests into production (the release squash) whose tree a push to main has
 #   already tested green. Nothing runs again; ghcr.yml promotes that tree's main image.
 # The required check is the job named checks (the gate), as the branch protection rules ask.
@@ -37,6 +38,7 @@ jobs:
     outputs:
       mode: ${{ steps.scope.outputs.mode }}
       code: ${{ steps.scope.outputs.code }}
+      module: ${{ steps.scope.outputs.module }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,7 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           select_all() {
-            printf 'mode=%s\ncode=true\n' "$1" >> "$GITHUB_OUTPUT"
+            printf 'mode=%s\ncode=true\nmodule=true\n' "$1" >> "$GITHUB_OUTPUT"
             echo "mode $1: every job" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           }
@@ -81,7 +83,7 @@ jobs:
             select_all full
           elif [[ $BASE_REF != main ]]; then
             if tested_sha=$(tested_on_main); then
-              printf 'mode=tested\ncode=false\n' >> "$GITHUB_OUTPUT"
+              printf 'mode=tested\ncode=false\nmodule=false\n' >> "$GITHUB_OUTPUT"
               echo "mode tested: main $tested_sha already tested this tree; nothing runs again" | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
@@ -95,14 +97,17 @@ jobs:
             select_all fast
           fi
           code=false
+          module=false
           while IFS= read -r path; do
             case $path in
               docs/* | examples/* | *.md | LICENSE) ;;
+              module/*) module=true ;;
+              src/lib/* | emails/* | .yarnrc.yml | .yarn/* | .github/workflows/checks.yml | .github/workflows/module-ghcr.yml) code=true module=true ;;
               *) code=true ;;
             esac
           done <<<"$changed"
-          printf 'mode=fast\ncode=%s\n' "$code" >> "$GITHUB_OUTPUT"
-          echo "mode fast: verify=$code" | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'mode=fast\ncode=%s\nmodule=%s\n' "$code" "$module" >> "$GITHUB_OUTPUT"
+          echo "mode fast: verify=$code module=$module" | tee -a "$GITHUB_STEP_SUMMARY"
 
   verify:
     needs: scope
@@ -240,12 +245,93 @@ jobs:
           path: test-results/
           retention-days: 7
 
+  # The panel module (module/): its own packages and lockfile, its checks, its build in a page that
+  # stands in for the panel, and its image.
+  module:
+    needs: scope
+    if: needs.scope.outputs.module == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: module
+    env:
+      IMAGE: skynotify-panel-modul:check
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          check-latest: true
+          cache: yarn
+          cache-dependency-path: module/yarn.lock
+
+      - name: Install dependencies
+        id: install
+        run: yarn install --immutable
+
+      - name: yarn typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: yarn typecheck
+
+      # Each refusal is tried: a second React, skylcn-ui or contract, an unpinned file, a stylesheet,
+      # an environment's address.
+      - name: yarn test (the build's own checks)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: yarn test
+
+      - name: yarn build
+        id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: yarn build
+
+      - name: yarn panel:diff (does the panel have other versions by now?)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: yarn panel:diff
+
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+
+      # The e2e job's cache while both use the same Playwright; only that job saves it.
+      - name: Restore the Playwright browser
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-shell
+
+      - name: Install Chromium
+        run: yarn playwright install --with-deps --only-shell chromium
+
+      - name: yarn test:e2e
+        run: yarn test:e2e
+
+      - name: Build the image
+        working-directory: .
+        run: docker build -f module/Dockerfile --build-arg MODULE_COMMIT="$(git rev-parse HEAD)" -t "$IMAGE" .
+
+      - name: Check what the image serves
+        run: scripts/check-image.sh "$IMAGE"
+
+      - name: Keep the traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: module-test-results
+          path: module/dist-test/results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The gate, under the name the branch protection rules require. Fails when a job failed or was
-  # cancelled; in full mode verify and e2e must have passed.
+  # cancelled; in full mode verify, e2e and module must have passed.
   checks:
     name: checks
     if: always()
-    needs: [scope, verify, e2e]
+    needs: [scope, verify, e2e, module]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -264,7 +350,7 @@ jobs:
           fi
           case $MODE in
             full)
-              for job in verify e2e; do
+              for job in verify e2e module; do
                 test "$(jq -r --arg job "$job" '.[$job].result' <<<"$NEEDS")" = success || { echo "full mode: $job did not pass" >&2; exit 1; }
               done
               ;;

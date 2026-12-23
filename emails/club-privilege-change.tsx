@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Context, Cta, Note, Paragraph, RowItem, Rows, RowsEnd, Shell, Strong, Title } from "./theme";
-import { elseBranch, elseIfEq, end, ifEq, ifSet, v } from "./go";
+import { cond, elseBranch, elseIfEq, end, ifEq, ifSet, v } from "./go";
 import type { TemplateMeta } from "./types";
 
 export const meta: TemplateMeta = {
@@ -11,7 +11,7 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "account",
   trigger:
-    "core-backend, yönetim yetkisi veren bir değişiklikte (docs/privilege-change-mail.md): bir grubun rol eşlemesi değişince yalnız ADMIN üyelerine; bir yönetim grubuna (ADMIN, YK, DK ya da altları; AUTHZ_PRIVILEGED_ROOTS) kişi eklenince ya da çıkarılınca ADMIN üyelerine ve o kökün diğer üyelerine. Değişikliği yapan ve eklenen/çıkarılan kişi bu postayı almaz; kişi kendi club.role-membership postasını alır. Core kuyruğa yazar ve SkyNotify'a anahtarla gönderir.",
+    "core-backend, yönetim yetkisi veren bir değişiklikte (docs/privilege-change-mail.md): bir grubun rol eşlemesi değişince yalnız ADMIN üyelerine; bir yönetim grubuna (ADMIN, YK, DK ya da altları; AUTHZ_PRIVILEGED_ROOTS) kişi eklenince ya da çıkarılınca ADMIN üyelerine ve o kökün diğer üyelerine. Değişikliği yapan ve eklenen/çıkarılan kişi bu postayı almaz; kişi kendi club.role-membership postasını alır. Core kuyruğa yazar ve SkyNotify'a anahtarla gönderir. Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): POST /v1/notifications ile gönderilince kutuya da düşer, /single ile gönderilince yalnız e-posta gider.",
   // Change: `member-added`, `member-removed` ya da `roles-changed`.
   // GroupName: değişen grup, "KOD · Türkçe ad" (YK · Yönetim Kurulu), alt
   // grupta kendi adı (BASKAN). GroupId: panel bağlantısı için grubun kimliği;
@@ -39,6 +39,18 @@ export const meta: TemplateMeta = {
     "AdminRole",
     "MemberCount",
   ],
+  notification: {
+    category: null,
+    required: true,
+    defaultChannels: ["email", "inbox"],
+    lane: "system",
+    // Who, by whom and which roles stay in the e-mail and the panel.
+    inbox: {
+      title: `${v("GroupName")} ${ifEq("Change", "roles-changed")}grubunun yetkileri${elseBranch}üyeliği${end} değişti`,
+      summary: `${ifEq("Change", "member-added")}Bir kişi eklendi${elseIfEq("Change", "member-removed")}Bir kişi çıkarıldı${end}`,
+      link: `https://admin.yildizskylab.com/groups${cond("GroupId", `/${v("GroupId")}`)}`,
+    },
+  },
   sample: {
     Change: "member-added",
     GroupName: "YK · Yönetim Kurulu",

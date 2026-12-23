@@ -8,8 +8,9 @@ name: Seed templates
 # only in the seed-<environment> GitHub environment, put there by a wizard
 # without anyone seeing it (sky_lab_genel ops/wizards/skynotify-seed-github-wizard.sh).
 # It is a GitHub secret rather than an OpenBao reference because OpenBao is
-# internal-only and CI secrets stay in GitHub for now (ADR-0049). seed-production
-# waits for a reviewer, and both environments take deployments from main only.
+# internal-only and CI secrets stay in GitHub for now (ADR-0049). Neither environment
+# has a reviewer: a run with dry_run off writes at once, to production too. Both take
+# deployments from main only.
 on:
   workflow_dispatch:
     inputs:
@@ -41,7 +42,7 @@ jobs:
   seed:
     name: seed (${{ inputs.environment }})
     # Only main's templates are seeded. Skipped before the environment is
-    # entered, so a run from another branch never asks for approval or a secret.
+    # entered, so a run from another branch never reaches a secret.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15

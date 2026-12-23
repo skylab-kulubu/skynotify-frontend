@@ -11,11 +11,24 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "skylab",
   trigger:
-    "core-backend, yoklama kesinleştikten sonra sertifika üretildiğinde (SKYNOTIFY_CERTIFICATE_TEMPLATE_ID, certificate/service.go).",
+    "core-backend, yoklama kesinleştikten sonra sertifika üretildiğinde (core-backend docs/certificate-mail.md). Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): POST /v1/notifications ile gönderilince hesabın kutusuna da düşer; hesabı olmayana /single ile yalnız e-posta gider.",
   // core-backend/internal/certificate/service.go:161 gönderdiği set.
   variables: ["FirstName", "EventName", "VerifyURL", "Serial", "OwnerTeam", "Theme", "EventBannerUrl"],
   // The only way to the certificate page and its check; core always passes it.
   requiredVariables: [{ name: "VerifyURL", reason: "Sertifika sayfasının ve doğrulamasının adresi; kaldırılırsa katılımcı sertifikasına ulaşamaz." }],
+  notification: {
+    category: null,
+    required: true,
+    defaultChannels: ["email", "inbox"],
+    lane: "system",
+    // The page VerifyURL opens, by its own address: SkyNotify takes no link
+    // whose host is a variable.
+    inbox: {
+      title: `${v("EventName")} sertifikan hazır`,
+      summary: "",
+      link: `https://yildizskylab.com/sertifika/${v("Serial")}`,
+    },
+  },
   sample: {
     FirstName: "Yusuf",
     EventName: "GECEKODU 2026",

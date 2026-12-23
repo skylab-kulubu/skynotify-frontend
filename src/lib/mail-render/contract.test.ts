@@ -23,8 +23,8 @@ const REASON_LIMIT = 300;
  * the sender always passes it and the mail cannot work without it: the
  * Keycloak provider sends keycloak.generic's link as "" for event mails, so it
  * has none; core's welcome has no action; core's deletion notice always passes its
- * Deadline (core-backend internal/account/deletion_notices.go); nothing sends
- * the other account mails yet.
+ * Deadline (core-backend internal/account/deletion_notices.go); the
+ * old address's notice says what happened without any variable.
  * Changing a contract is changing this list, deliberately.
  */
 const CONTRACTS: Record<string, string[]> = {
@@ -38,6 +38,7 @@ const CONTRACTS: Record<string, string[]> = {
   "keycloak.generic": [],
   "core.welcome": [],
   "core.certificate": ["VerifyURL"],
+  "core.certificate-revoked": ["EventName", "Serial"],
   "core.certificate-auto-finalized": ["EventId"],
   "core.event-cancelled": ["EventName"],
   "core.event-reinstated": ["EventName"],
@@ -48,12 +49,25 @@ const CONTRACTS: Record<string, string[]> = {
   "core.feedback-reminder": ["Items"],
   "core.contact-consent-confirm": ["confirmUrl"],
   "core.team-page-consent-notice": ["HideAt", "SettingsURL"],
+  "club.app-role": ["AppName", "RoleName"],
   "club.management-term": ["Notice"],
+  "club.team-invitation": ["TeamName", "ExpiresAt", "InvitationsUrl", "DeclineUrl", "NoticeUrl"],
+  "club.access-request": ["Notice", "TeamName"],
+  "club.access-review": ["Notice", "PendingCount", "ClosesAt"],
   "club.news": ["ReadMoreUrl", "UnsubscribeUrl"],
+  // The task and its page in the panel.
+  "team.task.assigned": ["TaskTitle", "TeamId", "TeamTaskId"],
+  "team.task.returned": ["TaskTitle", "TeamId", "TeamTaskId"],
+  "team.task.reviewed": ["TaskTitle", "TeamId", "TeamTaskId"],
+  "competition.entry-added": ["EventName"],
+  "competition.entry-removed": ["EventName"],
   // skymail-backend internal/notices: ClubAddress on every notice (ticket 35).
   "skymail.club-address-added": ["ClubAddress"],
   "skymail.club-address-removed": ["ClubAddress"],
-  "account.security-alert": [],
+  // core-backend internal/mail/problem_report.go refuses to send without either.
+  "app.problem-reported": ["AppName", "PanelUrl"],
+  // What happened: the one thing every sender knows.
+  "account.security-alert": ["EventTitle"],
   "account.primary-email-changed": [],
   "account.deletion-requested": ["Deadline"],
   "account.deletion-completed": [],

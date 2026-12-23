@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Context, Cta, Paragraph, RowItem, Rows, RowsEnd, Shell, Strong, Title } from "./theme";
-import { elseBranch, elseIfEq, end, ifEq, ifSet, v } from "./go";
+import { cond, elseBranch, elseIfEq, end, ifEq, ifSet, v } from "./go";
 import type { TemplateMeta } from "./types";
 
 export const meta: TemplateMeta = {
@@ -13,7 +13,7 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "account",
   trigger:
-    "core-backend, süreli yönetim üyeliğinin günlük işinde (MANAGEMENT_TERMS_MODE=apply; docs/management-membership-terms.md, grup-yonetimi 11): YK, DK ya da ekip liderliği üyeliğinin bitişinden 14 gün ve 1 gün önce kişiye ve üstündekilere uyarı; süre dolunca işaretlenen üyeliklerin listesi ADMIN'e; süresi dolup grubunda duranların haftalık özeti ADMIN'e. Core kuyruğa yazar ve SkyNotify'a anahtarla gönderir.",
+    "core-backend, süreli yönetim üyeliğinin günlük işinde (MANAGEMENT_TERMS_MODE=apply; docs/management-membership-terms.md, grup-yonetimi 11): YK, DK ya da ekip liderliği üyeliğinin bitişinden 14 gün ve 1 gün önce kişiye ve üstündekilere uyarı; süre dolunca işaretlenen üyeliklerin listesi ADMIN'e; süresi dolup grubunda duranların haftalık özeti ADMIN'e. Core kuyruğa yazar ve SkyNotify'a anahtarla gönderir. Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): POST /v1/notifications ile gönderilince kutuya da düşer, /single ile gönderilince yalnız e-posta gider.",
   // Notice: `warning`, `expired-list` ya da `weekly-summary`; hangi posta
   // olduğunu söyler. Uyarıda: DaysLeft `14` ya da `1`; Self alıcı üyeliğin
   // sahibiyse `yes`, değilse `no`; SubjectName sahibin adı; GroupName grup
@@ -27,6 +27,25 @@ export const meta: TemplateMeta = {
   // uymayanlar boştur (Self `no`).
   variables: ["Notice", "DaysLeft", "Self", "SubjectName", "GroupName", "GroupId", "Role", "EndsAt", "Count", "Items"],
   requiredVariables: [{ name: "Notice", reason: "Postanın türü (uyarı, süresi dolanlar, haftalık özet); kaldırılırsa posta hangisi olduğunu söyleyemez." }],
+  notification: {
+    category: null,
+    required: true,
+    defaultChannels: ["email", "inbox"],
+    lane: "system",
+    // The holder's name stays in the e-mail. The link's host cannot depend on
+    // Self (SkyNotify wants it written out), so everyone gets the Group's page
+    // in the panel, as in the e-mail; the lists name no Group: the Groups page.
+    inbox: {
+      title: [
+        `${ifEq("Notice", "expired-list")}${v("Count")} yönetim üyeliğinin süresi doldu`,
+        `${elseIfEq("Notice", "weekly-summary")}Süresi dolmuş yönetim üyelikleri: ${v("Count")}`,
+        `${elseIfEq("Self", "yes")}${v("GroupName")} görevinin süresi ${v("EndsAt")} günü doluyor`,
+        `${elseBranch}${v("GroupName")} grubunda bir görevin süresi ${v("EndsAt")} günü doluyor${end}`,
+      ].join(""),
+      summary: "",
+      link: `https://admin.yildizskylab.com/groups${cond("GroupId", `/${v("GroupId")}`)}`,
+    },
+  },
   sample: {
     Notice: "warning",
     DaysLeft: "14",

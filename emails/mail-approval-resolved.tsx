@@ -22,7 +22,7 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "mail",
   trigger:
-    "SkyNotify, bir onay isteği sonuçlandığında. approved/rejected/returned/expired talebi açana, declined onaycılara gider (ADR-0031, ticket 19).",
+    "SkyNotify, bir onay isteği sonuçlandığında. approved/rejected/returned/expired talebi açana, declined onaycılara gider. Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): SKYNOTIFY_APPROVAL_INBOX=on iken SkyNotify talebi açanın kutusuna da yazar; kararı kendisi verdiyse yazmaz.",
   // AudienceKind is the request's audience.kind: mailing_list, single or
   // people. RecipientCount is in digits: once approved, how many it was sent
   // to; before that, how many it would reach ("?" when Keycloak did not name a
@@ -38,6 +38,25 @@ export const meta: TemplateMeta = {
     "RequestUrl",
     "DeadlineAt",
   ],
+  notification: {
+    category: null,
+    required: true,
+    defaultChannels: ["email", "inbox"],
+    lane: "system",
+    // SkyNotify writes the item itself and gives it RequestId, TemplateName
+    // and Decision only (skynotify-backend docs/inbox.md, "Mail onayı"): who
+    // decided and their note stay in the e-mail.
+    inbox: {
+      title:
+        ifEq("Decision", "approved") + "Gönderimin onaylandı" +
+        elseIfEq("Decision", "rejected") + "Gönderimin reddedildi" +
+        elseIfEq("Decision", "returned") + "Gönderimin değişiklikle geri döndü" +
+        elseIfEq("Decision", "expired") + "Gönderiminin süresi doldu" +
+        elseBranch + "Gönderim isteğin sonuçlandı" + end,
+      summary: v("TemplateName"),
+      link: `https://notify.yildizskylab.com/mail-approvals/show/${v("RequestId")}`,
+    },
+  },
   sample: {
     TemplateName: "GECEKODU Duyurusu",
     AudienceName: "GECEKODU katılımcıları",

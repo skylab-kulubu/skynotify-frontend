@@ -11,11 +11,23 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "account",
   trigger:
-    "core-backend, admin panelinde bir kişi takım ya da yönetim grubu olmayan bir gruba (kulüp, alan grupları ör. /UYELER/ARGE, alanın LIDERLER'i, teknik gruplar) eklendiğinde veya oradan çıkarıldığında; değişikliği kuyruğa yazar ve SkyNotify'a anahtarla gönderir (docs/team-membership-mail.md).",
+    "core-backend, admin panelinde bir kişi takım ya da yönetim grubu olmayan bir gruba (kulüp, alan grupları ör. /UYELER/ARGE, alanın LIDERLER'i, teknik gruplar) eklendiğinde veya oradan çıkarıldığında; değişikliği kuyruğa yazar ve SkyNotify'a anahtarla gönderir (docs/team-membership-mail.md). Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): POST /v1/notifications ile gönderilince kutuya da düşer, /single ile gönderilince yalnız e-posta gider.",
   // Action: `added` ise eklendi, değilse çıkarıldı. GroupName: değişen grubun
   // "KOD · Türkçe ad"ı (ARGE · Ar-Ge), Türkçe adı yoksa kodu
   // (ESKI-EDITORLER). ActorName boş gelebilir.
   variables: ["GroupName", "Action", "EffectiveAt", "ActorName"],
+  notification: {
+    category: null,
+    required: true,
+    defaultChannels: ["email", "inbox"],
+    lane: "system",
+    // Who made the change stays in the e-mail.
+    inbox: {
+      title: `${v("GroupName")} ${ifEq("Action", "added")}grubuna eklendin${elseBranch}grubundan çıkarıldın${end}`,
+      summary: "",
+      link: "https://my.yildizskylab.com/permissions",
+    },
+  },
   sample: {
     GroupName: "ARGE · Ar-Ge",
     Action: "added",
@@ -59,7 +71,7 @@ export default function ClubGroupMembership() {
         <RowsEnd />
       </Rows>
 
-      <Cta href="https://my.yildizskylab.com/izinler">İzinlerimi Gör</Cta>
+      <Cta href="https://my.yildizskylab.com/permissions">İzinlerimi Gör</Cta>
     </Shell>
   );
 }

@@ -65,6 +65,7 @@ describe("mailFailure", () => {
     assert.equal(mailFailure(new ApiError(405, "server.method_not_allowed")), "no_route");
     assert.equal(mailFailure(new ApiError(404, "server.not_found")), "not_found");
     assert.equal(mailFailure(new ApiError(400, "server.unknown_error", "Bad Request", { original_code: 400, original_message: "Bad Request" })), "not_found");
+    assert.equal(mailFailure(new ApiError(400, "request.malformed")), "not_found");
     assert.equal(mailFailure(new ApiError(403, "server.forbidden")), "forbidden");
     assert.equal(mailFailure(new ApiError(500, "server.unknown_error")), "failed");
     assert.equal(mailFailure(new ApiError(0, "network")), "failed");

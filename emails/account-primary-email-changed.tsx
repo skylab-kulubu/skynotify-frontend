@@ -1,7 +1,9 @@
 import * as React from "react";
 import { Context, Cta, Note, Paragraph, RowItem, Rows, RowsEnd, Shell, Title } from "./theme";
-import { v } from "./go";
+import { cond, end, ifSet, v } from "./go";
 import type { TemplateMeta } from "./types";
+
+const SECURITY_PAGE = "https://my.yildizskylab.com/security";
 
 export const meta: TemplateMeta = {
   key: "account.primary-email-changed",
@@ -11,16 +13,19 @@ export const meta: TemplateMeta = {
   contentSensitive: true,
   brand: "account",
   trigger:
-    "Account center, birincil e-posta değiştiğinde — ESKİ adrese gider. Yeni adres zaten doğrulama postası aldığı için bu, değişikliği kaçıran kişiye tek uyarıdır.",
-  variables: ["OldEmail", "NewEmail", "OccurredAt", "SecureAccountUrl"],
+    "core-backend, birincil e-posta değiştiğinde, ESKİ adrese; adresi kişi de bir yönetici de değiştirmiş olabilir. Kişinin güncel adresine ve kutusuna aynı değişikliği account.security-alert yazar. Bildirim türü kayıtlı (zorunlu, yalnız e-posta, system şeridi).",
+  // Hepsi isteğe bağlıdır; bilinmeyen gönderilmez, satırı görünmez.
+  // OccurredAt: "dd.MM.yyyy HH:mm" (İstanbul). Yeni adres yazılmaz: eski
+  // adres yanlış girilmiş, başkasının adresi olabilir.
+  variables: ["OldEmail", "OccurredAt", "SecureAccountUrl"],
   sensitiveVariables: ["SecureAccountUrl"],
-  // Nothing yet: no service sends it. Its sender declares the contract (SecureAccountUrl, likely).
+  // The mail says what happened without any of them.
   requiredVariables: [],
+  notification: { category: null, required: true, defaultChannels: ["email"], lane: "system" },
   sample: {
     OldEmail: "yusuf@std.yildiz.edu.tr",
-    NewEmail: "yusuf@yildizskylab.com",
     OccurredAt: "22.09.2026 16:20",
-    SecureAccountUrl: "https://my.yildizskylab.com/guvenlik",
+    SecureAccountUrl: SECURITY_PAGE,
   },
 };
 
@@ -38,17 +43,20 @@ export default function AccountPrimaryEmailChanged() {
       <Paragraph>SKY LAB hesabının birincil e-posta adresi değişti.</Paragraph>
 
       <Rows>
+        {ifSet("OldEmail")}
         <RowItem label="Eski adres">{v("OldEmail")}</RowItem>
-        <RowItem label="Yeni adres">{v("NewEmail")}</RowItem>
+        {end}
+        {ifSet("OccurredAt")}
         <RowItem label="Tarih">{v("OccurredAt")}</RowItem>
+        {end}
         <RowsEnd />
       </Rows>
 
       <Note tone="alert">
-        Bu değişikliği sen yapmadıysan hesabını güvene al; giremiyorsan info@yildizskylab.com adresine yaz.
+        Bu değişiklikten haberin yoksa hesabını güvene al. Giremiyorsan info@yildizskylab.com adresine yaz.
       </Note>
 
-      <Cta href={v("SecureAccountUrl")}>Hesabımı Güvene Al</Cta>
+      <Cta href={cond("SecureAccountUrl", v("SecureAccountUrl"), SECURITY_PAGE)}>Hesabımı Güvene Al</Cta>
     </Shell>
   );
 }

@@ -67,3 +67,8 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## Panel modülü (`module/`)
+
+- Derlenen dosyalara giren paketlerin (Module Federation'ın çalışma anı, MIT) lisansları derlemede toplanır ve dosyaların yanında `LICENSES.txt` olarak sunulur.
+- İmajdaki sunucu [static-web-server](https://github.com/static-web-server/static-web-server)'dır (MIT ya da Apache-2.0); lisansı [`module/licenses/`](module/licenses/) altındadır ve imaja `/licenses` olarak girer.

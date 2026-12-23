@@ -1,0 +1,12 @@
+# What the module's build reads, and nothing else (BuildKit takes this file for module/Dockerfile)
+*
+!.yarnrc.yml
+!.yarn/releases
+!src
+!emails
+!module
+module/node_modules
+module/dist
+module/dist-test*
+module/test
+**/*.md

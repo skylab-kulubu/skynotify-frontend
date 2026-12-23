@@ -11,11 +11,23 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "skylab",
   trigger:
-    "core-backend, iptal geri alınırken \"Katılımcılara tekrar bildir\" seçiliyse, iptal postası ulaşan her bilet sahibine bir kez (internal/eventstatusmail).",
-  // core-backend/internal/eventstatusmail/service.go vars.
-  variables: ["EventName", "EventStart", "FirstName", "Theme", "EventBannerUrl"],
+    "core-backend, iptal geri alınırken \"Katılımcılara tekrar bildir\" seçiliyse, iptal postası ulaşan her bilet sahibine bir kez (internal/eventstatusmail; docs/event-cancel.md). Misafire yalnız bu e-posta (POST /v1/mail_tasks/single); EVENT_STATUS_NOTIFICATION=on iken üyeye bildirim olarak (POST /v1/notifications: kutu + e-posta). EventId yalnız bildirimde gelir ve yalnız kutu bağlantısı içindir.",
+  // core-backend/internal/eventstatusmail/service.go vars; EventId from internal/mail/event_status.go.
+  variables: ["EventId", "EventName", "EventStart", "FirstName", "Theme", "EventBannerUrl"],
   requiredVariables: [{ name: "EventName", reason: "Hangi etkinliğin yeniden yayında olduğunu söyleyen tek alan; kaldırılırsa posta etkinliği adlandırmaz." }],
+  notification: {
+    category: null,
+    required: true,
+    defaultChannels: ["email", "inbox"],
+    lane: "system",
+    inbox: {
+      title: `${v("EventName")} yeniden yayında`,
+      summary: "İptal geri alındı. Biletin geçerli.",
+      link: `/events/${v("EventId")}`,
+    },
+  },
   sample: {
+    EventId: "6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19",
     EventName: "GECEKODU 2026",
     EventStart: "14.03.2026 19:00",
     FirstName: "Yusuf",
