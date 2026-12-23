@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { parse } from 'postcss';
+import { isOwnRule, SCOPE } from './own-styles.ts';
 
 export const ENTRY = 'remoteEntry.js';
 export const LICENSES = 'LICENSES.txt';
@@ -18,6 +20,17 @@ export const filesUnder = (dir: string): string[] =>
     .map((entry) => relative(dir, join(entry.parentPath, entry.name)))
     .sort();
 
+const plain = (selector: string) => selector.replace(/["'\s]/g, '');
+
+/** The selectors of a stylesheet that reach past the module. */
+export function looseSelectors(css: string): string[] {
+  const loose: string[] = [];
+  parse(css).walkRules((rule) => {
+    if (isOwnRule(rule)) loose.push(...rule.selectors.filter((selector) => !plain(selector).includes(plain(SCOPE))));
+  });
+  return loose;
+}
+
 /** Everything that keeps the built files in `dir` from being served as a module; empty when they may be. */
 export function problems(dir: string): string[] {
   const files = filesUnder(dir);
@@ -26,16 +39,14 @@ export function problems(dir: string): string[] {
   const found: string[] = [];
   for (const file of files) {
     if (file === LICENSES) continue;
-    if (!file.endsWith('.js')) {
-      found.push(
-        file.endsWith('.css')
-          ? `${file}: a stylesheet reaches the whole panel; the module has no way to keep one to itself yet`
-          : `${file}: only JavaScript is served`,
-      );
+    if (!/\.(?:js|css)$/.test(file)) {
+      found.push(`${file}: only JavaScript and stylesheets are served`);
       continue;
     }
     const bytes = readFileSync(join(dir, file));
     const code = bytes.toString('utf8');
+    const loose = file.endsWith('.css') ? looseSelectors(code) : [];
+    if (loose.length > 0) found.push(`${file}: reaches the whole panel (${loose.slice(0, 3).join(', ')}); scripts/own-styles.ts keeps styles to the module`);
     if (REACT.test(code)) found.push(`${file}: React's own code is in it; the panel gives React`);
     const host = ENVIRONMENT.exec(code)?.[0];
     if (host) found.push(`${file}: names ${host}; one build serves sandbox and production`);

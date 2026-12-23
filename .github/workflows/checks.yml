@@ -281,8 +281,8 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: yarn typecheck
 
-      # Each refusal is tried: a second React, skylcn-ui or contract, an unpinned file, a stylesheet,
-      # an environment's address.
+      # Each refusal is tried: a second React, skylcn-ui or contract, an unpinned file, a style past the module,
+      # a class without its style, an environment's address.
       - name: yarn test (the build's own checks)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: yarn test
