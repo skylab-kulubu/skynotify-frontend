@@ -29,7 +29,7 @@ export function ListNameForm({
   const [error, setError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  useAskBeforeLosing(name, { sending: saving });
+  const leaving = useAskBeforeLosing(name, { sending: saving });
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -70,6 +70,7 @@ export function ListNameForm({
           </Button>
         }
       />
+      {leaving}
     </form>
   );
 }

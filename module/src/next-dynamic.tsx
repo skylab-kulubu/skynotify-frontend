@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { usePanelContext } from '@skylab-kulubu/panel-modul';
 import { Button, StateCard } from '@skylab-kulubu/skylcn-ui';
 
@@ -34,14 +34,31 @@ export default function dynamic<Props extends object>(
       };
     }, [state, reportError]);
 
+    // "Tekrar dene" goes with its card; the keyboard goes on from the next one's.
+    const again = useRef(false);
+    const shown = useCallback((button: HTMLButtonElement | null) => {
+      if (!button || !again.current) return;
+      again.current = false;
+      if (document.activeElement === null || document.activeElement === document.body) button.focus({ preventScroll: true });
+    }, []);
+
     const { Part } = held;
     if (state === 'failed') {
       return (
-        <StateCard tone="danger" title="Bu bölüm yüklenemedi" description="Tekrar dene; olmazsa sayfayı yenile.">
-          <Button variant="outline" onClick={() => setState('loading')}>
-            Tekrar dene
-          </Button>
-        </StateCard>
+        <div role="alert">
+          <StateCard tone="danger" title="Bu bölüm yüklenemedi" description="Tekrar dene; olmazsa sayfayı yenile.">
+            <Button
+              ref={shown}
+              variant="outline"
+              onClick={() => {
+                again.current = true;
+                setState('loading');
+              }}
+            >
+              Tekrar dene
+            </Button>
+          </StateCard>
+        </div>
       );
     }
     if (state === 'ready' && Part) return <Part {...props} />;

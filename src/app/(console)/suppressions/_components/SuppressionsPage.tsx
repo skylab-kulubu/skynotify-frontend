@@ -78,6 +78,7 @@ import {
   type SoftBounce,
   type Suppression,
 } from '@/lib/suppressions';
+import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 
 /**
  * One row of pills: the blocked addresses by reason, then (to manage, or to
@@ -513,6 +514,7 @@ function ReactivateDialog({
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<{ text: string; atReason: boolean } | null>(null);
   const problem = reasonProblem(text);
+  const leaving = useAskBeforeLosing(text, { sending: busy });
 
   const close = () => {
     if (busy) return;
@@ -563,6 +565,7 @@ function ReactivateDialog({
         {refused && !refused.atReason ? <Notice tone="danger">{refused.text}</Notice> : null}
       </div>
       <PrimaryActions onCancel={close} onConfirm={() => void confirm()} confirmLabel="Geri al" pendingLabel="Geri alınıyor…" isPending={busy} confirmDisabled={problem !== null} />
+      {leaving}
     </PanelDialog>
   );
 }
