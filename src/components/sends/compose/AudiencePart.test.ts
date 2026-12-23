@@ -57,6 +57,14 @@ function render(audience: Audience, teams: readonly TeamAudience[], picked: stri
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 describe("the audience part", () => {
+  it("says beside each Team how many of its members are left out, and nothing when none are or the backend does not say", () => {
+    const [web, front, algo] = TEAMS;
+    const teams = [{ ...web, group_skipped: { disabled: 1, no_email: 0, unverified: 2 } }, { ...front, group_skipped: { disabled: 0, no_email: 0, unverified: 0 } }, algo];
+    const html = text(render("team", teams, ["WEBLAB", "ALGOLAB"]));
+    assert.match(html, /WEBLAB 40 üye 3 üye atlanacak: 1 hesabı kapalı, 2 e-postası doğrulanmamış/);
+    assert.equal(html.match(/atlanacak/g)?.length, 1);
+  });
+
   it("offers Ekiplerim beside a list and people, with the Team tree and each Team's count", () => {
     const html = render("team", TEAMS, ["WEBLAB"]);
     assert.match(text(html), /Ekiplerim/);

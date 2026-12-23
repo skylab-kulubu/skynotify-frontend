@@ -21,6 +21,7 @@ import { asApiError } from "../api/errors";
 import { formatCount } from "../sends";
 import type { MailTemplate } from "../templates";
 import { FREE_TEMPLATE_KEY } from "./send";
+import type { GroupSkipped } from "./skips";
 
 export type TeamDisplayName = Readonly<{ tr: string; en?: string | null }>;
 
@@ -38,6 +39,8 @@ export type TeamAudience = Readonly<{
   category: string;
   /** Members with an address, its Sub-teams' too, each once; null when Keycloak did not say in time. */
   recipient_count: number | null;
+  /** The others: its members a send leaves out. Absent from an older backend. */
+  group_skipped?: GroupSkipped;
 }>;
 
 /** The most Teams one request names. */
