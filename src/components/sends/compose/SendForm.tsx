@@ -17,7 +17,6 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getSession } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, SearchX } from 'lucide-react';
 import { PrefillIntro } from '@/components/mail-approvals/PrefillIntro';
@@ -53,12 +52,12 @@ function useTeamSeat(): boolean {
 export function SendForm() {
   const params = useSearchParams();
   const from = params.get('from_approval');
-  const { user, roles } = useConsole();
+  const { user, roles, setTabTitle } = useConsole();
   const seat = useTeamSeat();
   // The tab says what the team seat's form is; the page's metadata names the send form for everyone.
   useEffect(() => {
-    if (seat) document.title = `${TEAM_SEAT_SEND_LABEL} | SKY LAB Notify`;
-  }, [seat]);
+    if (seat) setTabTitle(TEAM_SEAT_SEND_LABEL);
+  }, [seat, setTabTitle]);
   if (seat) return <ComposeCatalog from={from ? { kind: 'copy', id: from } : null} />;
   const handoff = params.has('forms_handoff') || params.get('source') === 'forms';
   // "Haberden gönder" (duyuru-haber 08): ?source=news&slug=<slug>. Without a record, Kime opens on Haber for
@@ -94,9 +93,8 @@ function NewsStart() {
 /** Recipients arrive only after login, from the exact Forms window that opened this one. */
 function FormsCompose({ query }: { query: string }) {
   const api = useApi();
-  const { config, user } = useConsole();
+  const { formsUrl, isStillSignedIn, user } = useConsole();
   const binding = useMemo(() => parseFormsHandoff(new URLSearchParams(query)), [query]);
-  const formsUrl = config.consoles.find((console) => console.id === 'forms')?.href;
   const origin = useMemo(() => {
     try { return formsUrl ? new URL(formsUrl).origin : null; } catch { return null; }
   }, [formsUrl]);
@@ -135,9 +133,9 @@ function FormsCompose({ query }: { query: string }) {
       const candidate = formsSourceHandoff(value, binding, user.sub!);
       if (!data && !candidate) return;
       consumed.current = true;
-      const session = await getSession().catch(() => null);
+      const same = await isStillSignedIn().catch(() => false);
       if (!active) return;
-      if (Date.now() >= binding.expires || session?.error || session?.subject !== user.sub) {
+      if (Date.now() >= binding.expires || !same) {
         fail('Oturum değişti veya aktarımın süresi doldu. Forms sayfasından yeniden başlat.');
         return;
       }
@@ -146,9 +144,9 @@ function FormsCompose({ query }: { query: string }) {
         try { verified = await fetchFormSource(api, candidate.sourceId, binding.formId, user.sub!, controller.signal); }
         catch (error) { if (active) fail(`Forms kaynağı doğrulanamadı. ${apiErrorMessage(error)} Forms'tan yeniden hazırla.`); return; }
         if (!active) return;
-        const current = await getSession().catch(() => null);
+        const still = await isStillSignedIn().catch(() => false);
         if (!active) return;
-        if (Date.now() >= binding.expires || current?.error || current?.subject !== user.sub) {
+        if (Date.now() >= binding.expires || !still) {
           fail('Oturum değişti veya aktarımın süresi doldu. Forms sayfasından yeniden başlat.');
           return;
         }
@@ -162,9 +160,9 @@ function FormsCompose({ query }: { query: string }) {
     const timer = window.setTimeout(() => fail('Aktarımın süresi doldu. Forms sayfasından yeniden başlat.'), binding.expires - Date.now());
     window.addEventListener('message', receive);
     window.addEventListener('pagehide', stop);
-    void getSession().then((session) => {
+    void isStillSignedIn().then((same) => {
       if (!active) return;
-      if (!opener || opener.closed || session?.error || session?.subject !== user.sub) {
+      if (!opener || opener.closed || !same) {
         fail('Forms sayfasındaki “Yanıtlayanlara mail gönder” düğmesinden, aynı hesapla yeniden başlat.');
         return;
       }
@@ -172,7 +170,7 @@ function FormsCompose({ query }: { query: string }) {
       opener.postMessage({ type: 'skyforms:mail:ready', ...binding, subject: user.sub }, origin);
     }).catch(() => fail('Oturum doğrulanamadı. Forms sayfasından yeniden başlat.'));
     return stop;
-  }, [api, binding, origin, user.sub]);
+  }, [api, binding, isStillSignedIn, origin, user.sub]);
 
   if (!binding || !origin || !user.sub || problem) {
     return <StateCard icon={AlertTriangle} tone="warning" title="Alıcılar aktarılamadı" description={problem ?? 'Aktarım adresi geçersiz veya süresi dolmuş. Forms sayfasından yeniden başlat.'} />;

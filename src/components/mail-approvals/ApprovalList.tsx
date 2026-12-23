@@ -72,7 +72,7 @@ function remaining(item: Pick<ApprovalItem, 'state' | 'deadline_at'>, now: Date)
 
 export function ApprovalList() {
   const router = useRouter();
-  const { roles, teamSeat } = useConsole();
+  const { roles, teamSeat, setTabTitle } = useConsole();
   // One who reads the sends (DK, ADMIN, /ROLLER/SKYNOTIFY-MAILS-READ) reads everyone's requests and decides none.
   const approver = isApprover(roles);
   const viewer = { approver, reader: !approver && hasRole(roles, ROLE.mailsRead) };
@@ -83,8 +83,8 @@ export function ApprovalList() {
   const composeLabel = teamSeat ? TEAM_SEAT_SEND_LABEL : 'Yeni gönderim';
   // The address names the page for everyone; one who only submits calls it by their menu's name.
   useEffect(() => {
-    if (ownOnly) document.title = `${title} | SKY LAB Notify`;
-  }, [ownOnly, title]);
+    if (ownOnly) setTabTitle(title);
+  }, [ownOnly, setTabTitle, title]);
   const view = readApprovalListView(useSearchParams(), viewer);
   const tab = approvalTabOf(view, viewer);
   const state = useApiLoad(
