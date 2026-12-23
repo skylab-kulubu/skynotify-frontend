@@ -8,7 +8,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { asksFirst, expect, preview as frame, test } from "./fixtures";
+import { asksFirst, discardQuestion, expect, preview as frame, test } from "./fixtures";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { MEMBER } from "./fixtures/session";
 
@@ -88,7 +88,22 @@ test("where the page goes to the sign-in by itself, an edited request is asked f
   expect(await asksFirst(page)).toBe(false);
   await page.getByLabel("Konu").fill("GECEKODU 2026 başvuruları açıldı");
   await expect.poll(() => asksFirst(page)).toBe(place === "panel");
+  if (place === "panel") {
+    await page.getByRole("link", { name: "Gönderimler", exact: true }).click();
+    await discardQuestion(page).getByRole("button", { name: "Vazgeç" }).click();
+    await expect(page.getByLabel("Konu")).toHaveValue("GECEKODU 2026 başvuruları açıldı");
+  }
   await decision(page).getByRole("button", { name: "Vazgeç" }).click();
+  await expect.poll(() => asksFirst(page)).toBe(false);
+
+  // A rejection's reason, too
+  await decision(page).getByRole("button", { name: "Reddet…" }).click();
+  const reject = page.getByRole("dialog", { name: "Reddet" });
+  await expect(reject).toBeVisible();
+  expect(await asksFirst(page)).toBe(false);
+  await reject.getByRole("textbox").fill("Tarih yanlış.");
+  await expect.poll(() => asksFirst(page)).toBe(place === "panel");
+  await reject.getByRole("button", { name: "İptal" }).click();
   await expect.poll(() => asksFirst(page)).toBe(false);
 });
 

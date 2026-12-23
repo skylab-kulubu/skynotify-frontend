@@ -6,7 +6,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, preview, test } from "./fixtures";
+import { discardQuestion, expect, preview, test } from "./fixtures";
 import { E2E_API_URL } from "./fixtures/env";
 
 const SLUG = "bahar-kayitlari";
@@ -147,4 +147,27 @@ test("with no record in the address, Haber asks for its address and Devam opens 
   await page.getByRole("button", { name: "Devam", exact: true }).click();
   await expect(page).toHaveURL(`/mail-tasks/create?source=news&slug=${SLUG}`);
   await expect(page.getByRole("region", { name: "Haber", exact: true })).toContainText("Bahar kayıtları açıldı");
+});
+
+test("a record withdrawn while the form is filled in holds no link back: the panel asks, then goes", async ({ page, skynotify, signIn, place }) => {
+  void skynotify;
+  await signIn("yk");
+  await newsBackend(page);
+  await page.goto(`/mail-tasks/create?source=news&slug=${SLUG}`);
+  await expect(preview(page, "Haber postası önizlemesi")).toContainText("Bahar dönemi kayıtları açıldı.");
+  await next(page);
+  await page.route(`${E2E_API_URL}/news_sends/preview`, (route) => route.fulfill({ status: 404, json: { code: "news.not_found", message: "Haber yayında değil." } }));
+  await page.getByRole("radio", { name: "Ekipler", exact: true }).click();
+  await expect(page.getByText("Haber bulunamadı", { exact: true })).toBeVisible();
+
+  const away = page.getByRole("link", { name: /^Onaylar( \(|$)/ });
+  await away.click();
+  if (place === "panel") {
+    await discardQuestion(page).getByRole("button", { name: "Vazgeç" }).click();
+    await expect(discardQuestion(page)).toBeHidden();
+    await expect(page.getByText("Haber bulunamadı", { exact: true })).toBeVisible();
+    await away.click();
+    await discardQuestion(page).getByRole("button", { name: "Değişiklikleri sil" }).click();
+  }
+  await expect(page).toHaveURL(/\/mail-approvals/);
 });

@@ -1,11 +1,14 @@
 /**
- * "CSV indir" on the send list, a send's recipients and the blocked
- * addresses: the file has the list's own filters and the API's name; a
+ * "CSV indir" on the send list and the blocked addresses, "Bütün alıcıları
+ * indir" on a send: the file has the list's own filters and the API's name
+ * (a send's recipients come whole, whatever the list shows); a
  * second download at once, and a backend without the routes, are said under
  * the button. The counts on a send: a returned mail SkyNotify does not know
  * of is "bilinmiyor", not zero.
  */
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import type { MockSkyNotify } from "./fixtures/mock-api";
@@ -58,13 +61,12 @@ test("a send's recipients come as a file, and the button waits for it", async ({
   await signIn("dk");
   const id = seed(skynotify);
   await page.goto(`/mail-tasks/show/${id}`);
-  await expect(page.getByRole("region", { name: "Alıcılar" }).getByRole("button", { name: "CSV indir" })).toBeVisible();
-
+  const button = page.getByRole("region", { name: "Alıcılar" }).getByRole("button", { name: "Bütün alıcıları indir" });
   const hold = skynotify.hold("GET", `/mail_tasks/${id}/recipients.csv`, "answer");
   const saved = page.waitForEvent("download");
-  await button(page).click();
+  await button.click();
   await hold.reached;
-  await expect(button(page)).toHaveAttribute("aria-busy", "true");
+  await expect(button).toHaveAttribute("aria-busy", "true");
   hold.release();
   const file = await saved;
   expect(file.suggestedFilename()).toBe("gonderim-alicilari-20261223-1504.csv");
@@ -116,6 +118,33 @@ test("a download refused is said under the button until the filters change", asy
 
   await page.getByRole("group", { name: "Gönderim türü" }).getByRole("button", { name: /Otomatik postalar/ }).click();
   await expect(said).toHaveCount(0);
+});
+
+test("a file cut halfway is not saved, and is said under the button", async ({ page, skynotify, signIn, place }) => {
+  test.skip(place === "panel", "the page that stands in for the panel comes from no server, so the browser lets it reach none");
+  await signIn("watcher");
+  seed(skynotify);
+  await page.goto("/mail-tasks");
+  await expect(page.getByRole("table", { name: "Gönderimler" }).getByRole("row").filter({ hasText: "Kasım bülteni" })).toHaveCount(1);
+
+  // From a server of its own: an answer the test gives itself always comes whole
+  const server = createServer((_, response) => {
+    response.writeHead(200, { "Content-Type": "text/csv; charset=utf-8" });
+    response.write("\uFEFFTarih;Şablon;Alıcı\r\n", () => setTimeout(() => response.destroy(), 50));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  try {
+    await page.route(/\/mail_tasks\.csv\?/, (route) => route.continue({ url: `http://127.0.0.1:${port}/` }));
+    let saved = false;
+    page.on("download", () => (saved = true));
+    await button(page).click();
+    await expect(page.getByRole("alert").filter({ hasText: "İndirme yarıda kesildi, dosya kaydedilmedi. Tekrar dene." })).toBeVisible();
+    await expect(button(page)).toBeEnabled();
+    expect(saved).toBe(false);
+  } finally {
+    server.close();
+  }
 });
 
 test("a returned mail SkyNotify does not know of is unknown, not zero, and a refused one is counted once", async ({ page, skynotify, signIn }) => {

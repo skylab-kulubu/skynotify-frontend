@@ -49,7 +49,7 @@ function AddRecipientForm({
   const [errors, setErrors] = useState<Partial<Record<keyof RecipientInput, string>>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  useAskBeforeLosing(input, { sending: saving });
+  const leaving = useAskBeforeLosing(input, { sending: saving });
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -100,6 +100,7 @@ function AddRecipientForm({
           {saving ? 'Ekleniyor…' : 'Ekle'}
         </Button>
       </div>
+      {leaving}
     </form>
   );
 }

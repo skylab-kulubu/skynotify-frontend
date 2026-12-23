@@ -21,12 +21,15 @@ test("an editor the network lost comes with Tekrar dene, and what was written be
   const parts = /\/_mf\/notify\/[^/]+\/js\//;
   await page.route(parts, (route) => route.abort());
   await template.click();
-  await expect(page.getByText("Bu bölüm yüklenemedi")).toBeVisible();
+  const failed = page.getByRole("alert").filter({ hasText: "Bu bölüm yüklenemedi" });
+  await expect(failed).toBeVisible();
   // The panel hears of it (module/test/panel/main.tsx writes what it is told to the console)
   await expect.poll(() => told.length).toBe(1);
   await page.getByLabel("Konu").fill("Ekim");
   await page.getByRole("button", { name: "Tekrar dene" }).click();
-  await expect(page.getByText("Bu bölüm yüklenemedi")).toBeVisible();
+  await expect.poll(() => told.length).toBe(2);
+  // The button went with its card: the keyboard goes on from the new one's
+  await expect(failed.getByRole("button", { name: "Tekrar dene" })).toBeFocused();
 
   await page.unroute(parts);
   await page.getByRole("button", { name: "Tekrar dene" }).click();

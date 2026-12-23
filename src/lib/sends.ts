@@ -419,7 +419,7 @@ export function sendsCsv(view: Omit<ListQueryView, "sort">, viewer: string | nul
   return { path: "/mail_tasks.csv", query: listQuery({ ...view, sort: DEFAULT_SEND_SORT }, viewer), name: "gonderimler.csv" };
 }
 
-/** Every recipient of a send, as a CSV file. */
+/** Every recipient of a send, as a CSV file; the API takes no filter for it. */
 export function recipientsCsv(id: string): CsvSource {
   return { path: `/mail_tasks/${encodeURIComponent(id)}/recipients.csv`, name: "gonderim-alicilari.csv" };
 }

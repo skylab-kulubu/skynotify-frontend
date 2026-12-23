@@ -13,6 +13,7 @@ import { FormField } from '@/components/common/FormField';
 import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/react';
 import { removeVariableLabel, setVariableLabel } from '@/lib/templates';
+import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 import { variableNaming, type VariableLabel } from '@/lib/variable-labels';
 import { Panel } from './EditorParts';
 
@@ -38,6 +39,14 @@ export function VariableLabelsPanel({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /** What a variable's form opens with. */
+  function openedWith(name: string): Draft {
+    const naming = variableNaming(name, labels);
+    return { name, label: naming.from === 'name' ? '' : naming.label, description: naming.description ?? '' };
+  }
+  const written = draft && JSON.stringify(draft) !== JSON.stringify(openedWith(draft.name)) ? draft : null;
+  const leaving = useAskBeforeLosing(written, { sending: working });
 
   const unnamed = names.filter((name) => variableNaming(name, labels).from === 'name').length;
 
@@ -105,7 +114,7 @@ export function VariableLabelsPanel({
                           disabled={working}
                           onClick={() => {
                             setError(null);
-                            setDraft({ name, label: naming.from === 'name' ? '' : naming.label, description: naming.description ?? '' });
+                            setDraft(openedWith(name));
                           }}
                         >
                           Adı değiştir
@@ -166,6 +175,7 @@ export function VariableLabelsPanel({
           </ul>
         )}
       </Panel>
+      {leaving}
     </section>
   );
 }

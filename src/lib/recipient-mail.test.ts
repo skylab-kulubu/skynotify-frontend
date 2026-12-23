@@ -9,6 +9,7 @@ import {
   deliveryFacts,
   hasButtonClicks,
   mailFailure,
+  mailReturned,
   mailShownStatus,
   mailSteps,
   opensText,
@@ -107,10 +108,11 @@ describe("mailSteps", () => {
     );
   });
 
-  it("names a soft refusal and a delay, and a report for another address", () => {
+  it("names a soft refusal, a delay, a report for another address, and a refusal of a mail that never went", () => {
     const steps = mailSteps(
       mail({
         events: [
+          { kind: "bounced", at: "2026-09-15T12:15:20Z", bounce_kind: "hard", status: "5.1.1", smtp_code: 550, source: "smtp", recipient_matched: true },
           { kind: "bounced", at: "2026-09-15T12:16:05Z", bounce_kind: "soft", status: "4.2.2", smtp_code: 452 },
           { kind: "bounced", at: "2026-09-15T13:16:05Z", bounce_kind: "delay", status: "4.4.7", recipient_matched: false },
         ],
@@ -120,6 +122,7 @@ describe("mailSteps", () => {
     assert.deepEqual(
       steps.map((step) => [step.title, step.description, step.tone]),
       [
+        ["Gönderilirken reddedildi", "5.1.1 · SMTP 550", "danger"],
         ["Yumuşak ret", "4.2.2 · SMTP 452", "warning"],
         ["Gecikme bildirimi", "4.4.7 · rapor başka bir adres için", "warning"],
       ],
@@ -244,6 +247,8 @@ describe("deliveryFacts", () => {
         error: "550 5.1.1 User unknown",
         attempts: 3,
         manual_retries: 2,
+        sent_at: null,
+        // Refused while it was being sent: the API calls that undelivered too
         undelivered: true,
       }),
     );
@@ -251,13 +256,19 @@ describe("deliveryFacts", () => {
       facts.map((fact) => [fact.label, fact.value]),
       [
         ["Sıraya alındı", "20 Eyl 2026 12:15"],
-        ["Gönderildi", "20 Eyl 2026 12:15"],
+        ["Gönderildi", "—"],
         ["Deneme", "3 · 2 kez elle"],
-        ["Not", "Gönderildi, ama adres yok diye geri döndü."],
         ["Neden", "Kalıcı ret"],
         ["Sunucu yanıtı", "550 5.1.1 User unknown"],
       ],
     );
+  });
+
+  it("says only of a mail that went that it came back", () => {
+    assert.equal(mailReturned({ status: "sent", undelivered: true }), true);
+    assert.equal(mailReturned({ status: "failed", undelivered: true }), false);
+    assert.equal(mailReturned({ status: "sent", undelivered: false }), false);
+    assert.deepEqual(deliveryFacts(mail({ status: "sent", undelivered: true })).at(-1), { label: "Not", value: "Gönderildi, ama adres yok diye geri döndü." });
   });
 
   it("gives the next attempt of a mail being retried, and an earlier error once the row was put back", () => {

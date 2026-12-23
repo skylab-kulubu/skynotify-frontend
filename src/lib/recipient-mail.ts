@@ -88,6 +88,11 @@ export function mailShownStatus(mail: Pick<RecipientMail, "status" | "undelivere
   return RECIPIENT_STATUSES.find((status) => status === mail.status) ?? "pending";
 }
 
+/** Sent, then came back. A mail refused while it was being sent is `undelivered` too, but it never went. */
+export function mailReturned(mail: Pick<RecipientMail, "status" | "undelivered">): boolean {
+  return mail.undelivered && mail.status === "sent";
+}
+
 // ---------------------------------------------------------------------------
 // Why the page did not load
 
@@ -239,7 +244,7 @@ export function mailSteps(mail: Pick<RecipientMail, "events">, nameOf: (link: Li
         const kind = event.bounce_kind ?? "hard";
         return step(
           "bounced",
-          BOUNCE[kind] ?? BOUNCE.hard,
+          event.source === "smtp" ? "Gönderilirken reddedildi" : (BOUNCE[kind] ?? BOUNCE.hard),
           kind === "hard" ? "danger" : "warning",
           join([event.status, event.smtp_code ? `SMTP ${event.smtp_code}` : null, event.recipient_matched === false ? "rapor başka bir adres için" : null]),
         );
@@ -289,7 +294,7 @@ export function deliveryFacts(mail: RecipientMail, now: Date = new Date()): Mail
   if (mail.next_attempt_at && mailShownStatus(mail) === "pending" && new Date(mail.next_attempt_at).getUTCFullYear() < 2999 && new Date(mail.next_attempt_at) > now) {
     facts.push({ label: "Sonraki deneme", value: formatClubTime(mail.next_attempt_at) });
   }
-  if (mail.undelivered) facts.push({ label: "Not", value: "Gönderildi, ama adres yok diye geri döndü." });
+  if (mailReturned(mail)) facts.push({ label: "Not", value: "Gönderildi, ama adres yok diye geri döndü." });
   if (mail.suppressed_but_sent) facts.push({ label: "Engel", value: "Adres engelli, hesap postası olarak yine gitti." });
   const reason = mail.status === "failed" || mail.skipped ? failureLabel(mail.failure_class) : null;
   if (reason) facts.push({ label: "Neden", value: reason });

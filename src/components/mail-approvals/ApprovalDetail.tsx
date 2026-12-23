@@ -674,7 +674,7 @@ function EditPanel({
   onSend: () => void;
 }) {
   const { current } = editing;
-  useAskBeforeLosing(current, { sending: busy });
+  const leaving = useAskBeforeLosing(current, { sending: busy });
   const inexact = fields.filter((field) => editing.inexact.includes(field.name));
   return (
     <>
@@ -713,6 +713,7 @@ function EditPanel({
           </Button>
         </div>
       </div>
+      {leaving}
     </>
   );
 }

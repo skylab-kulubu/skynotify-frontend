@@ -162,7 +162,7 @@ function SendView({
             </>
           }
           level={2}
-          action={can['send.read'] && figures.total > 0 ? <DownloadCsv source={recipientsCsv(send.id)} /> : undefined}
+          action={can['send.read'] && figures.total > 0 ? <DownloadCsv source={recipientsCsv(send.id)} label="Bütün alıcıları indir" /> : undefined}
           className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1"
         >
           {figures.total === 0 ? (

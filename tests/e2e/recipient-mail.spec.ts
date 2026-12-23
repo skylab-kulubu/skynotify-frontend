@@ -79,9 +79,6 @@ function seed(skynotify: MockSkyNotify) {
   });
   // Ayşe Yılmaz: the address does not exist; it bounced and was suppressed.
   skynotify.setRecipient(`${send}-1`, {
-    status: "failed",
-    failure_class: "permanent",
-    error: "550 5.1.1 <ayse@example.test>: Recipient address rejected: User unknown",
     attempts: 2,
     manual_retries: 1,
     sent_at: "2026-09-20T09:15:20Z",
@@ -148,7 +145,7 @@ test.describe("Posta takibi", () => {
     expect(accessibility.violations.map((violation) => violation.id)).toEqual([]);
   });
 
-  test("YK reads a bounced mail: the bounce with its codes, the suppression and the relay's reply", async ({ page, skynotify, signIn }) => {
+  test("YK reads a bounced mail: the bounce with its codes and the suppression", async ({ page, skynotify, signIn }) => {
     await signIn("yk");
     const { send, row } = seed(skynotify);
     await page.goto(mailPath(send, row(1)));
@@ -162,10 +159,34 @@ test.describe("Posta takibi", () => {
     await expect(timeline.getByText("Adres engellendi")).toBeVisible();
     const aside = details(page);
     await expect(aside.getByText("2 · 1 kez elle")).toBeVisible();
-    await expect(aside.getByText("Kalıcı ret")).toBeVisible();
     await expect(aside.getByText("Gönderildi, ama adres yok diye geri döndü.")).toBeVisible();
-    await expect(aside.getByText(/550 5\.1\.1 <ayse@example\.test>: Recipient address rejected/)).toBeVisible();
     await expect(aside.getByText("Görülmedi", { exact: true })).toBeVisible();
+  });
+
+  test("a mail refused while it was being sent never went: it did not come back", async ({ page, skynotify, signIn }) => {
+    await signIn("yk");
+    const { send, row } = seed(skynotify);
+    skynotify.setRecipient(row(1), {
+      status: "failed",
+      failure_class: "permanent",
+      error: "550 5.1.1 <ayse@example.test>: Recipient address rejected: User unknown",
+      sent_at: null,
+      // The API's own word for both
+      undelivered: true,
+      events: [
+        { kind: "queued", at: "2026-09-20T09:15:01Z" },
+        { kind: "bounced", at: "2026-09-20T09:15:20Z", bounce_kind: "hard", status: "5.1.1", smtp_code: 550, source: "smtp", recipient_matched: true },
+        { kind: "suppressed", at: "2026-09-20T09:15:20Z", source: "smtp", reason_code: "5.1.1" },
+      ],
+    });
+    await page.goto(mailPath(send, row(1)));
+
+    await expect(page.getByText("Ulaşmadı", { exact: true })).toBeVisible();
+    await expect(events(page).getByText("Gönderilirken reddedildi", { exact: true })).toBeVisible();
+    const aside = details(page);
+    await expect(aside.getByText("Kalıcı ret")).toBeVisible();
+    await expect(aside.getByText(/550 5\.1\.1 <ayse@example\.test>: Recipient address rejected/)).toBeVisible();
+    await expect(page.getByText(/eri döndü/)).toHaveCount(0);
   });
 
   test("an untracked recipient's mail says why, with no open or click line", async ({ page, skynotify, signIn }) => {
