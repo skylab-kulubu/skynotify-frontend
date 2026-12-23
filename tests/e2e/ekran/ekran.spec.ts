@@ -66,6 +66,31 @@ const SHOTS: readonly Shot[] = [
   { name: "17-liste-ayrinti", profile: "yk", path: (ids) => `/mailing-lists/show/${ids.gecekodu}` },
   { name: "18-engellenenler-yk", profile: "yk", path: () => "/suppressions", before: (page) => mockSuppressions(page) },
   { name: "19-ozet-dk", profile: "dk", path: () => "/" },
+  {
+    name: "19a-ozet-dk-csv-indirmeleri",
+    profile: "dk",
+    path: () => "/",
+    before: async (_page, skynotify) =>
+      skynotify.recordCsvDownloads([
+        { id: 4, actor: { sub: "s-ayse", name: "Ayşe Yönetici" }, kind: "suppressions", task_id: null, row_count: 18, filters: { reason: "unsubscribed" }, created_at: "2026-12-22T14:05:00Z" },
+        {
+          id: 3,
+          actor: { sub: "s-mert", name: "Mert Yönetici" },
+          kind: "sends",
+          task_id: null,
+          row_count: 46,
+          filters: { status: "failed", kind: ["bulk"], from: "2026-10-31T21:00:00Z", before: "2026-11-30T21:00:00Z", q: true },
+          created_at: "2026-12-21T09:40:00Z",
+        },
+        { id: 2, actor: { sub: "s-ayse", name: "Ayşe Yönetici" }, kind: "recipients", task_id: "5c0de000-0000-4000-8000-000000000001", row_count: 312, filters: {}, created_at: "2026-12-20T17:12:00Z" },
+        { id: 1, actor: { sub: "00000000-0000-4000-8000-000000000000", name: "Silinmiş kullanıcı" }, kind: "sends", task_id: null, row_count: 128, filters: {}, created_at: "2026-12-18T08:30:00Z" },
+      ]),
+    prepare: async (page) => {
+      // Eski ekranda bölüm yok.
+      const toggle = page.getByRole("button", { name: "CSV indirmeleri" });
+      if (await toggle.count()) await toggle.click();
+    },
+  },
   { name: "20-ozet-lider", profile: "leader", path: () => "/" },
   { name: "20a-ozet-admin", profile: "adminGroup", path: () => "/" },
   {

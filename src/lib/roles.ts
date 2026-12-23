@@ -72,6 +72,7 @@ const GIVEN_BY: Readonly<Record<Permission, readonly (readonly Role[])[]>> = {
   "suppression.read_reactivations": [[ROLE.unsubscribesReactivate], [ROLE.mailsRead]],
   "suppression.remove": [[ROLE.suppressionsManage]],
   "suppression.reactivate": [[ROLE.unsubscribesReactivate]],
+  "csv_download.read": [[ROLE.auditRead]],
 };
 
 export function hasAccess(roles: readonly string[]): boolean {

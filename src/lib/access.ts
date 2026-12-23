@@ -45,6 +45,8 @@ export const PERMISSIONS = [
   "suppression.remove",
   /** Reverse an unsubscribe at the person's request. */
   "suppression.reactivate",
+  /** Who downloaded a CSV file. */
+  "csv_download.read",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

@@ -33,6 +33,7 @@ describe("what the roles let someone do", () => {
       "suppression.read",
       "suppression.read_bounces",
       "suppression.read_reactivations",
+      "csv_download.read",
     ]);
   });
 
