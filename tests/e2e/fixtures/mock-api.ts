@@ -409,6 +409,8 @@ export type ApprovalRecord = {
   /** Once approved: a list's one send, or each person's, in their order. */
   task_ids: string[];
   history: ApprovalEventRecord[];
+  /** A group's members the send would leave out; not said when absent. */
+  groupSkipped?: { disabled: number; no_email: number; unverified: number };
 };
 
 const PEOPLE_LIMIT = 100;
@@ -1026,6 +1028,7 @@ export class MockSkyNotify {
     deadlineIn?: number;
     /** What happened after the submission, in order: an approver's edit and its return, say. */
     decided?: Decided | Decided[];
+    groupSkipped?: ApprovalRecord["groupSkipped"];
   }): string {
     const id = this.nextId("5d1e7c2a");
     const submitted = Date.now() - (input.submittedAgo ?? 23 * 3600_000);
@@ -1045,6 +1048,7 @@ export class MockSkyNotify {
       updated_at: at,
       task_ids: [],
       history: [],
+      groupSkipped: input.groupSkipped,
     };
     this.record(record, "submitted", input.submitter, { at });
     const decided = input.decided === undefined ? [] : Array.isArray(input.decided) ? input.decided : [input.decided];
@@ -2341,6 +2345,7 @@ export class MockSkyNotify {
     const subject = fillSampleValues(version.subject, values, { as: "text" });
     return {
       recipient_count: list ? list.recipients.length : record.recipients.length,
+      ...(record.groupSkipped ? { group_skipped: record.groupSkipped } : {}),
       preview: {
         subject,
         subject_empty: subject.trim() === "",

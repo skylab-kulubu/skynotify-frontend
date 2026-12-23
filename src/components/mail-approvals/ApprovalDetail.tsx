@@ -30,6 +30,7 @@ import { fetchTemplate, templateHref } from '@/lib/templates';
 import { fetchTrackingMode } from '@/lib/send-form/tracking';
 import { approvalPurposeText, categoryTeam, ownEventText, statementText } from '@/lib/send-form/purpose';
 import { fetchList, listHref } from '@/lib/mailing-lists';
+import { membersLeftOut } from '@/lib/send-form/skips';
 import { TEAM_PURPOSE_TEXT, droppedTeamIds, namedTeams } from '@/lib/send-form/teams';
 import { fetchTeamNames, readsTeams, teamNamesOf } from '@/lib/mail-approvals/team-names';
 import {
@@ -255,6 +256,8 @@ function ApprovalView({
           },
         );
   const statement = statementText(approval);
+  // Counted as of now: nothing about a request that has been decided.
+  const leftOut = isWaiting(actions.state) ? membersLeftOut(approval.group_skipped) : null;
   const ownEvent = ownEventText(approval);
   const warnings = editing && edit?.ok ? fieldWarnings(fields.filter((field) => edit.changed.includes(field.name)), editing.current) : {};
 
@@ -333,7 +336,15 @@ function ApprovalView({
                   },
                 ]
               : []),
-            { label: 'Kişi sayısı', value: approval.recipient_count === null ? 'Bilinmiyor' : formatCount(approval.recipient_count) },
+            {
+              label: 'Kişi sayısı',
+              value: (
+                <>
+                  {approval.recipient_count === null ? 'Bilinmiyor' : formatCount(approval.recipient_count)}
+                  {leftOut ? <span className="text-2xs block whitespace-normal text-subtle-foreground">{leftOut}</span> : null}
+                </>
+              ),
+            },
             { label: 'İsteyen', value: <Submitter submitter={approval.submitter} /> },
             { label: 'Sunuldu', value: formatClubTime(approval.submitted_at) },
             { label: 'Son tarih', value: <Deadline item={approval} now={now} inline /> },

@@ -102,7 +102,7 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   // and the action (src/lib/mail-approvals/refusals.ts).
   ["mail_approval.template_unavailable", "Şablon arşivlenmiş ya da yayımlanmış bir sürümü yok; gönderilemez."],
   ["mail_approval.audience_unavailable", "Liste arşivlenmiş ya da kulüp grubu artık yok; gönderilemez."],
-  ["mail_approval.audience_empty", "Listede gönderilecek kimse yok; gönderilemez."],
+  ["mail_approval.audience_empty", "Listede ya da grupta posta gönderilebilecek kimse yok (hesap kapalı, e-posta yok ya da doğrulanmamış)."],
   ["mail_approval.required_variables_missing", "Şablonun zorunlu alanlarından biri boş."],
   ["mail_approval.unrenderable", "Şablon bu değerlerle oluşturulamıyor."],
   ["mail_approval.busy", "Şu anda başka biri bu istek üzerinde işlem yapıyor. Yeniden yükleyip tekrar dene."],

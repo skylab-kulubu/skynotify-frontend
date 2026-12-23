@@ -402,12 +402,12 @@ export async function missingPart(api: ApiClient, { templateId, list }: SendPart
   return null;
 }
 
-/** Why a send to a list answered 404: a part of it is gone (missingPart), or a Keycloak group has no members (the API refuses those with 404 too). */
+/** Why a send to a list answered 404: a part of it is gone (missingPart), or a Keycloak group has no member a mail can go to (the API refuses those with 404 too). */
 export async function whyNotFound(api: ApiClient, parts: SendParts): Promise<string> {
   const { list } = parts;
   const missing = await missingPart(api, parts);
   if (missing) return missing;
-  if (missing === null && list?.external) return "Kulüp grubunda üye yok; boş bir gruba gönderim açılmaz.";
+  if (missing === null && list?.external) return "Bu grupta posta gönderilebilecek kimse yok (hesap kapalı, e-posta yok ya da doğrulanmamış).";
   return sendFailure(new ApiError(404, "server.not_found"), list ? "list" : "person", { canSeeSends: false }).reason;
 }
 

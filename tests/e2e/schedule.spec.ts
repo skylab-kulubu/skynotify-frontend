@@ -431,7 +431,7 @@ test("a scheduled send's page: too late to change, another's, one that could not
     schedule: { state: "fire_failed", attempts: 1, error: "audience_empty" },
   });
   await open(page, failed);
-  await expect(page.getByText("Listede ya da grupta kimse yok. Kimseye posta gitmedi ve kendiliğinden gitmez.")).toBeVisible();
+  await expect(page.getByText("Listede ya da grupta posta gönderilebilecek kimse yok (hesap kapalı, e-posta yok ya da doğrulanmamış). Kimseye posta gitmedi ve kendiliğinden gitmez.")).toBeVisible();
   await expect(page.getByRole("region", { name: "Alıcılar" })).toContainText("Kimseye gitmedi");
   await expect(page.getByRole("button", { name: /^(Düzenle|İptal et)$/ })).toHaveCount(0);
 

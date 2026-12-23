@@ -10,7 +10,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { asksFirst, discardQuestion, expect, preview as frame, test } from "./fixtures";
 import type { MockSkyNotify } from "./fixtures/mock-api";
-import { MEMBER } from "./fixtures/session";
+import { APPROVER, MEMBER } from "./fixtures/session";
 
 const decision = (page: Page) => page.getByRole("region", { name: "Karar" });
 const preview = (page: Page) => page.getByRole("region", { name: "Önizleme" });
@@ -127,6 +127,20 @@ test("an approver who reads the sends opens the list from the request, without l
   await expect(fact(page, "Kime")).toContainText("GECEKODU katılımcıları");
   await expect(fact(page, "Kime").getByRole("link", { name: "GECEKODU katılımcıları" })).toHaveAttribute("href", new RegExp(`^${linkTo("/mailing-lists/show/")}`));
   await expect(fact(page, "Şablon").getByRole("link", { name: "Serbest Gönderim" })).toBeVisible();
+});
+
+test("the details say which of a group's members the send would leave out, while the request waits", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const { id, free, listId } = seed(skynotify);
+  const request = { templateId: free.id, listId, variables: { Subject: "GECEKODU" }, submitter: MEMBER, groupSkipped: { disabled: 1, no_email: 0, unverified: 2 } };
+  await page.goto(`/mail-approvals/show/${skynotify.addApproval(request)}`);
+  await expect(fact(page, "Kişi sayısı")).toContainText("3 üye atlanacak: 1 hesabı kapalı, 2 e-postası doğrulanmamış");
+
+  // Decided, or an answer without the count: the number alone.
+  await page.goto(`/mail-approvals/show/${skynotify.addApproval({ ...request, state: "rejected", decided: { kind: "rejected", actor: APPROVER, note: "Tarih yanlış." } })}`);
+  await expect(fact(page, "Kişi sayısı")).toHaveText("1");
+  await page.goto(`/mail-approvals/show/${id}`);
+  await expect(fact(page, "Kişi sayısı")).toHaveText("1");
 });
 
 test("a member reads their own pending request and has nothing to decide on it", async ({ page, skynotify, signIn }) => {

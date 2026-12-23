@@ -128,7 +128,7 @@ describe("a scheduled send's page", () => {
   it("says a send that was given up reached no one, with the reason", () => {
     const notice = scheduleNotice(send({ state: "fire_failed", error: "audience_empty" }));
     assert.equal(notice?.tone, "danger");
-    assert.match(notice?.text ?? "", /kimse yok\. Kimseye posta gitmedi/);
+    assert.match(notice?.text ?? "", /kimse yok \(hesap kapalı, e-posta yok ya da doğrulanmamış\)\. Kimseye posta gitmedi/);
     assert.equal(scheduleReason("yeni_neden"), "Nedeni bilinmiyor.");
   });
 

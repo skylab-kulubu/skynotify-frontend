@@ -165,7 +165,7 @@ export function lateNote({ schedule }: Scheduled, now: number = Date.now()): str
 const SCHEDULE_REASON: ReadonlyMap<string, string> = new Map([
   ["sender_not_allowed", "Zamanlayanın bu kitleye gönderim yetkisi artık yok."],
   ["audience_unavailable", "Alıcı listesi arşivlenmiş ya da grup silinmiş."],
-  ["audience_empty", "Listede ya da grupta kimse yok."],
+  ["audience_empty", "Listede ya da grupta posta gönderilebilecek kimse yok (hesap kapalı, e-posta yok ya da doğrulanmamış)."],
   ["template_unavailable", "Şablon arşivlenmiş."],
   ["content_invalid", "Posta bu içerikle oluşturulamadı."],
   ["content_gone", "Gönderimin içeriği silinmiş."],
