@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import { ApiError } from "./api/errors";
 import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
 import { ERASED_PERSON, ERASED_SUBJECT } from "./people";
-import { actorName, eventCounts, eventLine, eventTime, eventTone, fetchSendEvents, type SendEvent } from "./send-events";
+import { actorName, eventCounts, eventLine, eventScheduleNote, eventTime, eventTone, fetchSendEvents, type SendEvent } from "./send-events";
 
 const SEND = "e69521e9-b026-47a1-a96e-cce12f5b7bfd";
 const AYSE = { kind: "person", sub: "7d1c0000-0000-4000-8000-000000000001", name: "Ayşe Yılmaz" } as const;
@@ -124,5 +124,24 @@ describe("the colour of a mark", () => {
     assert.equal(eventTone(event("finished", { counts: { sent: 3 } })), "success");
     assert.equal(eventTone(event("finished", { counts: { sent: 3, failed: 1 } })), "warning");
     assert.equal(eventTone(event("created")), "neutral");
+  });
+});
+
+describe("a schedule", () => {
+  it("tells who set and changed it, with the time it was given", () => {
+    const scheduled = event("scheduled", { actor: AYSE, scheduled_at: "2026-12-24T07:00:00Z" });
+    assert.deepEqual(eventLine(scheduled), { who: "Ayşe Yılmaz", what: "zamanladı" });
+    assert.equal(eventScheduleNote(scheduled), "Gidiş: 24 Ara 2026 10:00");
+    assert.equal(eventLine(event("rescheduled", { actor: AYSE })).what, "değiştirdi");
+  });
+
+  it("tells that it went, or why it could not", () => {
+    assert.deepEqual(eventLine(event("fired")), { who: null, what: "Zamanı geldi, sıraya alındı" });
+    assert.deepEqual(eventCounts(event("fired", { counts: { recipients: 12 } })), ["12 alıcı"]);
+    const failed = event("schedule_failed", { reason: "template_unavailable" });
+    assert.equal(eventLine(failed).what, "Başlatılamadı");
+    assert.equal(eventScheduleNote(failed), "Şablon arşivlenmiş.");
+    assert.equal(eventTone(failed), "danger");
+    assert.equal(eventScheduleNote(event("created")), null);
   });
 });

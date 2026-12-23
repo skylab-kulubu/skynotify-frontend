@@ -87,7 +87,7 @@ function failedFigure(failed: number | null | "error", from: string): StripFigur
 export const ATTENTION_ROWS = 3;
 
 /** "5 onay isteğinin tümü": the row after the first three, when there are more. */
-export function moreLabel(total: number, what: "pending" | "returned" | "failed" | "sending"): string {
+export function moreLabel(total: number, what: "pending" | "returned" | "failed" | "fire_failed" | "sending"): string {
   const count = formatCount(total);
   switch (what) {
     case "pending":
@@ -96,6 +96,8 @@ export function moreLabel(total: number, what: "pending" | "returned" | "failed"
       return `Geri gönderilen ${count} isteğin tümü`;
     case "failed":
       return `${count} sorunlu gönderimin tümü`;
+    case "fire_failed":
+      return `Başlatılamayan ${count} gönderimin tümü`;
     case "sending":
       return `Süren ${count} gönderimin tümü`;
   }

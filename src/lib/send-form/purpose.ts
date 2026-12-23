@@ -54,6 +54,14 @@ export type PurposeFields = Readonly<{
   own_event_statement?: boolean;
 }>;
 
+/** The purpose a request carries, without the rest of it: for another request about the same send. */
+export function carriedPurpose(request: Partial<PurposeFields>): Partial<PurposeFields> {
+  const { purpose, category, transactional_statement, commercial_content_absent, own_event_statement } = request;
+  return Object.fromEntries(
+    Object.entries({ purpose, category, transactional_statement, commercial_content_absent, own_event_statement }).filter(([, value]) => value !== undefined),
+  );
+}
+
 /** The four fields as the API answers them: null on a record written before the switch. */
 export type StoredPurpose = Readonly<{
   purpose?: string | null;

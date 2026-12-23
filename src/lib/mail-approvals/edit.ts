@@ -318,7 +318,8 @@ export function approvalRequest(plan: SendPlan, { lists }: { lists: boolean }): 
 export type ComposePrefill = Readonly<{
   what: "template" | "free";
   templateId: string | null;
-  audience: "list" | "people" | "form" | "team";
+  /** Null in a draft that has none yet: the form's own start. */
+  audience: "list" | "people" | "form" | "team" | null;
   formSource?: FormSource | null;
   listId: string | null;
   /** A Team request's Teams the viewer still leads. */

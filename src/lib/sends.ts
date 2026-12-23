@@ -11,18 +11,24 @@
  * screen always equals the failed list's total. The list, a send and the
  * summary's recent sends are the same object, audience included, so a
  * Keycloak group carries the same name on every screen.
+ *
+ * A scheduled send (send-schedule.ts) has three more: `scheduled` until it
+ * goes, `fire_failed` when it could not, `cancelled` when it was cancelled
+ * before its time. One cancelled later has its recipients' status.
  */
 import type { ApiClient, ApiPage } from "./api/client";
 import { ApiError } from "./api/errors";
+import type { CsvSource } from "./csv-download";
 import { formatClubTime } from "./format";
 import { pageRange } from "./list-view";
 import { mailRecipientLabel, recipientLabel } from "./people";
 import type { FailureCounts } from "./send-retry";
+import type { SendSchedule } from "./send-schedule";
 
 export const SEND_PAGE_SIZE = 25;
 export const RECIPIENT_PAGE_SIZE = 25;
 
-export type SendStatus = "failed" | "sending" | "sent";
+export type SendStatus = "failed" | "sending" | "sent" | "scheduled" | "fire_failed" | "cancelled";
 export type RecipientStatus = "pending" | "processing" | "sent" | "failed";
 
 /**
@@ -35,12 +41,16 @@ export type RecipientCounts = Readonly<Record<RecipientStatus, number> & { cance
 /**
  * A send's recipients by status, and what the suppression list did to them
  * (skynotify-backend QueueTotals; missing from an older backend): undelivered
- * were sent and a report said the address does not exist (in sent);
- * suppressed were never sent (in failed); suppressed_but_sent were account
- * mail sent to a suppressed address anyway, flagged (in their status).
+ * are the addresses that do not take the mail, null when SkyNotify does not
+ * know them. The relay refused some while sending (`refused`, in failed too;
+ * null when not known) and a report said the rest later (in sent):
+ * returnedCount. suppressed were never sent (in failed); suppressed_but_sent
+ * were account mail sent to a suppressed address anyway, flagged (in their
+ * status).
  */
 export type SendRecipientCounts = RecipientCounts &
-  Readonly<Partial<Record<"undelivered" | "suppressed" | "suppressed_but_sent", number>>>;
+  Readonly<Partial<Record<"suppressed" | "suppressed_but_sent", number>>> &
+  Readonly<Partial<Record<"undelivered" | "refused", number | null>>>;
 
 /** Who a send went to. Fields that do not apply to the kind are null. */
 export type SendAudience = Readonly<{
@@ -70,6 +80,10 @@ export type Send = Readonly<{
   mail_list_name: string | null;
   audience: SendAudience;
   status: SendStatus;
+  /** Its time, if it was scheduled, also after it went; null for a send that went at once, absent from a backend that cannot schedule. */
+  schedule?: SendSchedule | null;
+  /** The values it goes with, read with sendVariables: null for a sensitive send and once emptied, not an object from some backends. */
+  body_variables?: unknown;
   recipient_counts: SendRecipientCounts;
   /**
    * Whether the viewer may open the send's content (skynotify-backend, sent mail
@@ -86,11 +100,12 @@ export type Send = Readonly<{
   /** When the content is emptied; null unless content_access is available or masked. */
   content_expires_at?: string | null;
   /**
-   * Whether the send asked for open and click tracking and got it (SkyNotify's
-   * tracking was on, and its template may be tracked). Missing from a backend
-   * before tracking.
+   * Whether the send is tracked (SkyNotify's tracking was on when it was
+   * queued). Missing from a backend before tracking.
    */
   tracking?: boolean;
+  /** Why it is never tracked, `erase_after_send` (tracking-report.ts neverTrackedText); null for any other send, absent from a backend before it. */
+  tracking_skip_reason?: string | null;
   /** While set, its pending recipients wait (send-controls.ts); absent from a backend before task controls. */
   paused_at?: string | null;
   /** `operator`: paused by hand; `failure_rate`: paused itself as its recipients failed past the threshold. */
@@ -145,6 +160,35 @@ export type SentContent = Readonly<{
   masked_by?: "variables" | "patterns" | null;
 }>;
 
+/** A lane of the queue: its mail that waits and that is being sent, and for how long the oldest due one has waited (null when none is due). */
+export type EngineLane = Readonly<{ pending: number; processing: number; oldest_pending_seconds: number | null }>;
+
+/**
+ * What a window of the send budget took, both lanes together, and the bulk
+ * lane's own share. A limit of 0 is no limit. At `bulk_limit` the bulk lane
+ * waits; the other one never does, so `used` may pass `limit`.
+ */
+export type EngineBudgetWindow = Readonly<{ used: number; limit: number; bulk_used: number; bulk_limit: number }>;
+
+/**
+ * The summary's `engine`: counts and times, never a person, an address or a
+ * send. A backend that can schedule but does not tell the engine's state
+ * gives `schedules` alone.
+ */
+export type SendEngineState = Readonly<{
+  /** `bulk`: sends to lists and groups, approved ones, News, and announcements to one person. `system`: the mail that goes first, such as sign-in codes, tickets and reminders. */
+  lanes?: Readonly<{ bulk: EngineLane; system: EngineLane }>;
+  /** The last minute's and the last 24 hours'. */
+  budget?: Readonly<{ minute: EngineBudgetWindow; day: EngineBudgetWindow }>;
+  paused_sends?: Readonly<{ operator: number; failure_rate: number }>;
+  /** Bulk recipients of the last 7 days whose mail may have gone out, and those a retry would put back. */
+  uncertain_recipients?: number;
+  retryable_recipients?: number;
+  /** The scheduled sends that wait; absent from a backend that cannot schedule. */
+  schedules?: Readonly<{ waiting: number; next_7_days: number; next_at: string | null }>;
+  last_24_hours?: Readonly<{ throttles: number; schedule_failures: number }>;
+}>;
+
 /** `GET /mail_tasks/summary`. */
 export type SendSummary = Readonly<{
   /** The zone `daily_sent`'s days are in. */
@@ -166,7 +210,10 @@ export type SendSummary = Readonly<{
   list_consent_available?: boolean;
   /** Until when sends to lists, groups and News wait because the relay throttled the account (send-controls.ts); null or absent when not held. */
   bulk_held_until?: string | null;
-  send_counts: Readonly<Record<SendStatus, number>>;
+  /** The sender engine as it stands, whatever `kind` narrows the rest to. Absent from a backend before it. */
+  engine?: SendEngineState;
+  /** The scheduled ones only from a backend that can schedule. */
+  send_counts: Readonly<Record<"failed" | "sending" | "sent", number> & Partial<Record<"scheduled" | "fire_failed" | "cancelled", number>>>;
   /** Oldest first, ending today; `date` is a calendar day in `time_zone` (`YYYY-MM-DD`). */
   daily_sent: ReadonlyArray<Readonly<{ date: string; sent: number }>>;
   recent_sends: readonly Send[];
@@ -200,6 +247,9 @@ export const SEND_STATUS_LABEL: Readonly<Record<SendStatus, string>> = {
   sending: "Gönderiliyor",
   sent: "Gönderildi",
   failed: "Sorunlu",
+  scheduled: "Zamanlandı",
+  fire_failed: "Başlatılamadı",
+  cancelled: "İptal edildi",
 };
 
 export const RECIPIENT_STATUS_LABEL: Readonly<Record<RecipientStatus, string>> = {
@@ -304,20 +354,38 @@ export function sortValue(sort: SendSort): string {
   return `${sort.field}:${sort.direction}`;
 }
 
-/** Tümü · Gönderiliyor · Sorunlu; Gönderildi only for an old link that asks for it. */
-export function statusFilters(current: SendFilter): Array<{ value: SendFilter; label: string }> {
+/** Whether SkyNotify can schedule a send: its summary counts the ones that wait. */
+export function canSchedule(summary: Pick<SendSummary, "engine">): boolean {
+  return summary.engine?.schedules !== undefined;
+}
+
+/**
+ * Tümü · Gönderiliyor · Sorunlu, and Zamanlandı where SkyNotify can schedule
+ * (an older one refuses the status); Gönderildi, Başlatılamadı and İptal
+ * edildi only for a link that asks for them, and Başlatılamadı while there is
+ * one.
+ */
+export function statusFilters(
+  current: SendFilter,
+  { schedules = false, fireFailed = false }: { schedules?: boolean; fireFailed?: boolean } = {},
+): Array<{ value: SendFilter; label: string }> {
   const filters: Array<{ value: SendFilter; label: string }> = [
     { value: "all", label: "Tümü" },
     { value: "sending", label: SEND_STATUS_LABEL.sending },
     { value: "failed", label: SEND_STATUS_LABEL.failed },
   ];
   if (current === "sent") filters.splice(2, 0, { value: "sent", label: SEND_STATUS_LABEL.sent });
+  if (schedules || current === "scheduled") filters.splice(1, 0, { value: "scheduled", label: SEND_STATUS_LABEL.scheduled });
+  if (fireFailed || current === "fire_failed") filters.push({ value: "fire_failed", label: SEND_STATUS_LABEL.fire_failed });
+  if (current === "cancelled") filters.push({ value: "cancelled", label: SEND_STATUS_LABEL.cancelled });
   return filters;
 }
 
+const SEND_STATUSES = Object.keys(SEND_STATUS_LABEL) as SendStatus[];
+
 function asSendStatus(raw: string | null): SendStatus | null {
   const value = raw?.trim().toLowerCase();
-  return value === "failed" || value === "sending" || value === "sent" ? value : null;
+  return SEND_STATUSES.find((status) => status === value) ?? null;
 }
 
 /** The longest search the API takes, in characters (skynotify-backend maxSearch). */
@@ -409,6 +477,16 @@ function listQuery(view: ListQueryView, viewer: string | null): Record<string, s
   return query;
 }
 
+/** The sends a view lists, every page of them, as a CSV file; the API gives them newest first whatever the list's order. */
+export function sendsCsv(view: Omit<ListQueryView, "sort">, viewer: string | null): CsvSource {
+  return { path: "/mail_tasks.csv", query: listQuery({ ...view, sort: DEFAULT_SEND_SORT }, viewer), name: "gonderimler.csv" };
+}
+
+/** Every recipient of a send, as a CSV file; the API takes no filter for it. */
+export function recipientsCsv(id: string): CsvSource {
+  return { path: `/mail_tasks/${encodeURIComponent(id)}/recipients.csv`, name: "gonderim-alicilari.csv" };
+}
+
 export function fetchSendPage(api: ApiClient, view: SendListView, viewer: string | null, signal?: AbortSignal): Promise<ApiPage<Send>> {
   return api.getPage<Send>("/mail_tasks", { query: { ...listQuery(view, viewer), ...pageRange(view.page, SEND_PAGE_SIZE) }, signal });
 }
@@ -495,6 +573,13 @@ export function recipientShownStatus(row: Pick<RecipientRow, "status" | "undeliv
   return row.undelivered ? "failed" : recipientStatus(row.status);
 }
 
+/** How many of a send's mails came back after they went out (in sent); null when SkyNotify does not know, which is not zero. */
+export function returnedCount(counts: SendRecipientCounts): number | null {
+  if (counts.undelivered === null) return null;
+  // The refused ones never went out: they are in failed, and counting them here would count them twice.
+  return Math.max(0, (counts.undelivered ?? 0) - (counts.refused ?? 0));
+}
+
 /** The four figures over a send: who it reached, who opened and clicked (a tracked send), who it did not reach. */
 export function sendFigures(counts: SendRecipientCounts): {
   total: number;
@@ -504,19 +589,22 @@ export function sendFigures(counts: SendRecipientCounts): {
   notReachedHint: string | undefined;
 } {
   const { total } = recipientSummary(counts);
-  const undelivered = counts.undelivered ?? 0;
+  const returned = returnedCount(counts);
   const waiting = counts.pending + counts.processing;
   const reachedParts: string[] = [];
   if (waiting) reachedParts.push(`${formatCount(waiting)} sırada`);
   if (counts.suppressed_but_sent) reachedParts.push(`${formatCount(counts.suppressed_but_sent)} engellenen adrese gitti`);
   const notReachedParts: string[] = [];
-  if (undelivered) notReachedParts.push(`${formatCount(undelivered)} geri döndü`);
+  if (returned) notReachedParts.push(`${formatCount(returned)} geri döndü`);
+  // A mail that never went out cannot come back.
+  else if (returned === null && counts.sent > 0) notReachedParts.push("geri dönen bilinmiyor");
+  if (counts.refused) notReachedParts.push(`${formatCount(counts.refused)} gönderilirken reddedildi`);
   if (counts.suppressed) notReachedParts.push(`${formatCount(counts.suppressed)} engellenen adres`);
   if (counts.cancelled) notReachedParts.push(`${formatCount(counts.cancelled)} iptal edildi`);
   return {
     total,
-    reached: Math.max(0, counts.sent - undelivered),
-    notReached: counts.failed + undelivered,
+    reached: Math.max(0, counts.sent - (returned ?? 0)),
+    notReached: counts.failed + (returned ?? 0),
     reachedHint: reachedParts.length > 0 ? reachedParts.join(" · ") : undefined,
     notReachedHint: notReachedParts.length > 0 ? notReachedParts.join(" · ") : undefined,
   };
@@ -531,6 +619,11 @@ export function fetchAllRecipients(api: ApiClient, id: string, limit: number, si
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A send by id. One that is not a UUID is refused as the API would, without a request. */
+/** A send's values, when the API gives them as an object; null otherwise. */
+export function sendVariables({ body_variables: variables }: Pick<Send, "body_variables">): Readonly<Record<string, unknown>> | null {
+  return typeof variables === "object" && variables !== null && !Array.isArray(variables) ? (variables as Record<string, unknown>) : null;
+}
+
 export async function fetchSend(api: ApiClient, id: string, signal?: AbortSignal): Promise<Send> {
   if (!UUID.test(id)) throw new ApiError(400, "request.id_invalid");
   return api.get<Send>(`/mail_tasks/${id}`, { signal });
@@ -611,10 +704,9 @@ export function senderPaused(summary: SendSummary): boolean {
   return summary.sender_paused === true;
 }
 
-/** Whether the sender is paused, for a screen that shows no summary: it asks for the smallest one (a day, a send). */
-export async function fetchSenderPaused(api: ApiClient, signal?: AbortSignal): Promise<boolean> {
-  const summary = await api.get<SendSummary>("/mail_tasks/summary", { query: { days: 1, recent: 1 }, signal });
-  return senderPaused(summary);
+/** The smallest summary (a day, a send), for a screen that shows none: whether the sender is paused, what SkyNotify can do. */
+export function fetchSmallSummary(api: ApiClient, signal?: AbortSignal): Promise<SendSummary> {
+  return api.get<SendSummary>("/mail_tasks/summary", { query: { days: 1, recent: 1 }, signal });
 }
 
 // ---------------------------------------------------------------------------
@@ -710,13 +802,22 @@ export function recipientSummary(counts: RecipientCounts): { total: number; part
 
 const QUEUE_GRACE_MS = 60_000;
 
+/** Why a scheduled send that has not gone out has no recipients. */
+const NO_RECIPIENTS_YET: Readonly<Record<Exclude<SendSchedule["state"], "fired">, string>> = {
+  scheduled: "Alıcılar gidiş saatinde sıraya alınır.",
+  firing: "Alıcılar sıraya alınıyor.",
+  fire_failed: "Gönderim başlatılamadı; kimseye posta gitmedi.",
+  cancelled: "Gönderim gitmeden iptal edildi.",
+};
+
 /**
  * What a send with no queue rows means. The mailer writes the send, then its
  * rows; the API calls such a send sending for its first minute and failed
  * after — its template would not render, or its audience had no one in it.
  */
-export function noRecipientsNote(createdAt: string, now: Date = new Date()): string {
-  const age = now.getTime() - new Date(createdAt).getTime();
+export function noRecipientsNote(send: Pick<Send, "created_at" | "schedule">, now: Date = new Date()): string {
+  if (send.schedule && send.schedule.state !== "fired") return NO_RECIPIENTS_YET[send.schedule.state];
+  const age = now.getTime() - new Date(send.schedule?.fired_at ?? send.created_at).getTime();
   return age < QUEUE_GRACE_MS
     ? "Alıcılar sıraya alınıyor. Birkaç saniye sonra sayfayı yenile."
     : "Kimseye posta gitmedi: şablon oluşturulamadı ya da alıcı yoktu.";

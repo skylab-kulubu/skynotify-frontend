@@ -33,6 +33,16 @@ expect "$entry" 200 "$kept" 'Content-Type: text/javascript' "${always[@]}"
 [[ "sha384-$(openssl dgst -sha384 -binary "$work/body" | base64 -w0)" == "$(jq -r .integrity "$work/modul.json")" ]] ||
   fail 'the entry served is not the one modul.json names'
 expect "/_mf/notify/$version/LICENSES.txt" 200 "$kept" "${always[@]}"
+# What a mail is drawn in has no origin, and to such a page this server is another one
+expect "/_mf/notify/$version/mail-frame.html" 200 "$kept" "${always[@]}" 'Content-Security-Policy: sandbox allow-scripts'
+opaque=('X-Content-Type-Options: nosniff' 'Content-Security-Policy: sandbox allow-scripts' 'Cross-Origin-Resource-Policy: cross-origin')
+expect "/_mf/notify/$version/render-sandbox/index.html" 200 "$kept" "${opaque[@]}"
+scripts=$(grep -oE '(frame|worker)\.[0-9a-f]{16}\.js' "$work/body" || true)
+[[ $(wc -w <<<"$scripts") -eq 2 ]] || fail "the render sandbox's page names other scripts: $scripts"
+for script in $scripts; do
+  expect "/_mf/notify/$version/render-sandbox/$script" 200 "$kept" 'Content-Type: text/javascript' "${opaque[@]}"
+done
+expect "/_mf/notify/$version/render-sandbox/samples.json" 200 "$kept" 'Content-Type: application/json'
 # Another build's file, the folders and what lies beside the files
 expect /_mf/notify/sha-0000000/remoteEntry.js 404 'Cache-Control: no-cache' "${always[@]}"
 for path in / /_mf/ "/_mf/notify/$version/" /modul.json /sws.toml /../modul.json /%2e%2e/modul.json; do

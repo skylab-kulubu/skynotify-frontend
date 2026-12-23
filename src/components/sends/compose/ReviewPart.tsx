@@ -9,6 +9,7 @@
 
 import type { ReactNode } from 'react';
 import { Notice } from '@skylab-kulubu/skylcn-ui';
+import { SubjectText } from '@/components/mail-preview/MailPreview';
 import { OWN_EVENT_SUMMARY } from '@/lib/send-form/purpose';
 import type { SkipLine } from '@/lib/send-form/skips';
 import type { AudienceLine } from '@/lib/send-form/steps';
@@ -31,7 +32,7 @@ export function ReviewPart({
   category,
   ownEvent,
   tracking,
-  untrackedNote,
+  trackingNotes,
   warnings,
   guestsNote,
 }: {
@@ -50,7 +51,8 @@ export function ReviewPart({
   ownEvent: boolean;
   /** Open and click tracking: on, off where it may be asked for, or nothing to say. */
   tracking: 'on' | 'off' | null;
-  untrackedNote: string | null;
+  /** What a tracked send does not count or may wait for, a sentence each. */
+  trackingNotes: readonly string[];
   /** What may be a slip (sendPlan's warnings), in words. */
   warnings: readonly string[];
   guestsNote: string | null;
@@ -67,6 +69,7 @@ export function ReviewPart({
           ) : (
             '—'
           )}
+          {skips && skips !== 'counting' && skips.members ? <span className="block text-muted-foreground">{skips.members}</span> : null}
         </Fact>
         {skips ? (
           <Fact term="Gitmeyecek">
@@ -81,14 +84,22 @@ export function ReviewPart({
           </Fact>
         ) : null}
         <Fact term="İçerik">{what}</Fact>
-        <Fact term="Konu">{subject.trim() === '' ? '—' : subject}</Fact>
+        <Fact term="Konu">
+          <SubjectText subject={subject} />
+        </Fact>
         {purpose ? <Fact term="Amaç">{purpose}</Fact> : null}
         {category ? <Fact term="Kategori">{category}</Fact> : null}
         {ownEvent ? <Fact term="Beyan">{OWN_EVENT_SUMMARY}</Fact> : null}
         {tracking ? (
           <Fact term="Açılma ve tıklama">
             {tracking === 'on' ? 'Takip edilir' : 'Takip edilmez'}
-            {tracking === 'on' && untrackedNote ? <span className="block text-xs text-muted-foreground">{untrackedNote}</span> : null}
+            {tracking === 'on'
+              ? trackingNotes.map((note) => (
+                  <span key={note} className="block text-xs text-muted-foreground">
+                    {note}
+                  </span>
+                ))
+              : null}
           </Fact>
         ) : null}
       </dl>

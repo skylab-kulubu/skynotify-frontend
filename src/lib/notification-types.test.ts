@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { channelsLabel, notificationTypeLine, parseNotificationTypes } from "./notification-types";
+import { channelsLabel, notificationTypeLine, notificationTypeRows, parseNotificationTypes, searchNotificationTypes } from "./notification-types";
 
 const ticket = {
   key: "event.ticket-created",
@@ -23,6 +23,8 @@ describe("notification types", () => {
       channels: ["email", "inbox"],
       lane: "system",
       archived: false,
+      inboxTitle: "{{.EventName}} biletin hazır",
+      sample: null,
     });
     assert.equal(types.get("event.reminder")?.archived, true);
   });
@@ -45,5 +47,49 @@ describe("notification types", () => {
     assert.equal(notificationTypeLine(types.get("a")!), "Kategori: events · Uygulama içi kutu");
     assert.equal(notificationTypeLine(types.get("b")!), "İsteğe bağlı · Kanal yok · arşivli");
     assert.equal(channelsLabel(types.get("a")!), "Uygulama içi kutu");
+  });
+
+  const rowsOf = (types: unknown[], templates: Parameters<typeof notificationTypeRows>[1]) =>
+    notificationTypeRows(parseNotificationTypes(types)!.values(), templates);
+
+  it("calls a type by its template's name, and says its inbox title in the preview's words", () => {
+    const template = {
+      key: ticket.key,
+      name: "Etkinlik · Bilet oluşturuldu",
+      variable_labels: [{ name: "EventName", label: "Etkinliğin adı", description: null, source: "operator" as const }],
+    };
+    const said = (type: object) => rowsOf([{ ...ticket, ...type }], [template]).map(({ name, title }) => [name, title]);
+    assert.deepEqual(said({ sample_variables: { EventName: "GECEKODU 2026" } }), [[template.name, "GECEKODU 2026 biletin hazır"]]);
+    assert.deepEqual(said({}), [[template.name, "«Etkinliğin adı» biletin hazır"]]);
+    assert.deepEqual(said({ inbox: null }), [[template.name, null]]);
+  });
+
+  it("calls a type without a template by its inbox title, and one without a title by its key", () => {
+    const group = {
+      ...ticket,
+      key: "club.group",
+      inbox: { title: '{{.GroupName}} {{if eq .Action "added"}}grubuna eklendin{{else}}grubundan çıkarıldın{{end}}' },
+      sample_variables: { GroupName: "ARTLAB", Action: "added" },
+    };
+    const rows = rowsOf([group, { ...ticket, key: "account.closed", inbox: null }], []);
+    assert.deepEqual(rows.map(({ name, title }) => [name, title]), [["ARTLAB grubuna eklendin", null], ["account.closed", null]]);
+  });
+
+  it("finds a type by its name, its key or its inbox title, and orders them by name", () => {
+    const rows = rowsOf(
+      [
+        { ...ticket, key: "event.reminder", inbox: { title: "İçerik yarın" } },
+        { ...ticket, key: "account.club-address", inbox: { title: "Kulüp adresin açıldı" } },
+        { ...ticket, key: "team.old", inbox: null },
+      ],
+      [{ key: "event.reminder", name: "Etkinlik hatırlatması" }, { key: "team.old", name: "Çekirdek ekip" }, { key: null, name: "Duyuru" }],
+    );
+    const found = (q: string) => searchNotificationTypes(rows, q).map((type) => type.key);
+    assert.deepEqual(found(""), ["team.old", "event.reminder", "account.club-address"]);
+    assert.deepEqual(found("HATIRLATMA"), ["event.reminder"]);
+    assert.deepEqual(found(" içerik "), ["event.reminder"]);
+    assert.deepEqual(found("adresin"), ["account.club-address"]);
+    assert.deepEqual(found("TEAM.OLD"), ["team.old"]);
+    assert.deepEqual(found("yok"), []);
   });
 });

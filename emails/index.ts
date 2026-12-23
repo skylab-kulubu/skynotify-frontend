@@ -22,6 +22,7 @@ import KeycloakGeneric, { meta as keycloakGeneric } from "./keycloak-generic";
 
 import CoreWelcome, { meta as coreWelcome } from "./core-welcome";
 import CoreCertificate, { meta as coreCertificate } from "./core-certificate";
+import CoreAwardCertificate, { meta as coreAwardCertificate } from "./core-award-certificate";
 import CoreCertificateRevoked, { meta as coreCertificateRevoked } from "./core-certificate-revoked";
 import CoreCertificateAutoFinalized, { meta as coreCertificateAutoFinalized } from "./core-certificate-auto-finalized";
 import CoreEventCancelled, { meta as coreEventCancelled } from "./core-event-cancelled";
@@ -56,6 +57,7 @@ import EventDoorStaffAdded, { meta as eventDoorStaffAdded } from "./event-door-s
 
 import MailApprovalRequested, { meta as mailApprovalRequested } from "./mail-approval-requested";
 import MailApprovalResolved, { meta as mailApprovalResolved } from "./mail-approval-resolved";
+import MailScheduleFailed, { meta as mailScheduleFailed } from "./mail-schedule-failed";
 import OpsSendFailed, { meta as opsSendFailed } from "./ops-send-failed";
 import ClubTeamMembership, { meta as clubTeamMembership } from "./club-team-membership";
 import ClubRoleMembership, { meta as clubRoleMembership } from "./club-role-membership";
@@ -68,12 +70,24 @@ import ClubAccessRequest, { meta as clubAccessRequest } from "./club-access-requ
 import ClubAccessReview, { meta as clubAccessReview } from "./club-access-review";
 import ClubNews, { meta as clubNews } from "./club-news";
 
+import NewsReviewRequested, { meta as newsReviewRequested } from "./news-review-requested";
+import NewsApprovalRequested, { meta as newsApprovalRequested } from "./news-approval-requested";
+import NewsReminder, { meta as newsReminder } from "./news-reminder";
+import NewsDecided, { meta as newsDecided } from "./news-decided";
+import NewsDropped, { meta as newsDropped } from "./news-dropped";
+import NewsPublished, { meta as newsPublished } from "./news-published";
+import NewsRestrictedDigest, { meta as newsRestrictedDigest } from "./news-restricted-digest";
+import NewsSyncFailing, { meta as newsSyncFailing } from "./news-sync-failing";
+import NewsSyncDrift, { meta as newsSyncDrift } from "./news-sync-drift";
+import NewsMailFailed, { meta as newsMailFailed } from "./news-mail-failed";
+
 import TeamTaskAssigned, { meta as teamTaskAssigned } from "./team-task-assigned";
 import TeamTaskReturned, { meta as teamTaskReturned } from "./team-task-returned";
 import TeamTaskReviewed, { meta as teamTaskReviewed } from "./team-task-reviewed";
 import TeamTaskDueSoon, { meta as teamTaskDueSoon } from "./team-task-due-soon";
 import TeamTaskChanged, { meta as teamTaskChanged } from "./team-task-changed";
 import TeamMeetingReminder, { meta as teamMeetingReminder } from "./team-meeting-reminder";
+import TeamMeetingChanged, { meta as teamMeetingChanged } from "./team-meeting-changed";
 import TeamMeetingMinutesPublished, { meta as teamMeetingMinutesPublished } from "./team-meeting-minutes-published";
 import TeamPollOpened, { meta as teamPollOpened } from "./team-poll-opened";
 import TeamPollClosing, { meta as teamPollClosing } from "./team-poll-closing";
@@ -116,6 +130,7 @@ export const templates: EmailTemplate[] = [
 
   { meta: coreWelcome, Component: CoreWelcome },
   { meta: coreCertificate, Component: CoreCertificate },
+  { meta: coreAwardCertificate, Component: CoreAwardCertificate },
   { meta: coreCertificateRevoked, Component: CoreCertificateRevoked },
   { meta: coreCertificateAutoFinalized, Component: CoreCertificateAutoFinalized },
   { meta: coreEventCancelled, Component: CoreEventCancelled },
@@ -150,6 +165,7 @@ export const templates: EmailTemplate[] = [
 
   { meta: mailApprovalRequested, Component: MailApprovalRequested },
   { meta: mailApprovalResolved, Component: MailApprovalResolved },
+  { meta: mailScheduleFailed, Component: MailScheduleFailed },
   { meta: opsSendFailed, Component: OpsSendFailed },
   { meta: clubTeamMembership, Component: ClubTeamMembership },
   { meta: clubRoleMembership, Component: ClubRoleMembership },
@@ -162,12 +178,24 @@ export const templates: EmailTemplate[] = [
   { meta: clubAccessReview, Component: ClubAccessReview },
   { meta: clubNews, Component: ClubNews },
 
+  { meta: newsReviewRequested, Component: NewsReviewRequested },
+  { meta: newsApprovalRequested, Component: NewsApprovalRequested },
+  { meta: newsReminder, Component: NewsReminder },
+  { meta: newsDecided, Component: NewsDecided },
+  { meta: newsDropped, Component: NewsDropped },
+  { meta: newsPublished, Component: NewsPublished },
+  { meta: newsRestrictedDigest, Component: NewsRestrictedDigest },
+  { meta: newsSyncFailing, Component: NewsSyncFailing },
+  { meta: newsSyncDrift, Component: NewsSyncDrift },
+  { meta: newsMailFailed, Component: NewsMailFailed },
+
   { meta: teamTaskAssigned, Component: TeamTaskAssigned },
   { meta: teamTaskReturned, Component: TeamTaskReturned },
   { meta: teamTaskReviewed, Component: TeamTaskReviewed },
   { meta: teamTaskDueSoon, Component: TeamTaskDueSoon },
   { meta: teamTaskChanged, Component: TeamTaskChanged },
   { meta: teamMeetingReminder, Component: TeamMeetingReminder },
+  { meta: teamMeetingChanged, Component: TeamMeetingChanged },
   { meta: teamMeetingMinutesPublished, Component: TeamMeetingMinutesPublished },
   { meta: teamPollOpened, Component: TeamPollOpened },
   { meta: teamPollClosing, Component: TeamPollClosing },

@@ -10,7 +10,8 @@
  *    a lazily loaded chunk would be a CORS request from the opaque origin,
  *    which the panel's static files do not answer, and Next's client runtime
  *    has no business in a page that only renders mail. Their file names carry
- *    a hash of their content, so they can be cached for good.
+ *    a hash of their content, so they can be cached for good. Beside them,
+ *    samples.json: the sample values each template in emails/ declares.
  *  - public/monaco/vs/: Monaco's own AMD build, copied from the monaco-editor
  *    package, so the code editor loads from the panel itself and not from a
  *    CDN (ADR-0046 turned editors down for loading from theirs), at the
@@ -21,6 +22,7 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { templates } from "../emails";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PUBLIC = path.join(ROOT, "public");
@@ -69,6 +71,7 @@ async function buildRenderSandbox(): Promise<string> {
 </html>
 `,
   );
+  await writeFile(path.join(out, "samples.json"), JSON.stringify(Object.fromEntries(templates.map(({ meta }) => [meta.key, meta.sample]))));
   const size = (bytes: Uint8Array) => `${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB`;
   return `${path.relative(ROOT, out)}/${frame.name} (${size(frame.contents)}), ${worker.name} (${size(worker.contents)})`;
 }
@@ -76,7 +79,7 @@ async function buildRenderSandbox(): Promise<string> {
 async function copyMonaco(): Promise<string> {
   const packageDir = path.join(ROOT, "node_modules/monaco-editor");
   const { version } = JSON.parse(await readFile(path.join(packageDir, "package.json"), "utf8")) as { version: string };
-  // The version the editor asks for (src/lib/template-editor/monaco-path.ts); any other goes.
+  // The version the editor asks for (src/lib/template-editor/monaco.ts); any other goes.
   const out = path.join(PUBLIC, "monaco");
   const target = path.join(out, version, "vs");
   const copied = await readFile(path.join(target, "loader.js")).then(

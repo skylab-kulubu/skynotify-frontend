@@ -1,6 +1,7 @@
 /**
  * Story 27: a template is previewed with realistic values even when the repo
  * has no file for it, and what the operator types stays for their next visit.
+ * One the repo has shows the values its file declares.
  */
 import { expect, preview, test } from "./fixtures";
 
@@ -35,4 +36,22 @@ test("a template the repo does not have previews with realistic values, and type
   await page.reload();
   await expect(preview(page, "Posta önizlemesi")).toContainText("Merhaba Zeynep");
   await expect(preview(page, "Posta önizlemesi")).toContainText("B-12");
+});
+
+test("a template the repo has previews with the values its file declares", async ({ page, skynotify, signIn }) => {
+  await signIn("reader");
+  const html = "<!DOCTYPE html><html><body><p>Merhaba {{.firstName}}</p></body></html>";
+  const { id } = skynotify.addTemplate({
+    name: "Keycloak · Parola Sıfırlama",
+    key: "keycloak.reset-password",
+    system: true,
+    subject: "SKY LAB parola sıfırlama isteği",
+    mainMode: "html",
+    html,
+    htmlContent: html,
+    plainText: "Merhaba",
+  });
+  await page.goto(`/templates/show/${id}`);
+  // Not the guess a common variable gets, "Ayşe"
+  await expect(preview(page, "Posta önizlemesi")).toContainText("Merhaba Elif");
 });

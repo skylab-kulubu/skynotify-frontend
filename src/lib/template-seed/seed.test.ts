@@ -710,10 +710,11 @@ describe("the Template seed's Notification types", () => {
     }
   });
 
-  it("register the approval, problem report, app role, competition entry and revoked certificate mails as required, system lane types by e-mail and the inbox", () => {
+  it("register the approval, problem report, app role, competition entry, award certificate and revoked certificate mails as required, system lane types by e-mail and the inbox", () => {
     const keys = [
       "mail.approval-requested", "mail.approval-resolved", "app.problem-reported", "club.app-role",
       "competition.entry-added", "competition.entry-removed", "core.certificate-revoked",
+      "core.award-certificate",
     ];
     for (const key of keys) {
       const n = repoTemplates.find(({ meta }) => meta.key === key)?.meta.notification;
@@ -727,7 +728,7 @@ describe("the Template seed's Notification types", () => {
 
   it("register every team work mail as an optional type of the team work category, by e-mail and the inbox", () => {
     const teamWork = repoTemplates.filter(({ meta }) => meta.key.startsWith("team."));
-    assert.equal(teamWork.length, 12);
+    assert.equal(teamWork.length, 13);
     for (const { meta: { key, notification: n } } of teamWork) {
       assert.deepEqual(
         n && { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category },

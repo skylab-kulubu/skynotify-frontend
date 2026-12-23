@@ -19,15 +19,22 @@ describe("the variables a preview asks values for", () => {
 });
 
 describe("a template's samples from the repo", () => {
+  const samples = Object.fromEntries(templates.map(({ meta }) => [meta.key, meta.sample]));
+
   it("are its file's meta.sample, found by Template key", () => {
-    const sample = repoSample(templates, "keycloak.reset-password");
+    const sample = repoSample(samples, "keycloak.reset-password");
     assert.equal(sample.firstName, "Elif");
     assert.match(String(sample.link), /^https:\/\//);
   });
 
+  it("read the same from the file they are served in", () => {
+    assert.deepEqual(JSON.parse(JSON.stringify(samples)), samples);
+  });
+
   it("are none for a template the repo does not have", () => {
-    assert.deepEqual(repoSample(templates, "event.local-only"), {});
-    assert.deepEqual(repoSample(templates, null), {});
+    assert.deepEqual(repoSample(samples, "event.local-only"), {});
+    assert.deepEqual(repoSample(samples, "constructor"), {});
+    assert.deepEqual(repoSample(samples, null), {});
   });
 });
 

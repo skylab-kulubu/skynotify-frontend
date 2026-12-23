@@ -4,9 +4,13 @@
  * Mail template of the same key as its e-mail text. The console shows a
  * template's type beside it (iletişim-servisi 10, dilim 2): its category,
  * whether it is required and its default channels. The Template seed writes
- * the types; the console reads them (`skynotify:templates:read`).
+ * the types; an operator changes a type's channels and inbox text on its own
+ * page (notification-type-edit.ts).
  */
 import type { ApiClient } from "@/lib/api/client";
+import { fillSampleValues } from "@/lib/mail-render/preview";
+import type { MailTemplate } from "@/lib/templates";
+import type { VariableLabel } from "@/lib/variable-labels";
 
 export type NotificationChannel = "email" | "inbox";
 
@@ -17,18 +21,29 @@ export type NotificationTypeSummary = Readonly<{
   channels: readonly NotificationChannel[];
   lane: "system" | "bulk";
   archived: boolean;
+  /** The inbox text's title as it is written, its variables unfilled; null for a type without one. */
+  inboxTitle: string | null;
+  /** One notification's variables, made up: the names a text may use. Null when the type has none on record. */
+  sample: Readonly<Record<string, unknown>> | null;
 }>;
 
-const CHANNEL_LABEL: Readonly<Record<NotificationChannel, string>> = {
+/** The types' addresses, beside the templates: who may read those may read these. */
+export const notificationTypeHref = {
+  index: "/templates/types",
+  show: (key: string) => `/templates/types/${encodeURIComponent(key)}`,
+} as const;
+
+export const CHANNEL_LABEL: Readonly<Record<NotificationChannel, string>> = {
   email: "E-posta",
   inbox: "Uygulama içi kutu",
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function summaryOf(value: unknown): NotificationTypeSummary | null {
+/** One type as SkyNotify gives it, in the list and by its key alike; null when it is not that shape. */
+export function notificationTypeSummary(value: unknown): NotificationTypeSummary | null {
   if (!isRecord(value) || typeof value.key !== "string" || typeof value.required !== "boolean") return null;
   if (value.category !== null && typeof value.category !== "string") return null;
   if (value.lane !== "system" && value.lane !== "bulk") return null;
@@ -42,6 +57,8 @@ function summaryOf(value: unknown): NotificationTypeSummary | null {
     channels,
     lane: value.lane,
     archived: value.archived_at !== null && value.archived_at !== undefined,
+    inboxTitle: isRecord(value.inbox) && typeof value.inbox.title === "string" ? value.inbox.title : null,
+    sample: isRecord(value.sample_variables) ? value.sample_variables : null,
   };
 }
 
@@ -50,7 +67,7 @@ export function parseNotificationTypes(body: unknown): ReadonlyMap<string, Notif
   if (!Array.isArray(body)) return null;
   const types = new Map<string, NotificationTypeSummary>();
   for (const raw of body) {
-    const type = summaryOf(raw);
+    const type = notificationTypeSummary(raw);
     if (!type) return null;
     types.set(type.key, type);
   }
@@ -68,8 +85,58 @@ export function channelsLabel(type: NotificationTypeSummary): string {
   return type.channels.map((channel) => CHANNEL_LABEL[channel]).join(", ") || "Kanal yok";
 }
 
+/** What the type is to the person who gets it: required, or the category they choose by. */
+export function notificationTypeKind(type: NotificationTypeSummary): string {
+  return type.required ? "Zorunlu" : type.category ? `Kategori: ${type.category}` : "İsteğe bağlı";
+}
+
 /** One line for the template list: "Zorunlu · E-posta, Uygulama içi kutu", or the category for an optional type. */
 export function notificationTypeLine(type: NotificationTypeSummary): string {
-  const kind = type.required ? "Zorunlu" : type.category ? `Kategori: ${type.category}` : "İsteğe bağlı";
-  return `${kind} · ${channelsLabel(type)}${type.archived ? " · arşivli" : ""}`;
+  return `${notificationTypeKind(type)} · ${channelsLabel(type)}${type.archived ? " · arşivli" : ""}`;
+}
+
+/** What naming a type takes of the template of its key: the name, and the variables' labels. */
+type NamingTemplate = Pick<MailTemplate, "name" | "variable_labels">;
+
+/**
+ * The inbox title as a person reads it, filled as the previews are: a
+ * variable's sample value, or «its label» without one. Null when there is
+ * nothing to read.
+ */
+function readableInboxTitle(type: NotificationTypeSummary, labels?: readonly VariableLabel[] | null): string | null {
+  return fillSampleValues(type.inboxTitle ?? "", type.sample ?? {}, { as: "text", labels }).trim() || null;
+}
+
+/** What a type is called, in the list and on its page: its template's name; without a template its inbox title; without either its key. */
+export function notificationTypeName(type: NotificationTypeSummary, template: NamingTemplate | null | undefined): string {
+  return template?.name ?? readableInboxTitle(type) ?? type.key;
+}
+
+/** A type as the list shows it. */
+export type NotificationTypeRow = NotificationTypeSummary &
+  Readonly<{
+    name: string;
+    /** The inbox title to read under the name; null when there is none, or when it is the name. */
+    title: string | null;
+  }>;
+
+/** The types with their names, each from the template of its key. */
+export function notificationTypeRows(
+  types: Iterable<NotificationTypeSummary>,
+  templates: readonly (NamingTemplate & Pick<MailTemplate, "key">)[],
+): NotificationTypeRow[] {
+  const byKey = new Map(templates.map((template) => [template.key, template]));
+  return [...types].map((type) => {
+    const template = byKey.get(type.key);
+    return { ...type, name: notificationTypeName(type, template), title: template ? readableInboxTitle(type, template.variable_labels) : null };
+  });
+}
+
+/** The types whose name, key or inbox title holds what was typed, by name. */
+export function searchNotificationTypes(types: readonly NotificationTypeRow[], q: string): NotificationTypeRow[] {
+  const typed = q.trim().toLocaleLowerCase("tr-TR");
+  const holds = (text: string | null) => text !== null && text.toLocaleLowerCase("tr-TR").includes(typed);
+  return types
+    .filter((type) => holds(type.name) || holds(type.key) || holds(type.title))
+    .sort((a, b) => a.name.localeCompare(b.name, "tr-TR") || (a.key < b.key ? -1 : 1));
 }

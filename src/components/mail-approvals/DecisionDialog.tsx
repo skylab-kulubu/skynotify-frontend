@@ -7,9 +7,11 @@ import { DangerActions, PrimaryActions } from '@/components/common/PanelDialog';
 import { approvalAudience, recipientName, type MailApproval } from '@/lib/mail-approvals/approvals';
 import { DECISIONS, type Decision } from '@/lib/mail-approvals/decisions';
 import type { PinnedSource } from '@/lib/mail-approvals/edit';
+import { EMPTY_SUBJECT, isEmptySubject } from '@/lib/mail-render/preview';
 import { peopleSentApart } from '@/lib/send-form/audience';
 import type { VariableField } from '@/lib/send-form/fields';
 import { formatCount } from '@/lib/sends';
+import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 import { EditComparison } from './EditComparison';
 
 /** Who it goes to, and how many, in words: several people as the send form's confirmation says them. */
@@ -58,12 +60,16 @@ export function DecisionDialog({
 }) {
   const [text, setText] = useState('');
   const [tried, setTried] = useState(false);
+  const leaving = useAskBeforeLosing(text, { sending: busy });
   if (decision === null) return null;
 
   const words = DECISIONS[decision];
   const people = approval.recipients;
   const missingReason = words.text?.required === true && text.trim() === '';
   const close = busy ? () => {} : onCancel;
+  // An edit's subject is said in the comparison; one refused goes nowhere.
+  const goes = words.withEdit || words.refusal ? null : approval.preview;
+  const subjectEmpty = goes !== null && (goes.subject_empty ?? isEmptySubject(goes.subject));
 
   function confirm() {
     if (!decision) return;
@@ -90,6 +96,8 @@ export function DecisionDialog({
             ) : null}
           </div>
         </dl>
+
+        {subjectEmpty ? <p className="text-xs text-warning">{EMPTY_SUBJECT}</p> : null}
 
         {words.withEdit ? (
           <EditComparison
@@ -122,6 +130,7 @@ export function DecisionDialog({
       ) : (
         <PrimaryActions onCancel={onCancel} onConfirm={confirm} confirmLabel={words.title} pendingLabel={words.pending} isPending={busy} />
       )}
+      {leaving}
     </PanelDialog>
   );
 }

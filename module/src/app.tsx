@@ -1,28 +1,50 @@
-import { useEffect } from 'react';
-import type { PanelModuleApp } from '@skylab-kulubu/panel-modul';
-import { SkylcnProvider, StateCard } from '@skylab-kulubu/skylcn-ui';
+import { useModuleTitle, type PanelModuleApp } from '@skylab-kulubu/panel-modul';
+import { ControlSizeProvider, ErrorScenePage, SkylcnProvider, TooltipProvider } from '@skylab-kulubu/skylcn-ui';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { listHref } from '@/lib/mailing-lists';
-import { MailingLists } from './mailing-lists';
+import { usePathname } from 'next/navigation';
+import { PermissionGate } from '@/components/layout/PermissionGate';
+import { RecordTitleProvider, useRecordTitleFor } from '@/components/layout/RecordTitle';
+import { ModuleConsole } from './console';
+import { pageAt } from './pages';
+import './styles.css';
 
-/** `linkComponent`: skylcn-ui's own links must know the module's prefix; the panel's link does not. */
+/** What src/app/providers.tsx and ConsoleShell put around a page of SkyNotify's own site. */
 const App: PanelModuleApp = ({ path }) => (
-  <SkylcnProvider linkComponent={Link}>
-    <Page address={`/${path.join('/')}`} />
-  </SkylcnProvider>
+  // Where the module's styles reach (scripts/own-styles.ts). As high as the place the panel gives it: a list
+  // that fills the page (AppShellFill) scrolls inside it
+  <div data-panel-modul="notify" style={{ height: '100%' }}>
+    {/* `linkComponent`: skylcn-ui's own links must know the module's prefix; the panel's link does not */}
+    <SkylcnProvider locale="tr" linkComponent={Link}>
+      <TooltipProvider>
+        {/* skylcn-ui's own size, which the screens are laid out in; the panel's pages have it larger */}
+        <ControlSizeProvider size="md">
+          <ModuleConsole>
+            <RecordTitleProvider>
+              <Page path={path} />
+            </RecordTitleProvider>
+          </ModuleConsole>
+        </ControlSizeProvider>
+      </TooltipProvider>
+    </SkylcnProvider>
+  </div>
 );
 export default App;
 
-function Page({ address }: { address: string }) {
-  if (address === '/') return <Home />;
-  if (address === listHref.index) return <MailingLists />;
-  return <StateCard title="Sayfa bulunamadı" description="Adres değişmiş ya da hatalı olabilir." />;
+function Page({ path }: { path: string[] }) {
+  const page = pageAt(path);
+  if (!page) return <ErrorScenePage kind="notFound" href="/" as="div" />;
+  return (
+    // A page of its own for each address, as Next.js draws them: nothing typed on one record stays for the next
+    <PermissionGate key={path.join('/')}>
+      <Title of={page.title} />
+      {page.content}
+    </PermissionGate>
+  );
 }
 
-/** The module's only page so far is the lists. */
-function Home() {
-  const { replace } = useRouter();
-  useEffect(() => replace(listHref.index), [replace]);
+/** Before the page, so that a name the page gives itself (setTabTitle) comes after this one. */
+function Title({ of: title }: { of: string }) {
+  const heading = useRecordTitleFor(usePathname());
+  useModuleTitle(heading ?? title);
   return null;
 }

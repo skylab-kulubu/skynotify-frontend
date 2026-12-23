@@ -4,9 +4,9 @@
  * list, a send to it with each recipient's mail, an approval waiting on it,
  * and one blocked address.
  *
- * Left out, one place: the mail preview frames (MailPreview, `sandbox=""`).
- * They hold the mail's own HTML, not the panel's, and their sandbox runs no
- * script, so axe cannot enter them (the run stalls). Each frame element
+ * Left out, one place: the mail preview frames (MailPreview). They hold the
+ * mail's own HTML, not the panel's, and run no script but their page's own,
+ * so axe cannot enter them (the run stalls). Each frame element
  * carries its title.
  *
  * The screens are in three blocks: B, C and the last round, which adds the
@@ -14,10 +14,13 @@
  * submitted again, a send to a Forms form, the gates and the missing page)
  * and the people they did not open them as (YK, ADMIN, the team leader on
  * Şablonlar, the approver who reads the sends).
+ *
+ * In the admin panel the same screens are checked under the panel's page,
+ * with the module's own stylesheet; signing in is the panel's there.
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import { E2E_API_URL } from "./fixtures/env";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { APPROVER, MEMBER, type Profile } from "./fixtures/session";
@@ -35,6 +38,12 @@ function seed(skynotify: MockSkyNotify) {
     html: "<p>{{.EventName}} yarın.</p>",
     htmlContent: "<p>{{.EventName}} yarın.</p>",
     plainText: "{{.EventName}} yarın.",
+  });
+  skynotify.addNotificationType({
+    key: "event.reminder",
+    category: "events",
+    inbox: { title: "{{.EventName}} yarın", summary: "Yerini almayı unutma.", link: "/events" },
+    sample_variables: { EventName: "GECEKODU" },
   });
   const list = skynotify.addList({ name: LIST, recipients: [{ full_name: "Ayşe Yılmaz", email: "ayse@ornek.com" }] });
   const send = skynotify.addSend({ templateId: template.id, listId: list, variables: { EventName: "GECEKODU" } });
@@ -83,6 +92,8 @@ type Screen = Readonly<{
   profiles: readonly (Profile | null)[];
   path: (ids: Ids) => string;
   ready: (page: Page) => Locator;
+  /** A page of the site's sign-in: the admin panel has its own. */
+  siteOnly?: true;
   /** Light by default; a screen whose dark theme has been gone through gives `["light", "dark"]`. */
   themes?: readonly Theme[];
   /** What the screen needs of the mock beyond the shared seed, such as the team seat's Teams. */
@@ -117,7 +128,7 @@ const SCREENS: readonly Screen[] = [
   // --- B sonu ---
 
   // --- C: kabuk, özet, gönderimler, yeni gönderim, onaylar, şablonlar, listeler ---
-  { name: "Giriş", profiles: [null], path: () => "/login", ready: (page) => page.getByRole("button", { name: "SKY LAB ile giriş yap" }), themes: ["light", "dark"] },
+  { name: "Giriş", profiles: [null], path: () => "/login", ready: (page) => page.getByRole("button", { name: "SKY LAB ile giriş yap" }), themes: ["light", "dark"], siteOnly: true },
   { name: "Ana sayfa", profiles: ["sender", "yk", "dk"], path: () => "/", ready: (page) => page.getByRole("main").getByText(TEMPLATE).first(), themes: ["light", "dark"] },
   {
     name: "Ana sayfa (kilit ve haber kartı)",
@@ -241,9 +252,18 @@ const SCREENS: readonly Screen[] = [
     ready: (page) => page.getByRole("heading", { name: "Bu sayfayı görme yetkin yok" }),
     themes: BOTH,
   },
-  { name: "Erişimin yok", profiles: ["teamSeat"], path: () => "/", ready: (page) => page.getByRole("heading", { name: "Erişimin yok" }), themes: BOTH },
+  { name: "Erişimin yok", profiles: ["teamSeat"], path: () => "/", ready: (page) => page.getByRole("heading", { name: "Erişimin yok" }), themes: BOTH, siteOnly: true },
   { name: "Bulunamadı", profiles: ["yk"], path: () => "/olmayan-sayfa", ready: (page) => page.getByRole("main").getByRole("heading").first(), themes: BOTH },
   // --- Son tur sonu ---
+
+  { name: "Bildirim türleri", profiles: ["writer", "dk"], path: () => "/templates/types", ready: (page) => firstRow(page, "Bildirim türleri"), themes: BOTH },
+  {
+    name: "Bildirim türü",
+    profiles: ["writer", "dk"],
+    path: () => "/templates/types/event.reminder",
+    ready: (page) => page.getByTestId("inbox-preview"),
+    themes: BOTH,
+  },
 ];
 
 /** The mock API's calls not yet answered, counted from now on. */
@@ -280,7 +300,8 @@ for (const screen of SCREENS) {
   const pattern = screen.path({ template: ":template", list: ":list", send: ":send", approval: ":approval", rejected: ":rejected", formSend: ":formSend" });
   for (const profile of screen.profiles) {
     for (const theme of screen.themes ?? ["light"]) {
-      test(`${screen.name} (${pattern}, ${profile ?? "girişsiz"}, ${theme}) passes axe's WCAG 2.2 AA checks`, async ({ page, skynotify, signIn }) => {
+      test(`${screen.name} (${pattern}, ${profile ?? "girişsiz"}, ${theme}) passes axe's WCAG 2.2 AA checks`, async ({ page, skynotify, signIn, place }) => {
+        test.skip(place === "panel" && screen.siteOnly === true, "the panel signs people in");
         const ids = seed(skynotify);
         screen.before?.(skynotify);
         const open = openCalls(page);
@@ -291,7 +312,7 @@ for (const screen of SCREENS) {
         await settled(page, open);
         const accessibility = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-          .exclude('iframe[sandbox=""]')
+          .exclude("iframe:not([data-render-sandbox])")
           .analyze();
         expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
       });

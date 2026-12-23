@@ -11,15 +11,14 @@
  * (src/lib/template-editor/render-bridge.ts), and what may be sent is decided
  * by src/lib/template-editor/editor-state.ts.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Archive, FileWarning } from 'lucide-react';
 import { FormField } from '@/components/common/FormField';
 import { Badge, Button, StateCard, Tab, Tabs, TabsList, TabsPanel } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { RoleGate } from '@/components/layout/RoleGate';
-import { ROLE } from '@/lib/access';
+import { PermissionGate } from '@/components/layout/PermissionGate';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { formatClubTime } from '@/lib/format';
 import { flashNotice, useFlashNotice, type NoticeData } from '@/lib/notice';
@@ -44,6 +43,7 @@ import { authorLabel } from '@/lib/template-history/history';
 import { useRepoSample } from '@/lib/template-editor/use-repo-sample';
 import { useRenderBridge, useSourceRenders } from '@/lib/template-editor/use-renders';
 import { offeredVariables } from '@/lib/template-editor/visual-variables';
+import { useUnsavedChanges } from '@/lib/ui/use-unsaved-changes';
 import { renderWarnings } from '@/lib/mail-render/warnings';
 import {
   AUTHORING_MODE_LABEL,
@@ -80,9 +80,9 @@ type Loaded = { template: MailTemplate; version: TemplateVersion | null; loadedA
  */
 export function TemplateEditor({ id, startVisual = false }: { id: string; startVisual?: boolean }) {
   return (
-    <RoleGate role={ROLE.templatesWrite}>
+    <PermissionGate permission="template.write">
       <EditorLoader id={id} startVisual={startVisual} />
-    </RoleGate>
+    </PermissionGate>
   );
 }
 
@@ -210,12 +210,7 @@ function Editor({
   const repo = useRepoSample(template.key);
   const samples = useSample(lastGood?.variables, previewHtml, editing.subject, repo, template.id);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  const leaving = useUnsavedChanges(dirty);
 
   const stale = stored.draftId !== null && stored.baseVersionId !== template.published_version_id;
   const others = (template.drafts ?? []).filter((draft) => !writtenBy(draft.author, viewerSub));
@@ -354,8 +349,7 @@ function Editor({
           <>
             {template.system ? <Badge tone="brand" size="xs">Sistem</Badge> : null}
             {template.key ? <span className="font-mono text-xs break-all text-muted-foreground">{template.key}</span> : null}
-            {/* A real navigation: beforeunload is the editor's only guard for unsaved changes. */}
-            <HistoryLinks template={template} fullNavigation />
+            <HistoryLinks template={template} />
             <span className="text-xs text-muted-foreground">
               {stored.draftId ? `Taslak #${stored.seq} · ${formatClubTime(stored.savedAt)}` : `Gönderilen sürüm #${stored.seq}`}
               {dirty ? <span className="text-warning"> · kaydedilmedi</span> : null}
@@ -529,6 +523,7 @@ function Editor({
         </TabsPanel>
       </Tabs>
 
+      {leaving}
       <ArchiveTemplateDialog
         template={archiving ? { id: template.id, name: template.name } : null}
         archive={(target) => archiveTemplate(api, target.id)}

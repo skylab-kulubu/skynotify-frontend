@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ApiError, apiErrorFromResponse } from "./api/errors";
 import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
+import { accessOf, ROLE } from "./roles";
 import {
   REASON_LABEL,
   exemptNote,
@@ -23,6 +24,7 @@ import {
   searchRefusal,
   sectionParts,
   shortTime,
+  suppressionsCsv,
   softBounceReason,
   sourceLabel,
   type Suppression,
@@ -43,6 +45,11 @@ describe("the suppression list", () => {
     await fetchSuppressionPage(api, { reason: "bounce", page: 1, q: "   " });
     assert.equal(calls[0].url, `${TEST_BASE_URL}/suppressions?reason=bounce&q=ali%40&_start=0&_end=50`);
     assert.equal(calls[1].url, `${TEST_BASE_URL}/suppressions?reason=bounce&_start=0&_end=50`);
+  });
+
+  it("asks for the same addresses as a file, with the reason and the search and no page", () => {
+    assert.deepEqual(suppressionsCsv({ reason: "bounce", q: "  ali@ " }), { path: "/suppressions.csv", query: { reason: "bounce", q: "ali@" }, name: "engellenen-adresler.csv" });
+    assert.deepEqual(suppressionsCsv({ reason: "all" }).query, {});
   });
 
   it("does not search for more than the API takes, counted in bytes", () => {
@@ -212,12 +219,19 @@ describe("the bounce rate", () => {
 });
 
 describe("what each viewer may do on the list", () => {
-  const ROLES = [
-    { name: "none", canManage: false, canReactivate: false },
-    { name: "manage", canManage: true, canReactivate: false },
-    { name: "reactivate", canManage: false, canReactivate: true },
-    { name: "both", canManage: true, canReactivate: true },
-  ] as const;
+  const holding = (name: string, ...roles: string[]) => ({
+    name,
+    canManage: roles.includes(ROLE.suppressionsManage),
+    canReactivate: roles.includes(ROLE.unsubscribesReactivate),
+    can: accessOf([ROLE.access, ...roles]).can,
+  });
+  const VIEWERS = [
+    holding("none"),
+    holding("manage", ROLE.suppressionsManage),
+    holding("reactivate", ROLE.unsubscribesReactivate),
+    holding("both", ROLE.suppressionsManage, ROLE.unsubscribesReactivate),
+    holding("reads the sends (DK)", ROLE.mailsRead),
+  ];
   const ROWS: ReadonlyArray<Pick<Suppression, "reason" | "source" | "reason_code">> = [
     { reason: "bounce", source: "dsn", reason_code: "5.1.10" },
     { reason: "bounce", source: "dsn", reason_code: "5.4.1 AS(201806281)" },
@@ -229,27 +243,28 @@ describe("what each viewer may do on the list", () => {
   // skynotify-backend main.go: DELETE needs manage, a bounce only (409 otherwise);
   // POST reactivate needs reactivate, an unsubscribe only. Source and code never decide.
   it("offers Kaldır only on a bounce to manage, Geri al only on an unsubscribe to reactivate", () => {
-    for (const can of ROLES) {
+    for (const viewer of VIEWERS) {
       for (const row of ROWS) {
         const expected =
-          row.reason === "bounce" ? (can.canManage ? "remove" : null) : can.canReactivate ? "reactivate" : null;
-        assert.equal(rowAction(row, can), expected, `${can.name} × ${row.reason}/${row.source}/${row.reason_code}`);
+          row.reason === "bounce" ? (viewer.canManage ? "remove" : null) : viewer.canReactivate ? "reactivate" : null;
+        assert.equal(rowAction(row, viewer.can), expected, `${viewer.name} × ${row.reason}/${row.source}/${row.reason_code}`);
       }
     }
   });
 
-  it("shows the bounce rate and the soft bounces to manage, the reversals to reactivate, and an action column to either", () => {
-    assert.deepEqual(sectionParts(ROLES[0]), { bounceRate: false, softBounces: false, reactivations: false, actions: false });
-    assert.deepEqual(sectionParts(ROLES[1]), { bounceRate: true, softBounces: true, reactivations: false, actions: true });
-    assert.deepEqual(sectionParts(ROLES[2]), { bounceRate: false, softBounces: false, reactivations: true, actions: true });
-    assert.deepEqual(sectionParts(ROLES[3]), { bounceRate: true, softBounces: true, reactivations: true, actions: true });
+  it("shows the bounce rate and the soft bounces to manage, the reversals to reactivate, and an action column to either; all but the actions to DK", () => {
+    assert.deepEqual(sectionParts(VIEWERS[0].can), { bounceRate: false, softBounces: false, reactivations: false, actions: false });
+    assert.deepEqual(sectionParts(VIEWERS[1].can), { bounceRate: true, softBounces: true, reactivations: false, actions: true });
+    assert.deepEqual(sectionParts(VIEWERS[2].can), { bounceRate: false, softBounces: false, reactivations: true, actions: true });
+    assert.deepEqual(sectionParts(VIEWERS[3].can), { bounceRate: true, softBounces: true, reactivations: true, actions: true });
+    assert.deepEqual(sectionParts(VIEWERS[4].can), { bounceRate: true, softBounces: true, reactivations: true, actions: false });
   });
 });
 
 describe("the repeated soft bounces", () => {
-  it("are read by the role that removes a bounce, and by no other", () => {
-    assert.equal(sectionParts({ canManage: true, canReactivate: false }).softBounces, true);
-    assert.equal(sectionParts({ canManage: false, canReactivate: true }).softBounces, false);
+  it("are read by the role that removes a bounce, and not by the one that reverses an unsubscribe", () => {
+    assert.equal(sectionParts(accessOf([ROLE.access, ROLE.suppressionsManage]).can).softBounces, true);
+    assert.equal(sectionParts(accessOf([ROLE.access, ROLE.unsubscribesReactivate]).can).softBounces, false);
   });
 
   it("say why the last one came back, with its code", () => {

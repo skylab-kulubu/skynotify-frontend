@@ -5,10 +5,10 @@
  * reader, and no sideways scroll on a phone. The flows themselves (compare,
  * restore, paging) are version-history.spec.ts's.
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { OTHER_OPERATOR, TEMPLATE_SEED } from "./fixtures/mock-api";
 import { expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 
 const mail = (text: string) => `<!DOCTYPE html><html><body><p>${text}</p></body></html>`;
@@ -32,8 +32,7 @@ function announcement(skynotify: MockSkyNotify) {
 }
 
 async function axe(page: Page) {
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
-  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).exclude('iframe[sandbox=""]').analyze();
+  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).exclude('iframe:not([data-render-sandbox])').analyze();
   expect(result.violations, JSON.stringify(result.violations, null, 2)).toEqual([]);
 }
 

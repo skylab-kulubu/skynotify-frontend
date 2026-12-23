@@ -121,6 +121,8 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   Attended: { label: "Katıldığı oturum sayısı" },
   AttendeeNote: { label: "Katılımcı notu" },
   AttendeeNoteParts: { label: "Katılımcı notunun parçaları" },
+  AwardName: { label: "Ödül" },
+  CompetitionName: { label: "Yarışma adı" },
   CertificateCount: { label: "Sertifika sayısı" },
   CertificateLine: { label: "Sertifika koşulu" },
   CertificateNote: { label: "Sertifika notu" },
@@ -153,6 +155,8 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   MeetingTitle: { label: "Toplantı" },
   MeetingId: { label: "Toplantı kimliği" },
   Online: { label: "Çevrim içi bağlantısı var" },
+  OldStartsAt: { label: "Önceki başlangıç", description: "Değişmediyse boş." },
+  OldVenue: { label: "Önceki yer", description: "Değişmediyse boş." },
   PollTitle: { label: "Oylama" },
   PollId: { label: "Oylama kimliği" },
   WeekStart: { label: "Haftanın ilk günü" },
@@ -163,6 +167,13 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   AttentionCount: { label: "Dikkat isteyen üye sayısı" },
   Alerts: { label: "Uyarılar" },
   LastStatusAt: { label: "Son ekip durumu tarihi", description: "Hiç yazılmadıysa boş." },
+
+  // The notices of a News version.
+  NewsKind: { label: "Haber türü" },
+  Late: { label: "Yayın zamanı geçmişti" },
+  Live: { label: "Hemen yayımlandı" },
+  Audience: { label: "Kime" },
+  Url: { label: "Bağlantı" },
 
   // Apps: a role given in one, problem reports.
   AppName: { label: "Uygulama adı" },
@@ -203,6 +214,7 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   PendingCount: { label: "Yanıtsız kayıt sayısı" },
   RemovedCount: { label: "Çıkarılan kayıt sayısı" },
   RequestsUrl: { label: "Talepler bağlantısı" },
+  WaitingCount: { label: "Bekleyen talep sayısı", description: "Yalnız posta birden çok talebi anlatıyorsa gelir." },
   ReviewUrl: { label: "Gözden geçirme bağlantısı" },
   TeamCount: { label: "Ekip sayısı" },
   YtuLogin: { label: "YTÜ hesabıyla giriş" },
@@ -225,6 +237,9 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   TaskId: { label: "Gönderim kimliği" },
   TaskUrl: { label: "Gönderim bağlantısı" },
   TotalCount: { label: "Toplam alıcı" },
+  ReasonText: { label: "Nedenin açıklaması" },
+  ScheduledAt: { label: "Gidiş zamanı" },
+  SendUrl: { label: "Gönderim sayfası" },
 
   // Forms.
   answers: { label: "Yanıtlar" },

@@ -18,7 +18,7 @@
 import type { ApiClient } from "./api/client";
 import { ApiError } from "./api/errors";
 import { CLUB_TIME_ZONE } from "./format";
-import { hasRole, ROLE } from "./access";
+import type { Can } from "./access";
 import type { Send } from "./sends";
 
 export const TRACKING_PAGE_SIZE = 25;
@@ -140,9 +140,19 @@ export function fetchTrackingRecipients(
   return api.get<TrackingRecipientPage>(`/mail_tasks/${sendId}/tracking/recipients`, { query, signal });
 }
 
-/** Whether the send's page shows the section at all: only a send that asked for tracking and got it. */
-export function sendTracked(send: Pick<Send, "tracking">): boolean {
-  return send.tracking === true;
+/**
+ * Why a send is never tracked, in words (its `tracking_skip_reason`): a mail
+ * that keeps no record of its recipient (erase_after_send) has nothing to
+ * count an open on. Null for any other send, for a reason the panel does not
+ * know and for a backend that does not say.
+ */
+export function neverTrackedText(send: Pick<Send, "tracking_skip_reason">): string | null {
+  return send.tracking_skip_reason === "erase_after_send" ? "Takip edilmiyor: alıcı bilgisi posta gidince siliniyor." : null;
+}
+
+/** Whether the send's page shows the counts at all: only a send that asked for tracking and got it. */
+export function sendTracked(send: Pick<Send, "tracking" | "tracking_skip_reason">): boolean {
+  return send.tracking === true && neverTrackedText(send) === null;
 }
 
 /**
@@ -152,13 +162,13 @@ export function sendTracked(send: Pick<Send, "tracking">): boolean {
  * rule.
  */
 export function mayReadTrackingRecipients(
-  roles: readonly string[],
+  can: Can,
   viewerSub: string | null | undefined,
   send: Pick<Send, "sent_by">,
   summary?: Pick<TrackingSummary, "recipients_readable"> | null,
 ): boolean {
   if (typeof summary?.recipients_readable === "boolean") return summary.recipients_readable;
-  if (hasRole(roles, ROLE.mailsRead)) return true;
+  if (can["send.read"]) return true;
   return Boolean(viewerSub) && viewerSub === send.sent_by;
 }
 
@@ -168,13 +178,13 @@ export function mayReadTrackingRecipients(
  * older backend may still say the viewer cannot read them.
  */
 export function trackingPeopleView(
-  roles: readonly string[],
+  can: Can,
   viewerSub: string | null | undefined,
   send: Pick<Send, "sent_by">,
   summary: Pick<TrackingSummary, "recipients_readable" | "retained">,
 ): "people" | "none" {
   if (summary.retained) return "none";
-  return mayReadTrackingRecipients(roles, viewerSub, send, summary) ? "people" : "none";
+  return mayReadTrackingRecipients(can, viewerSub, send, summary) ? "people" : "none";
 }
 
 // ---------------------------------------------------------------------------

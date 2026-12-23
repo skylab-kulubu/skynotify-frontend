@@ -23,7 +23,7 @@ import {
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { NavButton } from '@/components/common/NavButton';
-import { ROLE, hasRole, sectionLabel } from '@/lib/access';
+import { sectionLabel } from '@/lib/access';
 import { formatDateTime } from '@/lib/format';
 import { LIFECYCLE_FILTERS, MAX_LIST_SEARCH, type Lifecycle } from '@/lib/list-view';
 import { useAddressSearch } from '@/lib/ui/use-address-search';
@@ -49,8 +49,8 @@ const EMPTY_TEXT: Record<Lifecycle, string> = {
 };
 
 export function MailingListsPage() {
-  const { roles } = useConsole();
-  const canWrite = hasRole(roles, ROLE.listsWrite);
+  const { can } = useConsole().access;
+  const canWrite = can['list.write'];
   const list = useArchivableList({
     index: listHref.index,
     pageSize: LIST_PAGE_SIZE,
@@ -88,7 +88,7 @@ export function MailingListsPage() {
             cell: (row: ListRow) => (
               <ListRowMenu
                 row={row}
-                actions={listActions(row, roles)}
+                actions={listActions(row, can)}
                 onArchive={() => list.askArchive(row)}
                 onRestore={() => list.restore(row)}
                 restoring={list.isRestoring(row.id)}
@@ -157,7 +157,7 @@ export function MailingListsPage() {
             rows={state.status === 'success' ? state.data.rows : []}
             loading={state.status === 'loading'}
             getRowId={(row) => row.id}
-            rowHref={(row) => (listActions(row, roles).open ? listHref.show(row.id) : undefined)}
+            rowHref={(row) => (listActions(row, can).open ? listHref.show(row.id) : undefined)}
             rowLabel={(row) => row.name}
             empty={{ title: view.q ? 'Bu aramaya uyan liste yok.' : EMPTY_TEXT[view.lifecycle], children: firstAction }}
           />

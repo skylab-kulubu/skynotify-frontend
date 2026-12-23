@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useLiveRoles, type RefreshRoles } from '@/components/layout/ConsoleContext';
+import { useLiveRoles, type RefreshRoles } from '@/components/layout/SessionConsole';
 import { CONFIRM_INTERVAL_MS } from '@/lib/auth/role-sync';
 
 // Across mounts too: the refresh's new cookie renders the layout again.

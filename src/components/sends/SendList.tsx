@@ -38,20 +38,24 @@ import {
 } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useConsole } from '@/components/layout/ConsoleContext';
+import { DownloadCsv } from '@/components/common/DownloadCsv';
 import { NavButton } from '@/components/common/NavButton';
 import { AudienceCell, SEND_COLUMNS } from '@/components/common/send-columns';
-import { hasAnyRole, readsLists, requiredRolesFor, sectionLabel } from '@/lib/access';
+import { sectionLabel } from '@/lib/access';
 import { useApiLoad } from '@/lib/api/react';
+import { dateOf, dayOf } from '@/lib/calendar-day';
 import { knownPageCount } from '@/lib/list-view';
 import { listHref } from '@/lib/mailing-lists';
 import { sendAccess } from '@/lib/send-form/access';
 import { newsAccess, newsSendHref } from '@/lib/news-send';
 import {
   composeHref,
+  canSchedule,
   dayLabel,
   DEFAULT_SEND_SORT,
   fetchSendCount,
   fetchSendPage,
+  fetchSmallSummary,
   formatCount,
   KIND_TABS,
   MANUAL_TYPES,
@@ -59,9 +63,11 @@ import {
   readSendListView,
   SEND_PAGE_SIZE,
   SEND_SORTS,
+  senderPaused,
   sendHref,
   sendListFiltered,
   sendListHref,
+  sendsCsv,
   sortValue,
   statusFilters,
   templateLabel,
@@ -71,7 +77,9 @@ import {
   type SendManualType,
 } from '@/lib/sends';
 import { useLastPage } from '@/lib/ui/use-last-page';
-import { SenderPausedCheck } from './SenderPaused';
+import { DraftsLink } from './drafts/DraftsLink';
+import { useDraftsKept } from './drafts/use-drafts-kept';
+import { SenderPausedNotice } from './SenderPaused';
 import { SCROLL_BOX } from '@/components/tables/scroll-box';
 import { loadFailureArt } from '@/components/common/load-failure';
 
@@ -89,27 +97,6 @@ const SENDER_OPTIONS = [
 function columnsFor(linkLists: boolean): DataListColumn<Send>[] {
   if (!linkLists) return SEND_COLUMNS;
   return SEND_COLUMNS.map((column) => (column.id === 'audience' ? { ...column, cell: (send: Send) => <AudienceCell send={send} listHref={listHref.show} /> } : column));
-}
-
-/**
- * Whether Kime's list is a link: the viewer reads the lists and the panel's
- * gate opens a list's page for them, so no link
- * lands on "yetkin yok".
- */
-function linksLists(roles: readonly string[]): boolean {
-  return readsLists(roles) && hasAnyRole(roles, requiredRolesFor(listHref.show('-')));
-}
-
-/** A calendar day as the address keeps it, from a date the picker gives in the browser's zone. */
-function dayOf(date: Date | undefined): string {
-  if (!date) return '';
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-function dateOf(day: string): Date | undefined {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : undefined;
 }
 
 /** "Tarih: 1 Kas – 30 Kas", "Tarih: 1 Kas sonrası", "Tarih: 30 Kas öncesi". */
@@ -143,10 +130,12 @@ function useSettled<T>(value: T, ms = 400): T {
 export function SendList() {
   const router = useRouter();
   // Anyone who can pick a template may compose: what they cannot send goes for approval.
-  const { roles, user } = useConsole();
-  const canCompose = sendAccess(roles).people;
-  const canNews = newsAccess(roles).prepare;
-  const columns = columnsFor(linksLists(roles));
+  const { access: { can }, user } = useConsole();
+  const canCompose = sendAccess(can).people;
+  const keepsDrafts = useDraftsKept();
+  const canNews = newsAccess(can).prepare;
+  // Kime's list is a link for one whom a list's page opens for: no link lands on "yetkin yok".
+  const columns = columnsFor(can['list.read']);
   const view = readSendListView(useSearchParams());
   const viewer = user.sub || null;
   // "Benim gönderdiklerim" needs the viewer's subject; without one there is nothing to pick.
@@ -159,6 +148,13 @@ export function SendList() {
     (api, signal) => fetchSendCount(api, { ...view, kind: other, type: 'all' }, viewer, signal),
     `${key}:count`,
   );
+  // The list has no summary of its own. One that does not come says nothing: the list's own request reports what went wrong.
+  const summary = useApiLoad((api, signal) => fetchSmallSummary(api, signal), 'small-summary');
+  const small = summary.status === 'success' ? summary.data : null;
+  const statuses = statusFilters(view.status, {
+    schedules: small !== null && canSchedule(small),
+    fireFailed: (small?.send_counts.fire_failed ?? 0) > 0,
+  });
   const lastPage =
     state.status === 'success'
       ? knownPageCount({ total: state.data.total, rows: state.data.items.length }, view.page, SEND_PAGE_SIZE)
@@ -227,6 +223,7 @@ export function SendList() {
         actions={
           canCompose || canNews ? (
             <>
+              {keepsDrafts ? <DraftsLink /> : null}
               {/* Yeni gönderim offers News on Kime; who cannot open it keeps this way in. */}
               {canNews && !canCompose ? (
                 <NavButton variant="outline" href={newsSendHref('')}>
@@ -245,7 +242,7 @@ export function SendList() {
         }
       />
 
-      <SenderPausedCheck />
+      {small && senderPaused(small) ? <SenderPausedNotice /> : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <FilterPills
@@ -254,7 +251,7 @@ export function SendList() {
           options={KIND_TABS.map((tab) => ({ ...tab, count: counts[tab.value] }))}
           onValueChange={(kind) => show({ kind, type: 'all' })}
         />
-        <FilterPills aria-label="Durum" value={view.status} options={statusFilters(view.status)} onValueChange={(status) => show({ status })} />
+        <FilterPills aria-label="Durum" value={view.status} options={statuses} onValueChange={(status) => show({ status })} />
         <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
           <SearchInput
             value={typed}
@@ -340,9 +337,12 @@ export function SendList() {
             }}
           />
           <DataListFooter>
-            {/* Present from the start, so a screen reader hears the count change with the filter. */}
-            <span className="tabular-nums" aria-live="polite">
-              {total !== null && rows > 0 ? `${formatCount(total)} gönderimden ${formatCount(first)}–${formatCount(first + rows - 1)}` : ''}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              {/* Present from the start, so a screen reader hears the count change with the filter. */}
+              <span className="tabular-nums" aria-live="polite">
+                {total !== null && rows > 0 ? `${formatCount(total)} gönderimden ${formatCount(first)}–${formatCount(first + rows - 1)}` : ''}
+              </span>
+              {can['send.read'] ? <DownloadCsv source={sendsCsv(view, viewer)} disabled={rows === 0} /> : null}
             </span>
             {(lastPage ?? 1) > 1 ? (
               <Pagination
