@@ -1,7 +1,8 @@
 /**
  * Özet: four small figures against what they compare with, Dikkat isteyenler
  * (requests for the approver's decision, requests returned to the viewer, sends
- * with a problem, sends still going; three of each at most) and the last sends.
+ * with a problem, sends still going; three of each at most), the sender engine
+ * where SkyNotify tells its state, and the last sends.
  * Each role's way through it: YK, ADMIN (no decisions), DK (reads only), the
  * Leader (sent on to their requests) and one with nothing to read (the lock).
  */
@@ -15,6 +16,9 @@ const figures = (page: Page) => page.getByRole("region", { name: "Sayılar" });
 const attention = (page: Page) => page.getByRole("region", { name: "Dikkat isteyenler" });
 /** Dikkat isteyenler's rows, each a link named by what it is ("Sorunlu: Etkinlik hatırlatması"). */
 const waiting = (page: Page) => attention(page).locator("[data-attention-row]");
+const engine = (page: Page) => page.getByRole("region", { name: "Gönderim motoru" });
+/** A bar of the sender engine: "Toplu", "Son dakika". */
+const bar = (page: Page, label: string) => engine(page).getByRole("listitem").filter({ hasText: new RegExp(`^${label}`) });
 const recent = (page: Page) => page.getByRole("table", { name: "Son gönderimler" });
 const figure = (page: Page, label: string) => figures(page).locator("dl", { has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }) });
 
@@ -203,6 +207,111 @@ test("a list of what waits that does not load says so in its own row; the rest s
   await expect(attention(page)).toContainText("Sana geri gönderildi");
   await expect(attention(page).getByText("Sana geri gönderilen istekler okunamadı.")).toHaveCount(0);
 });
+
+/** A list going out while the relay throttles the account, and something of everything the engine counts. */
+function busyEngine(skynotify: MockSkyNotify) {
+  skynotify.tellEngine({
+    lanes: { bulk: { pending: 1180, processing: 20, oldest_pending_seconds: 5 * 3600 + 120 }, system: { pending: 3, processing: 0, oldest_pending_seconds: 12 } },
+    budget: { minute: { used: 19, limit: 25, bulk_used: 17, bulk_limit: 17 }, day: { used: 4500, limit: 9000, bulk_used: 4100, bulk_limit: 6300 } },
+    paused_sends: { operator: 1, failure_rate: 1 },
+    uncertain_recipients: 4,
+    retryable_recipients: 27,
+    schedules: { waiting: 3, next_7_days: 2, next_at: "2031-01-10T07:00:00Z" },
+    last_24_hours: { throttles: 2, failure_pauses: 1, retry_requests: 0, uncertain: 4, schedules_fired: 1, schedule_failures: 1 },
+    bulkHeldUntil: "2031-01-09T11:32:00Z",
+  });
+}
+
+test("the sender engine: what waits and the budget as bars, and what it lived through", async ({ page, skynotify, signIn, linkTo }) => {
+  await signIn("dk");
+  seed(skynotify);
+  busyEngine(skynotify);
+  const summaries: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.endsWith("/mail_tasks/summary")) summaries.push(request.url());
+  });
+
+  await page.goto("/");
+  await expect(bar(page, "Toplu")).toHaveText("Toplu1.200 posta · en eskisi 5 saattir");
+  await expect(bar(page, "Öncelikli")).toHaveText("Öncelikli3 posta");
+  await expect(bar(page, "Son dakika")).toHaveText("Son dakika19 / 25 · toplu 17 / 17");
+  await expect(bar(page, "Son 24 saat")).toHaveText("Son 24 saat4.500 / 9.000 · toplu 4.100 / 6.300");
+  const filled = (label: string) => bar(page, label).locator("[aria-hidden] > span").evaluate((fill) => (fill as HTMLElement).style.width);
+  expect(await filled("Toplu")).toBe("100%");
+  expect(await filled("Öncelikli")).toBe("0.25%");
+  expect(await filled("Son dakika")).toBe("76%");
+  expect(await filled("Son 24 saat")).toBe("50%");
+  await expect(engine(page)).toContainText("Toplu gönderimin dakikalık payı doldu; bekleyenler yer açıldıkça gider.");
+
+  const said = engine(page).locator("dl");
+  await expect(said).toHaveText([
+    "Yavaşlatma · 24 saat2bekleme sonu 14:32",
+    "Duraklatılan2hata oranından 1",
+    "Gitmiş olabilir4alıcı, son 7 gün",
+    "Yeniden denenebilir27alıcı, son 7 gün",
+    "Zamanlanan · 7 gün2ilki 10 Oca 10:00",
+    "Başlatılamayan1son 24 saat",
+  ]);
+  await expect(engine(page).getByRole("link", { name: "Duraklatılan: 2" })).toHaveAttribute("href", linkTo("/mail-tasks?status=failed"));
+  await expect(engine(page).getByRole("link", { name: "Zamanlanan · 7 gün: 2" })).toHaveAttribute("href", linkTo("/mail-tasks?status=scheduled"));
+  await expect(engine(page).getByRole("link", { name: "Başlatılamayan: 1" })).toHaveAttribute("href", linkTo("/mail-tasks?status=fire_failed"));
+  // The state comes with Özet's own summary: nothing more is asked for it.
+  expect(new Set(summaries).size).toBe(1);
+});
+
+test("an idle engine is one line", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  skynotify.tellEngine();
+  await page.goto("/");
+  await expect(engine(page).getByText("Kuyruk boş.")).toHaveCount(1);
+  await expect(engine(page).getByRole("listitem")).toHaveCount(0);
+  await expect(engine(page).locator("dl")).toHaveCount(0);
+});
+
+test("a SkyNotify that does not tell the engine's state leaves the section out", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  seed(skynotify);
+  await page.goto("/");
+  await expect(recent(page).getByRole("row")).toHaveCount(4);
+  await expect(engine(page)).toHaveCount(0);
+
+  // One that can schedule gives the schedules alone.
+  skynotify.openSchedules("2026-12-22T09:00:00Z");
+  await page.reload();
+  await expect(recent(page).getByRole("row")).toHaveCount(4);
+  await expect(engine(page)).toHaveCount(0);
+});
+
+test("one who may not read the sends sees no engine, and the summary is not asked for", async ({ page, skynotify, signIn }) => {
+  await signIn("approverOnly");
+  busyEngine(skynotify);
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+  await page.goto("/");
+  await expect(page.getByText("Gönderim yetkin yok")).toBeVisible();
+  await expect(engine(page)).toHaveCount(0);
+  expect(asked.filter((path) => path.endsWith("/mail_tasks/summary"))).toEqual([]);
+});
+
+for (const width of [375, 768, 1024, 1280]) {
+  test(`the sender engine fits ${width} px: nothing past the edge, no text cut short, and it passes axe`, async ({ page, skynotify, signIn }) => {
+    await signIn("yk");
+    seed(skynotify);
+    busyEngine(skynotify);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(engine(page).locator("dl")).toHaveCount(6);
+    await expect(recent(page).getByRole("row")).toHaveCount(4);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const cut = await engine(page).evaluate((section) =>
+      [...section.querySelectorAll<HTMLElement>("*")].filter((element) => element.childElementCount === 0 && element.scrollWidth > element.clientWidth && element.clientWidth > 0).map((element) => element.textContent),
+    );
+    expect(cut).toEqual([]);
+    await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+    const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
+  });
+}
 
 test("a Leader and the team seat go on to their own requests; one with nothing to read meets the lock", async ({ page, skynotify, signIn }) => {
   await signIn("leader");

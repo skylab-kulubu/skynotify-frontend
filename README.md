@@ -232,7 +232,7 @@ Her sayfa `skynotify:access` ister; tablo ondan sonrakini yazar
 
 | Yol | Sayfa | Gereken rol |
 |---|---|---|
-| `/` | Özet | yalnız `access`; sayılar ve dikkat isteyenler `mails:read` ile, yoksa gönderim yolu (Onaya sunduklarım) |
+| `/` | Özet | yalnız `access`; sayılar, dikkat isteyenler ve gönderim motoru `mails:read` ile, yoksa gönderim yolu (Onaya sunduklarım) |
 | `/mail-tasks/create` | Yeni gönderim | yalnız `access`; şablon seçmek `templates:read` ister, yetkisi olmayanın gönderimi onaya gider |
 | `/mail-tasks`, `/mail-tasks/show/{id}` | Gönderimler, gönderim ayrıntısı | `mails:read` |
 | `/mail-tasks/show/{id}/recipients/{satır}` | Posta takibi (bir alıcıya giden tek ileti) | `mails:read` |

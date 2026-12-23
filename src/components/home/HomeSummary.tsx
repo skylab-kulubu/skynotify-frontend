@@ -1,10 +1,10 @@
 'use client';
 
 // What Özet shows one who reads the sends: the sender's state when it asks
-// for attention, the figures, Dikkat isteyenler, the last sends and, to the
-// auditor, the CSV downloads and the test mails. The summary is one call; the
-// sends with a problem in the last 30 days are one more, read once for both
-// their figure and their rows.
+// for attention, the figures, Dikkat isteyenler, the sender engine, the last
+// sends and, to the auditor, the CSV downloads and the test mails. The summary
+// is one call, the engine's state in it; the sends with a problem in the last
+// 30 days are one more, read once for both their figure and their rows.
 
 import Link from 'next/link';
 import { useMemo } from 'react';
@@ -34,6 +34,7 @@ import {
 } from '@/lib/sends';
 import { Attention } from './Attention';
 import { CsvDownloadsSection } from './CsvDownloads';
+import { SendEngineSection } from './SendEngine';
 import { TestMailsSection } from './TestMails';
 import { failedListHref, homeFigures, SUMMARY_DAYS, summaryStart } from './figures';
 
@@ -87,6 +88,7 @@ export function HomeSummary() {
         notStarted={notStarted}
         notStartedHref={sendListHref({ status: 'fire_failed', from: from ?? '' })}
       />
+      {summary ? <SendEngineSection summary={summary} /> : null}
       <Section
         title="Son gönderimler"
         action={

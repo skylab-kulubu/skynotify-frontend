@@ -159,6 +159,35 @@ export type SentContent = Readonly<{
   masked_by?: "variables" | "patterns" | null;
 }>;
 
+/** A lane of the queue: its mail that waits and that is being sent, and for how long the oldest due one has waited (null when none is due). */
+export type EngineLane = Readonly<{ pending: number; processing: number; oldest_pending_seconds: number | null }>;
+
+/**
+ * What a window of the send budget took, both lanes together, and the bulk
+ * lane's own share. A limit of 0 is no limit. At `bulk_limit` the bulk lane
+ * waits; the other one never does, so `used` may pass `limit`.
+ */
+export type EngineBudgetWindow = Readonly<{ used: number; limit: number; bulk_used: number; bulk_limit: number }>;
+
+/**
+ * The summary's `engine`: counts and times, never a person, an address or a
+ * send. A backend that can schedule but does not tell the engine's state
+ * gives `schedules` alone.
+ */
+export type SendEngineState = Readonly<{
+  /** `bulk`: sends to lists and groups, approved ones, News, and announcements to one person. `system`: the mail that goes first, such as sign-in codes, tickets and reminders. */
+  lanes?: Readonly<{ bulk: EngineLane; system: EngineLane }>;
+  /** The last minute's and the last 24 hours'. */
+  budget?: Readonly<{ minute: EngineBudgetWindow; day: EngineBudgetWindow }>;
+  paused_sends?: Readonly<{ operator: number; failure_rate: number }>;
+  /** Bulk recipients of the last 7 days whose mail may have gone out, and those a retry would put back. */
+  uncertain_recipients?: number;
+  retryable_recipients?: number;
+  /** The scheduled sends that wait; absent from a backend that cannot schedule. */
+  schedules?: Readonly<{ waiting: number; next_7_days: number; next_at: string | null }>;
+  last_24_hours?: Readonly<{ throttles: number; schedule_failures: number }>;
+}>;
+
 /** `GET /mail_tasks/summary`. */
 export type SendSummary = Readonly<{
   /** The zone `daily_sent`'s days are in. */
@@ -180,8 +209,8 @@ export type SendSummary = Readonly<{
   list_consent_available?: boolean;
   /** Until when sends to lists, groups and News wait because the relay throttled the account (send-controls.ts); null or absent when not held. */
   bulk_held_until?: string | null;
-  /** The sender engine as it stands. `schedules`: the scheduled sends that wait; absent from a backend that cannot schedule. */
-  engine?: Readonly<{ schedules?: Readonly<{ waiting: number; next_7_days: number; next_at: string | null }> }>;
+  /** The sender engine as it stands, whatever `kind` narrows the rest to. Absent from a backend before it. */
+  engine?: SendEngineState;
   /** The scheduled ones only from a backend that can schedule. */
   send_counts: Readonly<Record<"failed" | "sending" | "sent", number> & Partial<Record<"scheduled" | "fire_failed" | "cancelled", number>>>;
   /** Oldest first, ending today; `date` is a calendar day in `time_zone` (`YYYY-MM-DD`). */

@@ -23,14 +23,27 @@ export type StripFigure = Readonly<{
   href?: string;
 }>;
 
+/** Two to a row on a phone, and one row from `sm` up. */
+const ONE_ROW = {
+  strip: 'sm:flex sm:divide-x sm:divide-border-subtle',
+  figure: '',
+};
+
+/** More than four would cut their labels short in one row on a narrow screen: three to a row until `xl`. */
+const THREE_TO_A_ROW = {
+  strip: 'sm:grid-cols-3 xl:flex xl:divide-x xl:divide-border-subtle',
+  figure: 'sm:max-xl:border-border-subtle sm:max-xl:[&:not(:nth-child(3n))]:border-r sm:max-xl:[&:nth-child(n+4)]:border-t',
+};
+
 /** A page's figures in one row with dividers: a small label, the number, its change, what it compares with. */
 export function FigureStrip({ figures, label = 'Sayılar' }: { figures: readonly StripFigure[]; label?: string }) {
+  const layout = figures.length > 4 ? THREE_TO_A_ROW : ONE_ROW;
   return (
-    <section aria-label={label} className="border-border-subtle grid grid-cols-2 rounded-lg border sm:flex sm:divide-x sm:divide-border-subtle">
+    <section aria-label={label} className={`border-border-subtle grid grid-cols-2 rounded-lg border ${layout.strip}`}>
       {figures.map((figure) => (
         <div
           key={figure.key}
-          className="flex min-w-0 flex-1 items-end justify-between gap-3 px-4 py-3 max-sm:border-border-subtle max-sm:odd:border-r max-sm:[&:nth-child(n+3)]:border-t"
+          className={`flex min-w-0 flex-1 items-end justify-between gap-3 px-4 py-3 max-sm:border-border-subtle max-sm:odd:border-r max-sm:[&:nth-child(n+3)]:border-t ${layout.figure}`}
         >
           <dl className="min-w-0">
             <dt className="text-2xs text-subtle-foreground truncate">{figure.label}</dt>
