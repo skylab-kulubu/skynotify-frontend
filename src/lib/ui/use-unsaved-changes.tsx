@@ -44,19 +44,33 @@ const agreed = { current: false };
 
 /**
  * Keeps unsaved work from going unasked while `dirty`: closing or reloading the tab gets the
- * browser's question, and a link to another page asks first. The click is caught before any link sees
- * it, the panel's among them. The browser's Back within the panel does not ask: the panel's router
- * tells no one before it goes. Render what it returns once.
+ * browser's question, and a link to another page asks first. The browser's Back within the panel does
+ * not ask: the panel's router tells no one before it goes. Render what it returns once, on every
+ * screen the form has.
  */
 export function useUnsavedChanges(dirty: boolean, question: Question = UNSAVED): ReactNode {
-  const [link, setLink] = useState<HTMLAnchorElement | null>(null);
-
   useEffect(() => {
     if (!dirty) return;
     agreed.current = false;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       if (!agreed.current) event.preventDefault();
     };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
+
+  return <LeavingQuestion dirty={dirty} question={question} />;
+}
+
+/**
+ * Catches the click on a link before any link sees it, the panel's among them, and asks. Catching and
+ * asking are one component on purpose: a screen that does not render the question holds no link back.
+ */
+function LeavingQuestion({ dirty, question }: { dirty: boolean; question: Question }) {
+  const [link, setLink] = useState<HTMLAnchorElement | null>(null);
+
+  useEffect(() => {
+    if (!dirty) return;
     const onClick = (event: MouseEvent) => {
       const leaving = agreed.current ? null : leavingLink(event);
       if (!leaving) return;
@@ -64,10 +78,8 @@ export function useUnsavedChanges(dirty: boolean, question: Question = UNSAVED):
       event.stopPropagation();
       setLink(leaving);
     };
-    window.addEventListener('beforeunload', onBeforeUnload);
     document.addEventListener('click', onClick, true);
     return () => {
-      window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('click', onClick, true);
       // Saved or sent meanwhile: nothing is left to ask about
       setLink(null);

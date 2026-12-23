@@ -211,6 +211,7 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
         <Link href={newsSendHref('')} className="text-skylab-300 text-sm hover:underline">
           Başka bir haber aç
         </Link>
+        {leaving}
       </StateCard>
     );
   }
