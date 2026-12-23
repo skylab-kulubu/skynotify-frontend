@@ -293,7 +293,7 @@ test("one who may not read the sends sees no engine, and the summary is not aske
   expect(asked.filter((path) => path.endsWith("/mail_tasks/summary"))).toEqual([]);
 });
 
-for (const width of [375, 768, 1280]) {
+for (const width of [375, 768, 1024, 1280]) {
   test(`the sender engine fits ${width} px: nothing past the edge, no text cut short, and it passes axe`, async ({ page, skynotify, signIn }) => {
     await signIn("yk");
     seed(skynotify);
