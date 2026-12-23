@@ -54,6 +54,7 @@ Derleme şu durumlarda durur:
 - **Bir stil modülün dışına taşarsa** ([Stil](#stil)).
 - **Ekranların kullandığı bir Tailwind sınıfının kuralı modülün stil dosyasında yoksa.** Sınıflar derlemeye giren dosyalardan ölçülür; panel yalnız kendi kullandığı sınıfları üretir, eksik sınıf stilsiz kalırdı.
 - **Bir ortamın adresi çıktıya girerse.** Aynı derleme sandbox'tan production'a geçer; adresleri panel verir (`ctx.bff`, `ctx.productUrl`). Tek istisna postalardaki resimlerin adresidir; o her ortamda aynıdır.
+- **Bir ortam değişkeni okunuyorsa** (`process.env.X`). Tarayıcıda yoktur; sitede Next.js'in yerine koyduğu değer modülde sayfayı düşürür.
 
 Ekranlar kökteki `src/`'dedir (`@/…`); `src/lib` de `emails/`'ten birkaç yardımcı okur. Başka bir klasör gerekirse `rsbuild.config.ts` ve `tsconfig.json`'daki takma ad, [`checks.yml`](../.github/workflows/checks.yml)'deki seçim ve [`module-ghcr.yml`](../.github/workflows/module-ghcr.yml)'deki yollar birlikte genişler.
 
@@ -103,7 +104,7 @@ docker cp "$id":/modul.json - | tar -xO; docker rm "$id"
 
 Sürümler tamdır. React, react-dom ve skylcn-ui çıktıya girmez; panelin sürümüyle denemek için kuruludur. `yarn panel:diff` panelin sürümü değiştiyse söyler, CI'da uyarıdır.
 
-`vendor/skylab-kulubu-panel-modul-1.0.0.tgz` sözleşme paketinin core-frontend `215c0ec0162e51e61b3496cd9b404790e00c0db6`'daki hâlidir, paket npm'de olmadığı için buradadır. Yenilemek için core-frontend'in temiz bir kopyasında:
+`vendor/skylab-kulubu-panel-modul-1.0.0.tgz` sözleşme paketinin core-frontend `dfcc15c773208956a29a0122b3ed73eb7a1eca4f`'daki hâlidir, paket npm'de olmadığı için buradadır. Yenilemek için core-frontend'in temiz bir kopyasında:
 
 ```bash
 pnpm install --filter @skylab-kulubu/panel-modul --frozen-lockfile
