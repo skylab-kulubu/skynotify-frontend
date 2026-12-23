@@ -31,7 +31,8 @@ export const meta: TemplateMeta = {
     lane: "system",
     inbox: {
       title: `${v("TeamName")}: haftalık özet`,
-      summary: `${v("MeetingCount")} toplantı${cond("AttendanceRate", ` · Devam %${v("AttendanceRate")}`)} · ${v("MissingCount")} eksik teslim`,
+      // Özet yalnız dikkat isteyen üye ya da uyarı için de gider: neden geldiği yazar.
+      summary: `${v("MeetingCount")} toplantı${cond("AttendanceRate", ` · Devam %${v("AttendanceRate")}`)} · ${v("MissingCount")} eksik teslim${cond("AttentionCount", ` · ${v("AttentionCount")} dikkat isteyen üye`)}${cond("Alerts", " · Uyarı var")}`,
       link: `https://admin.yildizskylab.com/my-teams/${v("TeamId")}`,
     },
   },
