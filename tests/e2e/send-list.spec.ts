@@ -6,9 +6,9 @@
  * mock API filters by skynotify-backend's `kind` (one value or several, comma
  * separated), `q`, `from`/`to`, `sent_by`, and orders by `_sort`/`_order` (B1).
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 
 const rows = (page: Page) => page.getByRole("table", { name: "Gönderimler" }).getByRole("row");
@@ -296,7 +296,6 @@ test("the list and its open Filtreler panel pass axe", async ({ page, skynotify,
   await expect(chip(page, "Benim gönderdiklerim")).toBeVisible();
   await filtersButton(page).click();
   await expect(page.getByRole("combobox", { name: "Sıralama" })).toBeVisible();
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
 });

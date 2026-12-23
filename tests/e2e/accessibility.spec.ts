@@ -18,9 +18,9 @@
  * In the admin panel the same screens are checked under the panel's page,
  * with the module's own stylesheet; signing in is the panel's there.
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import { E2E_API_URL } from "./fixtures/env";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { APPROVER, MEMBER, type Profile } from "./fixtures/session";

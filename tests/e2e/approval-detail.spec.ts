@@ -6,9 +6,9 @@
  * list and the template as links for one who reads them (#248). The
  * decisions themselves are mail-approvals.spec.ts's.
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { asksFirst, discardQuestion, expect, preview as frame, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { MEMBER } from "./fixtures/session";
 
@@ -145,7 +145,6 @@ test("the request's page passes axe", async ({ page, skynotify, signIn }) => {
   const { id } = seed(skynotify);
   await page.goto(`/mail-approvals/show/${id}`);
   await expect(decision(page).getByRole("button", { name: "Onayla ve gönder…" })).toBeVisible();
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const accessibility = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .exclude("iframe")

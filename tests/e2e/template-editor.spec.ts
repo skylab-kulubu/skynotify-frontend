@@ -5,9 +5,9 @@
  * with nothing a reader could write; and a body in the old mail frame said
  * once. axe checks each page here (the shared accessibility file is ticket 16's).
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { asksFirst, discardQuestion, expect, preview, sourceIn, test, writeSource } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { VIEWER } from "./fixtures/session";
 
@@ -29,7 +29,6 @@ function bulletin(skynotify: MockSkyNotify, extra: Partial<Parameters<MockSkyNot
 }
 
 async function axe(page: Page) {
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .exclude("iframe:not([data-render-sandbox])")

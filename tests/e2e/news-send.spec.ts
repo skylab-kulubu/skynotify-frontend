@@ -4,9 +4,9 @@
  * direct sender (YK, ADMIN) sends; one who may only prepare (mails:write)
  * previews, counts and mails a test to themself, and has no send button.
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { discardQuestion, expect, preview, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import { E2E_API_URL } from "./fixtures/env";
 
 const SLUG = "bahar-kayitlari";
