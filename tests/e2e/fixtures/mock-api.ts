@@ -71,6 +71,12 @@
  *    (`GET /mail_tasks/:id` matches its path). `GET /mail_test_sends`
  *    (audit:read) answers what `recordTestMails` gave.
  *
+ *  - Drafts of a send (skynotify-backend docs/gonderim-taslagi.md) once a test
+ *    opened them (`openDrafts`): `/mail_task_drafts`, each its owner's alone,
+ *    a write over the revision read (409 .changed), one send whatever is asked
+ *    again under the same `Idempotency-Key`. Before that they are the 404s of
+ *    a server without them.
+ *
  * Mail onayı's routes (ticket 20), as skynotify-backend answers them (ticket
  * 19, and ticket 21 for people: internal/handlers/mail_approval*.go):
  *
@@ -216,6 +222,17 @@ export type Recorded = {
   authorized: boolean;
   /** The URL of the frame that sent it. */
   frameUrl: string;
+  /** Its `Idempotency-Key`, when it carried one. */
+  key?: string;
+};
+
+/** A draft of a send (`/mail_task_drafts`). */
+export type DraftFixture = Record<string, unknown> & {
+  id: string;
+  owner: string;
+  revision: number;
+  updated_at: string;
+  sent: { key: string; tasks: { id: string }[] } | null;
 };
 
 /** A mailing list: an internal one, or a Keycloak group whose members are its recipients. */
@@ -565,6 +582,8 @@ export class MockSkyNotify {
   private testSkips: Readonly<Record<string, string>> = {};
   private testRefusal: Answer | null = null;
   private testMails: TestMailFixture[] | null = null;
+  /** The drafts of the sends once `openDrafts` ran; null for a version that keeps none. */
+  private sendDrafts: Map<string, DraftFixture> | null = null;
   private teamAudiences: unknown[] | null = null;
   private newsAvailability: Record<string, unknown> | null = null;
   /** Engellenen adresler (skynotify-backend registerSuppressionRoutes): what the suppression routes answer. */
@@ -926,6 +945,116 @@ export class MockSkyNotify {
     this.testSkips = skips;
   }
 
+  /** The backend keeps drafts of the sends. */
+  openDrafts() {
+    this.sendDrafts ??= new Map();
+  }
+
+  /** A draft that says `text` anywhere is refused as too large. */
+  draftTooLarge: string | null = null;
+
+  /** The drafts there are, not yet sent. */
+  drafted(): DraftFixture[] {
+    return [...(this.sendDrafts?.values() ?? [])].filter((draft) => draft.sent === null);
+  }
+
+  /** A draft as its owner's other tab writes it: a new one, or over what is there. */
+  writeDraft(content: Record<string, unknown>, id: string = this.nextId("7d2f4a00"), owner: string = VIEWER.sub): string {
+    this.openDrafts();
+    const before = this.sendDrafts!.get(id);
+    const blank = { template_id: null, mail_list_id: null, recipients: [], body_variables: {}, tracking: false, scheduled_at: null };
+    this.sendDrafts!.set(id, { ...blank, ...before, ...content, id, owner, revision: (before?.revision ?? 0) + 1, updated_at: this.now(), sent: null });
+    return id;
+  }
+
+  /** Another tab deletes it. */
+  dropDraft(id: string) {
+    this.sendDrafts!.delete(id);
+  }
+
+  /** Another tab sends it. */
+  sendDraftElsewhere(id: string): string {
+    const draft = this.sendDrafts!.get(id)!;
+    const [task] = this.openDraftSends(draft) as { id: string }[];
+    draft.sent = { key: "elsewhere", tasks: [task] };
+    return task.id;
+  }
+
+  private servedDraft(draft: DraftFixture, whole: boolean) {
+    const { recipients, body_variables } = draft;
+    const row = Object.fromEntries(Object.entries(draft).filter(([name]) => !["owner", "sent", "recipients", "body_variables"].includes(name)));
+    const subject = asFields(body_variables).Subject;
+    const list = typeof draft.mail_list_id === "string" ? this.lists.get(draft.mail_list_id) : undefined;
+    return {
+      ...row,
+      template_name: typeof draft.template_id === "string" ? (this.rows.get(draft.template_id)?.name ?? null) : null,
+      subject: typeof subject === "string" && subject.trim() !== "" ? subject.trim() : null,
+      mail_list_name: list?.source === "internal" ? list.name : null,
+      recipient_count: (recipients as unknown[]).length,
+      ...(whole ? { recipients, body_variables } : {}),
+    };
+  }
+
+  /** The draft's sends, all or none: one to its list, or one a person. */
+  private openDraftSends(draft: DraftFixture): Answer | { id: string }[] {
+    const at = typeof draft.scheduled_at === "string" ? draft.scheduled_at : null;
+    const wrong = at && this.scheduleTimeRefusal(at);
+    if (wrong) return wrong;
+    const template = this.sendableTemplate(draft.template_id);
+    if (!template) return refuse(422, "mail_task_draft.template_unavailable");
+    const people = draft.recipients as { email: string; full_name: string }[];
+    const list = typeof draft.mail_list_id === "string" ? this.lists.get(draft.mail_list_id) : null;
+    if (list === undefined || (list !== null && (list.archived_at !== null || list.recipients.length === 0))) return refuse(422, "mail_task_draft.audience_unavailable");
+    if (list === null && people.length === 0) return refuse(422, "mail_task_draft.incomplete");
+    const body = { body_variables: draft.body_variables, tracking: draft.tracking };
+    const to = list ? [undefined] : people;
+    return to.map((person) =>
+      at
+        ? (this.openScheduled(template, list, person, body, new Date(at).toISOString()).body as { id: string })
+        : (this.open(template, list, person ? [person] : list!.recipients, body).body as { id: string }),
+    );
+  }
+
+  /** `/mail_task_drafts`, as internal/handlers/send_draft.go answers it. */
+  private draftRoute(method: string, path: string, body: Record<string, unknown>, key: string | undefined, viewer: Viewer): Answer {
+    const drafts = this.sendDrafts;
+    if (!drafts) return refuse(404, "server.not_found");
+    if (!viewer.can("skynotify:mails:write", "skynotify:mails:send", "skynotify:templates:read")) return refuse(403, "server.forbidden");
+    if (path === "/mail_task_drafts") {
+      const mine = this.drafted().filter((draft) => draft.owner === viewer.sub);
+      return { status: 200, body: mine.sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map((draft) => this.servedDraft(draft, false)) };
+    }
+    const [, id, sending] = /^\/mail_task_drafts\/([^/]+)(\/send)?$/.exec(path) ?? [];
+    if (!id || !UUID.test(id)) return refuse(400, "request.id_invalid", { field: "id" });
+    // Before the draft is looked at, as the server does.
+    if (method === "PUT" && this.draftTooLarge && JSON.stringify(body).includes(this.draftTooLarge)) return refuse(413, "mail_task_draft.too_large");
+    const found = drafts.get(id);
+    const draft = found?.owner === viewer.sub ? found : undefined;
+    const sent = draft?.sent ?? null;
+    if (method === "POST" && sending) {
+      if (!key) return refuse(400, "request.idempotency_key_required");
+      if (!draft) return refuse(404, "server.not_found");
+      if (sent) return sent.key === key ? { status: 201, body: { tasks: sent.tasks } } : refuse(409, "mail_task_draft.sent", { task_ids: sent.tasks.map((task) => task.id) });
+      if (body.revision !== draft.revision) return refuse(409, "mail_task_draft.changed", { revision: draft.revision });
+      const tasks = this.openDraftSends(draft);
+      if (!Array.isArray(tasks)) return tasks;
+      draft.sent = { key, tasks };
+      return { status: 201, body: { tasks } };
+    }
+    if (sent) return refuse(409, "mail_task_draft.sent", { task_ids: sent.tasks.map((task) => task.id) });
+    if (method === "PUT") {
+      const { revision, ...content } = body;
+      if (!draft && (found || revision !== 0)) return refuse(404, "server.not_found");
+      if (draft && draft.revision !== revision) return refuse(409, "mail_task_draft.changed", { revision: draft.revision });
+      this.writeDraft(content, id, viewer.sub);
+      return { status: draft ? 200 : 201, body: this.servedDraft(drafts.get(id)!, true) };
+    }
+    if (!draft) return refuse(404, "server.not_found");
+    if (method === "GET") return { status: 200, body: this.servedDraft(draft, true) };
+    drafts.delete(id);
+    return { status: 204 };
+  }
+
   /** The next test mail gets this answer. */
   refuseTestMail(answer: Answer) {
     this.testRefusal = answer;
@@ -1254,7 +1383,7 @@ export class MockSkyNotify {
       held.reach();
       if (held.stage === "request") await held.gate;
     }
-    const answer = this.respond({ method, path, search: url.search, body, authorization: request.headers().authorization, frameUrl });
+    const answer = this.respond({ method, path, search: url.search, body, authorization: request.headers().authorization, frameUrl, key: request.headers()["idempotency-key"] });
     if (held?.stage === "answer") await held.gate;
     const lost = this.lost.findIndex((entry) => entry.method === method && entry.path === path);
     if (lost >= 0) {
@@ -1282,6 +1411,7 @@ export class MockSkyNotify {
     body: unknown;
     authorization?: string;
     frameUrl?: string;
+    key?: string;
   }): Answer {
     const { method, path, body } = request;
     const profile = (Object.keys(ROLES) as Profile[]).find(
@@ -1289,10 +1419,14 @@ export class MockSkyNotify {
         request.authorization === `Bearer ${accessToken(candidate)}` || request.authorization === `Bearer ${keycloakAccessToken(candidate)}`,
     );
     const authorized = profile !== undefined;
-    this.requests.push({ method, path, body, authorized, frameUrl: request.frameUrl ?? "" });
+    this.requests.push({ method, path, body, authorized, frameUrl: request.frameUrl ?? "", key: request.key });
     if (!profile) return refuse(401, "server.unauthorized");
     const can = (...roles: string[]) => roles.some((role) => (ROLES[profile] as readonly string[]).includes(role));
     const query = new URLSearchParams(request.search ?? "");
+
+    if (path === "/mail_task_drafts" || path.startsWith("/mail_task_drafts/")) {
+      return this.draftRoute(method, path, asFields(body), request.key, { sub: personOf(profile).sub, can });
+    }
 
     if (path === "/mail_approvals" || path.startsWith("/mail_approvals/")) {
       return this.approvalRoute(method, path, body, query, personOf(profile), can);

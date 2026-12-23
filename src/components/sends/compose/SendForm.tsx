@@ -12,12 +12,14 @@
 // declined one (`/mail-approvals/edit/:id`) or starts a new one from it
 // (`?from_approval=<id>`, after it expired).
 //
+// A send left unfinished is opened from its draft (`?draft=<id>`).
+//
 // Who may open it: anyone with access (access.ts requiredPermission); a
 // template to send needs approval.submit.
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, SearchX } from 'lucide-react';
 import { PrefillIntro } from '@/components/mail-approvals/PrefillIntro';
 import { Button, Notice, StateCard } from '@skylab-kulubu/skylcn-ui';
@@ -30,6 +32,7 @@ import { APPROVAL_LIST_PATH, APPROVAL_PEOPLE_LIMIT, APPROVAL_STATE_LABEL, approv
 import { composePrefill, resubmission } from '@/lib/mail-approvals/edit';
 import type { ListRow } from '@/lib/mailing-lists';
 import { sendAccess } from '@/lib/send-form/access';
+import { DRAFTS_PATH, draftHref, draftPrefill, fetchDraft } from '@/lib/send-form/drafts';
 import { fetchSendableLists, fetchSendableTemplates, freeTemplate } from '@/lib/send-form/send';
 import { fetchFreeTemplate, fetchTeamAudiences, teamsOf } from '@/lib/send-form/teams';
 import { TEAM_SEAT_SEND_LABEL } from '@/lib/chrome-breadcrumbs';
@@ -49,14 +52,16 @@ function useTeamSeat(): boolean {
 
 export function SendForm() {
   const params = useSearchParams();
-  const from = params.get('from_approval');
+  const approval = params.get('from_approval');
+  const draft = params.get('draft');
+  const from: From | null = approval ? { kind: 'copy', id: approval } : draft ? { kind: 'draft', id: draft } : null;
   const { user, access: { can }, setTabTitle } = useConsole();
   const seat = useTeamSeat();
   // The tab says what the team seat's form is; the page's metadata names the send form for everyone.
   useEffect(() => {
     if (seat) setTabTitle(TEAM_SEAT_SEND_LABEL);
   }, [seat, setTabTitle]);
-  if (seat) return <ComposeCatalog from={from ? { kind: 'copy', id: from } : null} />;
+  if (seat) return <ComposeCatalog from={from} />;
   const handoff = params.has('forms_handoff') || params.get('source') === 'forms';
   // "Haberden gönder" (duyuru-haber 08): ?source=news&slug=<slug>. Without a record, Kime opens on Haber for
   // who may write a new send and prepare a News send while News sends are on (Notify yeni gönderim); anyone
@@ -71,7 +76,7 @@ export function SendForm() {
     <PermissionGate permission="approval.submit">
       {handoff
         ? <FormsCompose key={`${params.toString()}:${user.sub}`} query={params.toString()} />
-        : <ComposeCatalog from={from ? { kind: 'copy', id: from } : null} />}
+        : <ComposeCatalog from={from} />}
     </PermissionGate>
   );
 }
@@ -188,26 +193,34 @@ export function ResubmitForm({ id }: { id: string }) {
   );
 }
 
-type From = Readonly<{ kind: 'copy' | 'resubmit'; id: string }>;
+type From = Readonly<{ kind: 'copy' | 'resubmit' | 'draft'; id: string }>;
 
-/** The templates and lists to pick from, and the request the form is filled from, loaded once. */
+/** The templates and lists to pick from, and the request or the draft the form is filled from, loaded once. */
 function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from: From | null; forms?: FormsRecipients; formSource?: PreparedFormSource; startOnNews?: boolean }) {
+  const router = useRouter();
   const { access: { can }, user } = useConsole();
   const seat = useTeamSeat();
   const access = sendAccess(can);
+  // A draft that changed in another tab is read again.
+  const [round, setRound] = useState(0);
+  const onOpenDraft = (id: string) => {
+    router.replace(draftHref(id));
+    setRound((previous) => previous + 1);
+  };
   // The team seat sends free.basic only.
   const catalog = useApiLoad(
     async (api, signal) => {
-      const [templates, lists, approval] = await Promise.all([
+      const [templates, lists, approval, draft] = await Promise.all([
         seat
           ? fetchFreeTemplate(api, signal).then((free): MailTemplate[] => (free ? [free] : []))
           : fetchSendableTemplates(api, signal),
         access.list ? fetchSendableLists(api, signal) : Promise.resolve<ListRow[]>([]),
-        from ? fetchApproval(api, from.id, signal) : Promise.resolve(null),
+        from && from.kind !== 'draft' ? fetchApproval(api, from.id, signal) : Promise.resolve(null),
+        from?.kind === 'draft' ? fetchDraft(api, from.id, signal) : Promise.resolve(null),
       ]);
-      return { templates, lists, approval };
+      return { templates, lists, approval, draft };
     },
-    `${seat ? 'seat' : access.list ? 'templates+lists' : 'templates'}:${from?.kind ?? ''}:${from?.id ?? ''}`,
+    `${seat ? 'seat' : access.list ? 'templates+lists' : 'templates'}:${from?.kind ?? ''}:${from?.id ?? ''}:${round}`,
   );
   // The Teams the viewer leads (ekip-postasi 05), on their own: the form does not wait for them (core may be slow),
   // except where it has nothing without them — the team seat, and a Team request filled in again.
@@ -218,6 +231,15 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
     return <StateCard loading title="Şablonlar ve listeler yükleniyor" />;
   }
   if (catalog.status === 'error') {
+    if (from?.kind === 'draft' && (isBrokenLink(catalog.error) || catalog.error.status === 404)) {
+      return (
+        <StateCard icon={SearchX} title="Taslak bulunamadı" description="Gönderilmiş ya da silinmiş olabilir.">
+          <Link href={DRAFTS_PATH} className="text-skylab-300 text-sm hover:underline">
+            Taslaklara dön
+          </Link>
+        </StateCard>
+      );
+    }
     if (from && (isBrokenLink(catalog.error) || catalog.error.status === 404)) {
       return (
         <StateCard icon={SearchX} title="İstek bulunamadı" description={isBrokenLink(catalog.error) ? catalog.error.message : 'Bu adreste bir onay isteği yok ya da görme yetkin yok.'}>
@@ -236,7 +258,7 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
     );
   }
 
-  const { templates, lists, approval } = catalog.data;
+  const { templates, lists, approval, draft } = catalog.data;
   const teams = teamsAnswer ? teamsOf(teamsAnswer) : [];
   const teamsUnavailable = teamsAnswer?.status === 'unavailable' ? teamsAnswer.message : null;
   if (seat && teams.length === 0) {
@@ -254,6 +276,7 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
     );
   }
   const team = {
+    onOpenDraft,
     teams,
     teamSeat: seat,
     onTeamsRefused: () => void teamsLoad.reload(),
@@ -279,7 +302,22 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
       />
     );
   }
-  if (!from || !approval) return <Compose access={access} templates={templates} lists={lists} {...team} startOnNews={startOnNews} />;
+  if (draft) {
+    const prefill = draftPrefill(draft, { templates, lists, access });
+    return (
+      <Compose
+        key={`${draft.id}:${round}`}
+        access={access}
+        templates={templates}
+        lists={lists}
+        {...team}
+        prefill={prefill}
+        opened={draft}
+        intro={prefill.notes.length > 0 ? <Notice tone="warning">{prefill.notes.join(' ')}</Notice> : undefined}
+      />
+    );
+  }
+  if (!from || !approval || from.kind === 'draft') return <Compose access={access} templates={templates} lists={lists} {...team} startOnNews={startOnNews} />;
   if (from.kind === 'copy' && approval.audience.kind === 'form') {
     return <StateCard icon={AlertTriangle} tone="warning" title="Forms alıcılarını yeniden hazırla" description="Önceki isteğin kaynağı yeniden kullanılamaz. Formun yanıtlarından yeni bir gönderim hazırla.">
       <FormSourceCopy audience={approval.audience} />

@@ -55,6 +55,7 @@ const GIVEN_BY: Readonly<Record<Permission, readonly (readonly Role[])[]>> = {
   "send.read_content_views": [[ROLE.auditRead]],
   "send.to_list": [[ROLE.mailsWrite]],
   "send.to_people": [[ROLE.mailsSend], [ROLE.mailsWrite]],
+  "send.draft": [[ROLE.mailsWrite], [ROLE.mailsSend], [ROLE.templatesRead]],
   "send.control_own": [[ROLE.mailsWrite]],
   "send.control_any": [[ROLE.mailsWrite, ROLE.mailsSend]],
   "send.retry_own": [[ROLE.mailsWrite], [ROLE.mailsApprove]],

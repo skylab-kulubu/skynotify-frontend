@@ -34,7 +34,8 @@ import { approvalNote, directSend, formAudience, pinAudience, type SendAccess } 
 import { fieldValues, variableFields } from '@/lib/send-form/fields';
 import { scheduleOffered } from '@/lib/send-form/schedule';
 import { testMail } from '@/lib/send-form/test-mail';
-import { NO_TIME, type ScheduleInput } from '@/lib/send-schedule';
+import { formDraft, type StoredDraft } from '@/lib/send-form/drafts';
+import { NO_TIME, scheduleInput, scheduleTime, type ScheduleInput } from '@/lib/send-schedule';
 import {
   audienceSize,
   freeTemplate,
@@ -93,12 +94,16 @@ import { PeopleSummary } from './PeopleSummary';
 import { PurposePart } from './PurposePart';
 import { ReviewPart } from './ReviewPart';
 import { ScheduleSend, type Scheduling } from './ScheduleSend';
+import { DraftConflict, DraftLine } from './DraftStatus';
+import { DraftsLink } from '../drafts/DraftsLink';
+import { useDraftsKept } from '../drafts/use-drafts-kept';
 import { TestMailDialog, type Testing } from './TestMail';
 import { personEntry, type PersonEntry } from './PeopleEditor';
 import { SendPreview } from './SendPreview';
 import { WithPreview } from './PreviewPane';
 import { FormAudienceCard } from './FormAudienceCard';
-import { useSending } from './use-sending';
+import { useDraft } from './use-draft';
+import { DRAFT_LEFT, draftUnsaved, useSending } from './use-sending';
 import { useSubmitting } from './use-submitting';
 import { VariableFields } from './VariableFields';
 import { WhatPart, type What } from './WhatPart';
@@ -163,6 +168,8 @@ export function Compose({
   onTeamsRefused,
   teamsUnavailable = null,
   startOnNews = false,
+  opened = null,
+  onOpenDraft,
 }: {
   access: SendAccess;
   templates: MailTemplate[];
@@ -184,6 +191,10 @@ export function Compose({
   teamsUnavailable?: string | null;
   /** Kime opens on Haber: the News send's own address without a record (`?source=news`). */
   startOnNews?: boolean;
+  /** The draft the form was filled from; what is changed is written over it. */
+  opened?: StoredDraft | null;
+  /** Opens the draft again as the server has it now, in place of what is on the form. */
+  onOpenDraft: (id: string) => void;
 }) {
   const router = useRouter();
   const { access: { can }, pageAddress, user } = useConsole();
@@ -218,11 +229,10 @@ export function Compose({
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   /** "Zamanla…": its own window, and the time picked in it, kept when it closes. */
   const [scheduling, setScheduling] = useState<Scheduling | null>(null);
-  const [when, setWhen] = useState<ScheduleInput>(NO_TIME);
+  const [when, setWhen] = useState<ScheduleInput>(() => (opened?.scheduled_at ? scheduleInput(opened.scheduled_at) : NO_TIME));
   /** "Test postası…": its own window, and the addresses written in it, kept when it closes; the sender's own to start with, where it is known. */
   const [testing, setTesting] = useState<Testing | null>(null);
   const [testTo, setTestTo] = useState(user.email ?? '');
-  const sending = useSending({ canSeeSends: access.detail });
   const submitting = useSubmitting();
   const rootRef = useRef<HTMLDivElement>(null);
   const resubmit = mode.kind === 'resubmit' ? mode.approval : null;
@@ -235,12 +245,6 @@ export function Compose({
   const [newsSlug, setNewsSlug] = useState('');
   const [newsProblem, setNewsProblem] = useState<string | null>(null);
   const toNews = newsOffered && newsPicked;
-  const retry = sending.people ? retryOf(sending.people.requests, sending.people.outcomes) : null;
-  const leaving = useAskBeforeLosing([values, rich, people, newsSlug], {
-    sending: sending.progress !== null || submitting.busy,
-    sent: retry ? retry.requests.length === 0 : sending.queued !== null,
-    asks: retry ? TO_SEND_AGAIN : undefined,
-  });
 
   const template = what === 'free' ? free : (choices.find((choice) => choice.id === templateId) ?? null);
   const fields = useMemo(() => (template ? variableFields(template) : []), [template]);
@@ -274,6 +278,38 @@ export function Compose({
     : purposeShown
       ? purposeProblem(purposeChoice, audience, list)
       : null;
+  // The send is kept as a draft while it is written, but for a request sent in again and people from Forms: each has a record of its own.
+  const keepsDrafts = useDraftsKept() && !teamSeat && !resubmit && !legacyForms;
+  const time = scheduleTime(when);
+  const drafting = keepsDrafts && audience !== 'form' && !toNews;
+  const formDrafted = formDraft({
+    template,
+    fields: input,
+    audience,
+    listId: list?.id ?? null,
+    people,
+    tracking: tracking || trackingTicked,
+    purpose,
+    statements: purposeChoice,
+    scheduledAt: time.ok ? time.at : null,
+  });
+  const saved = useDraft({
+    enabled: drafting,
+    opened,
+    typed: [what, templateId, values, rich, chosenAudience, listId, people.map(({ name, email }) => [name, email]), trackingTicked, purposeChoice, when],
+    draft: formDrafted,
+  });
+  const { saver } = saved;
+  const sending = useSending({ canSeeSends: access.detail, draft: keepsDrafts ? saver : null });
+  const retry = sending.people ? retryOf(sending.people.requests, sending.people.outcomes) : null;
+  const leaving = useAskBeforeLosing([values, rich, people, newsSlug], {
+    sending: sending.progress !== null || submitting.busy,
+    sent: retry ? retry.requests.length === 0 : sending.queued !== null || (saved.kept && newsSlug === ''),
+    asks: retry ? TO_SEND_AGAIN : undefined,
+  });
+  /** Changed, sent or deleted in another tab: which one stays is chosen first. */
+  const conflict = ['changed', 'sent', 'deleted'].includes(saved.state.status.kind);
+
   const draft = { what, template, fields: input, audience, list, people, formSource, tracking, purpose, teams: chosenTeams };
   const check = sendPlan(draft);
   const failing = check.ok ? null : check.problems;
@@ -374,7 +410,9 @@ export function Compose({
     if (moreProblem) setMoreOpen(true);
   }, [moreProblem]);
   // Why the actions do not go, beside them as well as on hover.
-  const sendBlock = held ? (sending.uncertain?.later ? 'Önce yeniden zamanlamayı onayla.' : 'Önce yeniden göndermeyi onayla.') : purposeBlock;
+  const conflictBlock = conflict ? 'Önce taslağın hangi hâlinin kalacağını seç.' : null;
+  const submitBlock = conflictBlock ?? purposeBlock;
+  const sendBlock = conflictBlock ?? (held ? (sending.uncertain?.later ? 'Önce yeniden zamanlamayı onayla.' : 'Önce yeniden göndermeyi onayla.') : purposeBlock);
 
   /** To another step; what was written stays. */
   function goTo(to: SendStep) {
@@ -413,7 +451,7 @@ export function Compose({
   }
 
   function send() {
-    if (busy || held) return;
+    if (busy || held || conflict) return;
     setIntent('send');
     setAttempts((count) => count + 1);
     if (!ready()) return;
@@ -422,7 +460,7 @@ export function Compose({
 
   /** "Zamanla…": the same checks, and a window that only schedules. */
   function schedule() {
-    if (busy || held) return;
+    if (busy || held || conflict) return;
     setIntent('send');
     setAttempts((count) => count + 1);
     if (!ready() || !check.ok || purposeBlock) return;
@@ -451,7 +489,7 @@ export function Compose({
   }
 
   function submitForApproval() {
-    if (busy) return;
+    if (busy || conflict) return;
     setIntent('submit');
     setAttempts((count) => count + 1);
     if (!ready()) return;
@@ -483,8 +521,18 @@ export function Compose({
       const said = resubmit
         ? `Yeniden onaya sunuldu: ${chosen.what}, ${audienceWords(chosen)}. 7 günlük süre yeniden başladı.`
         : `Onaya sunuldu: ${chosen.what}, ${audienceWords(chosen)}. Bir onaycı onaylayınca gönderilir.`;
-      const went = await submitting.submit(chosen.request, { resubmitId: resubmit?.id ?? null, said, people });
-      if (!went) setConfirming(null);
+      // One changed, sent or submitted elsewhere stops it, and the form says so; submitted here, it is not submitted again from its draft.
+      const before = async () => {
+        const standing = await saver.check(formDrafted.content);
+        if (standing.kind === 'without') return null;
+        return standing.kind === 'stopped' ? '' : draftUnsaved(standing.error);
+      };
+      const forget = async () => ((await saver.discard()) ? null : DRAFT_LEFT);
+      const went = await submitting.submit(chosen.request, { resubmitId: resubmit?.id ?? null, said, people, ...(drafting ? { before, went: forget } : {}) });
+      if (!went) {
+        saver.release();
+        setConfirming(null);
+      }
       return;
     }
     // The send the dialog opened with: a list or audience changed behind it does not reach it.
@@ -502,6 +550,7 @@ export function Compose({
       return;
     }
     sending.reset();
+    saved.restart();
     setPeople([personEntry()]);
     setAttempts(0);
     setTried(-1);
@@ -549,7 +598,7 @@ export function Compose({
           canOpen={access.detail}
           canRetry={retry.requests.length > 0}
           busy={busy}
-          trackingNote={peopleTrackingDropped(sending.people.requests, sending.people.outcomes)}
+          note={[peopleTrackingDropped(sending.people.requests, sending.people.outcomes), sending.people.note].filter(Boolean).join(' ') || null}
           onRetry={() => (sending.people?.later ? setScheduling({ kind: 'retry', retry, what: sending.people.what }) : setConfirming({ kind: 'retryPeople', retry }))}
           onNew={startOver}
         />
@@ -625,11 +674,15 @@ export function Compose({
 
   return (
     <div ref={rootRef} className="space-y-6">
-      <PageHeader title={resubmit ? 'İsteği yeniden sun' : teamSeat ? TEAM_SEAT_SEND_LABEL : SEND_FORM_TITLE} />
+      <PageHeader title={resubmit ? 'İsteği yeniden sun' : teamSeat ? TEAM_SEAT_SEND_LABEL : SEND_FORM_TITLE} actions={keepsDrafts ? <DraftsLink /> : undefined} />
 
       {intro}
 
-      <Stepper steps={SEND_STEPS} current={step} className="max-w-xl" />
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+        <Stepper steps={SEND_STEPS} current={step} className="max-w-xl min-w-0 flex-1 basis-80" />
+        <DraftLine draft={saved} />
+      </div>
+      <DraftConflict draft={saved} canSeeSends={access.detail} onOpen={onOpenDraft} />
 
       {step === AUDIENCE_STEP ? (
         <section aria-label="Kime" className="max-w-3xl min-w-0 space-y-4">
@@ -849,7 +902,7 @@ export function Compose({
                     ) : null}
                   </div>
                 </Notice>
-              ) : failure && audience === 'form' && failure.kind === 'uncertain' ? (
+              ) : failure && failure.kind === 'uncertain' && (audience === 'form' || failure.again) ? (
                 <Notice tone="warning"><p className="font-medium">Gönderimin sonucu henüz bilinmiyor.</p><p className="mt-1">{failure.reason}</p></Notice>
               ) : failure && failure.kind !== 'uncertain' ? (
                 <Notice tone={failure.kind === 'final' ? 'danger' : 'warning'}>
@@ -862,17 +915,17 @@ export function Compose({
                 cancel={goBack}
                 submit={
                   <div className="flex flex-wrap items-center gap-2">
-                    {purposeBlock || (direct && held) ? (
+                    {submitBlock || (direct && held) ? (
                       <p id="send-blocked" className="text-xs text-subtle-foreground">
-                        {direct ? sendBlock : purposeBlock}
+                        {direct ? sendBlock : submitBlock}
                       </p>
                     ) : null}
                     <Button
                       variant={direct ? 'outline' : 'primary'}
                       onClick={submitForApproval}
-                      disabled={busy || purposeBlock !== null}
-                      title={purposeBlock ?? undefined}
-                      aria-describedby={purposeBlock ? 'send-blocked' : undefined}
+                      disabled={busy || submitBlock !== null}
+                      title={submitBlock ?? undefined}
+                      aria-describedby={submitBlock ? 'send-blocked' : undefined}
                     >
                       <ClipboardCheck className="h-4 w-4" aria-hidden />
                       {resubmit ? 'Yeniden onaya sun…' : 'Onaya sun…'}
@@ -881,7 +934,7 @@ export function Compose({
                       <Button
                         variant="outline"
                         onClick={schedule}
-                        disabled={busy || held || purposeBlock !== null}
+                        disabled={busy || held || conflict || purposeBlock !== null}
                         title={sendBlock ?? undefined}
                         aria-describedby={sendBlock ? 'send-blocked' : undefined}
                       >
@@ -893,7 +946,7 @@ export function Compose({
                       <Button
                         variant="primary"
                         onClick={send}
-                        disabled={busy || held || purposeBlock !== null}
+                        disabled={busy || held || conflict || purposeBlock !== null}
                         title={sendBlock ?? undefined}
                         aria-describedby={sendBlock ? 'send-blocked' : undefined}
                       >

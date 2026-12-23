@@ -39,7 +39,7 @@ describe("what the roles let someone do", () => {
   });
 
   it("is to compose and submit people for approval for a team leader, and a list too with lists:read", () => {
-    assert.deepEqual(held([ROLE.access, ROLE.templatesRead]), ["roles", "template.read", "approval.read_own", "approval.submit"]);
+    assert.deepEqual(held([ROLE.access, ROLE.templatesRead]), ["roles", "template.read", "send.draft", "approval.read_own", "approval.submit"]);
     assert.ok(accessOf([ROLE.access, ROLE.templatesRead, ROLE.listsRead]).can["approval.submit_to_list"]);
   });
 

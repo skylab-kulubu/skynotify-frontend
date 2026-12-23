@@ -19,6 +19,7 @@ import { PersonHistory } from '@/components/people/PersonHistory';
 import { RecipientMail } from '@/components/recipient/RecipientMail';
 import { SendDetail } from '@/components/sends/SendDetail';
 import { SendList } from '@/components/sends/SendList';
+import { DraftList } from '@/components/sends/drafts/DraftList';
 import { ResubmitForm, SendForm } from '@/components/sends/compose/SendForm';
 import { sectionLabel } from '@/lib/access';
 
@@ -41,6 +42,7 @@ const PAGES: readonly Page[] = [
   { path: '/', title: sectionLabel('/'), draw: () => <HomeScreen /> },
   { path: '/mail-tasks', title: sectionLabel('/mail-tasks'), draw: () => <SendList /> },
   { path: '/mail-tasks/create', title: sectionLabel('/mail-tasks/create'), draw: () => <SendForm /> },
+  { path: '/mail-tasks/drafts', title: 'Taslaklar', draw: () => <DraftList /> },
   { path: '/mail-tasks/show/:id', title: 'Gönderim', draw: (id) => <SendDetail id={id} /> },
   { path: '/mail-tasks/show/:id/recipients/:id', title: 'Posta takibi', draw: (sendId, rowId) => <RecipientMail sendId={sendId} rowId={rowId} /> },
   { path: '/mail-approvals', title: sectionLabel('/mail-approvals'), draw: () => <ApprovalList /> },

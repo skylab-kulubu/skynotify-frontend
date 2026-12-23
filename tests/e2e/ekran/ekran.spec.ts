@@ -26,7 +26,7 @@ type Shot = Readonly<{
   profile: Profile;
   path: (ids: Ekran) => string;
   /** Before the page opens: routes the mock does not have, a switch the screen needs. */
-  before?: (page: Page, skynotify: MockSkyNotify) => Promise<void>;
+  before?: (page: Page, skynotify: MockSkyNotify, ids: Ekran) => Promise<void>;
   /** After it opens: a search, a click. */
   prepare?: (page: Page, ids: Ekran) => Promise<void>;
   mobile?: boolean;
@@ -60,6 +60,33 @@ async function testPenceresi(page: Page, gonder: boolean) {
   await dialog.getByRole("button", { name: "Gönder", exact: true }).click();
   await dialog.getByRole("list", { name: "Test sonucu" }).waitFor();
 }
+
+const taslaklar = async (_page: Page, skynotify: MockSkyNotify, ids: Ekran) => {
+  skynotify.writeDraft({ body_variables: { Subject: "Mentorluk çağrısı" } });
+  skynotify.writeDraft({ template_id: ids.event, recipients: [{ email: "ali.can@example.test", full_name: "Ali Can" }, { email: "elif.kaya@example.test", full_name: "Elif Kaya" }], body_variables: { EventName: "GECEKODU 2026" } });
+  skynotify.writeDraft({ template_id: ids.free, mail_list_id: ids.gecekodu, body_variables: { Subject: "Bahar kayıtları açıldı" } });
+};
+
+/** Konu yazılır, taslak kaydedilir; istenirse öteki sekme de yazar. Eski ekranda taslak yok. */
+async function taslakYaz(page: Page, oteki?: () => void) {
+  await page.getByRole("radio", { name: /^Serbest/ }).click();
+  await page.getByLabel("Konu").fill("Bahar kayıtları açıldı");
+  await page.waitForTimeout(3000);
+  if (!oteki) return;
+  oteki();
+  await page.getByLabel("Konu").fill("Bahar kayıtları başladı");
+  await page.waitForTimeout(3000);
+}
+
+/** Öteki sekmenin yazdığı taslak için: çekimin taklit sunucusu. */
+let sunucu: MockSkyNotify | null = null;
+const taslakSunucusu = async (_page: Page, skynotify: MockSkyNotify) => {
+  sunucu = skynotify;
+  skynotify.openDrafts();
+};
+const otekiSekme = () => {
+  for (const { id } of sunucu?.drafted() ?? []) sunucu?.writeDraft({ body_variables: { Subject: "Bahar dönemi" } }, id);
+};
 
 const csvKayitlari = async (_page: Page, skynotify: MockSkyNotify) =>
   skynotify.recordCsvDownloads([
@@ -192,6 +219,13 @@ const SHOTS: readonly Shot[] = [
   { name: "33-gozden-gecir-test-postasi", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`, before: testSunucusu, prepare: (page) => testPenceresi(page, false) },
   { name: "33a-test-postasi-sonuc", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`, before: testSunucusu, prepare: (page) => testPenceresi(page, true) },
   { name: "33m-test-postasi-telefon", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`, mobile: true, before: testSunucusu, prepare: (page) => testPenceresi(page, true) },
+  { name: "34-gonderimler-taslaklar-dugmesi", profile: "yk", path: () => "/mail-tasks", before: taslaklar },
+  { name: "34a-taslaklar", profile: "yk", path: () => "/mail-tasks/drafts", before: taslaklar },
+  { name: "34m-taslaklar-telefon", profile: "yk", path: () => "/mail-tasks/drafts", mobile: true, before: taslaklar },
+  { name: "35-yeni-gonderim-taslak-kaydedildi", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`, before: taslakSunucusu, prepare: (page) => taslakYaz(page) },
+  { name: "35m-yeni-gonderim-taslak-kaydedildi-telefon", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`, mobile: true, before: taslakSunucusu, prepare: (page) => taslakYaz(page) },
+  { name: "36-taslak-baska-sekmede-degisti", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`, before: taslakSunucusu, prepare: (page) => taslakYaz(page, otekiSekme) },
+  { name: "36m-taslak-baska-sekmede-degisti-telefon", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`, mobile: true, before: taslakSunucusu, prepare: (page) => taslakYaz(page, otekiSekme) },
   {
     name: "03x-gonderim-satir-acik",
     profile: "yk",
@@ -212,7 +246,7 @@ for (const shot of SHOTS) {
     await page.emulateMedia({ colorScheme: "light" });
     await signIn(shot.profile);
     const ids = seedEkran(skynotify);
-    if (shot.before) await shot.before(page, skynotify);
+    if (shot.before) await shot.before(page, skynotify, ids);
     await page.goto(shot.path(ids));
     await page.waitForLoadState("networkidle");
     if (shot.prepare) {

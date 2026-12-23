@@ -25,6 +25,8 @@ type QueryValue = string | number | boolean | null | undefined;
 export type RequestOptions = {
   /** Appended to the path; `undefined` and `null` values are left out. */
   query?: Record<string, QueryValue>;
+  /** Sent beside the client's own, such as `Idempotency-Key`. */
+  headers?: Readonly<Record<string, string>>;
   signal?: AbortSignal;
 };
 
@@ -136,7 +138,7 @@ export function createApiClient({
       throw new ApiError(401, "session.ended");
     }
 
-    const headers = new Headers({ Accept: accept });
+    const headers = new Headers({ ...options.headers, Accept: accept });
     headers.set("Authorization", `Bearer ${current.accessToken}`);
     if (body !== undefined) headers.set("Content-Type", "application/json");
 

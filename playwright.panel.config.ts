@@ -43,6 +43,7 @@ export default defineConfig<{ place: "site" | "panel" }>({
     "samples.spec.ts",
     "schedule.spec.ts",
     "send-detail.spec.ts",
+    "send-drafts.spec.ts",
     "send-form-news-skips.spec.ts",
     "send-form-phone.spec.ts",
     "send-form.spec.ts",

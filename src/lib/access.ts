@@ -21,6 +21,8 @@ export const PERMISSIONS = [
   /** Send at once, without approval: to a list or a form's respondents, and to named people. */
   "send.to_list",
   "send.to_people",
+  /** Keep a send being written as a draft on the server. */
+  "send.draft",
   /** Pause, resume and cancel: their own sends, and anyone's. */
   "send.control_own",
   "send.control_any",
@@ -235,9 +237,13 @@ export function homeScreen(
  * Pages that need something else than their section does. The send form
  * (`/mail-tasks/create`) sends what the viewer may send and submits the rest
  * for approval, so it needs only access; a sender need not read the send
- * list. It asks for `approval.submit` itself, to offer a template.
+ * list. It asks for `approval.submit` itself, to offer a template. The
+ * drafts are the viewer's own, for whoever may keep one.
  */
-const PAGE_NEEDS: ReadonlyArray<Readonly<{ path: string; permission: Permission | null }>> = [{ path: "/mail-tasks/create", permission: null }];
+const PAGE_NEEDS: ReadonlyArray<Readonly<{ path: string; permission: Permission | null }>> = [
+  { path: "/mail-tasks/create", permission: null },
+  { path: "/mail-tasks/drafts", permission: "send.draft" },
+];
 
 /**
  * What a page needs: its own permission, or that of the section its address
