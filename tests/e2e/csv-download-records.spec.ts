@@ -22,7 +22,7 @@ const download = (id: number, more: Partial<CsvDownloadFixture> = {}): CsvDownlo
   ...more,
 });
 
-test("DK sees who downloaded which file, with what narrowed it", async ({ page, skynotify, signIn }) => {
+test("DK sees who downloaded which file, with what narrowed it", async ({ page, skynotify, signIn, linkTo }) => {
   await signIn("dk");
   skynotify.recordCsvDownloads([
     download(3, { actor: { sub: "s-ayse", name: "Ayşe Yönetici" }, filters: { status: "failed", q: true }, row_count: 1046 }),
@@ -41,9 +41,16 @@ test("DK sees who downloaded which file, with what narrowed it", async ({ page, 
   await expect(rows.nth(1)).toContainText("Ayşe Yönetici");
   await expect(rows.nth(1)).toContainText("Sorunlu · arama");
   await expect(rows.nth(1)).toContainText("1.046");
-  await expect(rows.nth(2).getByRole("link", { name: "Gönderimin alıcıları" })).toHaveAttribute("href", `/mail-tasks/show/${SEND}`);
+  await expect(rows.nth(2).getByRole("link", { name: "Gönderimin alıcıları" })).toHaveAttribute("href", linkTo(`/mail-tasks/show/${SEND}`));
   await expect(rows.nth(3)).toContainText("Silinmiş kullanıcı");
   await expect(rows.nth(3)).toContainText("Engellenen adresler");
+
+  // Its name is read whole, on a phone too, where nothing runs past the page.
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    expect(await toggle.locator("span").evaluate((name) => name.scrollWidth - name.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
 });
 
 test("the section stays open from one page to the next", async ({ page, skynotify, signIn }) => {

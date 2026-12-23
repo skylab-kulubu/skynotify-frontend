@@ -105,6 +105,12 @@ function holds(condition: string, sample: SampleValues): boolean {
   return true;
 }
 
+/** Said wherever a mail's subject comes out empty. A warning alone: the mail goes, without a subject. */
+export const EMPTY_SUBJECT = "Konu boş.";
+
+/** Whether a filled subject came out empty, by the server's rule (`subject_empty`). */
+export const isEmptySubject = (subject: string) => subject.trim() === "";
+
 export function fillSampleValues(body: string, sample: SampleValues, { as = "html", labels }: FillOptions = {}): string {
   const frames: Frame[] = [];
   const shown = () => frames.at(-1)?.shown ?? true;

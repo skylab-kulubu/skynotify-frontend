@@ -2,7 +2,7 @@
 
 import { useMemo, type ComponentProps } from 'react';
 import { Loader2 } from 'lucide-react';
-import { fillSampleValues, type FillOptions, type SampleValues } from '@/lib/mail-render/preview';
+import { EMPTY_SUBJECT, fillSampleValues, isEmptySubject, type FillOptions, type SampleValues } from '@/lib/mail-render/preview';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { previewDocument, type MailScheme, type RemoteContent } from './preview-document';
 import { FilterPills } from '@skylab-kulubu/skylcn-ui';
@@ -107,11 +107,25 @@ export function SubjectPreview({
   sample: SampleValues;
   labels?: FillOptions['labels'];
 }) {
-  const filled = fillSampleValues(subject, sample, { as: 'text', labels });
+  return <SubjectLine subject={fillSampleValues(subject, sample, { as: 'text', labels })} />;
+}
+
+type FilledSubject = {
+  subject: string;
+  /** Whether it came out empty, as the server that filled it says; read from the subject itself when nobody says. */
+  empty?: boolean;
+};
+
+/** A filled subject, or that it came out empty. */
+export function SubjectText({ subject, empty = isEmptySubject(subject) }: FilledSubject) {
+  return empty ? <span className="text-warning">{EMPTY_SUBJECT}</span> : subject;
+}
+
+export function SubjectLine(filled: FilledSubject) {
   return (
     <p className="text-sm break-words text-secondary-foreground">
       <span className="text-2xs mr-2 font-medium tracking-[0.14em] text-subtle-foreground uppercase">Konu</span>
-      {filled.trim() === '' ? <span className="text-subtle-foreground">—</span> : filled}
+      <SubjectText {...filled} />
     </p>
   );
 }

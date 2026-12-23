@@ -9,6 +9,7 @@
 
 import type { ReactNode } from 'react';
 import { Notice } from '@skylab-kulubu/skylcn-ui';
+import { SubjectText } from '@/components/mail-preview/MailPreview';
 import { OWN_EVENT_SUMMARY } from '@/lib/send-form/purpose';
 import type { SkipLine } from '@/lib/send-form/skips';
 import type { AudienceLine } from '@/lib/send-form/steps';
@@ -81,7 +82,9 @@ export function ReviewPart({
           </Fact>
         ) : null}
         <Fact term="İçerik">{what}</Fact>
-        <Fact term="Konu">{subject.trim() === '' ? '—' : subject}</Fact>
+        <Fact term="Konu">
+          <SubjectText subject={subject} />
+        </Fact>
         {purpose ? <Fact term="Amaç">{purpose}</Fact> : null}
         {category ? <Fact term="Kategori">{category}</Fact> : null}
         {ownEvent ? <Fact term="Beyan">{OWN_EVENT_SUMMARY}</Fact> : null}

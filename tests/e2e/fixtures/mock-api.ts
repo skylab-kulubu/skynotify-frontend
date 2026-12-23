@@ -63,7 +63,13 @@
  *    `/scheduled/single`, `PATCH /mail_tasks/:id/schedule`, the cancel of a
  *    scheduled send and `status=scheduled|fire_failed|cancelled`. Before that they are
  *    the 404s and 400s of a server that cannot schedule. Nothing here fires a
- *    schedule.
+ *    schedule;
+ *  - Test postası (skynotify-backend docs/test-postasi.md) once a test opened
+ *    it (`openTestMails`): `POST /mail_tasks/test` takes 1..5 addresses, sends
+ *    20 an hour, tells what became of each by its place and names what the
+ *    mail lacks (`missing`). Before that it is the 405 of a server without it
+ *    (`GET /mail_tasks/:id` matches its path). `GET /mail_test_sends`
+ *    (audit:read) answers what `recordTestMails` gave.
  *
  * Mail onayı's routes (ticket 20), as skynotify-backend answers them (ticket
  * 19, and ticket 21 for people: internal/handlers/mail_approval*.go):
@@ -303,6 +309,19 @@ export type CsvDownloadFixture = {
   created_at: string;
 };
 
+/** One test mail, as `GET /mail_test_sends` gives it. */
+export type TestMailFixture = {
+  id: number;
+  actor: { sub: string | null; name: string | null };
+  kind: "send" | "news";
+  template_id: string;
+  template_name: string | null;
+  template_version_seq: number | null;
+  recipients: number;
+  queued: number;
+  created_at: string;
+};
+
 /** What a tracked send's read routes answer: the summary, and every recipient row. */
 export type TrackingFixture = {
   summary: { retained: boolean; report: Record<string, unknown> | null };
@@ -517,6 +536,11 @@ export class MockSkyNotify {
   private csv: "open" | "busy" | "absent" = "open";
   private readonly recipientDetails = new Map<string, Record<string, unknown>>();
   private csvDownloads: CsvDownloadFixture[] | null = null;
+  /** The tests left this hour once `openTestMails` ran; null for a version that sends none. */
+  private testsLeft: number | null = null;
+  private testSkips: Readonly<Record<string, string>> = {};
+  private testRefusal: Answer | null = null;
+  private testMails: TestMailFixture[] | null = null;
   private teamAudiences: unknown[] | null = null;
   private newsAvailability: Record<string, unknown> | null = null;
   /** Engellenen adresler (skynotify-backend registerSuppressionRoutes): what the suppression routes answer. */
@@ -866,6 +890,22 @@ export class MockSkyNotify {
     this.csvDownloads = downloads;
   }
 
+  /** The backend sends test mails, `left` more this hour; `skips` names the addresses it leaves out, with the reason. */
+  openTestMails({ left = 20, skips = {} }: { left?: number; skips?: Readonly<Record<string, string>> } = {}) {
+    this.testsLeft = left;
+    this.testSkips = skips;
+  }
+
+  /** The next test mail gets this answer. */
+  refuseTestMail(answer: Answer) {
+    this.testRefusal = answer;
+  }
+
+  /** Who sent a test mail, newest first; until it is called the backend has no such route (404). */
+  recordTestMails(records: TestMailFixture[]) {
+    this.testMails = records;
+  }
+
   /** The send's history, as `GET /mail_tasks/:id/events` gives it, or the answer the route gives instead (a 403). */
   setEvents(id: string, events: unknown[] | Answer) {
     this.sends.get(id)!.events = events;
@@ -917,6 +957,11 @@ export class MockSkyNotify {
   /** The requests for who downloaded a CSV file. */
   csvDownloadRequests(): Recorded[] {
     return this.requests.filter((request) => request.path === "/csv_downloads");
+  }
+
+  /** The requests for who sent a test mail. */
+  testMailRecordRequests(): Recorded[] {
+    return this.requests.filter((request) => request.path === "/mail_test_sends");
   }
 
   /** The requests for a send's recipients one by one. */
@@ -1331,6 +1376,9 @@ export class MockSkyNotify {
       if (method === "PATCH" && scheduleMatch[2] === "schedule") return this.editSchedule(scheduleMatch[1], asFields(body), viewer);
       if (method === "POST" && scheduleMatch[2] === "cancel") return this.cancelSchedule(scheduleMatch[1], viewer);
     }
+    if (method === "POST" && path === "/mail_tasks/test") {
+      return this.testsLeft === null ? refuse(405, "server.method_not_allowed") : this.sendTestMail(asFields(body), can);
+    }
     if (method === "POST" && path === "/mail_tasks") {
       return can("skynotify:mails:write") ? this.openListSend(asFields(body)) : refuse(403, "server.forbidden");
     }
@@ -1444,6 +1492,14 @@ export class MockSkyNotify {
       const start = Number(query.get("_start") ?? 0);
       const end = Number(query.get("_end") ?? 10);
       return { status: 200, body: this.csvDownloads.slice(start, end), headers: { "X-Total-Count": String(this.csvDownloads.length) } };
+    }
+    // Who sent a test mail: skynotify:audit:read alone, newest first, paged.
+    if (method === "GET" && path === "/mail_test_sends") {
+      if (!this.testMails) return refuse(404, "server.not_found");
+      if (!can("skynotify:audit:read")) return refuse(403, "server.forbidden");
+      const start = Number(query.get("_start") ?? 0);
+      const end = Number(query.get("_end") ?? 10);
+      return { status: 200, body: this.testMails.slice(start, end), headers: { "X-Total-Count": String(this.testMails.length) } };
     }
     // A send's history (skynotify-backend B3): mails:read, oldest first.
     const eventsMatch = /^\/mail_tasks\/([^/]+)\/events$/.exec(path);
@@ -1674,6 +1730,31 @@ export class MockSkyNotify {
     if (!template) return refuse(404, "server.not_found");
     const name = typeof body.recipient_full_name === "string" ? body.recipient_full_name : "";
     return this.open(template, null, [{ full_name: name, email }], body);
+  }
+
+  /** `POST /mail_tasks/test`, as internal/handlers/test_mail.go answers it: it opens no send. */
+  private sendTestMail(body: Record<string, unknown>, can: Viewer["can"]): Answer {
+    if (!can("skynotify:mails:send", "skynotify:mails:write")) return refuse(403, "server.forbidden");
+    if (this.testRefusal) {
+      const refused = this.testRefusal;
+      this.testRefusal = null;
+      return refused;
+    }
+    const to = Array.isArray(body.recipients) ? body.recipients.map(String) : [];
+    if (to.length < 1 || to.length > 5) return refuse(400, "validation.error", { errors: [{ field: "recipients", code: to.length < 1 ? "min_length" : "max_length" }] });
+    const wrong = to.findIndex((address) => !PLAUSIBLE_EMAIL.test(address));
+    if (wrong >= 0) return refuse(400, "validation.error", { errors: [{ field: `recipients[${wrong}]`, code: "invalid_email" }] });
+    const template = this.sendableTemplate(body.template_id);
+    if (!template) return refuse(404, "server.not_found");
+    if (this.testsLeft === 0) return refuse(429, "mail_test.rate_limited", { retry_after_seconds: 1200 });
+    this.testsLeft = this.testsLeft! - 1;
+    const recipients = to.map((address) => ({ queued: !(address in this.testSkips), skip_reason: this.testSkips[address] ?? null }));
+    const values = asFields(body.body_variables);
+    const required = new Set([...template.contract_required_variables.map(({ name }) => name), ...template.operator_required_variables]);
+    const missing = referencedVariables(`${template.subject}\n${template.html_content}`).filter(
+      (name) => !MAILER_FILLS.includes(name) && ((values[name] ?? null) === null || (required.has(name) && String(values[name]).trim() === "")),
+    );
+    return { status: 201, body: { queued: recipients.filter(({ queued }) => queued).length, remaining: this.testsLeft, recipients, missing } };
   }
 
   /** `POST /mail_tasks/scheduled/list` and `/scheduled/single`, as internal/handlers/schedule.go answers them. */
@@ -2229,10 +2310,12 @@ export class MockSkyNotify {
     const version = this.version(record.versionId);
     const renderedFor = record.recipients[0] ?? { full_name: record.submitter.name, email: record.submitter.email ?? "" };
     const values = { ...record.body_variables, FullName: renderedFor.full_name, Email: renderedFor.email };
+    const subject = fillSampleValues(version.subject, values, { as: "text" });
     return {
       recipient_count: list ? list.recipients.length : record.recipients.length,
       preview: {
-        subject: fillSampleValues(version.subject, values, { as: "text" }),
+        subject,
+        subject_empty: subject.trim() === "",
         html: fillSampleValues(version.html_content, values),
         plain_text: fillSampleValues(version.plain_text_content, values, { as: "text" }),
         rendered_for: renderedFor,

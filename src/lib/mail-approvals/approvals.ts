@@ -141,6 +141,8 @@ export type ApprovalNotification = Readonly<{
 
 export type ApprovalPreview = Readonly<{
   subject: string;
+  /** The subject came out empty; absent from a backend that does not say. */
+  subject_empty?: boolean;
   /** Operators' template markup with the values: shown only in a sandboxed frame. */
   html: string;
   plain_text: string;

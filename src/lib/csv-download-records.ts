@@ -4,23 +4,20 @@
  * newest first, paged with `X-Total-Count`. It holds nobody's name or address
  * but the downloader's: of a search text or a sender only that one was given.
  *
- * Only `csv_download.read` reads it (DK alone), as `send.read_content_views`
- * reads who opened a sensitive send's content. Downloading the files does not
- * give it.
+ * Only `csv_download.read` reads it (DK alone). The permissions that download
+ * the files do not give it.
  */
 import type { ApiClient, ApiPage } from "./api/client";
 import type { Can } from "./access";
+import { AUDIT_PAGE_SIZE, type RecordActor } from "./audit-records";
 import { CLUB_TIME_ZONE } from "./format";
 import { pageRange } from "./list-view";
 import { dayLabel, MANUAL_KINDS, SEND_STATUS_LABEL, type SendStatus } from "./sends";
 import { REASON_FILTERS } from "./suppressions";
 
-export const CSV_DOWNLOADS_PAGE_SIZE = 20;
-
 export type CsvDownloadRecord = Readonly<{
   id: number;
-  /** As the downloader's token named them; Account erasure replaces both. */
-  actor: Readonly<{ sub: string | null; name: string | null }>;
+  actor: RecordActor;
   kind: "recipients" | "sends" | "suppressions";
   /** The send, for `recipients`. */
   task_id: string | null;
@@ -47,20 +44,7 @@ export function readsCsvDownloads(can: Can): boolean {
 }
 
 export function fetchCsvDownloads(api: ApiClient, page: number, signal?: AbortSignal): Promise<ApiPage<CsvDownloadRecord>> {
-  return api.getPage<CsvDownloadRecord>("/csv_downloads", { query: pageRange(page, CSV_DOWNLOADS_PAGE_SIZE), signal });
-}
-
-/**
- * Whether the section shows: once the API answered, so nothing appears and
- * goes on a backend without the route (404) or for a role taken away since
- * the token (403). It stays while another page of it loads (`paged`).
- */
-export function showsCsvDownloads(
-  answer: Readonly<{ status: "loading" } | { status: "error"; code: number } | { status: "success" }>,
-  paged: boolean,
-): boolean {
-  if (answer.status === "loading") return paged;
-  return answer.status === "success" || (answer.code !== 403 && answer.code !== 404);
+  return api.getPage<CsvDownloadRecord>("/csv_downloads", { query: pageRange(page, AUDIT_PAGE_SIZE), signal });
 }
 
 /** The file, as the page it was downloaded from names it. */

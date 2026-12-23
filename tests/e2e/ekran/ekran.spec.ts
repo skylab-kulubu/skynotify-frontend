@@ -32,6 +32,64 @@ type Shot = Readonly<{
   mobile?: boolean;
 }>;
 
+/** Serbest duyuru, konusu yazılmamış. */
+async function bosKonu(page: Page) {
+  await page.getByRole("radio", { name: /^Serbest/ }).click();
+  await page.getByLabel("Konu").fill("");
+}
+
+async function gozdenGecir(page: Page) {
+  await page.getByRole("button", { name: "Devam", exact: true }).click();
+  await page.getByRole("button", { name: "Gönder…", exact: true }).waitFor();
+}
+
+const testSunucusu = async (_page: Page, skynotify: MockSkyNotify) => skynotify.openTestMails({ left: 12, skips: { "eski@example.test": "suppressed" } });
+
+/** Etkinlik hatırlatması, ayrıntı bağlantısı boş: test penceresi, istenirse sonucuyla. Eski ekranda düğme yok. */
+async function testPenceresi(page: Page, gonder: boolean) {
+  await page.getByRole("radio", { name: /^Şablondan/ }).click();
+  await page.getByRole("group", { name: "Şablon", exact: true }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU 2026");
+  await gozdenGecir(page);
+  const opener = page.getByRole("button", { name: "Test postası…", exact: true });
+  if (!(await opener.count())) return;
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: "Test postası" });
+  await dialog.getByLabel("Adresler").fill("elif.kaya@example.test\neski@example.test");
+  if (!gonder) return;
+  await dialog.getByRole("button", { name: "Gönder", exact: true }).click();
+  await dialog.getByRole("list", { name: "Test sonucu" }).waitFor();
+}
+
+const csvKayitlari = async (_page: Page, skynotify: MockSkyNotify) =>
+  skynotify.recordCsvDownloads([
+    { id: 4, actor: { sub: "s-ayse", name: "Ayşe Yönetici" }, kind: "suppressions", task_id: null, row_count: 18, filters: { reason: "unsubscribed" }, created_at: "2026-12-22T14:05:00Z" },
+    {
+      id: 3,
+      actor: { sub: "s-mert", name: "Mert Yönetici" },
+      kind: "sends",
+      task_id: null,
+      row_count: 46,
+      filters: { status: "failed", kind: ["bulk"], from: "2026-10-31T21:00:00Z", before: "2026-11-30T21:00:00Z", q: true },
+      created_at: "2026-12-21T09:40:00Z",
+    },
+    { id: 2, actor: { sub: "s-ayse", name: "Ayşe Yönetici" }, kind: "recipients", task_id: "5c0de000-0000-4000-8000-000000000001", row_count: 312, filters: {}, created_at: "2026-12-20T17:12:00Z" },
+    { id: 1, actor: { sub: "00000000-0000-4000-8000-000000000000", name: "Silinmiş kullanıcı" }, kind: "sends", task_id: null, row_count: 128, filters: {}, created_at: "2026-12-18T08:30:00Z" },
+  ]);
+
+const testKayitlari = async (_page: Page, skynotify: MockSkyNotify) =>
+  skynotify.recordTestMails([
+    { id: 3, actor: { sub: "s-ayse", name: "Ayşe Yönetici" }, kind: "send", template_id: "t-1", template_name: "Eylül bülteni", template_version_seq: 4, recipients: 3, queued: 2, created_at: "2026-12-22T14:05:00Z" },
+    { id: 2, actor: { sub: "s-mert", name: "Mert Yönetici" }, kind: "news", template_id: "t-2", template_name: "Serbest Gönderim", template_version_seq: 12, recipients: 1, queued: 1, created_at: "2026-12-21T09:40:00Z" },
+    { id: 1, actor: { sub: "00000000-0000-4000-8000-000000000000", name: "Silinmiş kullanıcı" }, kind: "send", template_id: "t-3", template_name: "Etkinlik hatırlatması", template_version_seq: 7, recipients: 5, queued: 5, created_at: "2026-12-18T08:30:00Z" },
+  ]);
+
+/** Özet'in kapalı bölümünü açar; eski ekranda bölüm yok. */
+async function bolumuAc(page: Page, name: string) {
+  const toggle = page.getByRole("button", { name });
+  if (await toggle.count()) await toggle.click();
+}
+
 const SHOTS: readonly Shot[] = [
   { name: "01-ozet-yk", profile: "yk", path: () => "/" },
   { name: "01m-ozet-yk-telefon", profile: "yk", path: () => "/", mobile: true },
@@ -66,31 +124,10 @@ const SHOTS: readonly Shot[] = [
   { name: "17-liste-ayrinti", profile: "yk", path: (ids) => `/mailing-lists/show/${ids.gecekodu}` },
   { name: "18-engellenenler-yk", profile: "yk", path: () => "/suppressions", before: (page) => mockSuppressions(page) },
   { name: "19-ozet-dk", profile: "dk", path: () => "/" },
-  {
-    name: "19a-ozet-dk-csv-indirmeleri",
-    profile: "dk",
-    path: () => "/",
-    before: async (_page, skynotify) =>
-      skynotify.recordCsvDownloads([
-        { id: 4, actor: { sub: "s-ayse", name: "Ayşe Yönetici" }, kind: "suppressions", task_id: null, row_count: 18, filters: { reason: "unsubscribed" }, created_at: "2026-12-22T14:05:00Z" },
-        {
-          id: 3,
-          actor: { sub: "s-mert", name: "Mert Yönetici" },
-          kind: "sends",
-          task_id: null,
-          row_count: 46,
-          filters: { status: "failed", kind: ["bulk"], from: "2026-10-31T21:00:00Z", before: "2026-11-30T21:00:00Z", q: true },
-          created_at: "2026-12-21T09:40:00Z",
-        },
-        { id: 2, actor: { sub: "s-ayse", name: "Ayşe Yönetici" }, kind: "recipients", task_id: "5c0de000-0000-4000-8000-000000000001", row_count: 312, filters: {}, created_at: "2026-12-20T17:12:00Z" },
-        { id: 1, actor: { sub: "00000000-0000-4000-8000-000000000000", name: "Silinmiş kullanıcı" }, kind: "sends", task_id: null, row_count: 128, filters: {}, created_at: "2026-12-18T08:30:00Z" },
-      ]),
-    prepare: async (page) => {
-      // Eski ekranda bölüm yok.
-      const toggle = page.getByRole("button", { name: "CSV indirmeleri" });
-      if (await toggle.count()) await toggle.click();
-    },
-  },
+  { name: "19a-ozet-dk-csv-indirmeleri", profile: "dk", path: () => "/", before: csvKayitlari, prepare: (page) => bolumuAc(page, "CSV indirmeleri") },
+  { name: "19am-ozet-dk-csv-indirmeleri-telefon", profile: "dk", path: () => "/", mobile: true, before: csvKayitlari, prepare: (page) => bolumuAc(page, "CSV indirmeleri") },
+  { name: "19b-ozet-dk-test-postalari", profile: "dk", path: () => "/", before: testKayitlari, prepare: (page) => bolumuAc(page, "Test postaları") },
+  { name: "19bm-ozet-dk-test-postalari-telefon", profile: "dk", path: () => "/", mobile: true, before: testKayitlari, prepare: (page) => bolumuAc(page, "Test postaları") },
   { name: "20-ozet-lider", profile: "leader", path: () => "/" },
   { name: "20a-ozet-admin", profile: "adminGroup", path: () => "/" },
   {
@@ -122,6 +159,20 @@ const SHOTS: readonly Shot[] = [
       await page.getByRole("button", { name: "Seçilenleri karşılaştır" }).click();
     },
   },
+  { name: "32-yeni-gonderim-konu-bos", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`, prepare: (page) => bosKonu(page) },
+  {
+    name: "32a-gonderim-onayi-konu-bos",
+    profile: "yk",
+    path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`,
+    prepare: async (page) => {
+      await bosKonu(page);
+      await gozdenGecir(page);
+      await page.getByRole("button", { name: "Gönder…", exact: true }).click();
+    },
+  },
+  { name: "33-gozden-gecir-test-postasi", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`, before: testSunucusu, prepare: (page) => testPenceresi(page, false) },
+  { name: "33a-test-postasi-sonuc", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`, before: testSunucusu, prepare: (page) => testPenceresi(page, true) },
+  { name: "33m-test-postasi-telefon", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`, mobile: true, before: testSunucusu, prepare: (page) => testPenceresi(page, true) },
   {
     name: "03x-gonderim-satir-acik",
     profile: "yk",

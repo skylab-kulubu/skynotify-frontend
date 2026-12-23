@@ -25,7 +25,7 @@ export const ROLE = {
   unsubscribesReactivate: "skynotify:unsubscribes:reactivate",
   /** Removes a bounce from the suppression list and reads the bounce rate. */
   suppressionsManage: "skynotify:suppressions:manage",
-  /** Who opened a sensitive send's content (DK alone): not the roles that open it. */
+  /** Who opened a sensitive send's content, downloaded a CSV file or sent a test mail (DK alone): not the roles that do. */
   auditRead: "skynotify:audit:read",
 } as const;
 
@@ -73,6 +73,7 @@ const GIVEN_BY: Readonly<Record<Permission, readonly (readonly Role[])[]>> = {
   "suppression.remove": [[ROLE.suppressionsManage]],
   "suppression.reactivate": [[ROLE.unsubscribesReactivate]],
   "csv_download.read": [[ROLE.auditRead]],
+  "test_mail.read": [[ROLE.auditRead]],
 };
 
 export function hasAccess(roles: readonly string[]): boolean {

@@ -18,6 +18,7 @@ import { sendControls } from "./send-controls";
 import { sendAccess } from "./send-form/access";
 import { mayRetry, offersUncertain } from "./send-retry";
 import type { Send } from "./sends";
+import { readsTestMails } from "./test-mail-records";
 import { templateActions, type TemplateRow } from "./templates";
 import { mayReadTrackingRecipients } from "./tracking-report";
 
@@ -80,6 +81,7 @@ const QUESTIONS: readonly Question[] = [
   ["a send's recipients in its report", (has) => has(ROLE.mailsRead), ({ can }) => mayReadTrackingRecipients(can, "other", SEND)],
   ["who opened a send's content", (has) => has(ROLE.auditRead), ({ can }) => readsContentViews(can)],
   ["who downloaded a CSV file", (has) => has(ROLE.auditRead), ({ can }) => readsCsvDownloads(can)],
+  ["who sent a test mail", (has) => has(ROLE.auditRead), ({ can }) => readsTestMails(can)],
   ["the sends beside a request or an address", (has) => has(ROLE.mailsRead), ({ can }) => can["send.read"]],
   ["a request's template", (has) => has(ROLE.templatesRead), ({ can }) => can["approval.submit"]],
   ["a template's name as a link", readsTemplates, ({ can }) => can["template.read"]],

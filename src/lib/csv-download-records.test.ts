@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
-import { csvFiltersText, fetchCsvDownloads, readsCsvDownloads, showsCsvDownloads, type CsvDownloadRecord } from "./csv-download-records";
+import { csvFiltersText, fetchCsvDownloads, readsCsvDownloads, type CsvDownloadRecord } from "./csv-download-records";
 import { accessOf, ROLE } from "./roles";
 
 describe("who downloaded a CSV file", () => {
@@ -15,16 +15,6 @@ describe("who downloaded a CSV file", () => {
     const { api, calls } = scriptedClient(json(200, [], { "X-Total-Count": "21" }));
     assert.equal((await fetchCsvDownloads(api, 2)).total, 21);
     assert.equal(calls[0].url, `${TEST_BASE_URL}/csv_downloads?_start=20&_end=40`);
-  });
-
-  it("shows once the API answered, and stays while another page loads", () => {
-    assert.equal(showsCsvDownloads({ status: "loading" }, false), false);
-    assert.equal(showsCsvDownloads({ status: "loading" }, true), true);
-    assert.equal(showsCsvDownloads({ status: "success" }, false), true);
-    assert.equal(showsCsvDownloads({ status: "error", code: 500 }, false), true);
-    // No such route yet, or the role was taken away.
-    assert.equal(showsCsvDownloads({ status: "error", code: 404 }, false), false);
-    assert.equal(showsCsvDownloads({ status: "error", code: 403 }, true), false);
   });
 
   const text = (filters: CsvDownloadRecord["filters"], created_at = "2026-12-21T09:40:00Z") => csvFiltersText({ filters, created_at });
