@@ -120,7 +120,7 @@ function TestPanel({ app: App, menu }: Module) {
     <PanelModuleProvider ctx={ctx} location={location}>
       {/* The panel's frame and what it gives a page (core-frontend AuthenticatedChrome, ModulePlace): its width, its height and larger controls */}
       <skylcn.SkylcnProvider locale="tr">
-        <skylcn.AppShell storageKey={null} sidebar={<Menu menu={menu} ctx={ctx} />}>
+        <skylcn.AppShell storageKey={null} sidebar={<Menu menu={menu} ctx={ctx} pathname={`/${location.path.join('/')}`} />}>
           <skylcn.ControlSizeProvider size="lg">
             <div tabIndex={-1} className="outline-hidden md:has-data-[slot=app-shell-fill]:h-full">
               <App path={location.path} ctx={ctx} />
@@ -132,8 +132,13 @@ function TestPanel({ app: App, menu }: Module) {
   );
 }
 
-function Menu({ menu, ctx }: { menu: PanelModuleMenu; ctx: PanelContext }) {
+function Menu({ menu, ctx, pathname }: { menu: PanelModuleMenu; ctx: PanelContext; pathname: string }) {
   const state = useModuleMenu(menu, ctx);
+  // The closest one above the open page, as in the panel
+  const open = (state.status === 'ready' ? state.links : [])
+    .map(({ path }) => path)
+    .filter((path) => (path === '/' ? pathname === path : `${pathname}/`.startsWith(`${path}/`)))
+    .sort((a, b) => b.length - a.length)[0];
   return (
     <nav aria-label={menu.section.label} aria-busy={state.status === 'loading'}>
       {state.status === 'failed' ? <button onClick={state.retry}>Yeniden dene</button> : null}
@@ -141,7 +146,7 @@ function Menu({ menu, ctx }: { menu: PanelModuleMenu; ctx: PanelContext }) {
         {state.status === 'ready' &&
           state.links.map(({ path, label, badge }) => (
             <li key={path}>
-              <contract.Link to={path}>
+              <contract.Link to={path} aria-current={path === open ? 'page' : undefined}>
                 {label} {badge}
               </contract.Link>
             </li>

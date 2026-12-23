@@ -17,6 +17,7 @@ export const source: RsbuildConfig = {
     alias: {
       // The app's own source: checks.yml and module-ghcr.yml run for all of it
       '@': here('../src'),
+      'next/dynamic$': here('src/next-dynamic.tsx'),
       'next/link$': '@skylab-kulubu/panel-modul/next-shim/link',
       'next/navigation$': '@skylab-kulubu/panel-modul/next-shim/navigation',
     },

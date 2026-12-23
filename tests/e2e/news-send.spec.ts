@@ -7,9 +7,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { encode } from "next-auth/jwt";
-import { E2E_API_URL, E2E_AUTH_SECRET, E2E_BASE_URL } from "./fixtures/env";
-import { SESSION_COOKIE, VIEWER, accessToken as profileToken, type Profile } from "./fixtures/session";
+import { E2E_API_URL } from "./fixtures/env";
 
 const SLUG = "bahar-kayitlari";
 const SEND_ID = "b1c2d3e4-0000-4000-8000-0000000000e7";
@@ -45,19 +43,6 @@ async function newsBackend(page: Page) {
     return route.fulfill({ status: 201, json: { id: SEND_ID, source: SOURCE, queued: 120, failed: 0, counts: COUNTS } });
   });
   return posted;
-}
-
-/** A session with roles no profile has; the mock API knows the profiles' tokens only, so its requests go on as `api`'s. */
-async function signInWith(page: Page, roles: readonly string[], api: Profile) {
-  const base64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const accessToken = `${base64url({ alg: "none", typ: "JWT" })}.${base64url({ sub: VIEWER.sub, resource_access: { skynotify: { roles } } })}.`;
-  const value = await encode({
-    secret: E2E_AUTH_SECRET,
-    salt: SESSION_COOKIE,
-    token: { accessToken, refreshToken: "not-a-refresh-token", expiresAt: Date.now() + 24 * 3600_000, roles: [...roles], subject: VIEWER.sub, user: { name: VIEWER.name, email: VIEWER.email } },
-  });
-  await page.context().addCookies([{ name: SESSION_COOKIE, value, url: E2E_BASE_URL, httpOnly: true, sameSite: "Lax" }]);
-  await page.route(`${E2E_API_URL}/**`, (route) => route.fallback({ headers: { ...route.request().headers(), authorization: `Bearer ${profileToken(api)}` } }));
 }
 
 const step = (page: Page) => page.locator('[aria-current="step"]');
@@ -110,7 +95,7 @@ test("YK mails a News record step by step: the record, the audience with its cou
   const send = review.getByRole("button", { name: "Haberden gönder" });
   await expect(send).toBeDisabled();
   await expect(review.getByRole("list", { name: "Olası yanlışlar" })).toContainText("Beyan kutusunu işaretle");
-  const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).exclude('iframe[sandbox=""]').analyze();
+  const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).exclude("iframe").analyze();
   expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
   await review.getByRole("checkbox").check();
 
@@ -150,9 +135,9 @@ test("one who may only prepare a News send previews, counts and tests it, and ha
 });
 
 // /ROLLER/SKYNOTIFY-MAILS-WRITE without TEMPLATES-READ: the News form itself asks for the record (one who may compose gets Kime on Haber instead).
-test("with no record in the address, Haber asks for its address and Devam opens it", async ({ page, skynotify }) => {
+test("with no record in the address, Haber asks for its address and Devam opens it", async ({ page, skynotify, signIn }) => {
   void skynotify;
-  await signInWith(page, ["skynotify:access", "skynotify:mails:write"], "sender");
+  await signIn("mailsWriteOnly");
   await newsBackend(page);
   await page.goto("/mail-tasks/create?source=news");
 

@@ -19,6 +19,9 @@
       "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime.d.ts"],
       "@skylab-kulubu/skylcn-ui": ["./node_modules/@skylab-kulubu/skylcn-ui/dist/index.d.ts"],
       "lucide-react": ["./node_modules/lucide-react"],
+      "@tiptap/*": ["./node_modules/@tiptap/*"],
+      "@tiptap/pm/*": ["./node_modules/@tiptap/pm/dist/*/index.d.ts"],
+      "next/dynamic": ["./src/next-dynamic.tsx"],
       "next/link": ["./node_modules/@skylab-kulubu/panel-modul/dist/next-shim/link.d.ts"],
       "next/navigation": ["./node_modules/@skylab-kulubu/panel-modul/dist/next-shim/navigation.d.ts"]
     }

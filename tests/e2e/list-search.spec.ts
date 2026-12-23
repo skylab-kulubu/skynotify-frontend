@@ -8,7 +8,8 @@ import { expect, test } from "./fixtures";
 
 const html = "<!DOCTYPE html><html><body><p>Merhaba</p></body></html>";
 
-test("a template on a later page is found by its key", async ({ page, skynotify, signIn }) => {
+test("a template on a later page is found by its key", async ({ page, skynotify, signIn, place }) => {
+  test.skip(place === "panel", "the module has no templates yet");
   await signIn("writer");
   // The mock lists in the order added, as the API lists the newest first: the old template comes last, on page 2.
   for (let i = 1; i <= 30; i += 1) {

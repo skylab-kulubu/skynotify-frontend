@@ -5,10 +5,13 @@ import { MailingListShow } from '@/app/(console)/mailing-lists/_components/Maili
 import { MailingListsPage } from '@/app/(console)/mailing-lists/_components/MailingListsPage';
 import { SuppressionsPage } from '@/app/(console)/suppressions/_components/SuppressionsPage';
 import { HomeScreen } from '@/components/home/HomeScreen';
+import { ApprovalDetail } from '@/components/mail-approvals/ApprovalDetail';
+import { ApprovalList } from '@/components/mail-approvals/ApprovalList';
 import { PersonHistory } from '@/components/people/PersonHistory';
 import { RecipientMail } from '@/components/recipient/RecipientMail';
 import { SendDetail } from '@/components/sends/SendDetail';
 import { SendList } from '@/components/sends/SendList';
+import { ResubmitForm, SendForm } from '@/components/sends/compose/SendForm';
 import { sectionLabel } from '@/lib/access';
 
 type Page = Readonly<{
@@ -24,8 +27,12 @@ type Page = Readonly<{
 const PAGES: readonly Page[] = [
   { path: '/', title: sectionLabel('/'), draw: () => <HomeScreen /> },
   { path: '/mail-tasks', title: sectionLabel('/mail-tasks'), draw: () => <SendList /> },
+  { path: '/mail-tasks/create', title: sectionLabel('/mail-tasks/create'), draw: () => <SendForm /> },
   { path: '/mail-tasks/show/:id', title: 'Gönderim', draw: (id) => <SendDetail id={id} /> },
   { path: '/mail-tasks/show/:id/recipients/:id', title: 'Posta takibi', draw: (sendId, rowId) => <RecipientMail sendId={sendId} rowId={rowId} /> },
+  { path: '/mail-approvals', title: sectionLabel('/mail-approvals'), draw: () => <ApprovalList /> },
+  { path: '/mail-approvals/show/:id', title: 'Onay isteği', draw: (id) => <ApprovalDetail id={id} /> },
+  { path: '/mail-approvals/edit/:id', title: 'İsteği yeniden sun', draw: (id) => <ResubmitForm id={id} /> },
   { path: '/people', title: sectionLabel('/people'), draw: () => <PersonHistory /> },
   { path: '/mailing-lists', title: sectionLabel('/mailing-lists'), draw: () => <MailingListsPage /> },
   { path: '/mailing-lists/create', title: 'Yeni liste', draw: () => <MailingListCreate /> },
