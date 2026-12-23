@@ -2771,6 +2771,408 @@
       "{{if .UnsubscribeUrl}}"
     ]
   },
+  "team.task.due_soon": {
+    "subject": "{{.TeamName}}: görevin son tarihi yaklaşıyor",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "TaskTitle",
+      "TeamTaskId",
+      "DueAt"
+    ],
+    "requiredVariables": [
+      "TaskTitle",
+      "DueAt",
+      "TeamId",
+      "TeamTaskId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "DueAt",
+      "TaskTitle",
+      "TeamId",
+      "TeamName",
+      "TeamTaskId"
+    ],
+    "referenced": [
+      "DueAt",
+      "TaskTitle",
+      "TeamId",
+      "TeamName",
+      "TeamTaskId",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.DueAt}}",
+      "{{.TaskTitle}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.TeamTaskId}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "team.task.changed": {
+    "subject": "{{.TeamName}}: görevinin son tarihi değişti",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "TaskTitle",
+      "TeamTaskId",
+      "DueAt"
+    ],
+    "requiredVariables": [
+      "TaskTitle",
+      "DueAt",
+      "TeamId",
+      "TeamTaskId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "DueAt",
+      "TaskTitle",
+      "TeamId",
+      "TeamName",
+      "TeamTaskId"
+    ],
+    "referenced": [
+      "DueAt",
+      "TaskTitle",
+      "TeamId",
+      "TeamName",
+      "TeamTaskId",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.DueAt}}",
+      "{{.TaskTitle}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.TeamTaskId}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "team.meeting.reminder": {
+    "subject": "{{.TeamName}}: toplantı hatırlatması",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "MeetingTitle",
+      "MeetingId",
+      "StartsAt",
+      "Venue",
+      "Online"
+    ],
+    "requiredVariables": [
+      "MeetingTitle",
+      "StartsAt",
+      "TeamId",
+      "MeetingId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "MeetingId",
+      "MeetingTitle",
+      "Online",
+      "StartsAt",
+      "TeamId",
+      "TeamName",
+      "Venue"
+    ],
+    "referenced": [
+      "MeetingId",
+      "MeetingTitle",
+      "Online",
+      "StartsAt",
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl",
+      "Venue"
+    ],
+    "actions": [
+      "{{.MeetingId}}",
+      "{{.MeetingTitle}}",
+      "{{.StartsAt}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Venue}}",
+      "{{if .Online}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Venue}}"
+    ]
+  },
+  "team.meeting.minutes_published": {
+    "subject": "{{.TeamName}}: toplantı tutanağı yayımlandı",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "MeetingTitle",
+      "MeetingId",
+      "StartsAt"
+    ],
+    "requiredVariables": [
+      "MeetingTitle",
+      "TeamId",
+      "MeetingId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "MeetingId",
+      "MeetingTitle",
+      "StartsAt",
+      "TeamId",
+      "TeamName"
+    ],
+    "referenced": [
+      "MeetingId",
+      "MeetingTitle",
+      "StartsAt",
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.MeetingId}}",
+      "{{.MeetingTitle}}",
+      "{{.StartsAt}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "team.poll.opened": {
+    "subject": "{{.TeamName}}: yeni oylama",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "PollTitle",
+      "PollId",
+      "ClosesAt"
+    ],
+    "requiredVariables": [
+      "PollTitle",
+      "ClosesAt",
+      "TeamId",
+      "PollId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "ClosesAt",
+      "PollId",
+      "PollTitle",
+      "TeamId",
+      "TeamName"
+    ],
+    "referenced": [
+      "ClosesAt",
+      "PollId",
+      "PollTitle",
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.ClosesAt}}",
+      "{{.PollId}}",
+      "{{.PollTitle}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "team.poll.closing": {
+    "subject": "{{.TeamName}}: oylama kapanıyor",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "PollTitle",
+      "PollId",
+      "ClosesAt"
+    ],
+    "requiredVariables": [
+      "PollTitle",
+      "ClosesAt",
+      "TeamId",
+      "PollId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "ClosesAt",
+      "PollId",
+      "PollTitle",
+      "TeamId",
+      "TeamName"
+    ],
+    "referenced": [
+      "ClosesAt",
+      "PollId",
+      "PollTitle",
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.ClosesAt}}",
+      "{{.PollId}}",
+      "{{.PollTitle}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "team.notice.posted": {
+    "subject": "{{.TeamName}}: yeni ekip notu",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId"
+    ],
+    "requiredVariables": [
+      "TeamId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "TeamId",
+      "TeamName"
+    ],
+    "referenced": [
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "team.leader.weekly_digest": {
+    "subject": "{{.TeamName}}: haftalık özet",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "WeekStart",
+      "WeekEnd",
+      "MeetingCount",
+      "AttendanceRate",
+      "MissingCount",
+      "AttentionCount",
+      "Alerts"
+    ],
+    "requiredVariables": [
+      "MeetingCount",
+      "MissingCount",
+      "TeamId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Alerts",
+      "AttendanceRate",
+      "AttentionCount",
+      "MeetingCount",
+      "MissingCount",
+      "TeamId",
+      "TeamName",
+      "WeekEnd",
+      "WeekStart"
+    ],
+    "referenced": [
+      "Alerts",
+      "AttendanceRate",
+      "AttentionCount",
+      "MeetingCount",
+      "MissingCount",
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl",
+      "WeekEnd",
+      "WeekStart"
+    ],
+    "actions": [
+      "{{.AttendanceRate}}",
+      "{{.AttentionCount}}",
+      "{{.MeetingCount}}",
+      "{{.MissingCount}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.WeekEnd}}",
+      "{{.WeekStart}}",
+      "{{else if eq .Code `attendance_drop`}}",
+      "{{else if eq .Code `low_attendance`}}",
+      "{{else if eq .Code `low_on_time`}}",
+      "{{else if eq .Code `no_leader`}}",
+      "{{else if eq .Code `no_status`}}",
+      "{{if .Alerts}}",
+      "{{if .AttendanceRate}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if eq .Code `no_recent_meeting`}}",
+      "{{range .Alerts}}"
+    ]
+  },
+  "team.status.reminder": {
+    "subject": "{{.TeamName}}: ekip durumunu güncelle",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "LastStatusAt"
+    ],
+    "requiredVariables": [
+      "TeamId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "LastStatusAt",
+      "TeamId",
+      "TeamName"
+    ],
+    "referenced": [
+      "LastStatusAt",
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.LastStatusAt}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .LastStatusAt}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
   "competition.entry-added": {
     "subject": "{{.EventName}}: yarışma kaydın yapıldı",
     "system": true,
