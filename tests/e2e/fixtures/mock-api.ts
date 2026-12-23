@@ -292,6 +292,17 @@ export type ContentViewFixture = {
   created_at: string;
 };
 
+/** One download of a CSV file, as `GET /csv_downloads` gives it. */
+export type CsvDownloadFixture = {
+  id: number;
+  actor: { sub: string | null; name: string | null };
+  kind: "recipients" | "sends" | "suppressions";
+  task_id: string | null;
+  row_count: number;
+  filters: Record<string, unknown>;
+  created_at: string;
+};
+
 /** What a tracked send's read routes answer: the summary, and every recipient row. */
 export type TrackingFixture = {
   summary: { retained: boolean; report: Record<string, unknown> | null };
@@ -461,6 +472,7 @@ export class MockSkyNotify {
   private senderPaused = false;
   private csv: "open" | "busy" | "absent" = "open";
   private readonly recipientDetails = new Map<string, Record<string, unknown>>();
+  private csvDownloads: CsvDownloadFixture[] | null = null;
   private teamAudiences: unknown[] | null = null;
   private newsAvailability: Record<string, unknown> | null = null;
   /** Engellenen adresler (skynotify-backend registerSuppressionRoutes): what the suppression routes answer. */
@@ -710,6 +722,11 @@ export class MockSkyNotify {
     this.sends.get(id)!.contentViews = views;
   }
 
+  /** Who downloaded a CSV file, newest first; until it is called the backend has no such route (404). */
+  recordCsvDownloads(downloads: CsvDownloadFixture[]) {
+    this.csvDownloads = downloads;
+  }
+
   /** The send's history, as `GET /mail_tasks/:id/events` gives it, or the answer the route gives instead (a 403). */
   setEvents(id: string, events: unknown[] | Answer) {
     this.sends.get(id)!.events = events;
@@ -756,6 +773,11 @@ export class MockSkyNotify {
   /** The requests for who opened a send's content. */
   contentViewRequests(): Recorded[] {
     return this.requests.filter((request) => /^\/mail_tasks\/[^/]+\/content-views$/.test(request.path));
+  }
+
+  /** The requests for who downloaded a CSV file. */
+  csvDownloadRequests(): Recorded[] {
+    return this.requests.filter((request) => request.path === "/csv_downloads");
   }
 
   /** The requests for a send's recipients one by one. */
@@ -1273,6 +1295,13 @@ export class MockSkyNotify {
       const start = Number(query.get("_start") ?? 0);
       const end = Number(query.get("_end") ?? 10);
       return { status: 200, body: views.slice(start, end), headers: { "X-Total-Count": String(views.length) } };
+    }
+    // Who downloaded a CSV file: skynotify:audit:read alone, newest first, paged.
+    if (method === "GET" && path === "/csv_downloads" && this.csvDownloads) {
+      if (!can("skynotify:audit:read")) return refuse(403, "server.forbidden");
+      const start = Number(query.get("_start") ?? 0);
+      const end = Number(query.get("_end") ?? 10);
+      return { status: 200, body: this.csvDownloads.slice(start, end), headers: { "X-Total-Count": String(this.csvDownloads.length) } };
     }
     // A send's history (skynotify-backend B3): mails:read, oldest first.
     const eventsMatch = /^\/mail_tasks\/([^/]+)\/events$/.exec(path);
