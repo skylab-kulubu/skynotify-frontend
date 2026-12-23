@@ -725,9 +725,10 @@ describe("the Template seed's Notification types", () => {
     }
   });
 
-  it("register the team task mails as optional types of the team work category, by e-mail and the inbox", () => {
-    for (const key of ["team.task.assigned", "team.task.returned", "team.task.reviewed"]) {
-      const n = repoTemplates.find(({ meta }) => meta.key === key)?.meta.notification;
+  it("register every team work mail as an optional type of the team work category, by e-mail and the inbox", () => {
+    const teamWork = repoTemplates.filter(({ meta }) => meta.key.startsWith("team."));
+    assert.equal(teamWork.length, 12);
+    for (const { meta: { key, notification: n } } of teamWork) {
       assert.deepEqual(
         n && { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category },
         { required: false, lane: "system", channels: ["email", "inbox"], category: "team.calisma" },
