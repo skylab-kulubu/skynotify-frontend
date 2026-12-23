@@ -45,4 +45,31 @@ export default tseslint.config(
       ...nextPlugin.configs["core-web-vitals"].rules,
     },
   },
+  // The screens are drawn in two places: this site and the admin panel's module (module/). What
+  // belongs to this site alone (the Auth.js session, the shell around the screens) reaches them
+  // through useConsole() and useApi(), never by import: the module's build has none of it.
+  {
+    files: ["src/components/**/*.{ts,tsx}", "src/lib/**/*.{ts,tsx}", "src/app/(console)/**/_components/**/*.{ts,tsx}"],
+    ignores: [
+      "src/components/auth/**",
+      "src/components/layout/{ConsoleShell,SessionConsole,SessionEndedDialog,Sidebar,UserMenu}.tsx",
+      "src/lib/auth/**",
+      "src/lib/{runtime-config,shell-apps-server}.ts",
+      "**/*.test.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex:
+                "^(next-auth(/.*)?|next/headers|server-only|@/auth|@/lib/auth/.*|@/lib/shell-apps-server|@/components/auth/.*|@/components/layout/(ConsoleShell|SessionConsole|SessionEndedDialog|Sidebar|UserMenu))$",
+              message: "A screen also runs in the admin panel's module: take it from useConsole() or useApi().",
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

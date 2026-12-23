@@ -13,15 +13,15 @@ import { SquarePen } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
-import { ConsoleProvider, type ConsoleUser, type RefreshRoles } from './ConsoleContext';
+import type { ConsoleUser } from './ConsoleContext';
 import { EnvironmentBadge, EnvironmentStrip } from './EnvironmentStrip';
 import { RecordTitleProvider, useRecordTitleFor } from './RecordTitle';
 import { RoleGate } from './RoleGate';
+import { SessionApiProvider, SessionConsole, type RefreshRoles } from './SessionConsole';
 import { SessionEndedDialog } from './SessionEndedDialog';
 import { Sidebar } from './Sidebar';
 import { UserMenu } from './UserMenu';
 import { composeAction, hasRole, ROLE, seesOwnRequestsOnly } from '@/lib/access';
-import { ApiProvider } from '@/lib/api/react';
 import { shellCrumbs } from '@/lib/chrome-breadcrumbs';
 import { isSandbox } from '@/lib/environment';
 import type { PublicConfig } from '@/lib/runtime-config';
@@ -76,14 +76,14 @@ export function ConsoleShell({ children, roles, user, config, refreshRoles, team
   const compose = composeAction(roles, { teamSeat: teamSeat !== null });
   const account = <UserMenu name={user.name} email={user.email} accountUrl={config.accountUrl} pictureUrl={shell.pictureUrl} />;
   return (
-    <ConsoleProvider roles={roles} user={user} config={config} teamSeat={teamSeat} refreshRoles={refreshRoles}>
-      <ApiProvider baseUrl={config.apiUrl}>
+    <SessionConsole roles={roles} user={user} config={config} teamSeat={teamSeat} refreshRoles={refreshRoles}>
+      <SessionApiProvider baseUrl={config.apiUrl}>
         <RecordTitleProvider>
           <EnvironmentStrip sandbox={sandbox} />
           <AppShell
             // Keeps the collapsed choice people made before the move to skylcn-ui
             storageKey="skylab.mail.sidebar-collapsed"
-            sidebar={<Sidebar apps={shell.apps} />}
+            sidebar={<Sidebar apps={shell.apps} consoles={config.consoles} />}
             header={<ShellCrumbs teamSeat={teamSeat !== null} roles={roles} />}
           >
             <AppShellActions
@@ -105,7 +105,7 @@ export function ConsoleShell({ children, roles, user, config, refreshRoles, team
             <SessionEndedDialog />
           </Suspense>
         </RecordTitleProvider>
-      </ApiProvider>
-    </ConsoleProvider>
+      </SessionApiProvider>
+    </SessionConsole>
   );
 }
