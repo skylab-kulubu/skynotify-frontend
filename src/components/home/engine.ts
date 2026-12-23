@@ -72,18 +72,19 @@ export function engineView(summary: Pick<SendSummary, "engine" | "bulk_held_unti
   const { lanes, budget } = summary.engine ?? {};
   if (!lanes || !budget) return null;
   const longest = Math.max(queued(lanes.bulk), queued(lanes.system));
-  const spent = queued(lanes.bulk) === 0 ? null : bulkShareSpent(budget.day) ? "günlük" : bulkShareSpent(budget.minute) ? "dakikalık" : null;
+  // Only mail whose time has come waits for the budget: a paused send's stays until someone resumes it.
+  const spent = lanes.bulk.oldest_pending_seconds === null ? null : bulkShareSpent(budget.day) ? "günlük" : bulkShareSpent(budget.minute) ? "dakikalık" : null;
   const figures = engineFigures(summary, now);
   return {
     idle: longest === 0 && budget.minute.used === 0 && budget.day.used === 0 && figures.length === 0,
-    lanes: longest === 0 ? [] : [laneBar("bulk", "Toplu", lanes.bulk, longest), laneBar("system", "Tek kişiye", lanes.system, longest)],
+    lanes: longest === 0 ? [] : [laneBar("bulk", "Toplu", lanes.bulk, longest), laneBar("system", "Öncelikli", lanes.system, longest)],
     budget: [...budgetBar("minute", "Son dakika", budget.minute), ...budgetBar("day", "Son 24 saat", budget.day)],
     budgetNote: spent ? `Toplu gönderimin ${spent} payı doldu; bekleyenler yer açıldıkça gider.` : null,
     figures,
   };
 }
 
-/** The figures that are not zero. Colour only where something went wrong: a throttled account, a send that paused itself, mail that may have gone out, a schedule that did not start. */
+/** The figures that are not zero. Colour only where something went wrong: a throttled account, a send that paused itself, mail that may have gone out, a schedule that did not start or whose time passed. */
 function engineFigures({ engine, bulk_held_until }: Pick<SendSummary, "engine" | "bulk_held_until">, now: Date): StripFigure[] {
   const figures: StripFigure[] = [];
   const throttles = engine?.last_24_hours?.throttles ?? 0;
@@ -117,12 +118,16 @@ function engineFigures({ engine, bulk_held_until }: Pick<SendSummary, "engine" |
   if (retryable > 0) figures.push({ key: "retryable", label: "Yeniden denenebilir", value: formatCount(retryable), note: "alıcı, son 7 gün" });
 
   const schedules = engine?.schedules;
-  if (schedules && schedules.waiting > 0) {
+  if (schedules && schedules.next_7_days > 0) {
+    const first = schedules.next_at ? new Date(schedules.next_at) : null;
+    const overdue = first !== null && now.getTime() - first.getTime() > MINUTE * 1000;
     figures.push({
       key: "schedules",
       label: "Zamanlanan · 7 gün",
       value: formatCount(schedules.next_7_days),
-      note: schedules.next_at ? `ilki ${CLUB_DAY_HOUR.format(new Date(schedules.next_at))}` : undefined,
+      note: overdue ? "zamanı geçti" : first ? `ilki ${CLUB_DAY_HOUR.format(first)}` : undefined,
+      // SkyNotify starts a send within moments of its time: one still waiting after a minute is not being started.
+      tone: overdue ? "busy" : undefined,
       href: sendListHref({ status: "scheduled" }),
     });
   }

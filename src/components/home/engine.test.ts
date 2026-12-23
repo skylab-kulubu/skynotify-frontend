@@ -46,7 +46,7 @@ describe("the sender engine on Özet", () => {
     assert.equal(idle, false);
     assert.deepEqual(lanes, [
       { key: "bulk", label: "Toplu", share: 100, detail: "200 posta · en eskisi 4 dakikadır" },
-      { key: "system", label: "Tek kişiye", share: 5, detail: "10 posta" },
+      { key: "system", label: "Öncelikli", share: 5, detail: "10 posta" },
     ]);
   });
 
@@ -74,11 +74,13 @@ describe("the sender engine on Özet", () => {
   it("says why bulk mail waits only while some does, the day's share before the minute's", () => {
     const minute = { used: 17, limit: 25, bulk_used: 17, bulk_limit: 17 };
     const day = { used: 6300, limit: 9000, bulk_used: 6300, bulk_limit: 6300 };
-    const lanes = { bulk: { ...LANE, pending: 5 }, system: LANE };
+    const lanes = { bulk: { pending: 5, processing: 0, oldest_pending_seconds: 30 }, system: LANE };
     assert.equal(view({ lanes, budget: { minute, day: IDLE.budget!.day } }).budgetNote, "Toplu gönderimin dakikalık payı doldu; bekleyenler yer açıldıkça gider.");
     assert.equal(view({ lanes, budget: { minute, day } }).budgetNote, "Toplu gönderimin günlük payı doldu; bekleyenler yer açıldıkça gider.");
     assert.equal(view({ lanes }).budgetNote, null);
     assert.equal(view({ lanes: { bulk: LANE, system: { ...LANE, pending: 5 } }, budget: { minute, day } }).budgetNote, null);
+    // Only a paused send's mail waits: none of it is due, and room in the budget sends none of it.
+    assert.equal(view({ lanes: { bulk: { ...LANE, pending: 200 }, system: LANE }, budget: { minute, day } }).budgetNote, null);
   });
 
   it("says a throttled account, and in the club's time until when it holds", () => {
@@ -114,9 +116,20 @@ describe("the sender engine on Özet", () => {
     assert.equal(waiting.note, "ilki 24 Ara 10:00");
     assert.equal(waiting.tone, undefined);
     assert.equal(waiting.href, "/mail-tasks?status=scheduled");
+    // One further away leaves the engine as idle as it is.
+    assert.equal(view({ schedules: { waiting: 1, next_7_days: 0, next_at: "2027-01-12T07:00:00Z" } }).idle, true);
     const notStarted = figure({ last_24_hours: { throttles: 0, schedule_failures: 1 } });
     assert.equal(notStarted.label, "Başlatılamayan");
     assert.equal(notStarted.tone, "bad");
     assert.equal(notStarted.href, "/mail-tasks?status=fire_failed");
+  });
+
+  it("warns when the first schedule's time passed more than a minute ago: nothing is starting it", () => {
+    const at = (next_at: string) => figure({ schedules: { waiting: 1, next_7_days: 1, next_at } });
+    assert.equal(at("2026-12-22T08:58:59Z").note, "zamanı geçti");
+    assert.equal(at("2026-12-22T08:58:59Z").tone, "busy");
+    // Its own minute: the start is on its way.
+    assert.equal(at("2026-12-22T08:59:00Z").note, "ilki 22 Ara 11:59");
+    assert.equal(at("2026-12-22T08:59:00Z").tone, undefined);
   });
 });

@@ -233,12 +233,12 @@ test("the sender engine: what waits and the budget as bars, and what it lived th
 
   await page.goto("/");
   await expect(bar(page, "Toplu")).toHaveText("Toplu1.200 posta · en eskisi 5 saattir");
-  await expect(bar(page, "Tek kişiye")).toHaveText("Tek kişiye3 posta");
+  await expect(bar(page, "Öncelikli")).toHaveText("Öncelikli3 posta");
   await expect(bar(page, "Son dakika")).toHaveText("Son dakika19 / 25 · toplu 17 / 17");
   await expect(bar(page, "Son 24 saat")).toHaveText("Son 24 saat4.500 / 9.000 · toplu 4.100 / 6.300");
   const filled = (label: string) => bar(page, label).locator("[aria-hidden] > span").evaluate((fill) => (fill as HTMLElement).style.width);
   expect(await filled("Toplu")).toBe("100%");
-  expect(await filled("Tek kişiye")).toBe("0.25%");
+  expect(await filled("Öncelikli")).toBe("0.25%");
   expect(await filled("Son dakika")).toBe("76%");
   expect(await filled("Son 24 saat")).toBe("50%");
   await expect(engine(page)).toContainText("Toplu gönderimin dakikalık payı doldu; bekleyenler yer açıldıkça gider.");

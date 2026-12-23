@@ -175,7 +175,7 @@ export type EngineBudgetWindow = Readonly<{ used: number; limit: number; bulk_us
  * gives `schedules` alone.
  */
 export type SendEngineState = Readonly<{
-  /** `bulk`: sends to lists and groups, approved ones and News. `system`: mail to one person. */
+  /** `bulk`: sends to lists and groups, approved ones, News, and announcements to one person. `system`: the mail that goes first, such as sign-in codes, tickets and reminders. */
   lanes?: Readonly<{ bulk: EngineLane; system: EngineLane }>;
   /** The last minute's and the last 24 hours'. */
   budget?: Readonly<{ minute: EngineBudgetWindow; day: EngineBudgetWindow }>;
