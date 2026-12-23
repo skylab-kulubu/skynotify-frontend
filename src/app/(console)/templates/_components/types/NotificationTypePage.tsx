@@ -37,7 +37,7 @@ import {
   type TypeDraft,
   type TypeProblem,
 } from '@/lib/notification-type-edit';
-import { CHANNEL_LABEL, notificationTypeHref, type NotificationChannel } from '@/lib/notification-types';
+import { CHANNEL_LABEL, notificationTypeHref, notificationTypeName, type NotificationChannel } from '@/lib/notification-types';
 import { UNKNOWN_AUTHOR, templateHref, type MailTemplate } from '@/lib/templates';
 import { useUnsavedChanges } from '@/lib/ui/use-unsaved-changes';
 import { EditorNote, Panel } from '../editor/EditorParts';
@@ -101,6 +101,7 @@ function TypeEditor({
   const [notice, setNotice] = useState<NoticeData | null>(null);
 
   const { revision } = type;
+  const name = notificationTypeName(type, template);
   const canWrite = can['template.write'] && revision !== null;
   const change = changeOf(type, draft);
   const dirty = change !== null;
@@ -151,10 +152,10 @@ function TypeEditor({
   return (
     <div className="space-y-5">
       <PageHeader
-        title={template?.name ?? type.key}
+        title={name}
         meta={
           <>
-            {template ? <span className="font-mono text-xs break-all text-muted-foreground">{type.key}</span> : null}
+            {name !== type.key ? <span className="font-mono text-xs break-all text-muted-foreground">{type.key}</span> : null}
             {type.archived ? <Badge tone="neutral" size="xs">Arşivli</Badge> : null}
             {dirty ? <span className="text-xs text-warning">kaydedilmedi</span> : null}
           </>

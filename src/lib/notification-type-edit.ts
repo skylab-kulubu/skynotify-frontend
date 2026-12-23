@@ -46,8 +46,6 @@ export type NotificationTypeDetail = NotificationTypeSummary &
     /** While the type is as an operator left it: when, and who. */
     changedAt: string | null;
     changedBy: string | null;
-    /** One notification's variables, made up: the names a text may use. Null when the type has none on record. */
-    sample: Readonly<Record<string, unknown>> | null;
   }>;
 
 const textOr = (value: unknown, fallback: string | null) => (typeof value === "string" ? value : fallback);
@@ -69,7 +67,6 @@ export function parseNotificationType(body: unknown): NotificationTypeDetail | n
     revision: revisionOf(body.revision),
     changedAt: textOr(body.operator_changed_at, null),
     changedBy: textOr(body.operator_changed_by_name, null),
-    sample: isRecord(body.sample_variables) ? body.sample_variables : null,
   };
 }
 

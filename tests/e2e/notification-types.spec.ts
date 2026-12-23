@@ -82,10 +82,19 @@ test("the template's row leads to its type, and Bildirim türleri lists those wi
   await page.goto("/templates");
   await page.getByRole("button", { name: "Bildirim türleri" }).click();
   await expect(page.getByRole("heading", { name: "Bildirim türleri", level: 1 })).toBeVisible();
+  // Each under the name its own page has: the template's, or its inbox title without one.
+  const listed = page.getByRole("row").filter({ hasText: KEY });
+  await expect(listed.getByRole("link", { name: "Etkinlik · Bilet Oluşturuldu" })).toBeVisible();
+  await expect(listed).toContainText("GECEKODU 2026 biletin hazır");
+  await expect(page.getByText("{{")).toHaveCount(0);
+  await page.getByRole("searchbox", { name: "Bildirim türü ara" }).fill("oluşturuldu");
+  await expect(page.getByText("1 tür", { exact: true })).toBeVisible();
+  await expect(listed).toBeVisible();
   await page.getByRole("searchbox", { name: "Bildirim türü ara" }).fill("kapandı");
   await expect(page.getByText("1 tür", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "account.closed" }).click();
-  await expect(page.getByRole("heading", { name: "account.closed", level: 1 })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Hesabın kapandı" })).toContainText("account.closed");
+  await page.getByRole("link", { name: "Hesabın kapandı" }).click();
+  await expect(page.getByRole("heading", { name: "Hesabın kapandı", level: 1 })).toBeVisible();
   await expect(page.getByText("Şablonu yok")).toBeVisible();
 });
 
