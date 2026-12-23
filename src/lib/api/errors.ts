@@ -169,6 +169,9 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["schedule.not_scheduled", "Gönderim artık zamanlanmış değil."],
   ["schedule.firing_soon", "Gidişine 2 dakikadan az kaldı; artık değiştirilemez."],
   ["schedule.firing", "Şu an gönderiliyor. Biraz sonra yeniden dene."],
+  // A test mail; send-form/test-mail.ts adds why it does not render.
+  ["mail_test.content_invalid", "Posta bu içerikle oluşturulamıyor."],
+  ["mail_test.rate_limited", "Saatte en çok 20 test postası gönderilir. Daha sonra yeniden dene."],
   // Retrying a send's failures (motor 05); send-retry.ts says not_bulk and cancelled in its own words.
   ["mail_task.retry_window_passed", "Gönderimin üzerinden 7 günden çok geçti; yeniden denenemez."],
   ["mail_task.nothing_to_retry", "Yeniden denenecek alıcı kalmadı."],

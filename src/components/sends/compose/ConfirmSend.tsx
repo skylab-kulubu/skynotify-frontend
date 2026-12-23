@@ -4,6 +4,7 @@ import { PanelDialog } from '@/components/common/PanelDialog';
 import { PrimaryActions } from '@/components/common/PanelDialog';
 import type { ApprovalRequest } from '@/lib/mail-approvals/edit';
 import type { ListRow } from '@/lib/mailing-lists';
+import { EMPTY_SUBJECT } from '@/lib/mail-render/preview';
 import { formatCount } from '@/lib/sends';
 import { peopleSentApart, type PersonRow } from '@/lib/send-form/audience';
 import { confirmTitle } from '@/lib/send-form/confirm';
@@ -20,10 +21,10 @@ import { Notice } from '@skylab-kulubu/skylcn-ui';
  * open dialog (another audience, another list) never reaches the send.
  */
 export type Confirming =
-  | { kind: 'send'; plan: SendPlan; list: ListRow | null; what: string }
-  | { kind: 'resendList'; plan: Extract<SendPlan, { kind: 'list' }>; list: ListRow; what: string }
+  | { kind: 'send'; plan: SendPlan; list: ListRow | null; what: string; subjectEmpty?: boolean }
+  | { kind: 'resendList'; plan: Extract<SendPlan, { kind: 'list' }>; list: ListRow; what: string; subjectEmpty?: boolean }
   | { kind: 'retryPeople'; retry: Retry }
-  | { kind: 'submit'; plan: SendPlan; request: ApprovalRequest; resubmit: boolean; list: ListRow | null; what: string };
+  | { kind: 'submit'; plan: SendPlan; request: ApprovalRequest; resubmit: boolean; list: ListRow | null; what: string; subjectEmpty?: boolean };
 
 /** What a confirmed send does, from the dialog's own copy of the form: null for a list send that names no list. */
 export type ConfirmedSend =
@@ -132,6 +133,7 @@ export function ConfirmSend({
               ) : null}
             </div>
           </dl>
+          {opened?.subjectEmpty ? <p className="mt-3 text-xs text-warning">{EMPTY_SUBJECT}</p> : null}
           {confirming?.kind === 'resendList' ? (
             <div className="mt-3">
               <Notice tone="warning">

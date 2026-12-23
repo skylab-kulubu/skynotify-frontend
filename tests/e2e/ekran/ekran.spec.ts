@@ -32,6 +32,35 @@ type Shot = Readonly<{
   mobile?: boolean;
 }>;
 
+/** Serbest duyuru, konusu yazılmamış. */
+async function bosKonu(page: Page) {
+  await page.getByRole("radio", { name: /^Serbest/ }).click();
+  await page.getByLabel("Konu").fill("");
+}
+
+async function gozdenGecir(page: Page) {
+  await page.getByRole("button", { name: "Devam", exact: true }).click();
+  await page.getByRole("button", { name: "Gönder…", exact: true }).waitFor();
+}
+
+const testSunucusu = async (_page: Page, skynotify: MockSkyNotify) => skynotify.openTestMails({ left: 12, skips: { "eski@example.test": "suppressed" } });
+
+/** Etkinlik hatırlatması, ayrıntı bağlantısı boş: test penceresi, istenirse sonucuyla. Eski ekranda düğme yok. */
+async function testPenceresi(page: Page, gonder: boolean) {
+  await page.getByRole("radio", { name: /^Şablondan/ }).click();
+  await page.getByRole("group", { name: "Şablon", exact: true }).getByRole("radio", { name: /Etkinlik hatırlatması/ }).check();
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU 2026");
+  await gozdenGecir(page);
+  const opener = page.getByRole("button", { name: "Test postası…", exact: true });
+  if (!(await opener.count())) return;
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: "Test postası" });
+  await dialog.getByLabel("Adresler").fill("elif.kaya@example.test\neski@example.test");
+  if (!gonder) return;
+  await dialog.getByRole("button", { name: "Gönder", exact: true }).click();
+  await dialog.getByRole("list", { name: "Test sonucu" }).waitFor();
+}
+
 const SHOTS: readonly Shot[] = [
   { name: "01-ozet-yk", profile: "yk", path: () => "/" },
   { name: "01m-ozet-yk-telefon", profile: "yk", path: () => "/", mobile: true },
@@ -89,6 +118,22 @@ const SHOTS: readonly Shot[] = [
       if (await toggle.count()) await toggle.click();
     },
   },
+  {
+    name: "19b-ozet-dk-test-postalari",
+    profile: "dk",
+    path: () => "/",
+    before: async (_page, skynotify) =>
+      skynotify.recordTestMails([
+        { id: 3, actor: { sub: "s-ayse", name: "Ayşe Yönetici" }, kind: "send", template_id: "t-1", template_name: "Eylül bülteni", template_version_seq: 4, recipients: 3, queued: 2, created_at: "2026-12-22T14:05:00Z" },
+        { id: 2, actor: { sub: "s-mert", name: "Mert Yönetici" }, kind: "news", template_id: "t-2", template_name: "Serbest Gönderim", template_version_seq: 12, recipients: 1, queued: 1, created_at: "2026-12-21T09:40:00Z" },
+        { id: 1, actor: { sub: "00000000-0000-4000-8000-000000000000", name: "Silinmiş kullanıcı" }, kind: "send", template_id: "t-3", template_name: "Etkinlik hatırlatması", template_version_seq: 7, recipients: 5, queued: 5, created_at: "2026-12-18T08:30:00Z" },
+      ]),
+    prepare: async (page) => {
+      // Eski ekranda bölüm yok.
+      const toggle = page.getByRole("button", { name: "Test postaları" });
+      if (await toggle.count()) await toggle.click();
+    },
+  },
   { name: "20-ozet-lider", profile: "leader", path: () => "/" },
   { name: "20a-ozet-admin", profile: "adminGroup", path: () => "/" },
   {
@@ -106,6 +151,20 @@ const SHOTS: readonly Shot[] = [
   { name: "25m-posta-takibi-telefon", profile: "yk", path: (ids) => `/mail-tasks/show/${ids.trackedSend}/recipients/${ids.trackedSend}-0`, mobile: true },
   { name: "26-posta-takibi-geri-donen", profile: "yk", path: (ids) => `/mail-tasks/show/${ids.failedSend}/recipients/${ids.failedSend}-0` },
   { name: "27-gonderim-dugmesiz", profile: "yk", path: (ids) => `/mail-tasks/show/${ids.plainSend}` },
+  { name: "32-yeni-gonderim-konu-bos", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`, prepare: (page) => bosKonu(page) },
+  {
+    name: "32a-gonderim-onayi-konu-bos",
+    profile: "yk",
+    path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`,
+    prepare: async (page) => {
+      await bosKonu(page);
+      await gozdenGecir(page);
+      await page.getByRole("button", { name: "Gönder…", exact: true }).click();
+    },
+  },
+  { name: "33-gozden-gecir-test-postasi", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`, before: testSunucusu, prepare: (page) => testPenceresi(page, false) },
+  { name: "33a-test-postasi-sonuc", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`, before: testSunucusu, prepare: (page) => testPenceresi(page, true) },
+  { name: "33m-test-postasi-telefon", profile: "yk", path: (ids) => `/mail-tasks/create?mail_list_id=${ids.gecekodu}`, mobile: true, before: testSunucusu, prepare: (page) => testPenceresi(page, true) },
   {
     name: "03x-gonderim-satir-acik",
     profile: "yk",

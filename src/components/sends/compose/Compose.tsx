@@ -16,7 +16,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CalendarClock, Check, CheckCircle2, ChevronRight, ClipboardCheck, Send as SendIcon } from 'lucide-react';
+import { CalendarClock, Check, CheckCircle2, ChevronRight, ClipboardCheck, MailCheck, Send as SendIcon } from 'lucide-react';
 import { Button, Notice, StateCard, Stepper } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { FormActions } from '@/components/common/FormActions';
@@ -26,13 +26,14 @@ import { NEWS_SLUG_MAX, fetchNewsAvailability, newsAccess, newsSendHref } from '
 import { fetchSkipCount, skipCountRequest, skipLine } from '@/lib/send-form/skips';
 import { approvalHref, type MailApproval } from '@/lib/mail-approvals/approvals';
 import { approvalCrowd, approvalRequest, type ComposePrefill } from '@/lib/mail-approvals/edit';
-import { fillSampleValues } from '@/lib/mail-render/preview';
+import { fillSampleValues, isEmptySubject } from '@/lib/mail-render/preview';
 import { refusalNow, withRefusedRows } from '@/lib/mail-approvals/refusals';
 import type { ListRow } from '@/lib/mailing-lists';
 import { SEND_LIST_PATH, formatCount } from '@/lib/sends';
 import { approvalNote, directSend, formAudience, pinAudience, type SendAccess } from '@/lib/send-form/access';
 import { fieldValues, variableFields } from '@/lib/send-form/fields';
 import { scheduleOffered } from '@/lib/send-form/schedule';
+import { testMail } from '@/lib/send-form/test-mail';
 import { NO_TIME, type ScheduleInput } from '@/lib/send-schedule';
 import {
   audienceSize,
@@ -92,6 +93,7 @@ import { PeopleSummary } from './PeopleSummary';
 import { PurposePart } from './PurposePart';
 import { ReviewPart } from './ReviewPart';
 import { ScheduleSend, type Scheduling } from './ScheduleSend';
+import { TestMailDialog, type Testing } from './TestMail';
 import { personEntry, type PersonEntry } from './PeopleEditor';
 import { SendPreview } from './SendPreview';
 import { WithPreview } from './PreviewPane';
@@ -184,7 +186,7 @@ export function Compose({
   startOnNews?: boolean;
 }) {
   const router = useRouter();
-  const { access: { can }, pageAddress } = useConsole();
+  const { access: { can }, pageAddress, user } = useConsole();
   const presetListId = useSearchParams().get('mail_list_id');
   const preset = presetListId ? (lists.find((list) => list.id === presetListId) ?? null) : null;
   const free = freeTemplate(templates);
@@ -217,6 +219,9 @@ export function Compose({
   /** "Zamanla…": its own window, and the time picked in it, kept when it closes. */
   const [scheduling, setScheduling] = useState<Scheduling | null>(null);
   const [when, setWhen] = useState<ScheduleInput>(NO_TIME);
+  /** "Test postası…": its own window, and the addresses written in it, kept when it closes; the sender's own to start with, where it is known. */
+  const [testing, setTesting] = useState<Testing | null>(null);
+  const [testTo, setTestTo] = useState(user.email ?? '');
   const sending = useSending({ canSeeSends: access.detail });
   const submitting = useSubmitting();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -276,6 +281,8 @@ export function Compose({
   // A resubmission only goes for approval; anything else goes at once where the viewer may send it.
   const direct = !resubmit && directSend(access, audience, { legacyForms });
   const schedules = scheduleOffered({ can, direct, audience, legacyForms, serverSchedules: trackingMode.schedules, templates });
+  // A test goes at once to whoever may send to people at once, for a send that goes for approval too; not for Teams, whose purpose is the server's.
+  const tests = can['send.to_people'] && !team;
   // More people than a request for approval takes are held on Kime when the send can only go for approval.
   const crowd = audience === 'people' && !direct ? approvalCrowd(sentRowIndexes(people).length, { lists: access.list }) : null;
 
@@ -322,6 +329,9 @@ export function Compose({
   const sample = previewValues(current, previewRecipient, fields);
   const whatLabel =
     what === 'free' ? `Serbest duyuru${current.Subject ? ` “${current.Subject}”` : ''}` : template ? `“${template.name}”` : '';
+  const subject = template ? fillSampleValues(template.subject, sample, { as: 'text', labels: template.variable_labels }) : '';
+  /** What a window that confirms the send says of it, kept as it was when the window opened. */
+  const said = { what: whatLabel, subjectEmpty: isEmptySubject(subject) };
   const draftNote = template ? publishedOnlyNote(template) : null;
   const busy = sending.progress !== null || submitting.busy;
   const forApproval = check.ok ? approvalRequest(check.plan, { lists: access.list }) : null;
@@ -407,7 +417,7 @@ export function Compose({
     setIntent('send');
     setAttempts((count) => count + 1);
     if (!ready()) return;
-    if (check.ok && !purposeBlock) setConfirming({ kind: 'send', plan: check.plan, list, what: whatLabel });
+    if (check.ok && !purposeBlock) setConfirming({ kind: 'send', plan: check.plan, list, ...said });
   }
 
   /** "Zamanla…": the same checks, and a window that only schedules. */
@@ -416,8 +426,17 @@ export function Compose({
     setIntent('send');
     setAttempts((count) => count + 1);
     if (!ready() || !check.ok || purposeBlock) return;
-    if (check.plan.kind === 'list' && list) setScheduling({ kind: 'list', request: check.plan.request, list, what: whatLabel, again: false });
-    if (check.plan.kind === 'people') setScheduling({ kind: 'people', requests: check.plan.requests, what: whatLabel });
+    if (check.plan.kind === 'list' && list) setScheduling({ kind: 'list', request: check.plan.request, list, ...said, again: false });
+    if (check.plan.kind === 'people') setScheduling({ kind: 'people', requests: check.plan.requests, ...said });
+  }
+
+  /** "Test postası…": the mail as it would go, to a few addresses; nothing of the send itself goes. */
+  function test() {
+    if (busy || purposeBlock) return;
+    setAttempts((count) => count + 1);
+    if (!ready() || !check.ok) return;
+    const mail = testMail(check.plan);
+    if (mail) setTesting({ mail, what: whatLabel, labels: template?.variable_labels });
   }
 
   async function confirmSchedule(chosen: Scheduling, at: string): Promise<string | null> {
@@ -439,7 +458,7 @@ export function Compose({
     if (!check.ok || !forApproval?.ok || purposeBlock) return;
     // The API's last refusal, and the rows it marked, stand until another submission is on its way.
     submitting.clear();
-    setConfirming({ kind: 'submit', plan: check.plan, request: forApproval.request, resubmit: resubmit !== null, list, what: whatLabel });
+    setConfirming({ kind: 'submit', plan: check.plan, request: forApproval.request, resubmit: resubmit !== null, list, ...said });
   }
 
 
@@ -455,8 +474,8 @@ export function Compose({
   function resendList() {
     setAttempts((count) => count + 1);
     if (!check.ok || check.plan.kind !== 'list' || !list) return;
-    if (sending.uncertain?.later) setScheduling({ kind: 'list', request: check.plan.request, list, what: whatLabel, again: true });
-    else setConfirming({ kind: 'resendList', plan: check.plan, list, what: whatLabel });
+    if (sending.uncertain?.later) setScheduling({ kind: 'list', request: check.plan.request, list, ...said, again: true });
+    else setConfirming({ kind: 'resendList', plan: check.plan, list, ...said });
   }
 
   async function confirm(chosen: Confirming) {
@@ -515,6 +534,7 @@ export function Compose({
           onSchedule={confirmSchedule}
         />
       ) : null}
+      {testing ? <TestMailDialog testing={testing} to={testTo} onTo={setTestTo} onClose={() => setTesting(null)} /> : null}
     </>
   );
 
@@ -563,7 +583,6 @@ export function Compose({
         : trackingMode.available && trackingMode.always);
   const untrackedNote = check.ok && tracked ? untrackedRecipientsNote(untrackedCount(check.plan, list, sizeKnown ?? null)) : null;
   const guestsNote = purpose && audience !== 'team' ? guestsSkippedNote(purpose, audience, list, trackingMode.listConsent) : null;
-  const subject = template ? fillSampleValues(template.subject, sample, { as: 'text', labels: template.variable_labels }) : '';
   // What is rarely changed waits under "Diğer seçenekler": the category and the own event statement, and tracking.
   const categoryOffered = purposeShown && purposeOf(purposeChoice, audience) === 'duyuru';
   const moreOffered = categoryOffered || trackingShown;
@@ -795,6 +814,21 @@ export function Compose({
                     ) : null}
                   </div>
                 </details>
+              ) : null}
+              {tests ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    variant="outline"
+                    onClick={test}
+                    disabled={busy || purposeBlock !== null}
+                    title={purposeBlock ?? undefined}
+                    aria-describedby={purposeBlock ? 'send-blocked' : undefined}
+                  >
+                    <MailCheck className="h-4 w-4" aria-hidden />
+                    Test postası…
+                  </Button>
+                  <span className="text-xs text-subtle-foreground">Yazdığın adreslere gider, gönderime sayılmaz.</span>
+                </div>
               ) : null}
               {audienceNote ? <Notice tone="info">{audienceNote}</Notice> : null}
 

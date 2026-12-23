@@ -9,7 +9,7 @@
  */
 import type { ApiClient } from "../api/client";
 import { formatCount } from "../sends";
-import type { PurposeFields } from "./purpose";
+import { carriedPurpose, type PurposeFields } from "./purpose";
 import type { SendPlan } from "./send";
 
 /** `handlers.SkipCount`. */
@@ -31,18 +31,11 @@ export type SkipCountRequest = {
   body_variables: Record<string, string>;
 } & Partial<PurposeFields>;
 
-function purposeOf(fields: Partial<PurposeFields>): Partial<PurposeFields> {
-  const { purpose, category, transactional_statement, commercial_content_absent, own_event_statement } = fields;
-  return Object.fromEntries(
-    Object.entries({ purpose, category, transactional_statement, commercial_content_absent, own_event_statement }).filter(([, value]) => value !== undefined),
-  );
-}
-
 /** What to count for a send: its list, or its people when `people` (the viewer sends to them at once); null for anything else. */
 export function skipCountRequest(plan: SendPlan, { people }: { people: boolean }): SkipCountRequest | null {
   if (plan.kind === "list") {
     const { template_id, mail_list_id, body_variables } = plan.request;
-    return { template_id, mail_list_id, body_variables, ...purposeOf(plan.request) };
+    return { template_id, mail_list_id, body_variables, ...carriedPurpose(plan.request) };
   }
   if (plan.kind === "people" && people && plan.requests.length > 0) {
     const [first] = plan.requests;
@@ -50,7 +43,7 @@ export function skipCountRequest(plan: SendPlan, { people }: { people: boolean }
       template_id: first.template_id,
       recipients: plan.requests.map((request) => ({ email: request.recipient_email, full_name: request.recipient_full_name })),
       body_variables: first.body_variables,
-      ...purposeOf(first),
+      ...carriedPurpose(first),
     };
   }
   return null;

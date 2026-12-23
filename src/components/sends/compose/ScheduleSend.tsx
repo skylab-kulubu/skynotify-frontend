@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { Notice } from '@skylab-kulubu/skylcn-ui';
 import { PanelDialog, PrimaryActions } from '@/components/common/PanelDialog';
+import { EMPTY_SUBJECT } from '@/lib/mail-render/preview';
 import type { ListRow } from '@/lib/mailing-lists';
 import { scheduleTime, type ScheduleInput } from '@/lib/send-schedule';
 import { peopleSentApart, type PersonRow } from '@/lib/send-form/audience';
@@ -19,8 +20,8 @@ import type { Progress } from './use-sending';
 
 /** What the window is asked to schedule, as the form said it when it opened; `again`: the same send may be scheduled already. */
 export type Scheduling =
-  | { kind: 'list'; request: ListSendRequest; list: ListRow; what: string; again: boolean }
-  | { kind: 'people'; requests: readonly SingleSendRequest[]; what: string }
+  | { kind: 'list'; request: ListSendRequest; list: ListRow; what: string; again: boolean; subjectEmpty?: boolean }
+  | { kind: 'people'; requests: readonly SingleSendRequest[]; what: string; subjectEmpty?: boolean }
   | { kind: 'retry'; retry: Retry; what: string };
 
 export function ScheduleSend({
@@ -82,6 +83,7 @@ export function ScheduleSend({
             )}
           </div>
         </dl>
+        {scheduling.kind !== 'retry' && scheduling.subjectEmpty ? <p className="text-xs text-warning">{EMPTY_SUBJECT}</p> : null}
         {again ? (
           <Notice tone="warning">
             {scheduling.kind === 'list'

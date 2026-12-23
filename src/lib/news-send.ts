@@ -57,7 +57,13 @@ export type NewsSendRequest = Readonly<{
 export type NewsAvailability = Readonly<{ available: boolean; read_more: "home" | "pages" }>;
 
 /** `mailer.Rendered`: the mail as the send would queue it, for the caller as its reader. */
-export type RenderedNewsMail = Readonly<{ subject: string; plain_text: string; html: string }>;
+export type RenderedNewsMail = Readonly<{
+  subject: string;
+  /** The subject came out empty; absent from a backend that does not say. */
+  subject_empty?: boolean;
+  plain_text: string;
+  html: string;
+}>;
 
 export type NewsSendSource = Readonly<{ ref: string; slug: string; version: number; kind: "haber" | "duyuru" }>;
 

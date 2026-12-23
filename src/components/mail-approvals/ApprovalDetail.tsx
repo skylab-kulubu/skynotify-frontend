@@ -17,7 +17,7 @@ import { SearchX } from 'lucide-react';
 import { Badge, Button, Notice, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useCan, useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { MailFrame, SchemeToggle, SubjectPreview } from '@/components/mail-preview/MailPreview';
+import { MailFrame, SchemeToggle, SubjectLine, SubjectPreview } from '@/components/mail-preview/MailPreview';
 import type { MailScheme } from '@/components/mail-preview/preview-document';
 import { Audience } from '@/components/sends/Audience';
 import { SectionTitle } from '@/components/sends/SectionTitle';
@@ -814,10 +814,7 @@ function PreviewSection({ approval, edited }: { approval: MailApproval; edited: 
           <p className="text-xs text-subtle-foreground">{previewNote(approval)}</p>
           {edited === 'invalid' ? <p className="text-xs text-warning">Alanlar düzelince önizleme düzenlemeyi gösterir.</p> : null}
           {edited === 'unread' ? <p className="text-xs text-warning">Şablon okunamadığı için önizleme düzenlemeyi göstermiyor.</p> : null}
-          <p className="text-sm break-words text-secondary-foreground">
-            <span className="text-2xs mr-2 font-medium tracking-[0.14em] text-subtle-foreground uppercase">Konu</span>
-            {preview.subject.trim() === '' ? <span className="text-subtle-foreground">—</span> : preview.subject}
-          </p>
+          <SubjectLine subject={preview.subject} empty={preview.subject_empty} />
           <MailFrame title="İsteğin önizlemesi" html={preview.html} scheme={scheme} className="h-[60vh] max-h-[640px] min-h-[420px]" />
         </>
       ) : (
