@@ -50,12 +50,23 @@ Derleme şu durumlarda durur:
 
 - **Panelin verdiği bir paket çıktıya girerse** (React, react-dom, skylcn-ui, sözleşme paketi, Next.js). Panelin paylaşmadığı bir alt yol (`@skylab-kulubu/skylcn-ui/charts` gibi) sessizce ikinci bir kopya getirir. Panel o yolu paylaşıyorsa [`scripts/panel.ts`](scripts/panel.ts)'teki listeye eklenir.
 - **Özeti `remoteEntry.js`'te olmayan bir dosya çıkarsa.**
-- **Bir stil dosyası çıkarsa.** Bugün modülün stili panelin bütün sayfasına işler. Modül skylcn-ui bileşenlerini ve panelin zaten ürettiği sınıfları kullanır.
+- **Bir stil modülün dışına taşarsa** ([Stil](#stil)).
+- **Ekranların kullandığı bir Tailwind sınıfının kuralı modülün stil dosyasında yoksa.** Sınıflar derlemeye giren dosyalardan ölçülür; panel yalnız kendi kullandığı sınıfları üretir, eksik sınıf stilsiz kalırdı.
 - **Bir ortamın adresi çıktıya girerse.** Aynı derleme sandbox'tan production'a geçer; adresleri panel verir (`ctx.bff`, `ctx.productUrl`).
 
 Ekranlar kökteki `src/`'dedir (`@/…`); `src/lib` de `emails/`'ten birkaç yardımcı okur. Başka bir klasör gerekirse `rsbuild.config.ts` ve `tsconfig.json`'daki takma ad, [`checks.yml`](../.github/workflows/checks.yml)'deki seçim ve [`module-ghcr.yml`](../.github/workflows/module-ghcr.yml)'deki yollar birlikte genişler.
 
 Bir ekranın kullandığı npm paketi `module/package.json`'a da yazılır: modül kendi `node_modules`'undan derlenir. Panelin vermediği paket (ör. `lucide-react`) kökteki sürümle aynı olur.
+
+## Stil
+
+Modül kendi stil dosyasını getirir: [`src/styles.css`](src/styles.css), sitenin `globals.css`'i gibi Tailwind ve skylcn-ui'den. Stil dosyası bütün sayfaya işlediği için [`scripts/own-styles.ts`](scripts/own-styles.ts) derlemede onu modüle bağlar:
+
+- Kurallar yalnız modülün sayfasında ve sayfanın sonunda açılan pencerelerde (`body > [data-base-ui-portal]`) geçerlidir. Özgüllük değişmez.
+- Renkler, tema ve temel stiller (`:root`, `[data-theme]`, `@layer base`) dosyaya girmez; sayfada panelin olanlar vardır. Koyu ve açık tema panelinkidir.
+- Panelin kendi açtığı pencereler (hesap menüsü, arama) de aynı yerdedir. Onlar bozulmasın diye dosyada skylcn-ui'nin bütün bileşenleri vardır, yalnız ekranların kullandıkları değil.
+
+Panel, modülden çıkılınca dosyayı kapatır. Modülün derlendiği skylcn-ui ile panelinki aynı sürüm olmalıdır: bileşenleri panel verir, sınıflarını bu dosya. `yarn panel:diff` fark varsa söyler.
 
 ## İmaj
 
