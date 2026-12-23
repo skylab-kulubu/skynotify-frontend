@@ -188,6 +188,7 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   PendingCount: { label: "Yanıtsız kayıt sayısı" },
   RemovedCount: { label: "Çıkarılan kayıt sayısı" },
   RequestsUrl: { label: "Talepler bağlantısı" },
+  WaitingCount: { label: "Bekleyen talep sayısı", description: "Yalnız posta birden çok talebi anlatıyorsa gelir." },
   ReviewUrl: { label: "Gözden geçirme bağlantısı" },
   TeamCount: { label: "Ekip sayısı" },
   YtuLogin: { label: "YTÜ hesabıyla giriş" },
