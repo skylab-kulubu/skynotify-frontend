@@ -11,8 +11,9 @@
  */
 import type { Can } from "./access";
 import type { ApiClient } from "./api/client";
+import { apiErrorMessage, asApiError } from "./api/errors";
 import { formatClubTime } from "./format";
-import { neverWentOut } from "./send-schedule";
+import { goesAt, neverWentOut } from "./send-schedule";
 import { formatCount, type Send, type SendSummary } from "./sends";
 
 export type SendControl = "pause" | "resume" | "cancel";
@@ -74,11 +75,23 @@ export function controlNotice(send: Send): ControlNotice | null {
   };
 }
 
-/** The cancel's question. */
-export function cancelConfirmText(send: Send): string {
-  if (neverWentOut(send)) return "Kimseye posta gitmeyecek. İptal geri alınamaz.";
+/** The cancel's question. A scheduled send whose time came may have started since the page read it. */
+export function cancelConfirmText(send: Send, now: number = Date.now()): string {
+  if (neverWentOut(send)) {
+    if ((goesAt(send) ?? Infinity) > now) return "Kimseye posta gitmeyecek. İptal geri alınamaz.";
+    return send.audience.kind === "single"
+      ? "Gidiş saati geldi: posta gitmiş olabilir, gittiyse iptal edilemez."
+      : "Gidiş saati geldi: gönderim başladıysa yalnız kalan alıcılar iptal edilir. İptal geri alınamaz.";
+  }
   const waiting = send.recipient_counts.pending;
   return `Bekleyen ${formatCount(waiting)} alıcıya posta gitmeyecek. Şu an gönderilmekte olanlar tamamlanır. İptal geri alınamaz.`;
+}
+
+/** Why a control was refused, in a sentence. */
+export function controlRefusal(send: Send, error: unknown): string {
+  // The server's words are for a mail sent at once; this one was scheduled, and went.
+  if (send.schedule && asApiError(error).code === "mail_task.not_bulk") return "Posta gitti; artık iptal edilemez.";
+  return apiErrorMessage(error);
 }
 
 /** What the home screen says while the relay's throttling holds the bulk lane; null when it does not. */

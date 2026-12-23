@@ -82,8 +82,8 @@ export type Send = Readonly<{
   status: SendStatus;
   /** Its time, if it was scheduled, also after it went; null for a send that went at once, absent from a backend that cannot schedule. */
   schedule?: SendSchedule | null;
-  /** The values it goes with; null once emptied. */
-  body_variables?: Readonly<Record<string, unknown>> | null;
+  /** The values it goes with, read with sendVariables: null for a sensitive send and once emptied, not an object from some backends. */
+  body_variables?: unknown;
   recipient_counts: SendRecipientCounts;
   /**
    * Whether the viewer may open the send's content (skynotify-backend, sent mail
@@ -591,6 +591,11 @@ export function fetchAllRecipients(api: ApiClient, id: string, limit: number, si
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A send by id. One that is not a UUID is refused as the API would, without a request. */
+/** A send's values, when the API gives them as an object; null otherwise. */
+export function sendVariables({ body_variables: variables }: Pick<Send, "body_variables">): Readonly<Record<string, unknown>> | null {
+  return typeof variables === "object" && variables !== null && !Array.isArray(variables) ? (variables as Record<string, unknown>) : null;
+}
+
 export async function fetchSend(api: ApiClient, id: string, signal?: AbortSignal): Promise<Send> {
   if (!UUID.test(id)) throw new ApiError(400, "request.id_invalid");
   return api.get<Send>(`/mail_tasks/${id}`, { signal });
@@ -772,7 +777,7 @@ const QUEUE_GRACE_MS = 60_000;
 /** Why a scheduled send that has not gone out has no recipients. */
 const NO_RECIPIENTS_YET: Readonly<Record<Exclude<SendSchedule["state"], "fired">, string>> = {
   scheduled: "Alıcılar gidiş saatinde sıraya alınır.",
-  firing: "Alıcılar sıraya alınıyor. Birkaç saniye sonra sayfayı yenile.",
+  firing: "Alıcılar sıraya alınıyor.",
   fire_failed: "Gönderim başlatılamadı; kimseye posta gitmedi.",
   cancelled: "Gönderim gitmeden iptal edildi.",
 };

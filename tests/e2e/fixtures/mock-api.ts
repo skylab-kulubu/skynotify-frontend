@@ -275,6 +275,8 @@ export type ScheduleFixture = {
   error: string | null;
   next_attempt_at: string | null;
   template_version_id: string | null;
+  /** Counts its edits. */
+  revision: number;
 };
 
 /** A send's Forms audience, as `audience` gives it for `kind: "form"`. */
@@ -448,6 +450,8 @@ export class MockSkyNotify {
   /** The database's time while SkyNotify can schedule; null for a version that cannot. */
   private schedulesAt: number | null = null;
   private scheduleRefusal: Answer | null = null;
+  /** The backend gives a send's variables as base64 text, not as an object. */
+  variablesAsText = false;
   private readonly singleRefusals = new Map<string, Answer>();
   private listRefusal: Answer | null = null;
   private readonly approvals = new Map<string, ApprovalRecord>();
@@ -674,6 +678,20 @@ export class MockSkyNotify {
   /** What became of a scheduled send meanwhile. */
   setSchedule(id: string, changes: Partial<ScheduleFixture>) {
     Object.assign(this.sends.get(id)!.schedule!, changes);
+  }
+
+  /** Someone else edits a scheduled send meanwhile. */
+  editElsewhere(id: string, { variables, at }: { variables?: Record<string, unknown>; at?: string }) {
+    const send = this.sends.get(id)!;
+    Object.assign(send.body_variables, variables);
+    this.setSchedule(id, { revision: send.schedule!.revision + 1, ...(at ? { scheduled_at: at } : {}) });
+  }
+
+  /** A scheduled send goes: its recipients are queued. */
+  fire(id: string) {
+    const send = this.sends.get(id)!;
+    send.recipients = (send.waiting ? [send.waiting] : send.list?.recipients ?? []).map(({ full_name, email }) => ({ full_name, email, status: "pending" }));
+    this.setSchedule(id, { state: "fired", fired_at: this.now(), attempts: 1 });
   }
 
   /** The send's counts beyond its rows' status: what came back (`undelivered`, null when not known), what was refused. */
@@ -1519,7 +1537,7 @@ export class MockSkyNotify {
     const answer = this.open(template, list, [], body, { sentBy });
     const send = this.sends.get((answer.body as { id: string }).id)!;
     send.waiting = waiting;
-    send.schedule = { scheduled_at: at, state: "scheduled", fired_at: null, attempts: 0, error: null, next_attempt_at: null, template_version_id: template.published_version_id };
+    send.schedule = { scheduled_at: at, state: "scheduled", fired_at: null, attempts: 0, error: null, next_attempt_at: null, template_version_id: template.published_version_id, revision: 1 };
     send.events = [this.scheduleEvent("scheduled", sentBy, { scheduled_at: at })];
     return { status: 201, body: { id: send.id, status: "scheduled", scheduled_at: at } };
   }
@@ -1540,19 +1558,34 @@ export class MockSkyNotify {
     const send = this.sends.get(id)!;
     const refused = this.scheduleRefused(send, viewer);
     if (refused) return refused;
-    if (Date.parse(send.schedule!.next_attempt_at ?? send.schedule!.scheduled_at) - this.schedulesAt! <= 2 * 60_000) return refuse(409, "schedule.firing_soon");
+    // From the time it was scheduled for, also while it is tried again after it.
+    if (Date.parse(send.schedule!.scheduled_at) - this.schedulesAt! <= 2 * 60_000) return refuse(409, "schedule.firing_soon");
+    if (body.revision !== undefined && body.revision !== send.schedule!.revision) return refuse(409, "schedule.changed", { revision: send.schedule!.revision });
     if (body.scheduled_at !== undefined) {
       const wrong = this.scheduleTimeRefusal(body.scheduled_at);
       if (wrong) return wrong;
       Object.assign(send.schedule!, { scheduled_at: new Date(String(body.scheduled_at)).toISOString(), error: null, next_attempt_at: null });
     }
-    if (body.body_variables !== undefined) send.body_variables = asFields(body.body_variables);
+    if (body.body_variables !== undefined) {
+      const missing = Object.keys(send.body_variables).filter((name) => !(name in asFields(body.body_variables)));
+      if (missing.length > 0) return refuse(400, "schedule.variables_missing", { missing });
+      send.body_variables = asFields(body.body_variables);
+    }
+    send.schedule!.revision += 1;
     (send.events as unknown[]).push(this.scheduleEvent("rescheduled", viewer.sub, { scheduled_at: send.schedule!.scheduled_at }));
     return this.readSend(id, false);
   }
 
+  /** A scheduled send's values as an object, none of a sensitive one; a backend before that gave them as base64 text. */
+  private shownVariables(send: SendRecord, scheduled: boolean): unknown {
+    if (!scheduled || this.sensitive(send)) return null;
+    return this.variablesAsText ? Buffer.from(JSON.stringify(send.body_variables)).toString("base64") : send.body_variables;
+  }
+
   private cancelSchedule(id: string, viewer: Viewer): Answer {
     const send = this.sends.get(id)!;
+    // Once it went it is any other send: a single mail has no cancel.
+    if (send.schedule!.state === "fired" && send.list === null) return refuse(409, "mail_task.not_bulk");
     const refused = send.schedule!.state === "cancelled" ? null : this.scheduleRefused(send, viewer);
     if (refused) return refused;
     if (send.schedule!.state !== "cancelled") {
@@ -1888,7 +1921,7 @@ export class MockSkyNotify {
           : "sent",
         recipient_counts: counts,
         kind: sendKind(send),
-        body_variables: schedule ? send.body_variables : null,
+        body_variables: this.shownVariables(send, schedule !== null),
         ...(this.schedulesAt === null ? {} : { schedule }),
         ...(send.cancelled_at ? { cancelled_at: send.cancelled_at } : {}),
         content_access: content.access,

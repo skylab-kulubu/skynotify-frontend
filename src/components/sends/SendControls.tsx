@@ -10,9 +10,8 @@ import { useState, type ReactNode } from 'react';
 import { ConfirmDialog, Notice, type OverflowAction } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { ToneBadge } from '@/components/common/ToneBadge';
-import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/react';
-import { CONTROL_LABEL, cancelConfirmText, controlNotice, controlSend, sendControls, type SendControl } from '@/lib/send-controls';
+import { CONTROL_LABEL, cancelConfirmText, controlNotice, controlRefusal, controlSend, sendControls, type SendControl } from '@/lib/send-controls';
 import { neverWentOut, scheduleNotice } from '@/lib/send-schedule';
 import type { Send } from '@/lib/sends';
 
@@ -47,6 +46,8 @@ const BUSY_LABEL: Readonly<Record<SendControl, string>> = {
 export function useSendControls(
   send: Send,
   onChanged: () => Promise<void>,
+  /** Reads the send again quietly: a refusal means the page is behind. */
+  onRefresh: () => Promise<unknown>,
 ): { actions: OverflowAction[]; dialog: ReactNode; problem: string | null; busy: boolean } {
   const api = useApi();
   const { access: { can }, user } = useConsole();
@@ -62,7 +63,8 @@ export function useSendControls(
       await controlSend(api, send.id, control);
       await onChanged();
     } catch (error) {
-      setProblem(apiErrorMessage(error));
+      setProblem(controlRefusal(send, error));
+      await onRefresh();
     } finally {
       setBusy(null);
       setConfirming(false);

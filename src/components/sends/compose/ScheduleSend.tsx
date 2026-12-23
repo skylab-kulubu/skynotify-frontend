@@ -12,6 +12,7 @@ import type { ListRow } from '@/lib/mailing-lists';
 import { scheduleTime, type ScheduleInput } from '@/lib/send-schedule';
 import { peopleSentApart, type PersonRow } from '@/lib/send-form/audience';
 import type { ListSendRequest, Retry, SingleSendRequest } from '@/lib/send-form/send';
+import { formatCount } from '@/lib/sends';
 import { ScheduleFields } from '../ScheduleFields';
 import { audienceText, personText } from './ConfirmSend';
 import type { Progress } from './use-sending';
@@ -48,6 +49,8 @@ export function ScheduleSend({
   const people: PersonRow[] =
     scheduling.kind === 'people' ? scheduling.requests.map((request) => ({ name: request.recipient_full_name, email: request.recipient_email })) : [];
   const uncertain = scheduling.kind === 'retry' ? scheduling.retry.uncertain : [];
+  /** Each person's is a send of its own. */
+  const apart = scheduling.kind === 'retry' ? uncertain.length + scheduling.retry.notSent.length : people.length;
   const again = scheduling.kind === 'list' ? scheduling.again : uncertain.length > 0;
 
   async function schedule() {
@@ -89,7 +92,10 @@ export function ScheduleSend({
         <ScheduleFields value={when} onChange={onWhen} problem={problem} disabled={busy} />
         <p className="text-xs text-subtle-foreground">
           {scheduling.kind === 'list' ? 'Alıcılar gidiş saatinde listeden okunur. ' : ''}
-          {draftNote ?? 'Şablonun şu anki yayımlanmış sürümü gider.'} Gidene kadar gönderimin sayfasından iptal edilebilir.
+          {draftNote ?? 'Şablonun şu anki yayımlanmış sürümü gider.'}{' '}
+          {apart > 1
+            ? `${formatCount(apart)} kişi için ${formatCount(apart)} ayrı gönderim açılır; gidene kadar her biri kendi sayfasından değiştirilir ya da iptal edilir.`
+            : 'Gidene kadar gönderimin sayfasından iptal edilebilir.'}
         </p>
         {progress && progress.total > 1 ? (
           <p className="text-xs text-secondary-foreground" role="status">

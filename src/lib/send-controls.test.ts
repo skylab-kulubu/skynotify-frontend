@@ -6,9 +6,10 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { ApiError } from "./api/errors";
 import { json, scriptedClient, TEST_BASE_URL } from "./api/testing";
 import { accessOf } from "./roles";
-import { bulkHeldText, cancelConfirmText, changesSchedule, controlNotice, controlSend, sendControls } from "./send-controls";
+import { bulkHeldText, cancelConfirmText, changesSchedule, controlNotice, controlRefusal, controlSend, sendControls } from "./send-controls";
 import { recipientSummary, type Send, type SendSummary } from "./sends";
 
 const SENDER = "31ef736f-72da-4a40-8791-d523199cf9f0";
@@ -71,7 +72,25 @@ describe("a scheduled send", () => {
       assert.deepEqual(sendControls(task, { can: WRITER, sub: SENDER }), ["cancel"]);
       assert.equal(changesSchedule(task, { can: WRITER, sub: SENDER }), true);
     }
-    assert.match(cancelConfirmText(waiting("scheduled")), /Kimseye posta gitmeyecek/);
+    const before = Date.parse("2026-12-24T06:59:00Z");
+    assert.match(cancelConfirmText(waiting("scheduled"), before), /Kimseye posta gitmeyecek/);
+  });
+
+  it("may have started once its time came: the question says who is still left out", () => {
+    const single = waiting("scheduled", { audience: { ...send().audience, kind: "single" } });
+    const due = Date.parse("2026-12-24T07:00:00Z");
+    assert.match(cancelConfirmText(waiting("scheduled"), due), /yalnız kalan alıcılar iptal edilir/);
+    assert.match(cancelConfirmText(single, due), /posta gitmiş olabilir/);
+    // Tried again later: until then nobody has it.
+    const again = waiting("scheduled", { schedule: { scheduled_at: "2026-12-24T07:00:00Z", state: "scheduled", next_attempt_at: "2026-12-24T07:05:00Z" } });
+    assert.match(cancelConfirmText(again, due), /Kimseye posta gitmeyecek/);
+  });
+
+  it("says a single mail that went cannot be cancelled, not that it was sent at once", () => {
+    const refused = new ApiError(409, "mail_task.not_bulk");
+    assert.equal(controlRefusal(waiting("scheduled"), refused), "Posta gitti; artık iptal edilemez.");
+    assert.match(controlRefusal(send(), refused), /hemen gider/);
+    assert.equal(controlRefusal(waiting("scheduled"), new ApiError(409, "schedule.firing")), "Şu an gönderiliyor. Biraz sonra yeniden dene.");
   });
 
   it("is its sender's, or a direct sender's", () => {

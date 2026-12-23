@@ -2,37 +2,45 @@
 
 // "Düzenle" on a scheduled send's page, in the place of its recipients: when
 // it goes and the values it goes with, on the version it was scheduled with,
-// until 2 minutes before its time. Only what was changed is sent.
+// until 2 minutes before its time. Only what was changed is sent. A refused
+// save leaves the form as it was written; one refused because someone else
+// changed the send meanwhile starts from the send as they left it.
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Button, Notice, Section, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { asApiError } from '@/lib/api/errors';
 import { useApi, useApiLoad } from '@/lib/api/react';
-import { approvalFields, editedVariables, fetchPinnedSource, inputFromVariables } from '@/lib/mail-approvals/edit';
+import { fetchPinnedSource } from '@/lib/mail-approvals/edit';
 import type { NoticeData } from '@/lib/notice';
-import { changeSchedule, scheduleInput, scheduleRefusal, scheduleTime, scheduleWords, timeRefusal, type SendSchedule } from '@/lib/send-schedule';
-import { fieldValues, fieldWarnings, type FieldInput, type FieldSource } from '@/lib/send-form/fields';
+import { draftVariables, hasChanges, openEdit, rebaseEdit, timeMoved, timeOnlyNote, type EditDraft } from '@/lib/schedule-edit';
+import { SCHEDULE_CHANGED, changeSchedule, scheduleRefusal, scheduleTime, scheduleWords, sendWaits, timeRefusal, type SendSchedule } from '@/lib/send-schedule';
+import { fieldValues, fieldWarnings, type FieldSource } from '@/lib/send-form/fields';
 import { previewValues, sampleRecipientName } from '@/lib/send-form/send';
-import type { Send } from '@/lib/sends';
+import { sendVariables, type Send } from '@/lib/sends';
 import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 import { SendPreview } from './compose/SendPreview';
 import { VariableFields } from './compose/VariableFields';
 import { ScheduleFields } from './ScheduleFields';
 
+const CHANGED = 'Değişiklik kaydedilmedi: bu gönderimi başkası değiştirdi.';
+
 type Props = {
   send: Send;
   schedule: SendSchedule;
   onClose: () => void;
-  /** Saved, or too late to change: said on the page, which reads the send again. */
-  onDone: (notice: NoticeData) => void;
+  /** Said on the page, which reads the send again. */
+  onSaved: (notice: NoticeData) => void;
+  /** Reads the send again behind the form; what it answered, or null. */
+  onRefresh: () => Promise<Send | null>;
 };
 
 export function ScheduleEdit(props: Props) {
   const { access: { can } } = useConsole();
   const { template_id: template } = props.send;
   const version = props.schedule.template_version_id;
-  const asks = can['approval.submit'] && template && version ? { id: template, version_id: version } : null;
+  // Kept from the opening: a send refreshed behind the form does not take it away.
+  const [asks] = useState(() => (can['approval.submit'] && template && version && sendVariables(props.send) ? { id: template, version_id: version } : null));
   const pinned = useApiLoad(
     (api, signal) => (asks ? fetchPinnedSource(api, asks, signal) : Promise.resolve(null)),
     `pinned:${asks?.id}:${asks?.version_id}`,
@@ -48,23 +56,43 @@ export function ScheduleEdit(props: Props) {
   );
 }
 
-function EditForm({ send, schedule, source, onClose, onDone }: Props & { source: FieldSource | null }) {
+function EditForm({ send, schedule, source, onClose, onSaved, onRefresh }: Props & { source: FieldSource | null }) {
   const api = useApi();
-  const variables = send.body_variables ?? null;
-  const fields = useMemo(() => approvalFields(source, variables, send.template_key), [source, variables, send.template_key]);
-  // The form as it opened: what differs from it is the change.
-  const [initial] = useState(() => ({ when: scheduleInput(schedule.scheduled_at), ...inputFromVariables(fields, variables) }));
-  const [when, setWhen] = useState(initial.when);
-  const [input, setInput] = useState<FieldInput>(initial.input);
+  // The send the form was filled from, and what is written in it: what differs is the change.
+  const [from, setFrom] = useState(send);
+  const [opened, setOpened] = useState(() => openEdit(send, source));
+  const [draft, setDraft] = useState<EditDraft>(() => ({ when: opened.when, input: opened.input }));
   const [timeProblem, setTimeProblem] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
-  const leaving = useAskBeforeLosing([when, input], { sending: busy });
+  const leaving = useAskBeforeLosing(draft, { sending: busy });
 
-  const edit = editedVariables(fields, variables, initial.input, input);
-  const inexact = fields.filter((field) => initial.inexact.includes(field.name));
-  const moved = when.day !== initial.when.day || when.time !== initial.when.time;
+  const { fields } = opened;
+  const { when, input } = draft;
+  const edit = draftVariables(opened, draft);
+  const moved = timeMoved(opened, draft);
+  const inexact = fields.filter((field) => opened.inexact.includes(field.name));
+  const timeOnly = timeOnlyNote(from);
+  const waits = sendWaits(send);
+
+  /** Someone else changed it: their values where nothing was written, and what was written over them. */
+  async function startAgain() {
+    const newer = await onRefresh();
+    if (!newer?.schedule) return setProblem(`${CHANGED} Güncel hâli okunamadı; biraz sonra yeniden kaydet.`);
+    const now = openEdit(newer, source);
+    const { draft: kept, clashes } = rebaseEdit(opened, draft, now);
+    // An earlier save got there and its answer did not.
+    if (!hasChanges(now, kept)) return saved(newer);
+    setFrom(newer);
+    setOpened(now);
+    setDraft((written) => rebaseEdit(opened, written, now).draft);
+    setTried(false);
+    setProblem(`${CHANGED} Son hâli yüklendi, yazdıkların duruyor.${clashes.length > 0 ? ` İkiniz de değiştirdiniz: ${clashes.join(', ')}. Kaydedersen seninki geçer.` : ' Bakıp yeniden kaydet.'}`);
+  }
+
+  const saved = (as: Send) =>
+    onSaved({ tone: 'success', text: `Değişiklik kaydedildi. Gidiş: ${scheduleWords(as.schedule?.scheduled_at ?? schedule.scheduled_at)}.` });
 
   async function save() {
     if (busy) return;
@@ -75,26 +103,33 @@ function EditForm({ send, schedule, source, onClose, onDone }: Props & { source:
     if (!edit.ok || (time && !time.ok) || (!moved && edit.changed.length === 0)) return;
     setBusy(true);
     try {
-      const saved = await changeSchedule(api, send.id, {
+      const answer = await changeSchedule(api, send.id, {
         ...(time?.ok ? { scheduled_at: time.at } : {}),
         ...(edit.changed.length > 0 ? { body_variables: edit.variables } : {}),
+        ...(from.schedule?.revision === undefined ? {} : { revision: from.schedule.revision }),
       });
-      onDone({ tone: 'success', text: `Değişiklik kaydedildi. Gidiş: ${scheduleWords(saved.schedule?.scheduled_at ?? schedule.scheduled_at)}.` });
+      saved(answer);
     } catch (error) {
       const refusal = asApiError(error);
-      // Too late, or no longer waiting: the page reads the send again and says so.
-      if (refusal.status === 409) onDone({ tone: 'warning', text: `Değişiklik kaydedilmedi. ${scheduleRefusal(refusal)}` });
-      else if (timeRefusal(refusal)) setTimeProblem(timeRefusal(refusal));
-      else setProblem(`Değişiklik kaydedilmedi. ${scheduleRefusal(refusal)}`);
+      const wrongTime = timeRefusal(refusal);
+      if (refusal.code === SCHEDULE_CHANGED) await startAgain();
+      else if (wrongTime) setTimeProblem(wrongTime);
+      else {
+        setProblem(`Değişiklik kaydedilmedi. ${scheduleRefusal(refusal)}`);
+        // Too late, or no longer waiting: the page is behind.
+        if (refusal.status === 409) await onRefresh();
+      }
       setBusy(false);
     }
   }
 
   const { recipient_full_name: name, recipient_email: email } = send.audience;
   const recipient = send.audience.kind === 'single' && email ? { name: name ?? '', email } : null;
+  const said = problem ?? (tried && !edit.ok ? 'İşaretli alanları düzelt.' : null);
   return (
     <div className="space-y-6">
-      <ScheduleFields value={when} onChange={setWhen} problem={timeProblem} disabled={busy} />
+      <ScheduleFields value={when} onChange={(value) => setDraft((previous) => ({ ...previous, when: value }))} problem={timeProblem} disabled={busy} />
+      {timeOnly ? <p className="text-xs text-muted-foreground">{timeOnly}</p> : null}
       {inexact.length > 0 ? (
         <Notice tone="warning">
           {inexact.map((field) => field.label).join(', ')} görsel düzenleyiciye birebir aktarılamadı: değiştirmezsen olduğu gibi gider.
@@ -102,21 +137,23 @@ function EditForm({ send, schedule, source, onClose, onDone }: Props & { source:
       ) : null}
       {fields.length > 0 ? (
         <VariableFields
+          key={from.schedule?.revision}
           fields={fields}
           input={input}
-          onValue={(field, value) => setInput((previous) => ({ ...previous, values: { ...previous.values, [field]: value } }))}
-          onRich={(field, value) => setInput((previous) => ({ ...previous, rich: { ...previous.rich, [field]: value } }))}
+          onValue={(field, value) => setDraft(({ when: at, input: was }) => ({ when: at, input: { ...was, values: { ...was.values, [field]: value } } }))}
+          onRich={(field, value) => setDraft(({ when: at, input: was }) => ({ when: at, input: { ...was, rich: { ...was.rich, [field]: value } } }))}
           problems={tried && !edit.ok ? edit.problems : null}
           warnings={fieldWarnings(fields, input)}
           tuck
         />
       ) : null}
-      {problem || (tried && !edit.ok) ? <Notice tone="danger">{problem ?? 'İşaretli alanları düzelt.'}</Notice> : null}
+      {said ? <Notice tone="danger">{said}</Notice> : null}
+      {waits ? null : <Notice tone="warning">Gönderim artık beklemiyor; değişiklik kaydedilemez.</Notice>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" onClick={onClose} disabled={busy}>
           Vazgeç
         </Button>
-        <Button variant="primary" onClick={() => void save()} disabled={busy}>
+        <Button variant="primary" onClick={() => void save()} disabled={busy || !waits}>
           {busy ? 'Kaydediliyor…' : 'Kaydet'}
         </Button>
       </div>

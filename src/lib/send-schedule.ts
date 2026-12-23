@@ -11,6 +11,7 @@ import type { ApiClient } from "./api/client";
 import { apiErrorMessage, type ApiError } from "./api/errors";
 import { CLUB_TIME_ZONE, formatClubTime } from "./format";
 import type { Send } from "./sends";
+import { variableNaming } from "./variable-labels";
 
 export type SendSchedule = Readonly<{
   scheduled_at: string;
@@ -24,6 +25,8 @@ export type SendSchedule = Readonly<{
   next_attempt_at?: string | null;
   /** The published version it goes with, whatever is published later. */
   template_version_id?: string | null;
+  /** Counts its edits; a change sends back the one it was made from. Absent from a backend that does not compare. */
+  revision?: number;
 }>;
 
 // ---------------------------------------------------------------------------
@@ -105,13 +108,18 @@ export function timeRefusal(error: ApiError): string | null {
   if (!bound) return null;
   const at = error.params?.[bound];
   if (typeof at !== "string" || Number.isNaN(Date.parse(at))) return apiErrorMessage(error);
-  return bound === "earliest" ? `En erken ${scheduleWords(at)} seçilebilir.` : `En geç ${scheduleWords(at)} seçilebilir.`;
+  // A time is picked by the minute, and the one shown must be taken: the earliest is the next whole one.
+  return bound === "earliest"
+    ? `En erken ${scheduleWords(new Date(Math.ceil(Date.parse(at) / MINUTE) * MINUTE).toISOString())} seçilebilir.`
+    : `En geç ${scheduleWords(at)} seçilebilir.`;
 }
 
 /** A refused schedule or change in a sentence, with what the API adds to it. */
 export function scheduleRefusal(error: ApiError): string {
   const time = timeRefusal(error);
   if (time) return time;
+  const missing = error.code === "schedule.variables_missing" ? error.params?.missing : null;
+  if (Array.isArray(missing) && missing.length > 0) return `Eksik alan var: ${missing.map((name) => variableNaming(String(name)).label).join(", ")}.`;
   const detail = error.code === "schedule.content_invalid" && typeof error.params?.error === "string" ? error.params.error : "";
   return detail ? `${apiErrorMessage(error)} (${detail})` : apiErrorMessage(error);
 }
@@ -131,9 +139,20 @@ export function neverWentOut(send: Scheduled): boolean {
   return sendWaits(send) || send.schedule?.state === "fire_failed" || send.schedule?.state === "cancelled";
 }
 
-/** Until when the send can be changed: 2 minutes before it goes, or is tried again (the server's own rule). */
+/** Until when the send can be changed: 2 minutes before its time (the server's own rule), so not while it is tried again after it. */
 export function editableUntil({ schedule }: Scheduled): number {
-  return Date.parse(schedule?.next_attempt_at ?? schedule?.scheduled_at ?? "") - 2 * MINUTE;
+  return Date.parse(schedule?.scheduled_at ?? "") - 2 * MINUTE;
+}
+
+/** When a send that waits goes, or is tried again; null for any other. */
+export function goesAt(send: Scheduled): number | null {
+  const { schedule } = send;
+  return schedule && sendWaits(send) ? Date.parse(schedule.next_attempt_at ?? schedule.scheduled_at) : null;
+}
+
+/** Why a send that waits can no longer be changed. */
+export function lateNote({ schedule }: Scheduled, now: number = Date.now()): string {
+  return Date.parse(schedule?.scheduled_at ?? "") <= now ? "Gidiş saati geldi; artık değiştirilemez." : "Gidişine 2 dakikadan az kaldı; artık değiştirilemez.";
 }
 
 /** Why the send did not go out, or has not yet, by the API's `schedule.error`. */
@@ -179,7 +198,7 @@ export function scheduleNotice(send: Pick<Send, "schedule" | "cancelled_at" | "a
         text: send.audience.kind === "single" ? "Henüz kimseye posta gitmedi." : "Henüz kimseye posta gitmedi. Alıcılar gidiş saatinde okunur.",
       };
     case "firing":
-      return { tone: "info", title: "Sıraya alınıyor", text: "Zamanı geldi. Birkaç saniye sonra sayfayı yenile." };
+      return { tone: "info", title: "Sıraya alınıyor", text: "Zamanı geldi; alıcılar sıraya yazılıyor." };
     case "fire_failed":
       return { tone: "danger", title: "Başlatılamadı", text: `${scheduleReason(schedule.error)} Kimseye posta gitmedi ve kendiliğinden gitmez.` };
     case "cancelled":
@@ -189,7 +208,10 @@ export function scheduleNotice(send: Pick<Send, "schedule" | "cancelled_at" | "a
   }
 }
 
-export type ScheduleChange = Readonly<{ scheduled_at?: string; body_variables?: Record<string, unknown> }>;
+/** `revision`: the one the change was made from; the API refuses it (SCHEDULE_CHANGED) when the send was changed since. */
+export type ScheduleChange = Readonly<{ scheduled_at?: string; body_variables?: Record<string, unknown>; revision?: number }>;
+
+export const SCHEDULE_CHANGED = "schedule.changed";
 
 /** Changes a send that waits: its time, its variables (whole), or both. */
 export function changeSchedule(api: ApiClient, id: string, change: ScheduleChange): Promise<Send> {

@@ -10,6 +10,8 @@ import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
 import {
   changeSchedule,
   editableUntil,
+  goesAt,
+  lateNote,
   neverWentOut,
   scheduleDays,
   scheduleInput,
@@ -72,6 +74,9 @@ describe("a refused time", () => {
   it("names the time the server would take", () => {
     assert.equal(timeRefusal(new ApiError(400, "schedule.too_soon", undefined, { earliest: "2026-12-23T09:10:00Z" })), "En erken 23 Ara 2026 12:10 (İstanbul saati) seçilebilir.");
     assert.equal(timeRefusal(new ApiError(400, "schedule.too_far", undefined, { latest: "2027-01-22T09:00:00Z" })), "En geç 22 Oca 2027 12:00 (İstanbul saati) seçilebilir.");
+    // The database's time has seconds: what is named is a minute the server takes.
+    assert.match(timeRefusal(new ApiError(400, "schedule.too_soon", undefined, { earliest: "2026-12-23T09:10:00.4Z" })) ?? "", /^En erken 23 Ara 2026 12:11 /);
+    assert.match(timeRefusal(new ApiError(400, "schedule.too_far", undefined, { latest: "2027-01-22T09:00:59Z" })) ?? "", /^En geç 22 Oca 2027 12:00 /);
   });
 
   it("says the rule when the server names no time, and is not any other refusal", () => {
@@ -81,6 +86,7 @@ describe("a refused time", () => {
 
   it("is said with what the server adds about the content", () => {
     assert.equal(scheduleRefusal(new ApiError(422, "schedule.content_invalid", undefined, { error: "map has no entry" })), "Posta bu içerikle oluşturulamıyor. (map has no entry)");
+    assert.equal(scheduleRefusal(new ApiError(400, "schedule.variables_missing", undefined, { missing: ["EventName"] })), "Eksik alan var: Etkinlik adı.");
     assert.equal(scheduleRefusal(new ApiError(409, "schedule.firing_soon")), "Gidişine 2 dakikadan az kaldı; artık değiştirilemez.");
   });
 });
@@ -122,9 +128,18 @@ describe("a scheduled send's page", () => {
     assert.equal(scheduleNotice({ schedule: null, cancelled_at: null, audience: LIST }), null);
   });
 
-  it("can be changed until 2 minutes before it goes, or is tried again", () => {
+  it("can be changed until 2 minutes before its time, not while it is tried again after it", () => {
     assert.equal(editableUntil(send()), Date.parse("2026-12-24T06:58:00Z"));
-    assert.equal(editableUntil(send({ next_attempt_at: "2026-12-24T07:05:00Z" })), Date.parse("2026-12-24T07:03:00Z"));
+    assert.equal(editableUntil(send({ next_attempt_at: "2026-12-24T07:05:00Z" })), Date.parse("2026-12-24T06:58:00Z"));
+    assert.match(lateNote(send(), Date.parse("2026-12-24T06:59:00Z")), /2 dakikadan az kaldı/);
+    assert.match(lateNote(send(), Date.parse("2026-12-24T07:00:00Z")), /Gidiş saati geldi/);
+  });
+
+  it("goes at its time, or at its next attempt; one that does not wait goes at none", () => {
+    assert.equal(goesAt(send()), Date.parse("2026-12-24T07:00:00Z"));
+    assert.equal(goesAt(send({ next_attempt_at: "2026-12-24T07:05:00Z" })), Date.parse("2026-12-24T07:05:00Z"));
+    for (const state of ["fired", "fire_failed", "cancelled"] as const) assert.equal(goesAt(send({ state })), null);
+    assert.equal(goesAt({}), null);
   });
 
   it("sends a change to the schedule alone", async () => {

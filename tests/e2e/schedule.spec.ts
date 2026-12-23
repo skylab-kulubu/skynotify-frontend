@@ -25,7 +25,7 @@ const PEOPLE = [
 const SERVER_ERROR: Answer = { status: 500, body: { code: "server.internal_server_error", message: "x" } };
 
 /** A template, a list, and a SkyNotify that can schedule, unless told otherwise. */
-function seed(skynotify: MockSkyNotify, { schedules = true, notice = true }: { schedules?: boolean; notice?: boolean } = {}) {
+function seed(skynotify: MockSkyNotify, { schedules = true, notice = true, sensitive = false }: { schedules?: boolean; notice?: boolean; sensitive?: boolean } = {}) {
   const template = skynotify.addTemplate({
     name: TEMPLATE,
     key: "event.reminder",
@@ -34,6 +34,8 @@ function seed(skynotify: MockSkyNotify, { schedules = true, notice = true }: { s
     html: "<p>…</p>",
     htmlContent: "<p>Merhaba {{.FullName}}, {{.EventName}} yarın.</p>",
     plainText: "Merhaba {{.FullName}}, {{.EventName}} yarın.",
+    // A mail to one person is sensitive unless its template says otherwise, and then its values are not shown.
+    contentSensitive: sensitive,
   }).id;
   // The mail that tells a sender their scheduled send did not go out: Zamanla waits for its seed.
   if (notice) {
@@ -159,7 +161,7 @@ test("a send to a list is scheduled in Istanbul's time, found in the list, moved
   await edit.getByRole("button", { name: "Kaydet" }).click();
   await expect(page.getByText("Değişiklik kaydedildi. Gidiş: 24 Ara 2026 14:00 (İstanbul saati).")).toBeVisible();
   await expect(edit).toHaveCount(0);
-  expect(skynotify.writes().filter((write) => write.method === "PATCH").map((write) => write.body)).toEqual([{ scheduled_at: "2026-12-24T14:00:00+03:00" }]);
+  expect(skynotify.writes().filter((write) => write.method === "PATCH").map((write) => write.body)).toEqual([{ scheduled_at: "2026-12-24T14:00:00+03:00", revision: 1 }]);
 
   // In the list, under its own filter, with its time.
   await page.goto("/mail-tasks");
@@ -324,6 +326,7 @@ test("people are scheduled one by one; one who may be scheduled already is said 
   await toPeople(page);
   await zamanla(page).click();
   await expect(dialog(page)).toContainText("Ayşe Yılmaz, Ali Can");
+  await expect(dialog(page)).toContainText("2 kişi için 2 ayrı gönderim açılır; gidene kadar her biri kendi sayfasından değiştirilir ya da iptal edilir.");
   await pickDay(page, dialog(page), "2026-12-24");
   await pickTime(page, dialog(page), "10:30");
   skynotify.refuseSchedule(SERVER_ERROR);
@@ -375,22 +378,40 @@ for (const { name, profile, to, options, offered, sends } of OFFERED) {
   });
 }
 
-test("a scheduled send's page: too late to change, another's, one that could not go, and a save that came too late", async ({ page, skynotify, signIn }) => {
+/** Opens a send's page. */
+async function open(page: Page, id: string) {
+  await page.goto(`/mail-tasks/show/${id}`);
+  await expect(page.getByRole("heading", { level: 1, name: TEMPLATE })).toBeVisible();
+}
+
+test("a scheduled send's page: too late to change, another's, one that could not go, and a refused save, which keeps what was written", async ({ page, skynotify, signIn }) => {
   await signIn("sender");
   const { template, list } = seed(skynotify);
-  const open = async (id: string) => {
-    await page.goto(`/mail-tasks/show/${id}`);
-    await expect(page.getByRole("heading", { level: 1, name: TEMPLATE })).toBeVisible();
-  };
 
   // A minute and a half before its time it is still cancelled, no longer changed.
-  await open(skynotify.addScheduled({ templateId: template, listId: list, at: "2026-12-23T08:01:30Z", sentBy: VIEWER.sub }));
+  await open(page, skynotify.addScheduled({ templateId: template, listId: list, at: "2026-12-23T08:01:30Z", sentBy: VIEWER.sub }));
   await expect(page.getByText("Gidişine 2 dakikadan az kaldı; artık değiştirilemez.")).toBeVisible();
   await expect(toolbar(page).getByRole("button", { name: "Düzenle" })).toBeDisabled();
   await expect(toolbar(page).getByRole("button", { name: "İptal et" })).toBeEnabled();
 
+  // Tried again after its time: the server counts from the time it was scheduled for.
+  await open(
+    page,
+    skynotify.addScheduled({
+      templateId: template,
+      listId: list,
+      at: "2026-12-23T07:55:00Z",
+      sentBy: VIEWER.sub,
+      schedule: { attempts: 1, error: "keycloak_unavailable", next_attempt_at: "2026-12-23T08:10:00Z" },
+    }),
+  );
+  await expect(page.getByText("Gidiş saati geldi; artık değiştirilemez.")).toBeVisible();
+  await expect(page.getByText(/Sıradaki deneme: 23 Ara 2026 11:10/)).toBeVisible();
+  await expect(toolbar(page).getByRole("button", { name: "Düzenle" })).toBeDisabled();
+  await expect(toolbar(page).getByRole("button", { name: "İptal et" })).toBeEnabled();
+
   // Someone else's: read, not touched.
-  await open(skynotify.addScheduled({ templateId: template, listId: list, at: "2026-12-24T07:30:00Z", sentBy: APPROVER.sub }));
+  await open(page, skynotify.addScheduled({ templateId: template, listId: list, at: "2026-12-24T07:30:00Z", sentBy: APPROVER.sub }));
   await expect(page.getByText("Gidiş: 24 Ara 2026 10:30 (İstanbul saati)").first()).toBeVisible();
   await expect(page.getByRole("button", { name: /^(Düzenle|İptal et)$/ })).toHaveCount(0);
 
@@ -402,29 +423,132 @@ test("a scheduled send's page: too late to change, another's, one that could not
     sentBy: VIEWER.sub,
     schedule: { state: "fire_failed", attempts: 1, error: "audience_empty" },
   });
-  await open(failed);
+  await open(page, failed);
   await expect(page.getByText("Listede ya da grupta kimse yok. Kimseye posta gitmedi ve kendiliğinden gitmez.")).toBeVisible();
   await expect(page.getByRole("region", { name: "Alıcılar" })).toContainText("Kimseye gitmedi");
   await expect(page.getByRole("button", { name: /^(Düzenle|İptal et)$/ })).toHaveCount(0);
 
-  // Its values change without its time; the server took it up before the second save.
+  // A time the server does not take keeps the form; its values change without its time; the server took it up before the second save.
   const single = skynotify.addScheduled({ templateId: template, recipient: PEOPLE[0], variables: { EventName: "GECEKODU" }, at: "2026-12-24T07:30:00Z", sentBy: VIEWER.sub });
-  await open(single);
+  await open(page, single);
   const edit = page.getByRole("region", { name: "Düzenle" });
   await toolbar(page).getByRole("button", { name: "Düzenle" }).click();
   await edit.getByLabel("Etkinlik adı").fill("YTÜ Yazılım Yarışması");
   await axe(page);
+  await pickDay(page, edit, "2026-12-23");
+  await pickTime(page, edit, "11:05");
+  await edit.getByRole("button", { name: "Kaydet" }).click();
+  await expect(edit.getByRole("alert").filter({ hasText: "En erken 23 Ara 2026 11:10 (İstanbul saati) seçilebilir." })).toBeVisible();
+  await expect(edit.getByLabel("Etkinlik adı")).toHaveValue("YTÜ Yazılım Yarışması");
+  await pickDay(page, edit, "2026-12-24");
+  await pickTime(page, edit, "10:30");
   await edit.getByRole("button", { name: "Kaydet" }).click();
   await expect(page.getByText(/^Değişiklik kaydedildi\./)).toBeVisible();
-  expect(skynotify.writes().map((write) => write.body)).toEqual([{ body_variables: { EventName: "YTÜ Yazılım Yarışması" } }]);
+  expect(skynotify.writes().at(-1)?.body).toEqual({ body_variables: { EventName: "YTÜ Yazılım Yarışması" }, revision: 1 });
 
   await toolbar(page).getByRole("button", { name: "Düzenle" }).click();
   await edit.getByLabel("Etkinlik adı").fill("GECEKODU");
   skynotify.setSchedule(single, { state: "firing" });
   await edit.getByRole("button", { name: "Kaydet" }).click();
-  await expect(page.getByText(/^Değişiklik kaydedilmedi\./)).toBeVisible();
-  await expect(edit).toHaveCount(0);
+  await expect(edit).toContainText("Değişiklik kaydedilmedi. Şu an gönderiliyor. Biraz sonra yeniden dene.");
+  await expect(edit.getByLabel("Etkinlik adı")).toHaveValue("GECEKODU");
   await expect(page.getByText("Sıraya alınıyor", { exact: true })).toBeVisible();
+});
+
+test("changed by someone else meanwhile: what was written stays, the rest is theirs, and it is saved on theirs", async ({ page, skynotify, signIn }) => {
+  await signIn("sender");
+  const { template, list } = seed(skynotify);
+  const id = skynotify.addScheduled({ templateId: template, listId: list, variables: { EventName: "GECEKODU" }, at: "2026-12-24T07:30:00Z", sentBy: VIEWER.sub });
+  await open(page, id);
+  await toolbar(page).getByRole("button", { name: "Düzenle" }).click();
+  const edit = page.getByRole("region", { name: "Düzenle" });
+  await edit.getByLabel("Etkinlik adı").fill("YTÜ Yazılım Yarışması");
+  skynotify.editElsewhere(id, { variables: { EventName: "GECEKODU 2027" }, at: "2026-12-24T11:00:00Z" });
+
+  await edit.getByRole("button", { name: "Kaydet" }).click();
+  await expect(edit).toContainText("Değişiklik kaydedilmedi: bu gönderimi başkası değiştirdi. Son hâli yüklendi, yazdıkların duruyor. İkiniz de değiştirdiniz: Etkinlik adı. Kaydedersen seninki geçer.");
+  await expect(edit.getByLabel("Etkinlik adı")).toHaveValue("YTÜ Yazılım Yarışması");
+  await expect(edit.getByRole("button", { name: "Saat: 14:00" })).toBeVisible();
+
+  await edit.getByRole("button", { name: "Kaydet" }).click();
+  await expect(page.getByText("Değişiklik kaydedildi. Gidiş: 24 Ara 2026 14:00 (İstanbul saati).")).toBeVisible();
+  const body_variables = { EventName: "YTÜ Yazılım Yarışması" };
+  expect(skynotify.writes().map((write) => write.body)).toEqual([
+    { body_variables, revision: 1 },
+    { body_variables, revision: 2 },
+  ]);
+});
+
+const NOT_SHOWN: { name: string; asText: boolean; note: string }[] = [
+  { name: "a sensitive mail to one person", asText: false, note: "Bu gönderimin içeriği gizli tutuluyor; yalnız gidiş zamanı değişir." },
+  { name: "a send whose values an older server gives as text", asText: true, note: "Gönderimin değişkenleri okunamıyor; yalnız gidiş zamanı değişir." },
+];
+
+for (const { name, asText, note } of NOT_SHOWN) {
+  test(`only the time of ${name} is changed: no field is drawn, and no value is sent`, async ({ page, skynotify, signIn }) => {
+    await signIn("sender");
+    const { template, list } = seed(skynotify, { sensitive: !asText });
+    skynotify.variablesAsText = asText;
+    await open(
+      page,
+      skynotify.addScheduled({
+        templateId: template,
+        ...(asText ? { listId: list } : { recipient: PEOPLE[0] }),
+        variables: { EventName: "GECEKODU" },
+        at: "2026-12-24T07:30:00Z",
+        sentBy: VIEWER.sub,
+      }),
+    );
+    await toolbar(page).getByRole("button", { name: "Düzenle" }).click();
+    const edit = page.getByRole("region", { name: "Düzenle" });
+    await expect(edit).toContainText(note);
+    await expect(edit.getByRole("textbox")).toHaveCount(0);
+    await expect(edit.locator("iframe")).toHaveCount(0);
+    await pickTime(page, edit, "14:00");
+    await edit.getByRole("button", { name: "Kaydet" }).click();
+    await expect(page.getByText("Değişiklik kaydedildi. Gidiş: 24 Ara 2026 14:00 (İstanbul saati).")).toBeVisible();
+    expect(skynotify.writes().map((write) => write.body)).toEqual([{ scheduled_at: "2026-12-24T14:00:00+03:00", revision: 1 }]);
+  });
+}
+
+test("a page left open follows the send once its time comes", async ({ page, skynotify, signIn }) => {
+  await page.clock.install({ time: new Date(NOW) });
+  await signIn("sender");
+  const { template, list } = seed(skynotify);
+  const id = skynotify.addScheduled({ templateId: template, listId: list, at: "2026-12-23T08:03:00Z", sentBy: VIEWER.sub });
+  await open(page, id);
+  await expect(toolbar(page).getByRole("button", { name: "Düzenle" })).toBeEnabled();
+
+  skynotify.setSchedule(id, { state: "firing" });
+  await page.clock.fastForward("03:05");
+  await expect(page.getByText("Sıraya alınıyor", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Düzenle|İptal et)$/ })).toHaveCount(0);
+
+  skynotify.fire(id);
+  await page.clock.fastForward("00:20");
+  await expect(page.getByRole("region", { name: "Alıcılar" })).toContainText("Ayşe Yılmaz");
+  await expect(page.getByText("Sıraya alınıyor", { exact: true })).toHaveCount(0);
+});
+
+test("cancelled once its time came: the question does not promise that nobody gets it, and a mail that went is said to have gone", async ({ page, skynotify, signIn }) => {
+  await signIn("sender");
+  const { template, list } = seed(skynotify);
+  const question = page.getByRole("alertdialog", { name: "Gönderim iptal edilsin mi?" });
+  await open(page, skynotify.addScheduled({ templateId: template, listId: list, at: "2026-12-23T07:59:50Z", sentBy: VIEWER.sub }));
+  await toolbar(page).getByRole("button", { name: "İptal et" }).click();
+  await expect(question).toContainText("Gidiş saati geldi: gönderim başladıysa yalnız kalan alıcılar iptal edilir.");
+  await expect(question).not.toContainText("Kimseye posta gitmeyecek");
+
+  const single = skynotify.addScheduled({ templateId: template, recipient: PEOPLE[0], at: "2026-12-23T07:59:50Z", sentBy: VIEWER.sub });
+  await open(page, single);
+  await toolbar(page).getByRole("button", { name: "İptal et" }).click();
+  await expect(question).toContainText("Gidiş saati geldi: posta gitmiş olabilir, gittiyse iptal edilemez.");
+  skynotify.fire(single);
+  await question.getByRole("button", { name: "Gönderimi iptal et" }).click();
+  await expect(page.getByText("Posta gitti; artık iptal edilemez.")).toBeVisible();
+  // The page is read again: it is a send that went.
+  await expect(page.getByRole("region", { name: "Alıcılar" })).toContainText("Ayşe Yılmaz");
+  await expect(toolbar(page).getByRole("button", { name: /Düzenle|İptal et/ })).toHaveCount(0);
 });
 
 test("the home screen lists a scheduled send that could not go; a server that cannot schedule is asked for none", async ({ page, skynotify, signIn }) => {
