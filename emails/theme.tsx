@@ -128,9 +128,11 @@ const KVKK = "https://yildizskylab.com/kvkk-metni.pdf";
  */
 const PREFERENCES = "https://my.yildizskylab.com/communication-preferences";
 /**
- * The team task mails' footer opens that page on the team's own switch. The
- * page wants the two parameters as they are here; without a TeamId there are
- * none. The mailer (html/template) percent-encodes the id in the query.
+ * The footer of the team work mails (every team.* template) opens that page on
+ * the team's own switch. The page wants the two parameters as they are here;
+ * without a TeamId there are none. The mailer (html/template) percent-encodes
+ * the id in the query. The name is older than the other team.* mails; the
+ * sources SkyNotify keeps import it, so it stays.
  */
 export const teamTaskPreferences = cond("TeamId", `?kanal=email&kategori=team:${v("TeamId")}:calisma`);
 /**

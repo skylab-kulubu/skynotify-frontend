@@ -17,8 +17,8 @@ export const meta: TemplateMeta = {
   sample: {
     link: "https://e.yildizskylab.com/realms/skylab/login-actions/action-token?key=ornek",
     linkExpirationMinutes: "15",
-    firstName: "Yusuf",
-    username: "yusuf",
+    firstName: "Elif",
+    username: "elif.kaya",
     realmDisplayName: "SKY LAB",
     subjectKey: "identityProviderLinkSubject",
   },

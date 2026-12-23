@@ -74,6 +74,19 @@ describe("the trail in the shell header", () => {
     ]);
   });
 
+  it("leads to a Notification type through the types, named by its key until its page gives a heading", () => {
+    assert.deepEqual(trail("/templates/types"), [
+      ["Şablonlar", "/templates"],
+      ["Bildirim türleri", "/templates/types"],
+    ]);
+    assert.deepEqual(trail("/templates/types/event.ticket-created"), [
+      ["Şablonlar", "/templates"],
+      ["Bildirim türleri", "/templates/types"],
+      ["event.ticket-created", "/templates/types/event.ticket-created"],
+    ]);
+    assert.equal(shellCrumbs("/templates/types/event.ticket-created", { recordTitle: "Biletin hazır" }).at(-1)?.label, "Biletin hazır");
+  });
+
   it("ends a record's trail in the heading its page shows, once it shows one", () => {
     const named = (path: string, recordTitle: string) => shellCrumbs(path, { recordTitle }).map((c) => [c.label, c.href]);
     assert.deepEqual(named(`/mail-tasks/show/${ID}`, "Kasım bülteni"), [

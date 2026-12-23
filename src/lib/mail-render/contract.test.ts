@@ -59,6 +59,16 @@ const CONTRACTS: Record<string, string[]> = {
   "team.task.assigned": ["TaskTitle", "TeamId", "TeamTaskId"],
   "team.task.returned": ["TaskTitle", "TeamId", "TeamTaskId"],
   "team.task.reviewed": ["TaskTitle", "TeamId", "TeamTaskId"],
+  // core sends none of these yet: what each trigger says always comes.
+  "team.task.due_soon": ["TaskTitle", "DueAt", "TeamId", "TeamTaskId"],
+  "team.task.changed": ["TaskTitle", "DueAt", "TeamId", "TeamTaskId"],
+  "team.meeting.reminder": ["MeetingTitle", "StartsAt", "TeamId", "MeetingId"],
+  "team.meeting.minutes_published": ["MeetingTitle", "TeamId", "MeetingId"],
+  "team.poll.opened": ["PollTitle", "ClosesAt", "TeamId", "PollId"],
+  "team.poll.closing": ["PollTitle", "ClosesAt", "TeamId", "PollId"],
+  "team.notice.posted": ["TeamId"],
+  "team.leader.weekly_digest": ["MeetingCount", "MissingCount", "TeamId"],
+  "team.status.reminder": ["TeamId"],
   "competition.entry-added": ["EventName"],
   "competition.entry-removed": ["EventName"],
   // skymail-backend internal/notices: ClubAddress on every notice (ticket 35).

@@ -39,6 +39,12 @@ function seed(skynotify: MockSkyNotify) {
     htmlContent: "<p>{{.EventName}} yarın.</p>",
     plainText: "{{.EventName}} yarın.",
   });
+  skynotify.addNotificationType({
+    key: "event.reminder",
+    category: "events",
+    inbox: { title: "{{.EventName}} yarın", summary: "Yerini almayı unutma.", link: "/events" },
+    sample_variables: { EventName: "GECEKODU" },
+  });
   const list = skynotify.addList({ name: LIST, recipients: [{ full_name: "Ayşe Yılmaz", email: "ayse@ornek.com" }] });
   const send = skynotify.addSend({ templateId: template.id, listId: list, variables: { EventName: "GECEKODU" } });
   // News sends on, so Haberden gönder shows its form rather than its error card.
@@ -249,6 +255,15 @@ const SCREENS: readonly Screen[] = [
   { name: "Erişimin yok", profiles: ["teamSeat"], path: () => "/", ready: (page) => page.getByRole("heading", { name: "Erişimin yok" }), themes: BOTH, siteOnly: true },
   { name: "Bulunamadı", profiles: ["yk"], path: () => "/olmayan-sayfa", ready: (page) => page.getByRole("main").getByRole("heading").first(), themes: BOTH },
   // --- Son tur sonu ---
+
+  { name: "Bildirim türleri", profiles: ["writer", "dk"], path: () => "/templates/types", ready: (page) => firstRow(page, "Bildirim türleri"), themes: BOTH },
+  {
+    name: "Bildirim türü",
+    profiles: ["writer", "dk"],
+    path: () => "/templates/types/event.reminder",
+    ready: (page) => page.getByTestId("inbox-preview"),
+    themes: BOTH,
+  },
 ];
 
 /** The mock API's calls not yet answered, counted from now on. */

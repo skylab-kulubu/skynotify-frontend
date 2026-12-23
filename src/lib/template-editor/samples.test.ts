@@ -23,7 +23,7 @@ describe("a template's samples from the repo", () => {
 
   it("are its file's meta.sample, found by Template key", () => {
     const sample = repoSample(samples, "keycloak.reset-password");
-    assert.equal(sample.firstName, "Yusuf");
+    assert.equal(sample.firstName, "Elif");
     assert.match(String(sample.link), /^https:\/\//);
   });
 
@@ -61,13 +61,13 @@ describe("a value a common variable is shown with", () => {
 describe("the values a preview uses", () => {
   it("are what the operator typed, then the repo's, then a guess for a common name, and nothing for the rest", () => {
     assert.deepEqual(
-      sampleValues(["firstName", "link", "Event", "EventName"], { firstName: "Yusuf", link: "https://x", extra: "y" }, { link: "https://kendi" }),
-      { firstName: "Yusuf", link: "https://kendi", EventName: "GECEKODU 2026" },
+      sampleValues(["firstName", "link", "Event", "EventName"], { firstName: "Elif", link: "https://x", extra: "y" }, { link: "https://kendi" }),
+      { firstName: "Elif", link: "https://kendi", EventName: "GECEKODU 2026" },
     );
   });
 
   it("keep a typed empty value, so a conditional section can be seen switched off", () => {
-    assert.deepEqual(sampleValues(["firstName"], { firstName: "Yusuf" }, { firstName: "" }), { firstName: "" });
+    assert.deepEqual(sampleValues(["firstName"], { firstName: "Elif" }, { firstName: "" }), { firstName: "" });
   });
 });
 

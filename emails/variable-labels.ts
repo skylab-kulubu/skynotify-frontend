@@ -149,6 +149,21 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   TeamTaskId: { label: "Görev kimliği" },
   DueAt: { label: "Son tarih" },
 
+  // The rest of a team's work: meetings, polls, the leader's digest and status.
+  MeetingTitle: { label: "Toplantı" },
+  MeetingId: { label: "Toplantı kimliği" },
+  Online: { label: "Çevrim içi bağlantısı var" },
+  PollTitle: { label: "Oylama" },
+  PollId: { label: "Oylama kimliği" },
+  WeekStart: { label: "Haftanın ilk günü" },
+  WeekEnd: { label: "Haftanın son günü" },
+  MeetingCount: { label: "Toplantı sayısı" },
+  AttendanceRate: { label: "Devam oranı", description: "Tam sayı yüzde, işaretsiz. Hesaplanamayan haftada boş." },
+  MissingCount: { label: "Eksik teslim sayısı" },
+  AttentionCount: { label: "Dikkat isteyen üye sayısı" },
+  Alerts: { label: "Uyarılar" },
+  LastStatusAt: { label: "Son ekip durumu tarihi", description: "Hiç yazılmadıysa boş." },
+
   // Apps: a role given in one, problem reports.
   AppName: { label: "Uygulama adı" },
   RoleName: { label: "Uygulama rolü" },
@@ -188,6 +203,7 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   PendingCount: { label: "Yanıtsız kayıt sayısı" },
   RemovedCount: { label: "Çıkarılan kayıt sayısı" },
   RequestsUrl: { label: "Talepler bağlantısı" },
+  WaitingCount: { label: "Bekleyen talep sayısı", description: "Yalnız posta birden çok talebi anlatıyorsa gelir." },
   ReviewUrl: { label: "Gözden geçirme bağlantısı" },
   TeamCount: { label: "Ekip sayısı" },
   YtuLogin: { label: "YTÜ hesabıyla giriş" },
