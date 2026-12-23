@@ -13,6 +13,10 @@
  * rules that held and the command that forces each, and fails. A forced
  * template is written anyway; the operator's versions stay in its history.
  *
+ * A Notification type goes the same way: 409 `notification_type.seed_conflict`
+ * when an operator changed its channels or inbox text since the last seed.
+ * Forcing a key forces its template and its type.
+ *
  * scripts/seed-templates.ts is the command; this module is what it does, with
  * the network and the terminal handed in.
  */
@@ -103,7 +107,7 @@ export type SeedArgs =
 /**
  * Reads the command line: --dry-run, --force=<key>[,<key>] (repeatable),
  * --force-all and --allow-stale (seed from a checkout behind origin/main).
- * keys are the templates the run seeds; forcing any other is a mistake, since
+ * keys are the templates and types the run seeds; forcing any other is a mistake, since
  * it would run a seed that forces nothing.
  */
 export function parseSeedArgs(argv: string[], keys: string[]): SeedArgs {
@@ -192,7 +196,18 @@ interface Refusal {
   conflict: SeedConflict;
 }
 
-/** A template's upsert body: what the repo holds, and the module's render of its source. */
+/** The params of 409 notification_type.seed_conflict. */
+interface TypeConflict {
+  changed_by_name: string | null;
+  changed_at: string | null;
+  fields: string[];
+}
+
+interface TypeRefusal {
+  key: string;
+  conflict: TypeConflict;
+}
+
 /** A Notification type's upsert body (skynotify-backend requests.PutNotificationType). */
 interface NotificationTypePayload {
   category: string | null;
@@ -200,16 +215,31 @@ interface NotificationTypePayload {
   default_channels: string[];
   lane: string;
   inbox?: { title: string; summary: string; link: string };
+  sample_variables: Record<string, unknown>;
 }
 
-const notificationTypePayload = (n: NonNullable<TemplateMeta["notification"]>): NotificationTypePayload => ({
+/** What SkyNotify adds for each recipient; an inbox text cannot read them. */
+const RECIPIENT_VARIABLES = ["Email", "FullName", "UnsubscribeUrl"];
+
+/**
+ * A Notification type as the repo states it. Its sample, its own or else its
+ * template's, is what an operator's
+ * inbox text is checked and previewed with; a SkyNotify from before the field
+ * ignores it.
+ */
+const notificationTypePayload = (
+  n: NonNullable<TemplateMeta["notification"]>,
+  templateSample: Record<string, unknown> = {},
+): NotificationTypePayload => ({
   category: n.category,
   required: n.required,
   default_channels: n.defaultChannels,
   lane: n.lane,
   ...(n.inbox !== undefined && { inbox: n.inbox }),
+  sample_variables: Object.fromEntries(Object.entries(n.sample ?? templateSample).filter(([name]) => !RECIPIENT_VARIABLES.includes(name))),
 });
 
+/** A template's upsert body: what the repo holds, and the module's render of its source. */
 interface SeedPayload {
   name: string;
   subject: string;
@@ -314,7 +344,7 @@ export async function runSeed(run: SeedRun): Promise<number> {
       run.print(`· ${meta.key.padEnd(34)} ${marks ? `${marks} ` : ""}"${meta.subject}"`);
     }
     for (const { key } of inboxTypes) {
-      run.print(`· ${key.padEnd(34)} [bildirim türü] yalnız kutu`);
+      run.print(`· ${key.padEnd(34)} [bildirim türü]${isForced(run.force, key) ? " [zorla]" : ""} yalnız kutu`);
     }
     return 0;
   }
@@ -323,6 +353,24 @@ export async function runSeed(run: SeedRun): Promise<number> {
   let types = 0;
   let failed = false;
   const refusals: Refusal[] = [];
+  const typeRefusals: TypeRefusal[] = [];
+  /** Writes a type and prints how it went; false when the run has to stop. */
+  const seedType = async (key: string, payload: NotificationTypePayload): Promise<boolean> => {
+    const outcome = await upsertNotificationType(run, key, payload, isForced(run.force, key));
+    if (outcome.kind === "failed") {
+      failed = true;
+      run.print(`✗ ${key.padEnd(34)} bildirim türü yazılamadı: ${outcome.reason}`);
+      return false;
+    }
+    if (outcome.kind === "refused") {
+      typeRefusals.push({ key, conflict: outcome.conflict });
+      run.print(`✗ ${key.padEnd(34)} bildirim türü reddedildi: son seed'den sonra bir operatör değiştirmiş`);
+      return true;
+    }
+    types += 1;
+    run.print(`✓ ${key.padEnd(34)} bildirim türü`);
+    return true;
+  };
   for (const [index, { meta, payload }] of payloads.entries()) {
     const forced = isForced(run.force, meta.key);
     const outcome = await upsert(run, meta.key, payload, forced);
@@ -333,18 +381,12 @@ export async function runSeed(run: SeedRun): Promise<number> {
       refusals.push({ key: meta.key, conflict: outcome.conflict });
       run.print(`✗ ${meta.key.padEnd(34)} reddedildi: son seed'den sonra bir operatör değiştirmiş`);
     }
-    // The Notification type is the seed's alone (no operator edits it yet),
-    // so it is written whether or not the template was refused: a refused
-    // template still exists, with the operator's text.
+    // The Notification type is written whether or not the template was
+    // refused: a refused template still exists, with the operator's text.
     if (outcome.kind !== "failed" && meta.notification) {
-      const typeOutcome = await upsertNotificationType(run, meta.key, notificationTypePayload(meta.notification));
-      if (typeOutcome === null) {
-        types += 1;
-        run.print(`✓ ${meta.key.padEnd(34)} bildirim türü`);
+      if (await seedType(meta.key, notificationTypePayload(meta.notification, meta.sample))) {
         continue;
       }
-      failed = true;
-      run.print(`✗ ${meta.key.padEnd(34)} bildirim türü yazılamadı: ${typeOutcome}`);
       const untried = [...payloads.slice(index + 1).map(({ meta }) => meta.key), ...inboxTypes.map(({ key }) => key)];
       if (untried.length > 0) {
         run.print(`Seed durdu; denenmeyenler: ${untried.join(", ")}`);
@@ -365,14 +407,9 @@ export async function runSeed(run: SeedRun): Promise<number> {
   }
 
   for (const [index, { key, notification }] of (failed ? [] : inboxTypes).entries()) {
-    const typeOutcome = await upsertNotificationType(run, key, notificationTypePayload(notification));
-    if (typeOutcome === null) {
-      types += 1;
-      run.print(`✓ ${key.padEnd(34)} bildirim türü`);
+    if (await seedType(key, notificationTypePayload(notification))) {
       continue;
     }
-    failed = true;
-    run.print(`✗ ${key.padEnd(34)} bildirim türü yazılamadı: ${typeOutcome}`);
     const untried = inboxTypes.slice(index + 1).map(({ key }) => key);
     if (untried.length > 0) {
       run.print(`Seed durdu; denenmeyenler: ${untried.join(", ")}`);
@@ -382,10 +419,11 @@ export async function runSeed(run: SeedRun): Promise<number> {
 
   run.print(`\n${written} şablon${types > 0 ? ` ve ${types} bildirim türü` : ""} ${run.baseUrl} üzerine yazıldı.`);
   reportRefusals(run.print, refusals, run.hideNames ?? false);
+  reportTypeRefusals(run.print, typeRefusals, run.hideNames ?? false);
   run.print(
     "\nRepoda olmayan anahtarlar silinmedi — canlı bir servisin çağırdığı şablonu arşivlemek postayı sessizce durdurur.",
   );
-  return failed || refusals.length > 0 ? 1 : 0;
+  return failed || refusals.length > 0 || typeRefusals.length > 0 ? 1 : 0;
 }
 
 const isForced = (force: ForceOption, key: string) => force.all || force.keys.includes(key);
@@ -427,24 +465,61 @@ async function upsert(run: SeedRun, key: string, payload: SeedPayload, forced: b
   return { kind: "failed", reason: `HTTP ${response.status} ${error.code} — ${error.message}` };
 }
 
-/** Writes a Notification type; null when written, else why not. */
-async function upsertNotificationType(run: SeedRun, key: string, payload: NotificationTypePayload): Promise<string | null> {
+type TypeOutcome = { kind: "written" } | { kind: "refused"; conflict: TypeConflict } | { kind: "failed"; reason: string };
+
+async function upsertNotificationType(
+  run: SeedRun,
+  key: string,
+  payload: NotificationTypePayload,
+  forced: boolean,
+): Promise<TypeOutcome> {
   let response: Response;
   try {
-    response = await run.fetch(`${run.baseUrl}/v1/notification_types/${encodeURIComponent(key)}`, {
+    response = await run.fetch(`${run.baseUrl}/v1/notification_types/${encodeURIComponent(key)}${forced ? "?force=true" : ""}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${run.token}` },
       body: JSON.stringify(payload),
     });
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error);
-    return `sunucuya ulaşılamadı (${cause})`;
+    return { kind: "failed", reason: `sunucuya ulaşılamadı (${cause})` };
   }
   if (response.ok) {
-    return null;
+    return { kind: "written" };
   }
   const error = apiErrorFromResponse(response.status, await response.text());
-  return `HTTP ${response.status} ${error.code} — ${error.message}`;
+  if (response.status === 409 && error.code === "notification_type.seed_conflict") {
+    const params = error.params as Partial<TypeConflict> | undefined;
+    return {
+      kind: "refused",
+      conflict: { changed_by_name: params?.changed_by_name ?? null, changed_at: params?.changed_at ?? null, fields: params?.fields ?? [] },
+    };
+  }
+  return { kind: "failed", reason: `HTTP ${response.status} ${error.code} — ${error.message}` };
+}
+
+const TYPE_FIELDS: Readonly<Record<string, string>> = {
+  default_channels: "kanallar",
+  "inbox.title": "kutu başlığı",
+  "inbox.summary": "kutu özeti",
+  "inbox.link": "kutu bağlantısı",
+};
+
+function reportTypeRefusals(print: (line: string) => void, refusals: TypeRefusal[], hideNames: boolean): void {
+  if (refusals.length === 0) {
+    return;
+  }
+  print(
+    `\n${refusals.length} bildirim türü reddedildi: son seed'den sonra bir operatör değiştirmiş, yalnız örnek değişkenleri yazıldı.`,
+  );
+  for (const { key, conflict } of refusals) {
+    const operator = hideNames ? "bir operatör" : (conflict.changed_by_name ?? "adı bilinmiyor");
+    const fields = conflict.fields.map((field) => TYPE_FIELDS[field] ?? field).join(", ");
+    print(`\n  ${key}`);
+    print(`    ${operator}, ${dayOf(conflict.changed_at)}${fields ? `; repodan farklı: ${fields}` : ""}`);
+    print(`    Zorlamak için: ${SEED_COMMAND} --force=${key}`);
+  }
+  print("\nZorlamak aynı anahtarlı şablonu da zorlar. Operatörün sürümü Notify'da türün geçmişinde kalır, geri getirilebilir.");
 }
 
 function reportRefusals(print: (line: string) => void, refusals: Refusal[], hideNames: boolean): void {

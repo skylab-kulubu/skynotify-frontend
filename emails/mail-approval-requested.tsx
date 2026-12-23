@@ -29,6 +29,7 @@ export const meta: TemplateMeta = {
       summary: v("TemplateName"),
       link: `https://notify.yildizskylab.com/mail-approvals/show/${v("RequestId")}`,
     },
+    sample: { RequestId: "6f3d2c61-0b8e-4f57-a1c9-2d7e5b90c384", TemplateName: "GECEKODU Duyurusu" },
   },
   sample: {
     RequesterName: "Elif Yıldız",
