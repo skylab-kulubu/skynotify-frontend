@@ -198,7 +198,7 @@ test("without a time, or with one that passed, nothing is asked; one the server 
   await pickTime(page, form, "10:55");
   await press();
   await expect(problem).toHaveText("Bu saat geçti; ileri bir saat seç.");
-  expect(skynotify.writes()).toEqual([]);
+  expect(paths(skynotify)).toEqual([]);
 
   // 5 minutes from now: the server says from when.
   await pickTime(page, form, "11:05");
