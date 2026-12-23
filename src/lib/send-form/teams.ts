@@ -125,7 +125,8 @@ export function pickedCountText(teams: readonly TeamAudience[]): string | null {
   if (teams.length === 0) return null;
   if (teams.some((team) => team.recipient_count === null)) return "Seçilen ekiplerin üye sayısı alınamadı.";
   const total = teams.reduce((sum, team) => sum + (team.recipient_count ?? 0), 0);
-  if (teams.length === 1) return `${formatCount(total)} üye. E-posta adresi olmayan üye sayılmaz.`;
+  // Who is left out stands on the Team's own row where the backend says it.
+  if (teams.length === 1) return teams[0].group_skipped ? `${formatCount(total)} üye.` : `${formatCount(total)} üye. E-posta adresi olmayan üye sayılmaz.`;
   return `${formatCount(teams.length)} ekip, en çok ${formatCount(total)} üye. Birden çok ekipte olan kişiye tek posta gider.`;
 }
 
