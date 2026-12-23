@@ -22,6 +22,7 @@ import {
   scheduleWarning,
   sendWaits,
   timeRefusal,
+  unanswered,
   type SendSchedule,
 } from "./send-schedule";
 import type { SendAudience } from "./sends";
@@ -88,6 +89,15 @@ describe("a refused time", () => {
     assert.equal(scheduleRefusal(new ApiError(422, "schedule.content_invalid", undefined, { error: "map has no entry" })), "Posta bu içerikle oluşturulamıyor. (map has no entry)");
     assert.equal(scheduleRefusal(new ApiError(400, "schedule.variables_missing", undefined, { missing: ["EventName"] })), "Eksik alan var: Etkinlik adı.");
     assert.equal(scheduleRefusal(new ApiError(409, "schedule.firing_soon")), "Gidişine 2 dakikadan az kaldı; artık değiştirilemez.");
+  });
+});
+
+describe("a request whose outcome is not known", () => {
+  it("had no answer, or an error of the server's own; a refusal is known", () => {
+    assert.equal(unanswered(new ApiError(0, "network")), "Sunucudan yanıt gelmedi.");
+    assert.equal(unanswered(new ApiError(502, "http.502")), "Sunucu bir hatayla yanıt verdi (HTTP 502).");
+    assert.match(unanswered(new ApiError(408, "http.408")) ?? "", /HTTP 408/);
+    for (const status of [400, 401, 403, 404, 409, 422, 429]) assert.equal(unanswered(new ApiError(status, "x")), null);
   });
 });
 

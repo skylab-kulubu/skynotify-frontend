@@ -114,6 +114,12 @@ export function timeRefusal(error: ApiError): string | null {
     : `En geç ${scheduleWords(at)} seçilebilir.`;
 }
 
+/** Why it is not known whether the server did what it was asked, in a sentence: no answer, or an error of its own. Null when it is known. */
+export function unanswered({ status }: ApiError): string | null {
+  if (status !== 0 && status !== 408 && status < 500) return null;
+  return status === 0 ? "Sunucudan yanıt gelmedi." : `Sunucu bir hatayla yanıt verdi (HTTP ${status}).`;
+}
+
 /** A refused schedule or change in a sentence, with what the API adds to it. */
 export function scheduleRefusal(error: ApiError): string {
   const time = timeRefusal(error);

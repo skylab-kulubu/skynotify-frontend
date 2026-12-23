@@ -12,7 +12,7 @@
 import type { Can } from "../access";
 import type { ApiClient } from "../api/client";
 import { asApiError, type ApiError } from "../api/errors";
-import { scheduleRefusal, timeRefusal } from "../send-schedule";
+import { scheduleRefusal, timeRefusal, unanswered } from "../send-schedule";
 import type { MailTemplate } from "../templates";
 import { PURPOSE_REFUSALS } from "./purpose";
 import { invalidAddress, type Checking, type CreatedSend, type ListSendRequest, type PersonOutcome, type SendFailure, type SingleSendRequest } from "./send";
@@ -99,8 +99,8 @@ export function scheduleFailure(error: unknown, to: "list" | "person", { canSeeS
   const refusal = asApiError(error);
   const { status, code } = refusal;
   if (code === "mail_task.preference_unavailable" || timeRefusal(refusal)) return { kind: "notSent", reason: scheduleRefusal(refusal), code };
-  if (status === 0 || status === 408 || status >= 500) {
-    const cause = status === 0 ? "Sunucudan yanıt gelmedi." : `Sunucu bir hatayla yanıt verdi (HTTP ${status}).`;
+  const cause = unanswered(refusal);
+  if (cause) {
     const open = to === "list" ? "Gönderim zamanlanmış olabilir." : "Bu kişiye gönderim zamanlanmış olabilir.";
     const check = canSeeSends
       ? "Yeniden zamanlamadan önce Gönderimler listesine bak: orada görünüyorsa zamanlanmıştır."

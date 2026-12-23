@@ -450,6 +450,7 @@ export class MockSkyNotify {
   /** The database's time while SkyNotify can schedule; null for a version that cannot. */
   private schedulesAt: number | null = null;
   private scheduleRefusal: Answer | null = null;
+  private lost: { method: string; path: string; instead: Answer | null }[] = [];
   /** The backend gives a send's variables as base64 text, not as an object. */
   variablesAsText = false;
   private readonly singleRefusals = new Map<string, Answer>();
@@ -913,6 +914,11 @@ export class MockSkyNotify {
     return { reached, release };
   }
 
+  /** The server acts on the next such request, but its answer does not arrive: the connection drops, or a proxy answers `instead`. */
+  loseAnswer(method: string, path: string, instead: Answer | null = null) {
+    this.lost.push({ method, path, instead });
+  }
+
   async attach(page: Page) {
     await page.route(`${E2E_API_URL}/**`, (route) => this.handle(route));
   }
@@ -1012,6 +1018,12 @@ export class MockSkyNotify {
     }
     const answer = this.respond({ method, path, search: url.search, body, authorization: request.headers().authorization, frameUrl });
     if (held?.stage === "answer") await held.gate;
+    const lost = this.lost.findIndex((entry) => entry.method === method && entry.path === path);
+    if (lost >= 0) {
+      const [{ instead }] = this.lost.splice(lost, 1);
+      if (instead === null) return route.abort("connectionreset");
+      return route.fulfill({ status: instead.status, contentType: "application/json", body: JSON.stringify(instead.body) });
+    }
     await route.fulfill({
       status: answer.status,
       contentType: answer.csv === undefined ? "application/json" : "text/csv; charset=utf-8",

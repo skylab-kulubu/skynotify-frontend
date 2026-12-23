@@ -123,6 +123,10 @@ export const unnamedRespondents = (count: number) =>
 
 export const NO_FREE_TEMPLATE = "Serbest duyuru şu an gönderilemiyor: çerçevesi Notify'da yok ya da arşivlenmiş.";
 
+/** What may be a slip in the fields: as fieldWarnings, and a free announcement without its body. */
+export const sendFieldWarnings = (fields: readonly VariableField[], input: FieldInput, { free }: { free: boolean }): Record<string, string> =>
+  fieldWarnings(fields, input, { expected: free ? [FREE_BODY_VARIABLE] : [] });
+
 /** The requests a draft sends, or what keeps it from going out; and either way, what may be a slip in it. */
 export function sendPlan(
   draft: SendDraft,
@@ -135,7 +139,7 @@ export function sendPlan(
   const people = draft.audience === "people" ? peopleProblems(draft.people, { nameExpected }) : null;
   const variables = template ? bodyVariables(fields, draft.fields) : null;
 
-  const fieldWarned = fieldWarnings(fields, draft.fields, { expected: draft.what === "free" ? [FREE_BODY_VARIABLE] : [] });
+  const fieldWarned = sendFieldWarnings(fields, draft.fields, { free: draft.what === "free" });
   const peopleWarned = people?.warnings ?? [];
   const unnamed = draft.audience === "form" && nameExpected ? (draft.formSource?.unnamed_count ?? 0) : 0;
   const warnings: SendWarnings = {

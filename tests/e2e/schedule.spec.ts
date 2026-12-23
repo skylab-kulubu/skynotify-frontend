@@ -486,6 +486,81 @@ test("changed by someone else meanwhile: what was written stays, the rest is the
   ]);
 });
 
+test("a change whose answer never came is looked up: said to be saved when the send has it, and to be saved again when it may not", async ({ page, skynotify, signIn }) => {
+  await signIn("sender");
+  const { template, list } = seed(skynotify);
+  const id = skynotify.addScheduled({ templateId: template, listId: list, variables: { EventName: "GECEKODU" }, at: "2026-12-24T07:30:00Z", sentBy: VIEWER.sub });
+  const patch = `/mail_tasks/${id}/schedule`;
+  const edit = page.getByRole("region", { name: "Düzenle" });
+  const save = () => edit.getByRole("button", { name: "Kaydet" }).click();
+  const change = async (time: string) => {
+    await toolbar(page).getByRole("button", { name: "Düzenle" }).click();
+    await pickTime(page, edit, time);
+    await save();
+  };
+  /** The send itself, read again, has the new time. */
+  const goes = (time: string) => expect(page.getByText(`Gidiş: 24 Ara 2026 ${time} (İstanbul saati)`, { exact: true }).first()).toBeVisible();
+  await open(page, id);
+
+  // It got there: the page has the new time, whether nothing came back or a proxy's error did.
+  for (const { time, instead } of [{ time: "14:00", instead: null }, { time: "15:00", instead: { status: 502, body: {} } }]) {
+    skynotify.loseAnswer("PATCH", patch, instead);
+    await change(time);
+    await expect(page.getByText(`Değişiklik kaydedildi. Gidiş: 24 Ara 2026 ${time} (İstanbul saati).`)).toBeVisible();
+    await goes(time);
+    await expect(edit).toHaveCount(0);
+  }
+
+  // It did not: what was picked stays, to be saved again.
+  await page.route(`${E2E_API_URL}${patch}`, (route) => route.abort("connectionreset"), { times: 1 });
+  await change("16:00");
+  await expect(edit).toContainText("Sunucudan yanıt gelmedi. Değişiklik kaydedilmiş olabilir, ama gönderimde henüz görünmüyor. Yeniden kaydedebilirsin.");
+  await expect(edit).not.toContainText("kaydedilmedi");
+  await expect(edit.getByRole("button", { name: "Saat: 16:00" })).toBeVisible();
+  await save();
+  await expect(page.getByText("Değişiklik kaydedildi. Gidiş: 24 Ara 2026 16:00 (İstanbul saati).")).toBeVisible();
+  await goes("16:00");
+
+  // It got there, and the send could not be read either: saved again, it is found to be there.
+  skynotify.loseAnswer("PATCH", patch);
+  skynotify.loseAnswer("GET", `/mail_tasks/${id}`);
+  await change("17:00");
+  await expect(edit).toContainText("Değişiklik kaydedilmiş olabilir, sayfadaki bilgiler eski olabilir. Biraz sonra yeniden kaydet.");
+  await save();
+  await expect(page.getByText("Değişiklik kaydedildi. Gidiş: 24 Ara 2026 17:00 (İstanbul saati).")).toBeVisible();
+  await goes("17:00");
+  await expect(edit).toHaveCount(0);
+});
+
+test("a free announcement emptied of its body is warned about, as in the send form, and saved if the sender wants", async ({ page, skynotify, signIn }) => {
+  await signIn("sender");
+  const { list } = seed(skynotify);
+  const free = skynotify.addTemplate({
+    name: TEMPLATE,
+    key: "free.basic",
+    subject: "{{.Subject}}",
+    mainMode: "html",
+    html: "<p>…</p>",
+    htmlContent: "<div>{{safeHTML .BodyHtml}}</div>",
+    plainText: "{{safeHTML .BodyHtml}}",
+  }).id;
+  const variables = { Subject: "GECEKODU başvuruları açıldı", BodyHtml: "<p>Başvurular açık.</p>" };
+  await open(page, skynotify.addScheduled({ templateId: free, listId: list, variables, at: "2026-12-24T07:30:00Z", sentBy: VIEWER.sub }));
+  await toolbar(page).getByRole("button", { name: "Düzenle" }).click();
+  const edit = page.getByRole("region", { name: "Düzenle" });
+  const body = edit.getByRole("textbox", { name: "Gövde" });
+  const warning = edit.getByText("Gövde boş: duyuru metinsiz gider.");
+  await expect(body).toContainText("Başvurular açık.");
+  await expect(warning).toHaveCount(0);
+  await body.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await expect(warning).toBeVisible();
+  await edit.getByRole("button", { name: "Kaydet" }).click();
+  await expect(page.getByText(/^Değişiklik kaydedildi\./)).toBeVisible();
+  expect(skynotify.writes().map((write) => write.body)).toEqual([{ body_variables: { ...variables, BodyHtml: "" }, revision: 1 }]);
+});
+
 const NOT_SHOWN: { name: string; asText: boolean; note: string }[] = [
   { name: "a sensitive mail to one person", asText: false, note: "Bu gönderimin içeriği gizli tutuluyor; yalnız gidiş zamanı değişir." },
   { name: "a send whose values an older server gives as text", asText: true, note: "Gönderimin değişkenleri okunamıyor; yalnız gidiş zamanı değişir." },
