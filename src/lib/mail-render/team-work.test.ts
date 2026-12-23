@@ -51,8 +51,8 @@ const MAILS: Record<string, { subject: string; says: RegExp; page: string; varia
     ids: { MeetingId: "m-1" },
   },
   "team.meeting.changed": {
-    subject: "Web Geliştirme: toplantının saati değişti",
-    says: /Toplantının Saati Değişti Toplantı Haftalık toplantı Önceki başlangıç 05\.01\.2027 18:00 Başlangıç 05\.01\.2027 19:30 Önceki yer B-201 Yer B-301 Çevrim içi Bağlantı toplantı sayfasında → Toplantıyı Aç/,
+    subject: "Web Geliştirme: toplantının saati ve yeri değişti",
+    says: /Toplantının Saati ve Yeri Değişti Toplantı Haftalık toplantı Önceki başlangıç 05\.01\.2027 18:00 Başlangıç 05\.01\.2027 19:30 Önceki yer B-201 Yer B-301 Çevrim içi Bağlantı toplantı sayfasında → Toplantıyı Aç/,
     page: `${TEAM}/meetings/m-1`,
     variables: ["TeamName", "TeamId", "Change", "MeetingTitle", "MeetingId", "OldStartsAt", "StartsAt", "OldVenue", "Venue", "Online"],
     ids: { MeetingId: "m-1" },
@@ -129,6 +129,9 @@ describe("the team work mails", () => {
     const on = await received("team.meeting.changed", { Change: "restored", OldStartsAt: "", OldVenue: "", Venue: "", Online: false });
     assert.equal(on.subject, "Web Geliştirme: iptal edilen toplantı yapılacak");
     assert.match(on.shown, /Toplantı Yapılacak Toplantı Haftalık toplantı Başlangıç 05\.01\.2027 19:30 → Toplantıyı Aç/);
+    const hour = await received("team.meeting.changed", { OldVenue: "" });
+    assert.equal(hour.subject, "Web Geliştirme: toplantının saati değişti");
+    assert.match(hour.shown, /Toplantının Saati Değişti .*Başlangıç 05\.01\.2027 19:30 Yer B-301/);
     const place = await received("team.meeting.changed", { OldStartsAt: "", Venue: "" });
     assert.equal(place.subject, "Web Geliştirme: toplantının yeri değişti");
     assert.match(place.shown, /Toplantının Yeri Değişti Toplantı Haftalık toplantı Başlangıç 05\.01\.2027 19:30 Önceki yer B-201 Çevrim içi/);

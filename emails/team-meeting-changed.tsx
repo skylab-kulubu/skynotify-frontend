@@ -4,10 +4,16 @@ import { cond, elseBranch, elseIfEq, end, ifEq, ifSet, v } from "./go";
 import type { TemplateMeta } from "./types";
 
 /** What the change is, in one phrase per case. */
-const byChange = (cancelled: string, restored: string, hour: string, place: string) =>
-  `${ifEq("Change", "cancelled")}${cancelled}${elseIfEq("Change", "restored")}${restored}${elseBranch}${cond("OldStartsAt", hour, place)}${end}`;
+const byChange = (cancelled: string, restored: string, both: string, hour: string, place: string) =>
+  `${ifEq("Change", "cancelled")}${cancelled}${elseIfEq("Change", "restored")}${restored}${elseBranch}${cond("OldStartsAt", cond("OldVenue", both, hour), place)}${end}`;
 
-const headline = byChange("toplantı iptal edildi", "iptal edilen toplantı yapılacak", "toplantının saati değişti", "toplantının yeri değişti");
+const headline = byChange(
+  "toplantı iptal edildi",
+  "iptal edilen toplantı yapılacak",
+  "toplantının saati ve yeri değişti",
+  "toplantının saati değişti",
+  "toplantının yeri değişti",
+);
 
 export const meta: TemplateMeta = {
   key: "team.meeting.changed",
@@ -57,9 +63,17 @@ export const meta: TemplateMeta = {
 
 export default function TeamMeetingChanged() {
   return (
-    <Shell preview={`${v("MeetingTitle")} · ${v("StartsAt")}`} brand="skylab" reason={null} preferencesQuery={teamTaskPreferences}>
+    <Shell preview={`${v("MeetingTitle")} · ${v("StartsAt")}${cond("Venue", ` · ${v("Venue")}`)}`} brand="skylab" reason={null} preferencesQuery={teamTaskPreferences}>
       <Context tone="wait">{v("TeamName")}</Context>
-      <Title>{byChange("Toplantı İptal Edildi", "Toplantı Yapılacak", "Toplantının Saati Değişti", "Toplantının Yeri Değişti")}</Title>
+      <Title>
+        {byChange(
+          "Toplantı İptal Edildi",
+          "Toplantı Yapılacak",
+          "Toplantının Saati ve Yeri Değişti",
+          "Toplantının Saati Değişti",
+          "Toplantının Yeri Değişti",
+        )}
+      </Title>
 
       <Rows>
         <RowItem label="Toplantı">{v("MeetingTitle")}</RowItem>

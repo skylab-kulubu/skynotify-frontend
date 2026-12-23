@@ -2913,7 +2913,7 @@
     ]
   },
   "team.meeting.changed": {
-    "subject": "{{.TeamName}}: {{if eq .Change `cancelled`}}toplantı iptal edildi{{else if eq .Change `restored`}}iptal edilen toplantı yapılacak{{else}}{{if .OldStartsAt}}toplantının saati değişti{{else}}toplantının yeri değişti{{end}}{{end}}",
+    "subject": "{{.TeamName}}: {{if eq .Change `cancelled`}}toplantı iptal edildi{{else if eq .Change `restored`}}iptal edilen toplantı yapılacak{{else}}{{if .OldStartsAt}}{{if .OldVenue}}toplantının saati ve yeri değişti{{else}}toplantının saati değişti{{end}}{{else}}toplantının yeri değişti{{end}}{{end}}",
     "system": true,
     "contentSensitive": false,
     "variables": [
