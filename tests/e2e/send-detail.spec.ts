@@ -5,9 +5,9 @@
  * Tıkladı column only for a mail with buttons the backend names (B-2), and
  * axe. Every person here is made up.
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import type { MockSkyNotify, TrackingFixture } from "./fixtures/mock-api";
 import { RETRY_SEND_ID, RetrySend } from "./fixtures/retry-send";
 
@@ -179,7 +179,6 @@ test("a mail with buttons the backend names has a Tıkladı column that says whi
   await expect(page.getByRole("table", { name: "Alıcılar" })).not.toContainText(/\d+\. bağlantı|Bağlantı \d|Bilinmeyen bağlantı/);
 
   await expect(page.getByRole("heading", { name: "Eylül bülteni" })).toBeVisible();
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const accessibility = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .exclude("iframe")
@@ -206,7 +205,6 @@ test("a send with failures passes axe's WCAG 2.2 AA checks, its actions and dial
   void skynotify;
   await signIn("yk");
   await waitingSend(page);
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const analyze = () =>
     new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).exclude("iframe").analyze();
   const page1 = await analyze();

@@ -4,9 +4,9 @@
  * reads the sends (DK, ADMIN, /ROLLER/SKYNOTIFY-MAILS-READ) reads everyone's
  * requests and decides none, as skynotify-backend answers since #196.
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { APPROVER, MEMBER, VIEWER } from "./fixtures/session";
 
@@ -148,7 +148,6 @@ test("the list passes axe", async ({ page, skynotify, signIn }) => {
   seed(skynotify, { own: false });
   await page.goto("/mail-approvals");
   await expect(rowsOf(page, "Onaylar")).toHaveCount(3);
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
 });

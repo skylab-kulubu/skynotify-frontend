@@ -8,9 +8,9 @@
  * not shown. Whatever the send's recipient row opened to before is on this
  * page.
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import { E2E_API_URL } from "./fixtures/env";
 import type { MockSkyNotify, TrackingFixture } from "./fixtures/mock-api";
 

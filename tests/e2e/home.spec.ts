@@ -6,9 +6,9 @@
  * Each role's way through it: YK, ADMIN (no decisions), DK (reads only), the
  * Leader (sent on to their requests) and one with nothing to read (the lock).
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { APPROVER, MEMBER, VIEWER } from "./fixtures/session";
 
@@ -363,7 +363,6 @@ test("Özet passes axe", async ({ page, skynotify, signIn }) => {
   await page.goto("/");
   await expect(waiting(page)).toHaveCount(4);
   await expect(recent(page).getByRole("row")).toHaveCount(4);
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
 });

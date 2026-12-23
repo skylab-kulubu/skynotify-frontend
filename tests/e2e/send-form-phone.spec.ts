@@ -3,9 +3,9 @@
  * waits behind "Önizle" in a drawer from the bottom, and the confirmation
  * fits the screen.
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, mailIn, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 
 test.use({ viewport: { width: 320, height: 640 } });

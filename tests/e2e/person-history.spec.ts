@@ -7,9 +7,9 @@
  * or its queue row id), found by `GET /mail_queue/{itemId}` (B-1). The mock
  * API answers as skynotify-backend does.
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import { E2E_API_URL } from "./fixtures/env";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 
