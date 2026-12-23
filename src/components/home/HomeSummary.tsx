@@ -1,9 +1,10 @@
 'use client';
 
 // What Özet shows one who reads the sends: the sender's state when it asks
-// for attention, the figures, Dikkat isteyenler and the last sends. The
-// summary is one call; the sends with a problem in the last 30 days are one
-// more, read once for both their figure and their rows.
+// for attention, the figures, Dikkat isteyenler, the last sends and, to the
+// auditor, the CSV downloads. The summary is one call; the sends with a
+// problem in the last 30 days are one more, read once for both their figure
+// and their rows.
 
 import Link from 'next/link';
 import { useMemo } from 'react';
@@ -31,6 +32,7 @@ import {
   type SendSummary,
 } from '@/lib/sends';
 import { Attention } from './Attention';
+import { CsvDownloadsSection } from './CsvDownloads';
 import { failedListHref, homeFigures, SUMMARY_DAYS, summaryStart } from './figures';
 
 const RECENT = 8;
@@ -102,6 +104,7 @@ export function HomeSummary() {
           }}
         />
       </Section>
+      <CsvDownloadsSection />
     </>
   );
 }
