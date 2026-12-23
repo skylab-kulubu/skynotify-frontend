@@ -80,17 +80,16 @@ test("what is written is kept by itself, found in Taslaklar, opened, changed and
   await page.getByRole("link", { name: "Taslaklar", exact: true }).click();
   await expect(page).toHaveURL(/\/mail-tasks\/drafts$/);
   const row = page.getByRole("link", { name: TEMPLATE });
-  await expect(page.getByText(LIST).first()).toBeVisible();
+  await expect(page.getByText(LIST, { exact: true })).toBeVisible();
   await axe(page);
   await row.click();
   await expect(page).toHaveURL(/\/mail-tasks\/create\?draft=/);
-  await expect(step(page)).toHaveText(/Gözden geçir/);
+  await expect(step(page)).toHaveText(/İçerik/);
+  await expect(field(page)).toHaveValue("GECEKODU");
   // Opening one writes nothing.
   await page.waitForTimeout(2000);
   expect(draftRequests(skynotify, "PUT")).toHaveLength(1);
 
-  await page.getByRole("button", { name: "Geri", exact: true }).click();
-  await expect(field(page)).toHaveValue("GECEKODU");
   await field(page).fill("ARTLAB");
   await next(page);
   await gonder(page).click();
@@ -110,7 +109,7 @@ test("a draft changed in another tab is not overwritten: its author opens the ne
   const { template, list } = seed(skynotify);
   const id = skynotify.writeDraft({ template_id: template, mail_list_id: list, body_variables: { EventName: "GECEKODU" } });
   await page.goto(`/mail-tasks/create?draft=${id}`);
-  await page.getByRole("button", { name: "Geri", exact: true }).click();
+  await expect(field(page)).toHaveValue("GECEKODU");
 
   skynotify.writeDraft({ body_variables: { EventName: "Öteki sekme" } }, id);
   await field(page).fill("Bu sekme");
@@ -124,7 +123,6 @@ test("a draft changed in another tab is not overwritten: its author opens the ne
 
   await notice.getByRole("button", { name: "Yenisini aç" }).click();
   await expect(notice).toHaveCount(0);
-  await page.getByRole("button", { name: "Geri", exact: true }).click();
   await expect(field(page)).toHaveValue("Öteki sekme");
 
   skynotify.writeDraft({ body_variables: { EventName: "Yine öteki" } }, id);
@@ -142,6 +140,7 @@ test("a draft sent or deleted in another tab is not sent again: what is written 
   const { template, list } = seed(skynotify);
   const id = skynotify.writeDraft({ template_id: template, mail_list_id: list, body_variables: { EventName: "GECEKODU" } });
   await page.goto(`/mail-tasks/create?draft=${id}`);
+  await next(page);
   await expect(gonder(page)).toBeEnabled();
   skynotify.sendDraftElsewhere(id);
   await gonder(page).click();
@@ -243,6 +242,7 @@ test("a time given with a draft is asked of the draft, and a wrong one stays in 
   skynotify.openSchedules(NOW);
   const id = skynotify.writeDraft({ template_id: template, mail_list_id: list, body_variables: { EventName: "GECEKODU" }, scheduled_at: "2026-12-24T07:30:00Z" });
   await page.goto(`/mail-tasks/create?draft=${id}`);
+  await next(page);
   await page.getByRole("button", { name: "Zamanla…", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Gönderimi zamanla" });
   await expect(form.getByRole("button", { name: "Saat: 10:30" })).toBeVisible();
