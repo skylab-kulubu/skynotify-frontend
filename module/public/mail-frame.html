@@ -5,21 +5,31 @@
 <!--
   A mail's preview in the admin panel (src/components/mail-preview/MailPreview.tsx). The panel's own
   policy would drop a mail's <style> and pictures from an srcdoc frame, which inherits it; this page
-  has a policy of its own: the script below by its digest, no other script, no form, no base address.
-  A sent mail's own policy, which comes with it, keeps its pictures off until they are asked for.
+  has a policy of its own, which the mail's frame inherits instead: the script below by its digest, no
+  other script, no other page, no form, no base address. A sent mail's own policy, which comes with it,
+  keeps its pictures off until they are asked for.
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-H3tjh7lOEWp8nDVN4dqL4qksmBNz2lHbFCtvLSuMVNI='; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: https:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sfFsRatX/g9FUWJZ8XSjdlm4ehcJxOF8TQ8cbAAV7nk='; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: https:; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Posta önizlemesi</title>
+<style>
+  html, body, iframe { display: block; width: 100%; height: 100%; margin: 0; border: 0 }
+</style>
 <script>
-  // Written once, by the page that has the frame; a new mail gets a new frame.
+  // Shows one mail, as SkyNotify's own site does: in a frame sandboxed with no flags, where
+  // nothing of it runs, sends a form, opens a window or moves on to another page by itself.
   // Only in a sandboxed frame: on the panel's own origin nobody may put a page together here.
   if (origin === 'null') {
     addEventListener('message', ({ source, data }) => {
-      if (source !== parent || typeof data !== 'string') return;
-      document.open();
-      document.write(data);
-      document.close();
+      if (source !== parent || typeof data?.html !== 'string') return;
+      const mail = document.createElement('iframe');
+      mail.setAttribute('sandbox', '');
+      mail.title = document.title;
+      mail.referrerPolicy = 'no-referrer';
+      mail.srcdoc = data.html;
+      // A frame of another scheme than its page would be drawn on white
+      document.documentElement.style.colorScheme = mail.style.colorScheme = data.scheme;
+      document.body.replaceChildren(mail);
     }, { once: true });
   }
 </script>

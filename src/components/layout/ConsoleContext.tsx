@@ -28,9 +28,11 @@ export type Console = Readonly<{
   isStillSignedIn: () => Promise<boolean>;
   /** Forms in this environment, for the links to a form's answers and the Forms handoff's origin; null draws no link. */
   formsUrl: string | null;
+  /** Whether the page goes to the sign-in by itself once the session ends; what a form holds is asked for then (useAskBeforeLosing). */
+  leavesByItself: boolean;
   /** A page's address as the browser's bar has it, for `window.location` and `window.history`; a link and the router take the path itself. */
   pageAddress: (path: string) => string;
-  /** The page a mail's preview is written into, where the page's own content policy would spoil it; null draws the preview in place (srcdoc). */
+  /** The page a mail's preview is shown in, where the page's own content policy would spoil it; null draws the preview in place (srcdoc). */
   mailFrameUrl: string | null;
   /** The folder of what a template is rendered with and its sample values (scripts/build-editor-assets.ts), with its slash. */
   renderSandboxUrl: string;

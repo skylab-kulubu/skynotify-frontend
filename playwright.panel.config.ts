@@ -29,6 +29,7 @@ export default defineConfig<{ place: "site" | "panel" }>({
     "main-source.spec.ts",
     "news-send.spec.ts",
     "notification-types.spec.ts",
+    "panel-loading.spec.ts",
     "panel-roles.spec.ts",
     "person-history.spec.ts",
     "recipient-mail.spec.ts",

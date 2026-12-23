@@ -736,9 +736,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@skylab-kulubu/panel-modul@file:./vendor/skylab-kulubu-panel-modul-1.0.0.tgz::locator=skynotify-panel-modulu%40workspace%3A.":
+"@skylab-kulubu/panel-modul@file:./vendor/skylab-kulubu-panel-modul-1.0.0-dfcc15c.tgz::locator=skynotify-panel-modulu%40workspace%3A.":
   version: 1.0.0
-  resolution: "@skylab-kulubu/panel-modul@file:./vendor/skylab-kulubu-panel-modul-1.0.0.tgz#./vendor/skylab-kulubu-panel-modul-1.0.0.tgz::hash=02cb54&locator=skynotify-panel-modulu%40workspace%3A."
+  resolution: "@skylab-kulubu/panel-modul@file:./vendor/skylab-kulubu-panel-modul-1.0.0-dfcc15c.tgz#./vendor/skylab-kulubu-panel-modul-1.0.0-dfcc15c.tgz::hash=02cb54&locator=skynotify-panel-modulu%40workspace%3A."
   peerDependencies:
     react: ^19.0.0
   checksum: 10c0/b064ab3620266702ab6b4e1535b423309e92b00ea345ce0ca83d4d5ac0cb7b013cd5b4701cfa7db837bb452056d746073b32d49158bd03359cebfefa01d7f2f3
@@ -2399,7 +2399,7 @@ __metadata:
     "@playwright/test": "npm:1.63.0"
     "@rsbuild/core": "npm:2.3.9"
     "@rsbuild/plugin-react": "npm:2.1.1"
-    "@skylab-kulubu/panel-modul": "file:./vendor/skylab-kulubu-panel-modul-1.0.0.tgz"
+    "@skylab-kulubu/panel-modul": "file:./vendor/skylab-kulubu-panel-modul-1.0.0-dfcc15c.tgz"
     "@skylab-kulubu/skylcn-ui": "https://github.com/skylab-kulubu/skylcn-ui/releases/download/v0.3.0-onizleme.1/skylab-kulubu-skylcn-ui-0.3.0-onizleme.1.tgz"
     "@tailwindcss/postcss": "npm:4.3.3"
     "@tiptap/core": "npm:3.31.3"

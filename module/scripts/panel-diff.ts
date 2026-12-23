@@ -15,7 +15,7 @@ try {
   const [panel, contract] = await Promise.all([versions('package.json'), versions('packages/panel-modul/package.json')]);
   const pairs = [
     ...['react', 'react-dom', '@skylab-kulubu/skylcn-ui'].map((name) => [name, own[name], panel.dependencies[name]]),
-    ['@skylab-kulubu/panel-modul', /-(\d+\.\d+\.\d+)\.tgz$/.exec(own['@skylab-kulubu/panel-modul'])?.[1], contract.version],
+    ['@skylab-kulubu/panel-modul', /-(\d+\.\d+\.\d+)-[0-9a-f]{7}\.tgz$/.exec(own['@skylab-kulubu/panel-modul'])?.[1], contract.version],
   ];
   for (const [name, here, there] of pairs) {
     console.log(here === there ? `${name}: ${here}` : `::warning::${name}: the module is checked against ${here}, the panel has ${there}`);
