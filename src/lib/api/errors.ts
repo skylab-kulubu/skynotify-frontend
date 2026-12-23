@@ -90,6 +90,14 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ],
   // Marking and releasing a Required variable (ticket 13).
   ["template.required_variable_in_contract", "Bu değişken gönderen servisin sözleşmesinde; panelden çıkarılamaz."],
+  // A Notification type's channels and inbox text (skynotify-backend #249); the
+  // type's page says which field from the params (src/lib/notification-type-edit.ts).
+  ["notification_type.revision_conflict", "Başka biri bu türü değiştirdi. Yeniden yükleyip tekrar dene."],
+  ["notification_type.required_email_locked", "Zorunlu türde e-posta kapatılamaz."],
+  ["notification_type.email_template_missing", "Bu türün kullanımda bir posta şablonu yok; e-posta açılamaz."],
+  ["notification_type.inbox_variant_required", "Uygulama içi kutu açıkken kutu metni gerekir."],
+  ["notification_type.inbox_variant_invalid", "Kutu metni kaydedilemez."],
+  ["notification_type.unknown_variable", "Kutu metni bu türde olmayan bir değişken kullanıyor."],
   // Mail onayı (ticket 19); the approval screens say more from the params
   // and the action (src/lib/mail-approvals/refusals.ts).
   ["mail_approval.template_unavailable", "Şablon arşivlenmiş ya da yayımlanmış bir sürümü yok; gönderilemez."],

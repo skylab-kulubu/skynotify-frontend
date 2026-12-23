@@ -181,6 +181,17 @@ export function seedEkran(skynotify: MockSkyNotify): Ekran {
     htmlContent: "<p>Biletin hazır.</p>",
     plainText: "Biletin hazır.",
   });
+  skynotify.addNotificationType({
+    key: "event.reminder",
+    category: "events",
+    inbox: { title: "{{.EventName}} yarın", summary: "{{.StartsAt}}, {{.Location}}", link: "/events/{{.EventId}}" },
+    sample_variables: { EventName: "GECEKODU 2026", StartsAt: "12 Ekim 18.00", Location: "Davutpaşa Kongre Merkezi", EventId: "gecekodu-2026" },
+  });
+  skynotify.changeNotificationType("event.reminder", {
+    inbox: { title: "{{.EventName}} yarın başlıyor", summary: "{{.StartsAt}}, {{.Location}}. Biletini yanına al.", link: "/events/{{.EventId}}" },
+  });
+  skynotify.addNotificationType({ key: "event.ticket-created", required: true, inbox: { title: "{{.EventName}} biletin hazır", summary: "", link: "/tickets" }, sample_variables: { EventName: "GECEKODU 2026" } });
+  skynotify.addNotificationType({ key: "account.club-address", category: "account", default_channels: ["inbox"], inbox: { title: "Kulüp adresin açıldı", summary: "", link: "" }, sample_variables: {} });
   skynotify.addTemplate({
     name: "Form yanıtı",
     key: "forms.mail",

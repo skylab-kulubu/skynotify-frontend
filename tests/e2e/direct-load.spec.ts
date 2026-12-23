@@ -50,6 +50,8 @@ type Ids = ReturnType<typeof seed>;
 const PAGES: { page: (ids: Ids) => string; asks: (ids: Ids) => string }[] = [
   { page: () => "/templates", asks: () => "/templates" },
   { page: (ids) => `/templates/history/${ids.template}`, asks: (ids) => `/templates/${ids.template}` },
+  { page: () => "/templates/types", asks: () => "/notification_types" },
+  { page: () => "/templates/types/event.reminder", asks: () => "/notification_types/event.reminder" },
   { page: () => "/mailing-lists", asks: () => "/mailing_lists" },
   { page: () => "/mail-tasks", asks: () => "/mail_tasks" },
   { page: () => "/mail-tasks/create", asks: () => "/templates" },

@@ -10,6 +10,8 @@ import { TemplateEditor } from '@/app/(console)/templates/_components/editor/Tem
 import { TemplateShow } from '@/app/(console)/templates/_components/editor/TemplateShow';
 import { TemplateHistory } from '@/app/(console)/templates/_components/history/TemplateHistory';
 import { TemplatesPage } from '@/app/(console)/templates/_components/TemplatesPage';
+import { NotificationTypePage } from '@/app/(console)/templates/_components/types/NotificationTypePage';
+import { NotificationTypesPage } from '@/app/(console)/templates/_components/types/NotificationTypesPage';
 import { HomeScreen } from '@/components/home/HomeScreen';
 import { ApprovalDetail } from '@/components/mail-approvals/ApprovalDetail';
 import { ApprovalList } from '@/components/mail-approvals/ApprovalList';
@@ -21,7 +23,7 @@ import { ResubmitForm, SendForm } from '@/components/sends/compose/SendForm';
 import { sectionLabel } from '@/lib/access';
 
 type Page = Readonly<{
-  /** The address from the module's root, as SkyNotify's own site has it under src/app/(console); `:id` is a record's. */
+  /** The address from the module's root, as SkyNotify's own site has it under src/app/(console); `:id` is a record's id or key. */
   path: string;
   /** What the browser tab calls it until the page gives its own heading, as the site's metadata does. */
   title: string;
@@ -50,6 +52,8 @@ const PAGES: readonly Page[] = [
   { path: '/templates/show/:id', title: 'Şablon', draw: (id) => <TemplateShow id={id} /> },
   { path: '/templates/edit/:id', title: 'Şablonu düzenle', draw: (id) => <EditTemplate id={id} /> },
   { path: '/templates/history/:id', title: 'Sürüm geçmişi', draw: (id) => <TemplateHistory id={id} /> },
+  { path: '/templates/types', title: 'Bildirim türleri', draw: () => <NotificationTypesPage /> },
+  { path: '/templates/types/:id', title: 'Bildirim türü', draw: (key) => <NotificationTypePage typeKey={key} /> },
   { path: '/mailing-lists', title: sectionLabel('/mailing-lists'), draw: () => <MailingListsPage /> },
   { path: '/mailing-lists/create', title: 'Yeni liste', draw: () => <MailingListCreate /> },
   { path: '/mailing-lists/show/:id', title: 'Liste', draw: (id) => <MailingListShow id={id} /> },

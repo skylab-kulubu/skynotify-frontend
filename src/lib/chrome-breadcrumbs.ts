@@ -29,6 +29,7 @@ function formatSegment(part: string): string {
     edit: 'Düzenle',
     show: 'Detay',
     history: 'Sürüm geçmişi',
+    types: 'Bildirim türleri',
   };
   if (known[part]) return known[part];
   return part.replace(/[-_]/g, ' ').replace(/^\S/u, (ch) => ch.toLocaleUpperCase('tr-TR'));
@@ -37,11 +38,13 @@ function formatSegment(part: string): string {
 /**
  * The address contract: a section (`/mailing-lists`) and, under it,
  * `create`, `edit/:id` and `show/:id` — and a Mail template's
- * `history/:id`. `show` or `edit` alone, or an id alone, has no page.
+ * `history/:id`, and the Notification types (`types`, `types/:key`).
+ * `show` or `edit` alone, or an id alone, has no page.
  */
 function isPage(parts: readonly string[]): boolean {
   if (!(`/${parts[0]}` in CHROME_CRUMB_LABELS)) return false;
   if (parts.length === 1) return true;
+  if (parts[0] === 'templates' && parts[1] === 'types') return parts.length <= 3;
   if (parts.length === 2) return parts[1] === 'create';
   if (parts.length === 3) return parts[1] === 'edit' || parts[1] === 'show' || (parts[0] === 'templates' && parts[1] === 'history');
   return false;
@@ -102,6 +105,15 @@ export function shellCrumbs(
       { href: '/mail-tasks', label: CHROME_CRUMB_LABELS['/mail-tasks'] },
       { href: `/mail-tasks/show/${mail[1]}`, label: 'Gönderim' },
       { href: pathname, label: recordTitle?.trim() || 'Posta takibi' },
+    ];
+  }
+  // A Notification type has a key, not an id: Şablonlar › Bildirim türleri › the key, as it is written.
+  const type = /^\/templates\/types\/([^/]+)$/.exec(pathname);
+  if (type) {
+    return [
+      { href: '/templates', label: CHROME_CRUMB_LABELS['/templates'] },
+      { href: '/templates/types', label: 'Bildirim türleri' },
+      { href: pathname, label: recordTitle?.trim() || type[1] },
     ];
   }
   const crumbs = chromeCrumbs(pathname);
