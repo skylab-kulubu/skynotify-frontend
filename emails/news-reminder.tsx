@@ -10,7 +10,7 @@ export const meta: TemplateMeta = {
   // asks for; their own Team's version waits in leader_review.
   subject:
     ifEq("Decision", "leader_review") + titled("Onay bekliyor", "Hatırlatma: onay bekleyen haber ya da duyuru var") +
-    elseIfEq("Audience", "leaders") + titled("Ekip siten için yanıt bekliyor", "Hatırlatma: ekip siten için yanıt bekleyen haber ya da duyuru var") +
+    elseIfEq("Audience", "leaders") + titled("Ekip sitesi için yanıt bekliyor", "Hatırlatma: ekip sitesi için yanıt bekleyen haber ya da duyuru var") +
     elseBranch + titled("Onay bekliyor", "Hatırlatma: onay bekleyen haber ya da duyuru var") + end,
   system: true,
   contentSensitive: false,
@@ -51,10 +51,10 @@ export default function NewsReminder() {
       <Title>Onay Bekliyor</Title>
       <Paragraph>Bir {kind} 48 saattir lider ön onayını bekliyor. Karar verilmezse taslağa döner.</Paragraph>
       {site}
-      <Title>Ekip Siten İçin Yanıt Bekleniyor</Title>
+      <Title>Ekip Sitesi İçin Yanıt Bekleniyor</Title>
       <Paragraph>
-        Başka bir ekibin {ifEq("NewsKind", "duyuru")}duyurusu{elseBranch}haberi{end} 48 saattir ekip sitenin yanıtını bekliyor. Yanıt gelmezse
-        YK onu ekip siten olmadan onaylayabilir.
+        Başka bir ekibin {ifEq("NewsKind", "duyuru")}duyurusu{elseBranch}haberi{end} sorumlu olduğun ekip sitesi için 48 saattir yanıt
+        bekliyor. Yanıt gelmezse o sitede yayımlanmayabilir.
       </Paragraph>
       {elseBranch}
       <Title>Onay Bekliyor</Title>

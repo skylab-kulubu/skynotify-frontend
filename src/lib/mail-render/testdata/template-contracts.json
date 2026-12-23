@@ -2692,7 +2692,7 @@
     ]
   },
   "news.review-requested": {
-    "subject": "{{if eq (len .Items) 1}}{{if eq .Decision `site`}}{{if .Title}}Ekip sitende yayımlanmak istiyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Ekip sitende yayımlanmak isteyen haber ya da duyuru var{{end}}{{else}}{{if .Title}}Ön onay bekliyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Ön onay bekleyen haber ya da duyuru var{{end}}{{end}}{{else}}Senden karar bekleyen haber ya da duyuru var{{end}}",
+    "subject": "{{if eq (len .Items) 1}}{{if eq .Decision `site`}}{{if .Title}}Ekip sitesinde yayımlanmak istiyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Ekip sitesinde yayımlanmak isteyen haber ya da duyuru var{{end}}{{else}}{{if .Title}}Ön onay bekliyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Ön onay bekleyen haber ya da duyuru var{{end}}{{end}}{{else}}Senden karar bekleyen haber ya da duyuru var{{end}}",
     "system": true,
     "contentSensitive": false,
     "variables": [
@@ -2799,7 +2799,7 @@
     ]
   },
   "news.reminder": {
-    "subject": "{{if eq .Decision `leader_review`}}{{if .Title}}Onay bekliyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Hatırlatma: onay bekleyen haber ya da duyuru var{{end}}{{else if eq .Audience `leaders`}}{{if .Title}}Ekip siten için yanıt bekliyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Hatırlatma: ekip siten için yanıt bekleyen haber ya da duyuru var{{end}}{{else}}{{if .Title}}Onay bekliyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Hatırlatma: onay bekleyen haber ya da duyuru var{{end}}{{end}}",
+    "subject": "{{if eq .Decision `leader_review`}}{{if .Title}}Onay bekliyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Hatırlatma: onay bekleyen haber ya da duyuru var{{end}}{{else if eq .Audience `leaders`}}{{if .Title}}Ekip sitesi için yanıt bekliyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Hatırlatma: ekip sitesi için yanıt bekleyen haber ya da duyuru var{{end}}{{else}}{{if .Title}}Onay bekliyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Hatırlatma: onay bekleyen haber ya da duyuru var{{end}}{{end}}",
     "system": true,
     "contentSensitive": false,
     "variables": [
@@ -3010,7 +3010,7 @@
     ]
   },
   "news.restricted-digest": {
-    "subject": "{{if eq (len .Items) 1}}{{if eq .Decision `unpublished`}}{{if .Title}}Yayından kaldırıldı: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Kısıtlanan ya da yayından kaldırılan haber ve duyurular{{end}}{{else if eq .Decision `surface_removed`}}{{if .Title}}Ekip sitesinden kaldırıldı: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Kısıtlanan ya da yayından kaldırılan haber ve duyurular{{end}}{{else}}{{if .Title}}Kısıtlandı: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Kısıtlanan ya da yayından kaldırılan haber ve duyurular{{end}}{{end}}{{else}}Kısıtlanan ya da yayından kaldırılan haber ve duyurular{{end}}",
+    "subject": "{{if eq (len .Items) 1}}{{if eq .Decision `unpublished`}}{{if .Title}}Yayından kaldırıldı: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Kısıtlanan ve kaldırılan haber ve duyurular{{end}}{{else if eq .Decision `surface_removed`}}{{if .Title}}Ekip sitesinden kaldırıldı: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Kısıtlanan ve kaldırılan haber ve duyurular{{end}}{{else}}{{if .Title}}Kısıtlandı: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Kısıtlanan ve kaldırılan haber ve duyurular{{end}}{{end}}{{else}}Kısıtlanan ve kaldırılan haber ve duyurular{{end}}",
     "system": true,
     "contentSensitive": false,
     "variables": [

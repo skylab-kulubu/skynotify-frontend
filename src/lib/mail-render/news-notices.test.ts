@@ -130,15 +130,15 @@ describe("the notices of a News version", () => {
 
     for (const [NewsKind, says] of [["duyuru", "duyurusu"], ["haber", "haberi"]]) {
       const one = await received("news.review-requested", sent([site(1, { NewsKind })], leaders));
-      assert.equal(one.subject, "Ekip sitende yayımlanmak istiyor: Kayıt 1");
-      assert.ok(one.shown.includes(`Başka bir ekibin ${says} ekip sitende yayımlanmak istiyor. Kabul et ya da geri çevir.`), one.shown);
+      assert.equal(one.subject, "Ekip sitesinde yayımlanmak istiyor: Kayıt 1");
+      assert.ok(one.shown.includes(`Başka bir ekibin ${says} sorumlu olduğun ekip sitesinde yayımlanmak istiyor. Kabul et ya da geri çevir.`), one.shown);
       assert.doesNotMatch(one.shown + one.plain, /[Öö]n onay|YK/);
       assert.ok(one.html.includes(`href="${queue}"`));
     }
-    assert.equal((await received("news.review-requested", sent([site(1, { Title: "" })], leaders))).subject, "Ekip sitende yayımlanmak isteyen haber ya da duyuru var");
+    assert.equal((await received("news.review-requested", sent([site(1, { Title: "" })], leaders))).subject, "Ekip sitesinde yayımlanmak isteyen haber ya da duyuru var");
 
     // Whichever comes first, the subject speaks of neither and each says what it waits for.
-    const waits = { own: "Duyuru Ön onay bekliyor Kayıt 1", site: "Duyuru · AIRLAB Ekip sitende yayımlanmak istiyor Kayıt 2" };
+    const waits = { own: "Duyuru Ön onay bekliyor Kayıt 1", site: "Duyuru · AIRLAB Ekip sitesinde yayımlanmak istiyor Kayıt 2" };
     for (const [items, list] of [
       [[item(1), site(2)], `${waits.own} ${waits.site} `],
       [[site(2), item(1)], `${waits.site} ${waits.own} `],
@@ -156,8 +156,8 @@ describe("the notices of a News version", () => {
   it("remind a site's Leaders of their answer, not of YK's", async () => {
     const waiting = [item(1, { Change: "in_review", NewsKind: "haber", TeamName: "AIRLAB", Url: `${PANEL}/queue` })];
     const site = await received("news.reminder", sent(waiting, { Audience: "leaders" }));
-    assert.equal(site.subject, "Ekip siten için yanıt bekliyor: Kayıt 1");
-    assert.match(site.shown, /Başka bir ekibin haberi 48 saattir ekip sitenin yanıtını bekliyor\. Yanıt gelmezse YK onu ekip siten olmadan onaylayabilir\./);
+    assert.equal(site.subject, "Ekip sitesi için yanıt bekliyor: Kayıt 1");
+    assert.match(site.shown, /Başka bir ekibin haberi sorumlu olduğun ekip sitesi için 48 saattir yanıt bekliyor\. Yanıt gelmezse o sitede yayımlanmayabilir\./);
     assert.doesNotMatch(site.shown + site.plain, /YK onayını|ön onay|taslağa döner|Kaydı Aç/);
     for (const [Change, Audience] of [["in_review", "approvers"], ["leader_review", "leaders"]]) {
       const other = await received("news.reminder", sent([item(1, { Change })], { Audience }));
@@ -197,7 +197,7 @@ describe("the notices of a News version", () => {
 
   it("say another Team's site left it out or took it off, and that the rest stays", async () => {
     const declined = await received("news.decided", sent([item(1, { Change: "surface_declined" })]));
-    assert.match(declined.shown, /Gönderdiğin duyuru bir ekibin sitesine alınmadı\. Öteki yayın yerleri etkilenmez\. Gerekçe yazıldıysa panelde\./);
+    assert.match(declined.shown, /Gönderdiğin duyuru bir ekibin sitesine alınmadı\. Öteki yayın yerleri etkilenmez\. Yalnız o siteyi seçtiysen bu hâliyle onaylanamaz\. Gerekçe yazıldıysa panelde\./);
     const removed = await received("news.decided", sent([item(1, { Change: "surface_removed", NewsKind: "haber" })]));
     assert.match(removed.shown, /Gönderdiğin haber bir ekibin sitesinden kaldırıldı\. Öteki yayın yerleri etkilenmez\. Yalnız o sitedeyse yayından kalkmış ya da taslağa dönmüş olabilir;/);
     for (const { subject, shown, plain } of [declined, removed]) assert.doesNotMatch(subject + shown + plain, /[Yy]ayında(?!n)|[Rr]eddedildi/);
@@ -225,6 +225,7 @@ describe("the notices of a News version", () => {
       const { shown } = await received(key, sent(codes.map((Change, at) => item(at + 1, { Change }))));
       assert.ok(shown.includes(says), `${key}: ${shown}`);
     }
+    assert.equal((await received("news.restricted-digest", sent([item(1, { Change: "surface_removed" }), item(2, { Change: "restricted" })]))).subject, "Kısıtlanan ve kaldırılan haber ve duyurular");
     for (const [Change, prefix] of [["unpublished", "Yayından kaldırıldı"], ["restricted", "Kısıtlandı"], ["surface_removed", "Ekip sitesinden kaldırıldı"]]) {
       assert.equal((await received("news.restricted-digest", sent([item(1, { Change })]))).subject, `${prefix}: Kayıt 1`);
     }

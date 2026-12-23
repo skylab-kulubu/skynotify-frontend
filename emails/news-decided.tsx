@@ -87,7 +87,8 @@ export default function NewsDecided() {
       <Context tone="neutral">Haberler ve duyurular</Context>
       <Title>Ekip Sitesine Alınmadı</Title>
       <Paragraph>
-        Gönderdiğin {kind} bir ekibin sitesine alınmadı. Öteki yayın yerleri etkilenmez. Gerekçe yazıldıysa panelde.
+        Gönderdiğin {kind} bir ekibin sitesine alınmadı. Öteki yayın yerleri etkilenmez. Yalnız o siteyi seçtiysen bu hâliyle onaylanamaz.
+        Gerekçe yazıldıysa panelde.
       </Paragraph>
       {removed}
       <Context tone="neutral">Haberler ve duyurular</Context>

@@ -8,10 +8,10 @@ export const meta: TemplateMeta = {
   name: "Haber · Günlük Kısıtlama Özeti",
   subject:
     ifOne("Items") +
-    ifEq("Decision", "unpublished") + titled("Yayından kaldırıldı", "Kısıtlanan ya da yayından kaldırılan haber ve duyurular") +
-    elseIfEq("Decision", "surface_removed") + titled("Ekip sitesinden kaldırıldı", "Kısıtlanan ya da yayından kaldırılan haber ve duyurular") +
-    elseBranch + titled("Kısıtlandı", "Kısıtlanan ya da yayından kaldırılan haber ve duyurular") + end +
-    elseBranch + "Kısıtlanan ya da yayından kaldırılan haber ve duyurular" + end,
+    ifEq("Decision", "unpublished") + titled("Yayından kaldırıldı", "Kısıtlanan ve kaldırılan haber ve duyurular") +
+    elseIfEq("Decision", "surface_removed") + titled("Ekip sitesinden kaldırıldı", "Kısıtlanan ve kaldırılan haber ve duyurular") +
+    elseBranch + titled("Kısıtlandı", "Kısıtlanan ve kaldırılan haber ve duyurular") + end +
+    elseBranch + "Kısıtlanan ve kaldırılan haber ve duyurular" + end,
   system: true,
   contentSensitive: false,
   brand: "skylab",

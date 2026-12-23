@@ -8,7 +8,7 @@ export const meta: TemplateMeta = {
   name: "Haber · Lider Ön Onayı Bekliyor",
   subject:
     ifOne("Items") +
-    ifEq("Decision", "site") + titled("Ekip sitende yayımlanmak istiyor", "Ekip sitende yayımlanmak isteyen haber ya da duyuru var") +
+    ifEq("Decision", "site") + titled("Ekip sitesinde yayımlanmak istiyor", "Ekip sitesinde yayımlanmak isteyen haber ya da duyuru var") +
     elseBranch + titled("Ön onay bekliyor", "Ön onay bekleyen haber ya da duyuru var") + end +
     elseBranch + "Senden karar bekleyen haber ya da duyuru var" + end,
   system: true,
@@ -42,17 +42,17 @@ export const meta: TemplateMeta = {
 export default function NewsReviewRequested() {
   const preview =
     ifOne("Items") + ifEq("Decision", "site") + "Kabul et ya da geri çevir." + elseBranch + "Uygunsa YK'ya ilet, değilse geri gönder." + end +
-    elseBranch + "Ön onay ya da ekip siten için." + end;
+    elseBranch + "Ön onay ya da ekip sitesi için." + end;
 
   return (
     <Shell preview={preview} brand="skylab" reason={null}>
       <Context tone="wait">Haberler ve duyurular</Context>
       {ifOne("Items")}
       {ifEq("Decision", "site")}
-      <Title>Ekip Siten İçin Yanıt Bekleniyor</Title>
+      <Title>Ekip Sitesi İçin Yanıt Bekleniyor</Title>
       <Paragraph>
-        Başka bir ekibin {ifEq("NewsKind", "duyuru")}duyurusu{elseBranch}haberi{end} ekip sitende yayımlanmak istiyor. Kabul et ya da geri
-        çevir.
+        Başka bir ekibin {ifEq("NewsKind", "duyuru")}duyurusu{elseBranch}haberi{end} sorumlu olduğun ekip sitesinde yayımlanmak istiyor.
+        Kabul et ya da geri çevir.
       </Paragraph>
       {elseBranch}
       <Title>Ön Onay Bekleyen Var</Title>
@@ -63,7 +63,7 @@ export default function NewsReviewRequested() {
       {elseBranch}
       <Title>Senden Karar Bekleyenler</Title>
       <Paragraph>
-        {v("Count")} haber ya da duyuru senden karar bekliyor. Ön onay bekleyeni YK&apos;ya ilet ya da geri gönder; ekip sitende yayımlanmak
+        {v("Count")} haber ya da duyuru senden karar bekliyor. Ön onay bekleyeni YK&apos;ya ilet ya da geri gönder; ekip sitesinde yayımlanmak
         isteyeni kabul et ya da geri çevir.
       </Paragraph>
       {end}
@@ -76,7 +76,7 @@ export default function NewsReviewRequested() {
               {ifEq("NewsKind", "duyuru")}Duyuru{elseBranch}Haber{end}
               {ifSet("TeamName")} · {v("TeamName")}{end}
               <br />
-              {ifEq("Change", "site")}Ekip sitende yayımlanmak istiyor{elseBranch}Ön onay bekliyor{end}
+              {ifEq("Change", "site")}Ekip sitesinde yayımlanmak istiyor{elseBranch}Ön onay bekliyor{end}
             </>
           }
         >
