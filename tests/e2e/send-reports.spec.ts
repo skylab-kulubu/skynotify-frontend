@@ -24,9 +24,21 @@ function seed(skynotify: MockSkyNotify) {
   const known = skynotify.addSend({ templateId: bulletin.id, listId: list, createdAt: "2026-11-10T09:00:00Z" });
   skynotify.setReport(known, { recipients: 200, sent: 196, delivered: 190, undelivered: 8, refused: 2, tracking: tracked(180, 90, 18), unsubscribed: 3 });
   const blind = skynotify.addSend({ templateId: invite.id, listId: list, createdAt: "2026-11-20T09:00:00Z" });
-  skynotify.setReport(blind, { recipients: 50, sent: 46, delivered: null, undelivered: null, refused: 4, tracking: null, unsubscribed: null });
+  skynotify.setReport(blind, { recipients: 50, sent: 46, delivered: null, undelivered: null, refused: 4, tracking_requested: true, tracking: null, unsubscribed: null });
   const single = skynotify.addSend({ templateId: invite.id, recipients: [{ full_name: "Ayşe Yılmaz", email: "ayse@ornek.com" }], createdAt: "2026-11-22T09:00:00Z" });
   return { bulletin: bulletin.id, invite: invite.id, known, blind, single };
+}
+
+/** One send still going after a first failure (its status says `failed`), one cancelled on the way (`sent`), one never tracked. */
+function seedUnfinished(skynotify: MockSkyNotify) {
+  const add = (name: string, createdAt: string) => {
+    const template = skynotify.addTemplate({ name, subject: name, mainMode: "html", htmlContent: "<p>x</p>", plainText: "x" });
+    return skynotify.addSend({ templateId: template.id, listId: list, createdAt });
+  };
+  const list = skynotify.addList({ name: "Üyeler", recipients: [{ full_name: "Ece Ak", email: "ece@ornek.com" }] });
+  skynotify.setReport(add("Süren duyuru", "2026-12-20T09:00:00Z"), { status: "failed", recipients: 200, sent: 39, pending: 160, delivered: 38, undelivered: 2, refused: 1, tracking: tracked(200, 9, 2), unsubscribed: 0 });
+  skynotify.setReport(add("Yarıda kalan duyuru", "2026-12-19T09:00:00Z"), { status: "sent", recipients: 300, sent: 40, cancelled_at: "2026-12-19T09:05:00Z", delivered: 40, tracking: tracked(300, 12, 3), unsubscribed: 0 });
+  skynotify.setReport(add("Takipsiz duyuru", "2026-12-18T09:00:00Z"), { recipients: 500, sent: 499, delivered: 499, undelivered: 1, refused: 1, tracking_requested: false, tracking: null, unsubscribed: 2 });
 }
 
 /** The next page the table asks for: the summary's request has no order. */
@@ -63,6 +75,36 @@ test("the sends to many stand side by side, an unknown count said as unknown", a
   await expect(page).toHaveURL(`/mail-tasks/show/${ids.known}`);
   await page.goBack();
   await expect(rows(page)).toHaveCount(2);
+});
+
+test("a send still going and one cancelled on the way have counts and a badge, no rate, and are not in the summary", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  seedUnfinished(skynotify);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/reports");
+  await expect(rows(page)).toHaveCount(3);
+  const row = (name: string) => rows(page).filter({ hasText: name });
+  for (const text of ["Gönderiliyor", "38 / 200", "9 / 200"]) await expect(row("Süren duyuru")).toContainText(text);
+  for (const text of ["İptal edildi", "40 / 300", "12 / 300"]) await expect(row("Yarıda kalan duyuru")).toContainText(text);
+  for (const name of ["Süren duyuru", "Yarıda kalan duyuru"]) await expect(row(name)).not.toContainText("%");
+  // Not everyone: the share does not round up to all of them.
+  await expect(row("Takipsiz duyuru")).toContainText("%99,8");
+  await expect(row("Takipsiz duyuru").getByRole("cell").filter({ hasText: /^izlenmiyor$/ })).toHaveCount(2);
+
+  await expect(page.getByText("1 gönderimin özeti; 1 süren, 1 iptal edilen gönderim katılmadı")).toBeVisible();
+  await expect(summary(page)).toContainText("499 / 500");
+  await expect(summary(page).getByText("izlenmiyor")).toHaveCount(2);
+});
+
+test("a server that does not say whether a send is done gets counts, no rate and no summary", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const { known } = seed(skynotify);
+  skynotify.setReport(known, { recipients: 200, sent: 196, delivered: 190, tracking: tracked(180, 90, 18), pending: undefined, cancelled_at: undefined, tracking_requested: undefined });
+  await page.goto("/reports");
+  const row = rows(page).filter({ hasText: "Kasım bülteni" });
+  await expect(row).toContainText("190 / 200");
+  await expect(row).not.toContainText("%");
+  await expect(page.getByText(/özeti/)).toHaveCount(0);
 });
 
 test("the kind, the template and the days narrow the table, the summary and the file, and stay in the address", async ({ page, skynotify, signIn }) => {
@@ -148,6 +190,21 @@ test("the opens and the date order the table from their headers", async ({ page,
   await expect(rows(page).first()).toContainText("Kasım bülteni");
 });
 
+test("on a phone the order is picked from a list, and one from the address is named and can be removed", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  seed(skynotify);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("/reports?sort=open_rate");
+  await expect(rows(page).first()).toContainText("Kasım bülteni");
+  await chip(page, "Sıra: Açılma oranı yüksek").click();
+  await expect(page).toHaveURL("/reports");
+  await expect(rows(page).first()).toContainText("Atölye daveti");
+  await page.getByRole("combobox", { name: "Sıralama" }).click();
+  await page.getByRole("option", { name: "Eski önce" }).click();
+  await expect(page).toHaveURL("/reports?order=asc");
+  await expect(rows(page).first()).toContainText("Kasım bülteni");
+});
+
 test("many sends come by the page, the summary says it adds up the newest hundred, and a page past the end is the last", async ({ page, skynotify, signIn }) => {
   await signIn("yk");
   const template = skynotify.addTemplate({ name: "Bülten", subject: "Bülten", mainMode: "html", htmlContent: "<p>Bülten</p>", plainText: "Bülten" });
@@ -199,7 +256,7 @@ test("on a phone every figure is under the send's name, and nothing runs off the
     await page.goto("/reports");
     await expect(rows(page)).toHaveCount(2);
     const known = rows(page).filter({ hasText: "Kasım bülteni" });
-    for (const text of ["Teslim %95", "Açılma %50", "Tıklama %10", "Çıkış 3", "Kalıcı ret 8"]) await expect(known.getByText(text)).toBeVisible();
+    for (const text of ["Teslim %95 (190 / 200)", "Açılma %50 (90 / 180)", "Tıklama %10 (18 / 180)", "Çıkış 3", "Kalıcı ret 8"]) await expect(known.getByText(text)).toBeVisible();
     await expect(rows(page).filter({ hasText: "Atölye daveti" }).getByText("Teslim bilinmiyor")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }

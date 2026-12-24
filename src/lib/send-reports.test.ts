@@ -5,10 +5,13 @@ import {
   deliveredFigure,
   openedFigure,
   readReportView,
+  reportBadge,
   reportCsv,
   reportFiltered,
   reportHref,
+  reportState,
   reportTotals,
+  summaryScope,
   undeliveredFigure,
   unsubscribedFigure,
   type SendReport,
@@ -30,6 +33,9 @@ function send(report: Partial<SendReport> = {}): SendReport {
     audience: { kind: "mailing_list", mail_list_id: "l", name: "Üyeler", source: "internal", recipient_full_name: null, recipient_email: null },
     recipients: 200,
     sent: 196,
+    pending: 0,
+    cancelled_at: null,
+    tracking_requested: true,
     delivered: 190,
     undelivered: 8,
     refused: 2,
@@ -38,6 +44,17 @@ function send(report: Partial<SendReport> = {}): SendReport {
     ...report,
   };
 }
+
+// What the server answers while a send goes out: `failed` from the first failure on, 160 of 200 still waiting.
+const going = (report: Partial<SendReport> = {}) =>
+  send({ status: "failed", sent: 39, pending: 160, delivered: 38, undelivered: 2, refused: 1, tracking: { retained: false, tracked_recipients: 200, unique_likely_human_opens: 9, unique_clickers: 2 }, unsubscribed: 0, ...report });
+// Cancelled after 40 went out: the rest are skipped, and the status is `sent`.
+const stopped = (report: Partial<SendReport> = {}) => send({ status: "sent", sent: 40, pending: 0, cancelled_at: "2026-11-20T09:05:00Z", delivered: 40, undelivered: 0, refused: 0, unsubscribed: 0, ...report });
+// Nothing queued: waiting for its time, cancelled before it, or never fired.
+const unqueued = (status: "scheduled" | "cancelled" | "fire_failed") =>
+  send({ status, recipients: 0, sent: 0, cancelled_at: status === "cancelled" ? "2026-11-20T09:05:00Z" : null, delivered: 0, undelivered: 0, refused: 0, tracking: { retained: false, tracked_recipients: 0, unique_likely_human_opens: 0, unique_clickers: 0 }, unsubscribed: null });
+/** As a backend from before the three fields answers. */
+const older = (report: SendReport): SendReport => ({ ...report, pending: undefined, cancelled_at: undefined, tracking_requested: undefined });
 
 describe("the address of Raporlar", () => {
   it("opens on every send to many, newest first", () => {
@@ -102,14 +119,61 @@ describe("a send's figures", () => {
     assert.equal(undeliveredFigure(send({ undelivered: null, refused: 0 })).value, "bilinmiyor");
   });
 
-  it("gives no share while the send is going or was cancelled", () => {
-    assert.deepEqual(deliveredFigure(send({ status: "sending", delivered: 40 })), { value: "40 / 200" });
-    assert.deepEqual(openedFigure(send({ status: "cancelled" })), { value: "90 / 180" });
+  it("gives no share while some still wait, whatever the status says", () => {
+    for (const status of ["failed", "sending"] as const) {
+      assert.deepEqual(deliveredFigure(going({ status })), { value: "38 / 200" });
+      assert.deepEqual(openedFigure(going({ status })), { value: "9 / 200" });
+      assert.equal(reportBadge(going({ status })), "sending");
+    }
+    assert.deepEqual(undeliveredFigure(going()), { value: "2" });
+  });
+
+  it("gives no share of a send cancelled on the way, and says it was", () => {
+    for (const cancelled of [stopped(), stopped({ status: "failed", sent: 39, delivered: 39, undelivered: 1, refused: 1 })]) {
+      assert.equal(reportBadge(cancelled), "cancelled");
+      assert.deepEqual(deliveredFigure(cancelled), { value: `${cancelled.delivered} / 200` });
+      assert.deepEqual(clickedFigure(cancelled), { value: "18 / 180" });
+    }
+  });
+
+  it("gives counts and no share when the server does not say whether the send is done", () => {
+    for (const status of ["sent", "failed"] as const) {
+      const report = older(send({ status }));
+      assert.equal(reportState(report), "unsure");
+      assert.deepEqual([deliveredFigure(report), openedFigure(report), clickedFigure(report)], [{ value: "190 / 200" }, { value: "90 / 180" }, { value: "18 / 180" }]);
+    }
+    assert.equal(openedFigure(older(send({ tracking: null }))).value, "bilinmiyor");
+  });
+
+  it("has a badge for a send not done, and none for a finished one", () => {
+    assert.equal(reportBadge(send()), null);
+    assert.equal(reportBadge(send({ status: "failed" })), null);
+    assert.equal(reportBadge(older(send())), null);
+    for (const status of ["scheduled", "cancelled", "fire_failed"] as const) assert.equal(reportBadge(unqueued(status)), status);
+  });
+
+  it("tells a send that was never tracked from one whose counts are gone", () => {
+    for (const figure of [openedFigure, clickedFigure]) {
+      assert.deepEqual(figure(send({ tracking_requested: false, tracking: null })), { value: "izlenmiyor", unknown: true });
+      assert.deepEqual(figure(send({ tracking_requested: true, tracking: null })), { value: "bilinmiyor", unknown: true });
+    }
+  });
+
+  it("keeps %100 for everyone and %0 for no one", () => {
+    const delivered = (part: number, recipients: number) => deliveredFigure(send({ recipients, delivered: part })).value;
+    assert.equal(delivered(1000, 1000), "%100");
+    assert.equal(delivered(998, 1000), "%99,8");
+    assert.equal(delivered(9999, 10000), "%99,9");
+    assert.equal(delivered(994, 1000), "%99");
+    assert.equal(delivered(0, 1000), "%0");
+    assert.equal(delivered(2, 1000), "%0,2");
+    assert.equal(delivered(1, 100000), "%0,1");
   });
 
   it("has nothing to say of a send without recipients, or of unsubscribes by a mail without the link", () => {
-    const waiting = send({ status: "scheduled", recipients: 0, delivered: null, undelivered: null, tracking: null, unsubscribed: null });
-    for (const figure of [deliveredFigure, openedFigure, clickedFigure, unsubscribedFigure, undeliveredFigure]) assert.deepEqual(figure(waiting), { value: "—" });
+    for (const status of ["scheduled", "cancelled", "fire_failed"] as const) {
+      for (const figure of [deliveredFigure, openedFigure, clickedFigure, unsubscribedFigure, undeliveredFigure]) assert.deepEqual(figure(unqueued(status)), { value: "—" });
+    }
     assert.equal(unsubscribedFigure(send({ purpose: "islem", unsubscribed: null })).value, "—");
   });
 });
@@ -137,8 +201,37 @@ describe("the summary", () => {
     });
   });
 
-  it("does not count the sends still going, nor unsubscribes of mails without the link", () => {
-    assert.equal(figures([send({ status: "sending", delivered: 0 })]).delivered, "—");
+  it("says which sends are not tracked, apart from the ones not known", () => {
+    const off = send({ tracking_requested: false, tracking: null });
+    const gone = send({ tracking: null });
+    assert.equal(figures([send(), off]).opened, "%50 (1 gönderim izlenmiyor)");
+    assert.equal(figures([send(), off, gone]).clicked, "%10 (1 bilinmiyor, 1 izlenmiyor)");
+    assert.equal(figures([off, off]).opened, "izlenmiyor (2 gönderim)");
+    assert.equal(figures([off, gone]).opened, "bilinmiyor (1 bilinmiyor, 1 izlenmiyor)");
+    assert.equal(figures([send(), off]).delivered, "%95 (380 / 400)");
+  });
+
+  it("leaves out the sends still going and the cancelled ones, and says so", () => {
+    const sends = [going(), stopped(), send(), unqueued("scheduled"), send(), stopped()];
+    assert.deepEqual(figures(sends), figures([send(), send()]));
+    assert.equal(summaryScope(sends, 6), "2 gönderimin özeti; 1 süren, 2 iptal edilen, 1 zamanlanmış gönderim katılmadı");
+    assert.equal(summaryScope([send(), going()], 2), "1 gönderimin özeti; 1 süren gönderim katılmadı");
+    assert.equal(summaryScope([send(), send()], 2), "2 gönderimin özeti");
+  });
+
+  it("says when it is of the newest sends only", () => {
+    assert.equal(summaryScope([send(), send()], 110), "Son 2 gönderimin özeti");
+    assert.equal(summaryScope([send(), stopped()], 110), "Son 2 gönderimden 1 tanesinin özeti; 1 iptal edilen gönderim katılmadı");
+  });
+
+  it("has no figures when none of the sends is done, or the server does not say", () => {
+    assert.deepEqual(reportTotals([going(), unqueued("cancelled")]), []);
+    assert.equal(summaryScope([going()], 1), "Özetlenecek gönderim yok; 1 süren gönderim katılmadı");
+    assert.deepEqual(reportTotals([older(send())]), []);
+    assert.equal(summaryScope([older(send())], 1), null);
+  });
+
+  it("does not count unsubscribes of mails without the link", () => {
     assert.equal(figures([send(), send({ purpose: "islem", unsubscribed: null })]).unsubscribed, "3 (200 kişi)");
   });
 

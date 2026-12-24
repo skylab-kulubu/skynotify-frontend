@@ -21,6 +21,7 @@ import {
   FilterPills,
   nextDataListSort,
   Pagination,
+  Select,
   StateCard,
   type ActiveFilter,
   type DateRange,
@@ -40,29 +41,31 @@ import {
   fetchReportTemplates,
   readReportView,
   REPORT_KINDS,
-  REPORT_SUMMARY_SIZE,
   reportCsv,
   reportFiltered,
   reportHref,
   reportTotals,
+  summaryScope,
   type ReportView,
   type SendReport,
 } from '@/lib/send-reports';
-import { formatCount, rangeLabel, SEND_PAGE_SIZE, sendHref, templateLabel, type SendSort } from '@/lib/sends';
+import { DEFAULT_SEND_SORT, formatCount, rangeLabel, SEND_PAGE_SIZE, SEND_SORTS, sendHref, sortValue, templateLabel, type SendSort } from '@/lib/sends';
 import { useLastPage } from '@/lib/ui/use-last-page';
 import { REPORT_COLUMNS } from './report-columns';
 
-/** The figures of the filter's sends added up; the newest ones alone when there are more than one request gives, and it says so. */
+/** The figures of the filter's finished sends added up, the newest ones alone when there are more than one request gives, and which ones they are. */
 function Summary({ view }: { view: ReportView }) {
   const state = useApiLoad((api, signal) => fetchReportSummary(api, view, signal), `${view.kind}:${view.template}:${view.from}:${view.to}:summary`);
   if (state.status === 'loading') return <div className="shimmer-block h-[4.5rem] w-full shrink-0 rounded-lg" aria-hidden />;
   // The table's own request says what went wrong.
   if (state.status === 'error' || state.data.items.length === 0) return null;
-  const partial = (state.data.total ?? 0) > state.data.items.length;
+  const figures = reportTotals(state.data.items);
+  const scope = summaryScope(state.data.items, state.data.total);
+  if (figures.length === 0 && !scope) return null;
   return (
     <div className="flex shrink-0 flex-col gap-1">
-      <FigureStrip label="Özet" figures={reportTotals(state.data.items)} />
-      {partial ? <p className="text-2xs text-subtle-foreground">Son {REPORT_SUMMARY_SIZE} gönderimin özeti</p> : null}
+      {figures.length > 0 ? <FigureStrip label="Özet" figures={figures} /> : null}
+      {scope ? <p className="text-2xs text-subtle-foreground tabular-nums">{scope}</p> : null}
     </div>
   );
 }
@@ -104,6 +107,8 @@ export function SendReports() {
   const active: ActiveFilter[] = [];
   if (view.template) active.push({ key: 'template', label: template ? `Şablon: ${template.name}` : 'Seçilen şablon', onRemove: () => show({ template: '' }) });
   if (view.from || view.to) active.push({ key: 'date', label: rangeLabel(view.from, view.to), onRemove: () => show({ from: '', to: '' }) });
+  const sort = SEND_SORTS.find((option) => option.value === sortValue(view.sort));
+  if (sort && sort.value !== sortValue(DEFAULT_SEND_SORT)) active.push({ key: 'sort', label: `Sıra: ${sort.label}`, onRemove: () => show({ sort: DEFAULT_SEND_SORT }) });
 
   return (
     <AppShellFill>
@@ -131,10 +136,19 @@ export function SendReports() {
             onValueChange={pickRange}
             presets={defaultDatePresets('tr')}
           />
+          {/* The date's header is there to sort by from xl up, the opens' from lg. */}
+          <Select
+            size="sm"
+            aria-label="Sıralama"
+            className="w-full sm:w-44 xl:hidden"
+            value={sortValue(view.sort)}
+            options={SEND_SORTS.map(({ value, label }) => ({ value, label }))}
+            onValueChange={(value) => show({ sort: SEND_SORTS.find((option) => option.value === value)?.sort ?? DEFAULT_SEND_SORT })}
+          />
         </div>
       </div>
 
-      <ActiveFilters filters={active} onClear={() => show({ template: '', from: '', to: '' })} />
+      <ActiveFilters filters={active} onClear={() => show({ template: '', from: '', to: '', sort: DEFAULT_SEND_SORT })} />
 
       {state.status === 'error' ? (
         <StateCard {...loadFailureArt(state.error)} tone="danger" title="Raporlar yüklenemedi" description={state.error.message}>
@@ -160,7 +174,7 @@ export function SendReports() {
             onSortChange={(field) => {
               const next = nextDataListSort(view.sort, field, 'desc');
               // A third press leaves no order: back to newest first.
-              show({ sort: next ? { field: next.field as SendSort['field'], direction: next.direction } : { field: 'created_at', direction: 'desc' } });
+              show({ sort: next ? { field: next.field as SendSort['field'], direction: next.direction } : DEFAULT_SEND_SORT });
             }}
             empty={{ title: reportFiltered(view) ? 'Süzgece uyan gönderim yok.' : view.kind === 'bulk' ? 'Henüz toplu gönderim yok.' : 'Henüz gönderim yok.' }}
           />

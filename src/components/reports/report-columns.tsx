@@ -9,6 +9,7 @@ import {
   deliveredFigure,
   NONE,
   openedFigure,
+  reportBadge,
   undeliveredFigure,
   unsubscribedFigure,
   type ReportFigure,
@@ -33,19 +34,26 @@ function FigureCell({ value, note, unknown }: ReportFigure) {
   );
 }
 
-/** "Teslim %96 · Açılma %40": what the columns say, for a screen without room for them. */
+/** "Teslim %96 (192 / 200)   Açılma %40 (72 / 180)": what the columns say, for a screen without room for them. */
 function FiguresLine({ send }: { send: SendReport }) {
   const figures = FIGURES.map(({ label, read }) => ({ label, ...read(send) })).filter(({ value }) => value !== NONE);
   if (figures.length === 0) return null;
   return (
     <span className="text-2xs mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-subtle-foreground tabular-nums lg:hidden">
-      {figures.map(({ label, value, unknown }) => (
-        <span key={label}>
+      {figures.map(({ label, value, note, unknown }) => (
+        <span key={label} className="whitespace-nowrap">
           {label} <span className={unknown ? undefined : 'font-medium text-secondary-foreground'}>{value}</span>
+          {note ? ` (${note})` : null}
         </span>
       ))}
     </span>
   );
+}
+
+/** Why the send's figures are not final: it still goes out, or it was cancelled. */
+function StateBadge({ send }: { send: SendReport }) {
+  const status = reportBadge(send);
+  return status ? <SendStatusBadge send={{ status }} /> : null;
 }
 
 export const REPORT_COLUMNS: DataListColumn<SendReport>[] = [
@@ -57,8 +65,7 @@ export const REPORT_COLUMNS: DataListColumn<SendReport>[] = [
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <span className="max-w-full truncate text-sm font-medium text-foreground">{templateLabel(send)}</span>
-          {/* Why its figures are not final. */}
-          {send.status === 'sent' || send.status === 'failed' ? null : <SendStatusBadge send={send} />}
+          <StateBadge send={send} />
         </span>
         <span className="text-2xs truncate text-subtle-foreground">
           <span className="tabular-nums xl:hidden">{formatSendTime(send.created_at)} · </span>

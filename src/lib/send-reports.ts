@@ -3,21 +3,20 @@
  * (skynotify-backend `GET /mail_tasks/report`, for one who reads the sends).
  *
  * Counts only, no person. A count SkyNotify does not know is null, never 0:
- * it is shown as "bilinmiyor" and no rate is worked out from it. Its opens and
- * clicks are null alike for a send that was not tracked and one whose counts
- * are gone, so nothing here says which.
+ * it is shown as "bilinmiyor" and no rate is worked out from it. A send that was
+ * never tracked is "izlenmiyor" instead: there is nothing to know.
  */
 import type { ApiClient, ApiPage } from "./api/client";
 import type { CsvSource } from "./csv-download";
 import { pageRange, readOption, readPage, viewHref } from "./list-view";
-import { formatCount, readCalendarDays, SEND_PAGE_SIZE, type SendAudience, type SendSort, type SendStatus } from "./sends";
+import { DEFAULT_SEND_SORT, formatCount, readCalendarDays, SEND_PAGE_SIZE, type SendAudience, type SendSort, type SendStatus } from "./sends";
 import type { MailTemplate } from "./templates";
-import { shareOf } from "./tracking-report";
 
 export type SendReport = Readonly<{
   id: string;
   created_at: string;
   kind: "bulk" | "single" | "system";
+  /** Not whether it is done: `failed` from its first failure on, `sent` also when it was cancelled on the way (`reportState`). */
   status: SendStatus;
   /** `duyuru` has an unsubscribe link, `islem` has none; null for a send from before purposes. */
   purpose: "islem" | "duyuru" | null;
@@ -28,11 +27,16 @@ export type SendReport = Readonly<{
   /** Every recipient, the skipped ones included. */
   recipients: number;
   sent: number;
+  /** The recipients whose mail has not gone out yet; an older backend does not say (no `cancelled_at` and `tracking_requested` either). */
+  pending?: number;
+  cancelled_at?: string | null;
   delivered: number | null;
   /** Hard bounces, the ones refused while sending included. */
   undelivered: number | null;
   /** Refused for good while sending; known also when `undelivered` is not. */
   refused: number | null;
+  /** False for a send never tracked; `tracking` is null then, and also once a tracked send's counts are gone. */
+  tracking_requested?: boolean | null;
   tracking: Readonly<{
     retained: boolean;
     tracked_recipients: number;
@@ -57,8 +61,6 @@ export const REPORT_KINDS: ReadonlyArray<Readonly<{ value: ReportKind; label: st
   { value: "system", label: "Otomatik" },
   { value: "all", label: "Tümü" },
 ];
-
-const NEWEST_FIRST: SendSort = { field: "created_at", direction: "desc" };
 
 export type ReportView = Readonly<{
   kind: ReportKind;
@@ -94,8 +96,8 @@ export function reportHref(view: ReportView): string {
     template: [view.template, ""],
     from: [view.from, ""],
     to: [view.to, ""],
-    sort: [view.sort.field, NEWEST_FIRST.field],
-    order: [view.sort.direction, NEWEST_FIRST.direction],
+    sort: [view.sort.field, DEFAULT_SEND_SORT.field],
+    order: [view.sort.direction, DEFAULT_SEND_SORT.direction],
     page: [view.page, 1],
   });
 }
@@ -151,6 +153,7 @@ export async function fetchReportTemplates(api: ApiClient, signal?: AbortSignal)
 // A send's figures
 
 export const UNKNOWN = "bilinmiyor";
+export const UNTRACKED = "izlenmiyor";
 /** Nothing to count here: no recipients, or a mail nobody can unsubscribe by. */
 export const NONE = "—";
 
@@ -158,16 +161,40 @@ export const NONE = "—";
 export type ReportFigure = Readonly<{ value: string; note?: string; unknown?: true }>;
 
 const unknown: ReportFigure = { value: UNKNOWN, unknown: true };
+const untracked: ReportFigure = { value: UNTRACKED, unknown: true };
 
-/** Its mails have all gone out: a rate of one still going, or cancelled halfway, would read as a poor result. */
-function finished({ status }: Pick<SendReport, "status">): boolean {
-  return status === "sent" || status === "failed";
+/** How far a send got. `unsure`: an older backend, which does not say whether anyone still waits. */
+export type ReportState = "done" | "going" | "cancelled" | "scheduled" | "fire_failed" | "empty" | "unsure";
+
+export function reportState({ status, recipients, pending, cancelled_at }: Pick<SendReport, "status" | "recipients" | "pending" | "cancelled_at">): ReportState {
+  if (cancelled_at || status === "cancelled") return "cancelled";
+  if (status === "scheduled" || status === "fire_failed") return status;
+  if (status === "sending" || (pending ?? 0) > 0) return "going";
+  if (pending === undefined) return "unsure";
+  return recipients === 0 ? "empty" : "done";
 }
 
+/** What the send's badge says when its figures are not final; none for the rest. */
+export function reportBadge(send: SendReport): SendStatus | null {
+  const state = reportState(send);
+  if (state === "going") return "sending";
+  return state === "cancelled" || state === "scheduled" || state === "fire_failed" ? state : null;
+}
+
+const PERCENT = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });
+
+/** "%95". Only everyone is "%100" and only no one "%0": next to them a decimal says so ("%99,8"). */
+function shareText(part: number, whole: number): string {
+  const rounded = Math.round((part / whole) * 100);
+  if (rounded === 100 && part < whole) return `%${PERCENT.format(Math.floor((part * 1000) / whole) / 10)}`;
+  if (rounded === 0 && part > 0) return `%${PERCENT.format(Math.max(1, Math.round((part * 1000) / whole)) / 10)}`;
+  return `%${rounded}`;
+}
+
+/** The share of a send that is done, else the counts alone: a rate of one still going, or cancelled on the way, would read as a poor result. */
 function rated(send: SendReport, part: number, whole: number): ReportFigure {
   const of = `${formatCount(part)} / ${formatCount(whole)}`;
-  const share = finished(send) ? shareOf(part, whole) : null;
-  return share ? { value: share, note: of } : { value: of };
+  return reportState(send) === "done" ? { value: shareText(part, whole), note: of } : { value: of };
 }
 
 /** Of every recipient, as Gönderimler counts them. */
@@ -179,12 +206,14 @@ export function deliveredFigure(send: SendReport): ReportFigure {
 /** Of the recipients whose mail was tracked, as the send's own page counts them. */
 export function openedFigure(send: SendReport): ReportFigure {
   if (send.recipients === 0) return { value: NONE };
+  if (send.tracking_requested === false) return untracked;
   if (!send.tracking?.tracked_recipients) return unknown;
   return rated(send, send.tracking.unique_likely_human_opens, send.tracking.tracked_recipients);
 }
 
 export function clickedFigure(send: SendReport): ReportFigure {
   if (send.recipients === 0) return { value: NONE };
+  if (send.tracking_requested === false) return untracked;
   if (!send.tracking?.tracked_recipients || send.tracking.unique_clickers === null) return unknown;
   return rated(send, send.tracking.unique_clickers, send.tracking.tracked_recipients);
 }
@@ -215,46 +244,75 @@ export type ReportTotal = Readonly<{
 
 type Part = Readonly<{ part: number; whole: number }>;
 
-/** The figure's parts over the sends that have one, newest first, and how many have it unknown. */
-function gather(sends: readonly SendReport[], read: (send: SendReport) => Part | null): { parts: Part[]; missing: number } {
-  const parts = sends.map(read).filter((part): part is Part => part !== null && part.whole > 0);
-  return { parts, missing: sends.length - parts.length };
+/** The figure's parts over the sends that have one, newest first; how many have it unknown, and how many none because they are not tracked. */
+function gather(sends: readonly SendReport[], read: (send: SendReport) => Part | null, ofTracking = false): { parts: Part[]; missing: number; off: number } {
+  const asked = ofTracking ? sends.filter((send) => send.tracking_requested !== false) : sends;
+  const parts = asked.map(read).filter((part): part is Part => part !== null && part.whole > 0);
+  return { parts, missing: asked.length - parts.length, off: sends.length - asked.length };
 }
 
 /** The most sends a small line can draw apart. */
 const TREND_SENDS = 24;
 
-function total(key: ReportTotal["key"], label: string, { parts, missing }: ReturnType<typeof gather>): ReportTotal {
+function total(key: ReportTotal["key"], label: string, { parts, missing, off }: ReturnType<typeof gather>): ReportTotal {
   const part = parts.reduce((sum, one) => sum + one.part, 0);
   const whole = parts.reduce((sum, one) => sum + one.whole, 0);
   // Some of the sends are not in the figure: that is what the reader must know about it.
-  if (parts.length === 0) return missing > 0 ? { key, label, value: UNKNOWN, note: `${formatCount(missing)} gönderim` } : { key, label, value: NONE };
-  const left = missing > 0 ? `${formatCount(missing)} gönderimde ${UNKNOWN}` : null;
+  const without = missing > 0 && off > 0 ? `${formatCount(missing)} ${UNKNOWN}, ${formatCount(off)} ${UNTRACKED}` : null;
+  if (parts.length === 0) {
+    if (missing + off === 0) return { key, label, value: NONE };
+    return { key, label, value: missing > 0 ? UNKNOWN : UNTRACKED, note: without ?? `${formatCount(missing + off)} gönderim` };
+  }
+  const left = without ?? (missing > 0 ? `${formatCount(missing)} gönderimde ${UNKNOWN}` : off > 0 ? `${formatCount(off)} gönderim ${UNTRACKED}` : null);
   if (key === "unsubscribed") return { key, label, value: formatCount(part), note: left ?? `${formatCount(whole)} kişi` };
   return {
     key,
     label,
-    value: shareOf(part, whole) ?? NONE,
+    value: shareText(part, whole),
     note: left ?? `${formatCount(part)} / ${formatCount(whole)}`,
     // Delivery moves by a point or two: a line fitted to its own range would make a cliff of that.
     trend: left || key === "delivered" ? undefined : parts.slice(0, TREND_SENDS).reverse().map((one) => (one.part / one.whole) * 100),
   };
 }
 
+const inSummary = (send: SendReport) => reportState(send) === "done";
+
+const LEFT_OUT: ReadonlyArray<Readonly<{ state: ReportState; label: string }>> = [
+  { state: "going", label: "süren" },
+  { state: "cancelled", label: "iptal edilen" },
+  { state: "scheduled", label: "zamanlanmış" },
+  { state: "fire_failed", label: "gönderilemeyen" },
+  { state: "empty", label: "alıcısız" },
+];
+
+/** How many sends the summary adds up, and how many it leaves out for what; `total` is the filter's. Null when an older backend does not say which are done. */
+export function summaryScope(reports: readonly SendReport[], total: number | null): string | null {
+  const states = reports.map(reportState);
+  if (states.includes("unsure")) return null;
+  const counted = states.filter((state) => state === "done").length;
+  const out = LEFT_OUT.map(({ state, label }) => ({ label, count: states.filter((one) => one === state).length })).filter(({ count }) => count > 0);
+  const partial = (total ?? 0) > reports.length;
+  let scope = `${formatCount(counted)} gönderimin özeti`;
+  if (counted === 0) scope = "Özetlenecek gönderim yok";
+  else if (partial) scope = out.length > 0 ? `Son ${formatCount(reports.length)} gönderimden ${formatCount(counted)} tanesinin özeti` : `Son ${formatCount(reports.length)} gönderimin özeti`;
+  return out.length > 0 ? `${scope}; ${out.map(({ label, count }) => `${formatCount(count)} ${label}`).join(", ")} gönderim katılmadı` : scope;
+}
+
 /**
  * The finished sends' figures added up, so a send to 500 weighs more than one
  * to 5. A send whose figure is not known is in neither side of the rate, and
- * the note says how many there are.
+ * the note says how many there are. None of them done: no figures.
  */
 export function reportTotals(reports: readonly SendReport[]): ReportTotal[] {
-  const sends = reports.filter((send) => finished(send) && send.recipients > 0);
+  const sends = reports.filter(inSummary);
+  if (sends.length === 0) return [];
   return [
     total("delivered", "Teslim", gather(sends, (send) => (send.delivered === null ? null : { part: send.delivered, whole: send.recipients }))),
-    total("opened", "Açılma", gather(sends, ({ tracking }) => tracking && { part: tracking.unique_likely_human_opens, whole: tracking.tracked_recipients })),
+    total("opened", "Açılma", gather(sends, ({ tracking }) => tracking && { part: tracking.unique_likely_human_opens, whole: tracking.tracked_recipients }, true)),
     total(
       "clicked",
       "Tıklama",
-      gather(sends, ({ tracking }) => (tracking && tracking.unique_clickers !== null ? { part: tracking.unique_clickers, whole: tracking.tracked_recipients } : null)),
+      gather(sends, ({ tracking }) => (tracking && tracking.unique_clickers !== null ? { part: tracking.unique_clickers, whole: tracking.tracked_recipients } : null), true),
     ),
     total(
       "unsubscribed",
