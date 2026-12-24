@@ -239,6 +239,7 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   TotalCount: { label: "Toplam alıcı" },
   ReasonText: { label: "Nedenin açıklaması" },
   ScheduledAt: { label: "Gidiş zamanı" },
+  Channels: { label: "Kanal" },
   SendUrl: { label: "Gönderim sayfası" },
 
   // Forms.

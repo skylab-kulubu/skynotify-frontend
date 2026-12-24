@@ -22,7 +22,7 @@ import type { MailScheme } from '@/components/mail-preview/preview-document';
 import { Audience } from '@/components/sends/Audience';
 import { SectionTitle } from '@/components/sends/SectionTitle';
 import { VariableFields } from '@/components/sends/compose/VariableFields';
-import { isBrokenLink } from '@/lib/api/errors';
+import { asApiError, isBrokenLink } from '@/lib/api/errors';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { approvalViewer, viewerActions, type ViewerActions } from '@/lib/mail-approvals/actions';
 import { formatClubTime } from '@/lib/format';
@@ -55,17 +55,29 @@ import {
   type MailApproval,
 } from '@/lib/mail-approvals/approvals';
 import { approvalsChanged } from '@/lib/mail-approvals/changes';
-import { DECISIONS, decisionBody, type Decision } from '@/lib/mail-approvals/decisions';
+import { DECISIONS, decisionBody, decisionDone, type Decision, type GoesAt } from '@/lib/mail-approvals/decisions';
 import {
   approvalFields,
-  editedVariables,
+  approverEdit,
   fetchPinnedSource,
   inputFromVariables,
   valueText,
   valuesBeforeEdit,
   type PinnedSource,
 } from '@/lib/mail-approvals/edit';
+import {
+  approvedScheduleWords,
+  channelsOffered,
+  deliveryInput,
+  inboxTextMissing,
+  timePassed,
+  type Delivery,
+  type DeliveryInput,
+  type DeliveryProblems,
+} from '@/lib/mail-approvals/plan';
 import { approvalRefusal } from '@/lib/mail-approvals/refusals';
+import { goesByMail, goesToInbox } from '@/lib/send-channels';
+import { timeRefusal } from '@/lib/send-schedule';
 import { useFlashNotice, type NoticeData } from '@/lib/notice';
 import { recipientLabel } from '@/lib/people';
 import { fieldWarnings, type FieldInput, type VariableField } from '@/lib/send-form/fields';
@@ -74,7 +86,10 @@ import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 import { ApprovalStateBadge, Deadline, SendsLink, Submitter } from './ApprovalParts';
 import { ApprovalHistory } from './ApprovalHistory';
 import { DecisionDialog } from './DecisionDialog';
+import { DeliveryFields } from './DeliveryFields';
 import { EditComparison } from './EditComparison';
+import { ScheduledApprovalActions } from './ScheduledApproval';
+import { InboxCard, SendPlan, planFacts } from './SendPlan';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { Facts } from '@/components/common/Facts';
 import { NavButton } from '@/components/common/NavButton';
@@ -107,7 +122,8 @@ export function ApprovalDetail({ id }: { id: string }) {
   return <ApprovalView approval={approval.data} reload={approval.reload} notice={notice} setNotice={setNotice} />;
 }
 
-type Editing = Readonly<{ initial: FieldInput; current: FieldInput; inexact: string[] }>;
+/** `delivery`: where it goes and what the inbox says; null where only the fields are edited. */
+type Editing = Readonly<{ initial: FieldInput; current: FieldInput; inexact: string[]; delivery: DeliveryInput | null }>;
 
 function ApprovalView({
   approval,
@@ -171,6 +187,12 @@ function ApprovalView({
   );
   const nameOfTeam = teamNamesOf(teamNames.status === 'success' ? teamNames.data : null);
 
+  // Where it goes is edited for a request with the inbox, or one that could have it.
+  const editsChannels = useApiLoad(
+    (client, signal) => (actions.actions.includes('edit') ? channelsOffered(client, approval, signal) : Promise.resolve(false)),
+    `channels:${approval.id}:${actions.actions.includes('edit')}:${approval.channels?.join() ?? ''}`,
+  );
+
   const [started, setEditing] = useState<Editing | null>(null);
   // An edit shows only while the request can still be edited: one that moved on under it (reloaded after a refusal) drops it.
   const editing = started && actions.actions.includes('edit') ? started : null;
@@ -179,7 +201,8 @@ function ApprovalView({
   const [busy, setBusy] = useState(false);
 
   const recipient = approval.preview_recipient;
-  const edit = editing ? editedVariables(fields, approval.body_variables, editing.initial, editing.current) : null;
+  const edit = editing ? approverEdit(approval, fields, editing) : null;
+  const unchanged = edit?.ok === true && Object.keys(edit.body).length === 0;
 
   // The approval mails link to #preview; the page draws it once the request has
   // loaded, then takes the reader — and the focus, for a keyboard or a screen reader — there.
@@ -197,7 +220,8 @@ function ApprovalView({
 
   function startEditing() {
     const { input, inexact } = inputFromVariables(fields, approval.body_variables);
-    setEditing({ initial: input, current: input, inexact });
+    const offered = goesToInbox(approval) || (editsChannels.status === 'success' && editsChannels.data);
+    setEditing({ initial: input, current: input, inexact, delivery: offered ? deliveryInput(approval) : null });
     setTried(false);
     setNotice(null);
   }
@@ -206,30 +230,34 @@ function ApprovalView({
     setNotice(null);
     if (DECISIONS[next].withEdit) {
       setTried(true);
-      if (!edit?.ok || edit.changed.length === 0) return;
+      if (!edit?.ok || unchanged) return;
     }
     setDecision(next);
   }
 
-  async function decide(chosen: Decision, text: string) {
+  /** What is wrong with the time picked, when the server says so: the confirmation stays open with it. */
+  async function decide(chosen: Decision, text: string, goes: GoesAt | null): Promise<string | null> {
     setBusy(true);
-    const body = decisionBody(chosen, text, edit?.ok ? edit.variables : null);
+    const body = decisionBody(chosen, text, edit?.ok ? edit.body : null, goes);
     try {
       const answer = await api.post<MailApproval>(`/mail_approvals/${encodeURIComponent(approval.id)}/${DECISIONS[chosen].path}`, body);
       approvalsChanged();
       await reload();
       setEditing(null);
       const problem = notificationNote(answer.notification);
-      const done = DECISIONS[chosen].done;
+      const done = decisionDone(chosen, answer);
       setNotice({ tone: problem ? 'warning' : 'success', text: problem ? `${done} ${problem}` : done });
     } catch (error) {
+      const wrongTime = goes ? timeRefusal(asApiError(error)) : null;
+      if (wrongTime) return wrongTime;
       const refusal = approvalRefusal(error, chosen);
       if (refusal.reload) await reload();
       setNotice({ tone: 'error', text: refusal.text });
     } finally {
-      setDecision(null);
       setBusy(false);
     }
+    setDecision(null);
+    return null;
   }
 
   const audience = approvalAudience(approval, PEOPLE_NAMED);
@@ -258,7 +286,7 @@ function ApprovalView({
     <div className="space-y-6">
       <PageHeader
         title={approval.preview?.subject.trim() || approvalSubject(approval)}
-        badge={<ApprovalStateBadge state={actions.state} />}
+        badge={<ApprovalStateBadge state={actions.state} schedule={approval.schedule} />}
         description={headerLine(approval, audience, actions.state, now)}
       />
 
@@ -275,9 +303,12 @@ function ApprovalView({
             fields={fields}
             editing={editing}
             onInput={(current) => setEditing({ ...editing, current })}
+            onDelivery={(delivery) => setEditing({ ...editing, delivery })}
             problems={tried && edit && !edit.ok ? edit.problems : null}
+            deliveryProblems={tried && edit && !edit.ok ? edit.delivery : null}
             warnings={warnings}
-            unchanged={tried && edit?.ok === true && edit.changed.length === 0}
+            unchanged={tried && unchanged}
+            later={Boolean(approval.schedule)}
             busy={busy}
             onCancel={() => setEditing(null)}
             onReturn={() => ask('return')}
@@ -291,8 +322,11 @@ function ApprovalView({
             pinned={pinnedSource}
             recipient={recipient}
             busy={busy}
+            now={now}
             onDecide={ask}
             onEdit={startEditing}
+            onNotice={setNotice}
+            reload={reload}
           />
         )}
       </section>
@@ -303,6 +337,13 @@ function ApprovalView({
       <div className="min-w-0 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
         <PreviewSection
           approval={approval}
+          delivery={
+            edit?.ok && edit.delivery
+              ? edit.delivery
+              : approval.channels
+                ? { channels: approval.channels, inbox: approval.inbox ?? null }
+                : null
+          }
           edited={editing ? (source ? (edit?.ok ? { source, variables: edit.variables, recipient } : 'invalid') : 'unread') : null}
         />
       </div>
@@ -338,6 +379,7 @@ function ApprovalView({
                 </>
               ),
             },
+            ...planFacts(approval, now),
             { label: 'İsteyen', value: <Submitter submitter={approval.submitter} /> },
             { label: 'Sunuldu', value: formatClubTime(approval.submitted_at) },
             { label: 'Son tarih', value: <Deadline item={approval} now={now} inline /> },
@@ -378,12 +420,15 @@ function ApprovalView({
 
         <Recipients approval={approval} />
 
-        <div className="space-y-2">
-          <h3 id="variables-title" className="text-xs font-medium text-muted-foreground">
-            Alanlar
-          </h3>
-          <Variables approval={approval} fields={fields} />
-        </div>
+        {/* The fields are the mail's: a request to the inbox alone sends none. */}
+        {goesByMail(approval) ? (
+          <div className="space-y-2">
+            <h3 id="variables-title" className="text-xs font-medium text-muted-foreground">
+              Alanlar
+            </h3>
+            <Variables approval={approval} fields={fields} />
+          </div>
+        ) : null}
       </section>
 
       <section aria-labelledby="history-title">
@@ -397,13 +442,13 @@ function ApprovalView({
         key={decision ?? 'none'}
         decision={decision}
         approval={approval}
-        edited={edit?.ok ? edit.variables : null}
+        edited={edit?.ok ? edit : null}
         fields={fields}
         pinned={pinnedSource}
         recipient={recipient}
         busy={busy}
         onCancel={() => setDecision(null)}
-        onConfirm={(chosen, text) => void decide(chosen, text)}
+        onConfirm={decide}
       />
     </div>
   );
@@ -431,7 +476,8 @@ function DetailAudience({ audience, linkLists }: { audience: ReturnType<typeof a
 /** The header's one line: to whom and how many, who asked, and how long is left while it waits. */
 function headerLine(approval: MailApproval, audience: ReturnType<typeof approvalAudience>, state: ApprovalState, now: Date): string {
   const more = audience.more ? ` +${formatCount(audience.more)} ${audience.kind === 'team' ? 'ekip' : 'kişi'}` : '';
-  const count = approval.recipient_count === null ? '' : ` (${formatCount(approval.recipient_count)} kişi)`;
+  const most = approval.channel_counts && isWaiting(state) ? 'en çok ' : '';
+  const count = approval.recipient_count === null ? '' : ` (${most}${formatCount(approval.recipient_count)} kişi)`;
   const hint = isWaiting(state) ? deadlineHint(approval.deadline_at, now) : null;
   const left = hint && !hint.passed ? ` · ${hint.text}` : '';
   return `Kime: ${audience.name}${more}${count} · İsteyen: ${submitterName(approval.submitter)}${left}`;
@@ -443,7 +489,7 @@ function headerLine(approval: MailApproval, audience: ReturnType<typeof approval
  * (not approved, or an older backend).
  */
 function Result({ approval }: { approval: MailApproval }) {
-  const facts = approvalResultFacts(approval.result);
+  const facts = approvalResultFacts(approval.result, { mail: goesByMail(approval) });
   if (!facts) return null;
   return (
     <section aria-labelledby="result-title">
@@ -488,8 +534,11 @@ function DecisionPanel({
   pinned,
   recipient,
   busy,
+  now,
   onDecide,
   onEdit,
+  onNotice,
+  reload,
 }: {
   approval: MailApproval;
   actions: ViewerActions;
@@ -497,8 +546,11 @@ function DecisionPanel({
   pinned: PinnedSource;
   recipient: Readonly<{ full_name: string; email: string }>;
   busy: boolean;
+  now: Date;
   onDecide: (decision: Decision) => void;
   onEdit: () => void;
+  onNotice: (notice: NoticeData | null) => void;
+  reload: () => Promise<void>;
 }) {
   const can = (action: ViewerActions['actions'][number]) => actions.actions.includes(action);
   const decision = [...(approval.history ?? [])].sort((a, b) => a.seq - b.seq).findLast((event) => event.kind === 'rejected' || event.kind === 'declined');
@@ -509,17 +561,24 @@ function DecisionPanel({
     </Notice>
   );
 
+  // With a time of its own, approving or accepting does not send: it goes at that time.
+  const later = Boolean(approval.schedule);
+  const passed = timePassed(approval, now);
+
   if (can('approve') || can('reject')) {
     return (
       <>
         <Lead title={actions.mine ? 'Kararını bekliyor (senin isteğin)' : 'Kararını bekliyor'}>
           <DeadlineLine approval={approval} />
         </Lead>
+        <SendPlan approval={approval} now={now} />
         {actions.republished ? republished : null}
+        {passed ? <Notice tone="warning">İstenen gidiş zamanı geçti. Onaylarken yeni bir zaman seç ya da hemen gönder.</Notice> : null}
+        {inboxTextMissing(approval) ? <Notice tone="warning">Kutu metni silinmiş. Onaylamadan önce Düzenle ile yeniden yaz ya da kutuyu çıkar.</Notice> : null}
         <div className="flex flex-wrap gap-2">
           {can('approve') ? (
             <Button variant="primary" onClick={() => onDecide('approve')} disabled={busy}>
-              Onayla ve gönder…
+              {later ? 'Onayla…' : 'Onayla ve gönder…'}
             </Button>
           ) : null}
           {can('edit') ? (
@@ -541,9 +600,12 @@ function DecisionPanel({
       <>
         <Lead title={`${before?.editor ? eventActorName({ actor: before.editor }) : 'Onaycı'} düzenleyip sana geri gönderdi`}>
           {before?.note ? <p className="text-secondary-foreground">Onaycının notu: “{before.note}”</p> : null}
-          <p>Kabul edersen düzenlenmiş hâli gönderilir.</p>
+          <p>{later ? 'Kabul edersen düzenlenmiş hâli gidiş saatinde gönderilir.' : 'Kabul edersen düzenlenmiş hâli gönderilir.'}</p>
           <DeadlineLine approval={approval} />
         </Lead>
+        <SendPlan approval={approval} now={now} />
+        {passed ? <Notice tone="warning">İstenen gidiş zamanı geçti; bu hâliyle kabul edilemez. Kabul etme ve yeniden sun.</Notice> : null}
+        {inboxTextMissing(approval) ? <Notice tone="warning">Kutu metni silinmiş; bu hâliyle kabul edilemez. Kabul etme ve yeniden sun.</Notice> : null}
         {actions.republished ? republished : null}
         <EditComparison
           before={before?.before ?? approval.body_variables}
@@ -552,18 +614,48 @@ function DecisionPanel({
           pinned={pinned}
           recipient={recipient}
           labels={['Senin sunduğun', 'Onaycının düzenlemesi']}
+          delivery={
+            before?.delivery && approval.channels
+              ? { before: before.delivery, after: { channels: approval.channels, inbox: approval.inbox ?? null } }
+              : null
+          }
           stacked
         />
         <div className="flex flex-wrap gap-2">
           {can('accept') ? (
             <Button variant="primary" onClick={() => onDecide('accept')} disabled={busy}>
-              Kabul et ve gönder…
+              {later ? 'Kabul et…' : 'Kabul et ve gönder…'}
             </Button>
           ) : null}
           <Button variant="destructive" onClick={() => onDecide('decline')} disabled={busy}>
             Kabul etme…
           </Button>
         </div>
+      </>
+    );
+  }
+
+  // Approved for a time of its own, and not gone out.
+  const stands = approvedScheduleWords(approval, now);
+  if (stands) {
+    return (
+      <>
+        {stands.tone === 'plain' ? (
+          <Lead title={stands.title}>
+            <p>{stands.text}</p>
+          </Lead>
+        ) : (
+          <Notice tone={stands.tone} title={stands.title}>
+            {stands.text}
+          </Notice>
+        )}
+        <SendPlan approval={approval} now={now} />
+        {can('cancel') ? <ScheduledApprovalActions approval={approval} actions={actions} onNotice={onNotice} reload={reload} /> : null}
+        {can('resubmit') ? (
+          <div>
+            <NavButton variant="primary" href={resubmitHref(approval.id)}>Düzenleyip yeniden sun</NavButton>
+          </div>
+        ) : null}
       </>
     );
   }
@@ -604,23 +696,29 @@ function DecisionPanel({
   switch (actions.state) {
     case 'pending':
       return (
-        <Lead title="Onaycıların kararı bekleniyor">
-          <p>Bir onaycı onaylayınca gönderilir.</p>
-          <DeadlineLine approval={approval} />
-        </Lead>
+        <>
+          <Lead title="Onaycıların kararı bekleniyor">
+            <p>{passed ? 'İstenen gidiş zamanı geçti. Onaycı yeni bir zaman seçebilir ya da hemen gönderebilir.' : later ? 'Onaylanırsa gidiş saatinde gönderilir.' : 'Bir onaycı onaylayınca gönderilir.'}</p>
+            <DeadlineLine approval={approval} />
+          </Lead>
+          <SendPlan approval={approval} now={now} />
+        </>
       );
     case 'returned':
       return (
-        <Lead title="İsteyenin kararı bekleniyor">
-          <p>Düzenleme isteyene geri gönderildi; kabul ederse gönderilir.</p>
-          <DeadlineLine approval={approval} />
-        </Lead>
+        <>
+          <Lead title="İsteyenin kararı bekleniyor">
+            <p>Düzenleme isteyene geri gönderildi; kabul ederse {later ? 'gidiş saatinde ' : ''}gönderilir.</p>
+            <DeadlineLine approval={approval} />
+          </Lead>
+          <SendPlan approval={approval} now={now} />
+        </>
       );
     case 'approved': {
       const sends = approval.task_ids;
       return (
         <>
-          <Lead title="Onaylandı ve gönderildi">
+          <Lead title={approval.channels && (approval.result?.pending ?? 0) > 0 ? 'Onaylandı, gönderiliyor' : 'Onaylandı ve gönderildi'}>
             {sends.length > 1 ? <p>Her kişiye ayrı bir gönderim açıldı: {formatCount(sends.length)} gönderim.</p> : null}
           </Lead>
           <SendsLink item={approval} />
@@ -658,9 +756,12 @@ function EditPanel({
   fields,
   editing,
   onInput,
+  onDelivery,
   problems,
+  deliveryProblems,
   warnings,
   unchanged,
+  later,
   busy,
   onCancel,
   onReturn,
@@ -669,28 +770,35 @@ function EditPanel({
   fields: readonly VariableField[];
   editing: Editing;
   onInput: (current: FieldInput) => void;
+  onDelivery: (delivery: DeliveryInput) => void;
   problems: Readonly<Record<string, string>> | null;
+  deliveryProblems: DeliveryProblems | null;
   warnings: Readonly<Record<string, string>>;
   unchanged: boolean;
+  /** The request has a time of its own: approving it does not send it yet. */
+  later: boolean;
   busy: boolean;
   onCancel: () => void;
   onReturn: () => void;
   onSend: () => void;
 }) {
-  const { current } = editing;
-  const leaving = useAskBeforeLosing(current, { sending: busy });
+  const { current, delivery } = editing;
+  const leaving = useAskBeforeLosing([current, delivery], { sending: busy });
+  // A request to the inbox alone sends no mail: its fields say nothing.
+  const mails = !delivery || delivery.email;
   const inexact = fields.filter((field) => editing.inexact.includes(field.name));
   return (
     <>
       <Lead title="Alanları düzenle">
         <p>Değiştirmediğin alan olduğu gibi kalır.</p>
       </Lead>
-      {inexact.length > 0 ? (
+      {delivery ? <DeliveryFields input={delivery} onChange={onDelivery} problems={deliveryProblems} disabled={busy} /> : null}
+      {mails && inexact.length > 0 ? (
         <Notice tone="warning">
           {inexact.map((field) => field.label).join(', ')} görsel düzenleyiciye birebir aktarılamadı: değiştirmezsen olduğu gibi gider.
         </Notice>
       ) : null}
-      {fields.length === 0 ? (
+      {!mails ? null : fields.length === 0 ? (
         <p className="text-xs text-subtle-foreground">Bu istekte düzenlenecek alan yok.</p>
       ) : (
         <VariableFields
@@ -702,8 +810,8 @@ function EditPanel({
           warnings={warnings}
         />
       )}
-      {unchanged ? <Notice tone="danger">Hiçbir alanı değiştirmedin: olduğu gibi göndermek için “Onayla ve gönder”i kullan.</Notice> : null}
-      {problems ? <Notice tone="danger">Düzenleme gönderilemez: işaretli yerleri düzelt.</Notice> : null}
+      {unchanged ? <Notice tone="danger">Hiçbir alanı değiştirmedin: {later ? 'olduğu gibi onaylamak için “Onayla”yı kullan.' : 'olduğu gibi göndermek için “Onayla ve gönder”i kullan.'}</Notice> : null}
+      {problems || deliveryProblems ? <Notice tone="danger">Düzenleme gönderilemez: işaretli yerleri düzelt.</Notice> : null}
       <div className="flex flex-wrap justify-between gap-2 border-t border-border-subtle pt-4">
         <Button variant="outline" onClick={onCancel} disabled={busy}>
           Vazgeç
@@ -713,7 +821,7 @@ function EditPanel({
             İsteyene geri gönder…
           </Button>
           <Button variant="primary" onClick={onSend} disabled={busy}>
-            Düzenlemeyle gönder…
+            {later ? 'Düzenlemeyle onayla…' : 'Düzenlemeyle gönder…'}
           </Button>
         </div>
       </div>
@@ -778,9 +886,29 @@ type EditedPreview = Readonly<{
   recipient: Readonly<{ full_name: string; email: string }>;
 }>;
 
-function PreviewSection({ approval, edited }: { approval: MailApproval; edited: EditedPreview | 'invalid' | 'unread' | null }) {
+function PreviewSection({
+  approval,
+  delivery,
+  edited,
+}: {
+  approval: MailApproval;
+  /** Where it goes, as edited; null for a backend before the channels. */
+  delivery: Delivery | null;
+  edited: EditedPreview | 'invalid' | 'unread' | null;
+}) {
   const [scheme, setScheme] = useState<MailScheme>('light');
   const preview = approval.preview;
+  const inbox = delivery && goesToInbox(delivery) ? <InboxCard message={delivery.inbox} /> : null;
+  if (delivery && !goesByMail(delivery)) {
+    return (
+      <section id="preview" tabIndex={-1} aria-labelledby="preview-title" className="scroll-mt-20 space-y-3 outline-none md:scroll-mt-4">
+        <h2 id="preview-title" className="text-sm font-medium text-foreground">
+          Önizleme
+        </h2>
+        {inbox}
+      </section>
+    );
+  }
   if (edited && edited !== 'invalid' && edited !== 'unread') {
     const sample = { ...edited.variables, FullName: edited.recipient.full_name, Email: edited.recipient.email };
     return (
@@ -791,6 +919,7 @@ function PreviewSection({ approval, edited }: { approval: MailApproval; edited: 
           </h2>
           <SchemeToggle value={scheme} onChange={setScheme} />
         </div>
+        {inbox}
         <p className="text-xs text-subtle-foreground">Düzenlemenin önizlemesi, {recipientLabel(edited.recipient.full_name, edited.recipient.email).name} için.</p>
         <SubjectPreview subject={edited.source.subject} sample={sample} labels={edited.source.variable_labels} />
         <MailFrame
@@ -813,6 +942,7 @@ function PreviewSection({ approval, edited }: { approval: MailApproval; edited: 
         </h2>
         <SchemeToggle value={scheme} onChange={setScheme} />
       </div>
+      {inbox}
       {preview ? (
         <>
           <p className="text-xs text-subtle-foreground">{previewNote(approval)}</p>
@@ -821,8 +951,10 @@ function PreviewSection({ approval, edited }: { approval: MailApproval; edited: 
           <SubjectLine subject={preview.subject} empty={preview.subject_empty} />
           <MailFrame title="İsteğin önizlemesi" html={preview.html} scheme={scheme} className="h-[60vh] max-h-[640px] min-h-[420px]" />
         </>
-      ) : (
+      ) : goesByMail(approval) ? (
         <Notice tone="warning">{previewFailureNote(approval)}</Notice>
+      ) : (
+        <p className="text-xs text-subtle-foreground">E-posta önizlemesi, düzenleme kaydedilince görünür.</p>
       )}
     </section>
   );

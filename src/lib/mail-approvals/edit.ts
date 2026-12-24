@@ -38,6 +38,8 @@ import { audienceLabel } from "../sends";
 import type { ApiClient } from "../api/client";
 import { audienceFormSource, type FormSource } from "../form-mail-source";
 import { isErasedAddress } from "../people";
+import { goesToInbox, type InboxMessage, type SendChannels } from "../send-channels";
+import { scheduleWords } from "../send-schedule";
 import { fetchTemplate, fetchVersion, type MailTemplate } from "../templates";
 import {
   APPROVAL_PEOPLE_LIMIT,
@@ -48,6 +50,8 @@ import {
   type ApprovalTemplate,
   type MailApproval,
 } from "./approvals";
+import type { DecisionEdit } from "./decisions";
+import { editedDelivery, type Delivery, type DeliveryInput, type DeliveryProblems } from "./plan";
 
 type Variables = Readonly<Record<string, unknown>>;
 
@@ -188,6 +192,45 @@ export function editedVariables(fields: readonly VariableField[], original: Vari
   return Object.keys(problems).length > 0 ? { ok: false, problems } : { ok: true, variables, changed };
 }
 
+/** An approver's edit of a request, its fields and where it goes: what is wrong with it, or what it sends. */
+export type ApproverEdit =
+  | Readonly<{ ok: false; problems: Readonly<Record<string, string>> | null; delivery: DeliveryProblems | null }>
+  | Readonly<{
+      ok: true;
+      variables: Readonly<Record<string, unknown>>;
+      /** The fields changed. */
+      changed: readonly string[];
+      /** Where it goes after the edit; null when that is not edited. */
+      delivery: Delivery | null;
+      /** Only the parts that changed. */
+      body: DecisionEdit;
+    }>;
+
+/**
+ * The edit whole: the variables as editedVariables reads them, and the
+ * channels and the inbox text where the form has them (`delivery`). A request
+ * that goes to the inbox alone sends no mail: its fields are left as they are.
+ */
+export function approverEdit(
+  request: Pick<MailApproval, "body_variables" | "channels" | "inbox">,
+  fields: readonly VariableField[],
+  { initial, current, delivery: input }: Readonly<{ initial: FieldInput; current: FieldInput; delivery: DeliveryInput | null }>,
+): ApproverEdit {
+  const variables: EditResult =
+    input && !input.email ? { ok: true, variables: { ...request.body_variables }, changed: [] } : editedVariables(fields, request.body_variables, initial, current);
+  const delivery = input ? editedDelivery(request, input) : null;
+  if (!variables.ok || (delivery && !delivery.ok)) {
+    return { ok: false, problems: variables.ok ? null : variables.problems, delivery: delivery && !delivery.ok ? delivery.problems : null };
+  }
+  return {
+    ok: true,
+    variables: variables.variables,
+    changed: variables.changed,
+    delivery: delivery?.ok ? delivery.delivery : null,
+    body: { ...(variables.changed.length > 0 ? { body_variables: variables.variables } : {}), ...(delivery?.ok ? delivery.body : {}) },
+  };
+}
+
 /**
  * A value as the page shows it, or null for none: a text as it is, a free
  * announcement's body as its words — a line a block, a list's items marked —
@@ -223,20 +266,35 @@ export function variableChanges(before: Variables | null, after: Variables | nul
     .map((name) => ({ name, before: before?.[name] ?? null, after: after?.[name] ?? null }));
 }
 
+/** The channels a change names; mail alone when it names none. */
+export function channelsIn(value: unknown): SendChannels {
+  const named = Array.isArray(value) ? value.filter((channel) => channel === "email" || channel === "inbox") : [];
+  return named.length > 0 ? named : ["email"];
+}
+
+/** The inbox text a change names; null for none. */
+export function inboxIn(value: unknown): InboxMessage | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const { title, summary, link } = value as Record<string, unknown>;
+  return { title: asText(title), summary: asText(summary), link: asText(link) || null };
+}
+
 /** The request before an approver's last edit, what the edit changed, who made it and what they said. */
 export type BeforeEdit = Readonly<{
   before: Record<string, unknown>;
   changes: VariableChange[];
+  /** Where it went and what the inbox said before; null for a backend before the channels. */
+  delivery: Delivery | null;
   editor: ApprovalPerson | null;
   note: string | null;
 }>;
 
 /**
  * What a returned edit waits on the submitter for: the request before the
- * last `edited` event of its history — its variable changes taken back —
- * beside the request now. Null when nothing was edited.
+ * last `edited` event of its history — its changes taken back, the channels'
+ * and the inbox text's too — beside the request now. Null when nothing was edited.
  */
-export function valuesBeforeEdit(approval: Pick<MailApproval, "body_variables" | "history">): BeforeEdit | null {
+export function valuesBeforeEdit(approval: Pick<MailApproval, "body_variables" | "history" | "channels" | "inbox">): BeforeEdit | null {
   const history = [...(approval.history ?? [])].sort((a, b) => a.seq - b.seq);
   const edit = history.findLast((event) => event.kind === "edited");
   if (!edit) return null;
@@ -249,7 +307,16 @@ export function valuesBeforeEdit(approval: Pick<MailApproval, "body_variables" |
     return { name: change.name, before: change.before ?? null, after: change.after ?? null };
   });
   const decision = history.find((event) => event.seq > edit.seq && (event.kind === "returned" || event.kind === "approved") && event.note);
-  return { before, changes, editor: edit.actor, note: decision?.note ?? edit.note ?? null };
+  const took = (field: ApprovalChange["field"]) => edit.changes?.find((change) => change.field === field);
+  const channels = took("channels");
+  const inbox = took("inbox");
+  const delivery = approval.channels
+    ? {
+        channels: channels ? channelsIn(channels.before) : approval.channels,
+        inbox: inbox ? inboxIn(inbox.before) : (approval.inbox ?? null),
+      }
+    : null;
+  return { before, changes, delivery, editor: edit.actor, note: decision?.note ?? edit.note ?? null };
 }
 
 /**
@@ -257,9 +324,10 @@ export function valuesBeforeEdit(approval: Pick<MailApproval, "body_variables" |
  * edit its submitter refused, so they start from their own values, the ones
  * before it; a rejected one as it stands.
  */
-export function resubmission<T extends Pick<MailApproval, "state" | "body_variables" | "history">>(approval: T): T {
+export function resubmission<T extends Pick<MailApproval, "state" | "body_variables" | "history" | "channels" | "inbox">>(approval: T): T {
   if (approval.state !== "declined") return approval;
-  return { ...approval, body_variables: valuesBeforeEdit(approval)?.before ?? approval.body_variables };
+  const own = valuesBeforeEdit(approval);
+  return { ...approval, body_variables: own?.before ?? approval.body_variables, ...(own?.delivery ?? {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -337,7 +405,12 @@ export type ComposePrefill = Readonly<{
 
 export function composePrefill(
   approval: Pick<MailApproval, "template" | "audience" | "recipients" | "body_variables" | "tracking"> &
-    Partial<Pick<MailApproval, "purpose" | "category" | "transactional_statement" | "commercial_content_absent" | "own_event_statement" | "team_ids">>,
+    Partial<
+      Pick<
+        MailApproval,
+        "purpose" | "category" | "transactional_statement" | "commercial_content_absent" | "own_event_statement" | "team_ids" | "channels" | "inbox" | "schedule"
+      >
+    >,
   {
     templates,
     lists,
@@ -356,6 +429,16 @@ export function composePrefill(
   const notes: string[] = [];
   const template = templates.find((candidate) => candidate.id === approval.template.id) ?? null;
   if (!template) notes.push(`İsteğin şablonu (“${approval.template.name}”) artık gönderilemiyor: arşivlenmiş ya da silinmiş. Bir şablon seç.`);
+
+  // The form sends mail and sets no time: what the request had of either would be lost without a word.
+  if (goesToInbox(approval)) {
+    notes.push(
+      approval.channels?.includes("email")
+        ? "İstek uygulama içi kutuya da gidiyordu. Bu form yalnız e-posta gönderir; yeniden sunarsan kutuya yazılmaz."
+        : "İstek yalnız uygulama içi kutuya gidiyordu. Bu form e-posta gönderir; yeniden sunarsan e-posta olarak gider.",
+    );
+  }
+  if (approval.schedule) notes.push(`İsteğin gidiş zamanı ${scheduleWords(approval.schedule.scheduled_at)} idi. Bu form zaman seçtirmez; onaylanınca hemen gider.`);
 
   let audience: ComposePrefill["audience"] = "people";
   let listId: string | null = null;

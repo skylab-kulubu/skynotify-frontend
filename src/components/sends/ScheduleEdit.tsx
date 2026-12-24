@@ -41,7 +41,7 @@ export function ScheduleEdit(props: Props) {
   const { template_id: template } = props.send;
   const version = props.schedule.template_version_id;
   // Kept from the opening: a send refreshed behind the form does not take it away.
-  const [asks] = useState(() => (can['approval.submit'] && template && version && sendVariables(props.send) ? { id: template, version_id: version } : null));
+  const [asks] = useState(() => (can['approval.submit'] && template && version && !props.send.source && sendVariables(props.send) ? { id: template, version_id: version } : null));
   const pinned = useApiLoad(
     (api, signal) => (asks ? fetchPinnedSource(api, asks, signal) : Promise.resolve(null)),
     `pinned:${asks?.id}:${asks?.version_id}`,

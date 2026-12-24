@@ -29,6 +29,7 @@ import type { ApiClient, ApiPage } from "../api/client";
 import { ApiError } from "../api/errors";
 import { pageRange, readPage, readSearch, viewHref } from "../list-view";
 import { isErasedSubject, personLabel, recipientLabel, samePerson } from "../people";
+import { goesByMail, inboxSkippedTotal, type InboxCounts, type InboxMessage, type SendChannels } from "../send-channels";
 import type { GroupSkipped } from "../send-form/skips";
 import { RECIPIENT_STATUS_LABEL, SEND_LIST_PATH, audienceLabel, formatCount, type AudienceLabel, type SendAudience } from "../sends";
 import type { StoredPurpose } from "../send-form/purpose";
@@ -46,7 +47,15 @@ export type ApprovalEventKind =
   | "declined"
   | "approved"
   | "rejected"
-  | "expired";
+  | "expired"
+  /** Its approval no longer holds: it was changed while it waited for its time, and waits for an approval again. */
+  | "dropped"
+  /** Its time came and it did not go out; the note says why, in words. */
+  | "schedule_failed"
+  /** The approved send was cancelled before its time. */
+  | "cancelled"
+  /** Its time came and it went out. */
+  | "sent";
 
 /** Someone as their token named them when they acted. */
 export type ApprovalPerson = Readonly<{ sub: string; name: string | null }>;
@@ -66,8 +75,9 @@ export type ApprovalTemplate = Readonly<{
 
 /** One thing an edit or a resubmission changed. */
 export type ApprovalChange = Readonly<{
-  field: "variable" | "template" | "audience";
-  /** The variable's name; null for the template and the audience. */
+  /** `channels`: a list of them; `inbox`: an InboxMessage; `schedule`: a time, null for at its approval. */
+  field: "variable" | "template" | "audience" | "channels" | "inbox" | "schedule";
+  /** The variable's name; null for anything else. */
   name: string | null;
   /** Null when there was none. */
   before: unknown;
@@ -98,6 +108,24 @@ export type ApprovalRecipient = Readonly<{
 /** The most people one request goes to (ticket 21): more go to a mailing list. */
 export const APPROVAL_PEOPLE_LIMIT = 100;
 
+/**
+ * When a request goes out (skynotify-backend docs/zamanlanmis-gonderim.md):
+ * `proposed`, asked for and not approved yet; `scheduled`, approved and
+ * waiting for its time, while `state` is already `approved`. An undecided one
+ * whose time passed reads `fire_failed`, `approval_missing`: it is still
+ * approved with another time, or to go at once.
+ */
+export type ApprovalSchedule = Readonly<{
+  scheduled_at: string;
+  state: "proposed" | "scheduled" | "fired" | "fire_failed" | "cancelled";
+  fired_at?: string | null;
+  attempts?: number;
+  /** Why the last attempt failed, or why it was given up (send-schedule.ts scheduleReason). */
+  error?: string | null;
+  /** When it is tried again, after an attempt that failed. */
+  next_attempt_at?: string | null;
+}>;
+
 /** A request as the list shows it (`handlers.MailApprovalItem`). */
 export type ApprovalItem = Readonly<{
   id: string;
@@ -127,6 +155,12 @@ export type ApprovalItem = Readonly<{
    * `audience` is then the first Team's group.
    */
   team_ids?: readonly string[];
+  /** Where it goes: by e-mail, to the in-app inbox, or both; absent from a backend before the channels, which sends mail. */
+  channels?: SendChannels;
+  /** What its inbox items say. Null with inbox among the channels: the text was erased with an account it named, and has to be written again. */
+  inbox?: InboxMessage | null;
+  /** Null for one that goes out as it is approved; absent from a backend that cannot schedule one. */
+  schedule?: ApprovalSchedule | null;
 }> &
   /** Its purpose, category and statements (send-form/purpose.ts); null or absent before the backend took them. */
   StoredPurpose;
@@ -165,6 +199,8 @@ export type ApprovalResult = Readonly<{
   /** Still queued or being sent. */
   pending: number;
   tracking: Readonly<{ tracked_recipients: number; opened: number; clicked: number }> | null;
+  /** The inbox items written; null without the inbox, or when they could not be read. Absent from a backend before the channels. */
+  inbox?: InboxCounts | null;
   /** Always false since B8 (nothing is withheld); an older backend's true reads as no tracking. */
   tracking_withheld?: boolean;
 }>;
@@ -174,6 +210,8 @@ export type MailApproval = ApprovalItem &
   Readonly<{
     /** How many it would reach now; null when Keycloak did not say in time. */
     recipient_count: number | null;
+    /** At most how many each channel reaches now, before preferences and suppressed addresses; null where it does not go or could not be counted. */
+    channel_counts?: Readonly<{ email: number | null; inbox: number | null }>;
     /** The group's members it would leave out now, not in the count. */
     group_skipped?: GroupSkipped;
     preview: ApprovalPreview | null;
@@ -293,9 +331,12 @@ export async function waitingCount(api: ApiClient, viewer: Viewer, signal?: Abor
 
 /**
  * What a request is about, as the list and its page name it: the subject the
- * submitter wrote (a free send's `Subject`), else its template's name.
+ * submitter wrote (a free send's `Subject`), else its template's name; the
+ * inbox item's title for one that sends no mail.
  */
-export function approvalSubject(item: Pick<ApprovalItem, "body_variables" | "template">): string {
+export function approvalSubject(item: Pick<ApprovalItem, "body_variables" | "template" | "channels" | "inbox">): string {
+  const title = goesByMail(item) ? "" : item.inbox?.title.trim();
+  if (title) return title;
   const subject = item.body_variables?.Subject;
   return typeof subject === "string" && subject.trim() !== "" ? subject.trim() : item.template.name;
 }
@@ -450,6 +491,25 @@ export const APPROVAL_STATE_LABEL: Readonly<Record<ApprovalState, string>> = {
 
 const UNKNOWN_PERSON = "Adı bilinmeyen üye";
 
+/**
+ * How an approved request with a time of its own stands: it waits, was given
+ * up or cancelled. Null for one that went out, one undecided, and any without
+ * a time.
+ */
+export type ApprovedSchedule = "scheduled" | "fire_failed" | "cancelled";
+
+export function approvedSchedule({ state, schedule }: Pick<ApprovalItem, "state" | "schedule">): ApprovedSchedule | null {
+  if (state !== "approved" || !schedule) return null;
+  return schedule.state === "scheduled" || schedule.state === "fire_failed" || schedule.state === "cancelled" ? schedule.state : null;
+}
+
+/** An approved request's state in the words of its schedule: approved is not gone out yet. */
+export const APPROVED_SCHEDULE_LABEL: Readonly<Record<ApprovedSchedule, string>> = {
+  scheduled: "Zamanlandı",
+  fire_failed: "Başlatılamadı",
+  cancelled: "İptal edildi",
+};
+
 export function submitterName(submitter: ApprovalSubmitter): string {
   return personLabel(submitter, UNKNOWN_PERSON);
 }
@@ -469,10 +529,25 @@ const EVENT_LABEL: Readonly<Record<ApprovalEventKind, string>> = {
   approved: "Onayladı; gönderildi",
   rejected: "Reddetti",
   expired: "7 gün içinde karar verilmedi; süresi doldu, gönderilmedi",
+  dropped: "Onay düştü",
+  schedule_failed: "Zamanında gönderilemedi",
+  cancelled: "Gönderimi iptal etti",
+  sent: "Zamanı geldi; gönderildi",
 };
 
-export function eventLabel(event: Pick<ApprovalEvent, "kind">): string {
-  return EVENT_LABEL[event.kind] ?? event.kind;
+/** An approval that only set the send's time: it goes out later. */
+const WAITS_LABEL: Partial<Record<ApprovalEventKind, string>> = { approved: "Onayladı", accepted: "Düzenlemeyi kabul etti" };
+
+/** What an edit changed besides the fields: its time alone, or where it goes. */
+function editLabel(changes: readonly ApprovalChange[]): string | null {
+  if (changes.length > 0 && changes.every(({ field }) => field === "schedule")) return "Gidiş zamanını değiştirdi";
+  return changes.some(({ field }) => field === "channels" || field === "inbox") ? "Gönderimi düzenledi" : null;
+}
+
+/** `waits`: the send was approved for a time of its own, so an approval did not send it. */
+export function eventLabel(event: Pick<ApprovalEvent, "kind"> & Partial<Pick<ApprovalEvent, "changes">>, { waits = false }: { waits?: boolean } = {}): string {
+  const label = (event.kind === "edited" && event.changes ? editLabel(event.changes) : null) ?? (waits ? WAITS_LABEL[event.kind] : null);
+  return label ?? EVENT_LABEL[event.kind] ?? event.kind;
 }
 
 /** Who did it: Notify expires a request. */
@@ -516,14 +591,16 @@ const NOTIFICATION_PROBLEM: ReadonlyMap<string, (notification: ApprovalNotificat
  * tracks every send), and for a backend that does not say (before tracking).
  * While SkyNotify tracks every send (`always`, tracking_always), a request
  * still waiting is tracked once it is approved, whatever it asked: Açık
- * (onaylanınca).
+ * (onaylanınca). One that goes to the inbox alone has no mail to track: it is
+ * said only when it asked, for when e-mail is added.
  */
 export function approvalTracking(
-  approval: Pick<ApprovalItem, "tracking"> &
+  approval: Pick<ApprovalItem, "tracking" | "channels"> &
     Partial<Pick<ApprovalItem, "state" | "deadline_at">> &
     Readonly<{ audience: Pick<SendAudience, "kind"> }>,
   { always = false, now = new Date() }: { always?: boolean; now?: Date } = {},
-): "Açık" | "Açık (onaylanınca)" | "Kapalı" | null {
+): "Açık" | "Açık (onaylanınca)" | "E-posta eklenirse açık" | "Kapalı" | null {
+  if (!goesByMail(approval)) return approval.tracking === true ? "E-posta eklenirse açık" : null;
   if (always && approval.state && approval.deadline_at && isWaiting(effectiveState({ state: approval.state, deadline_at: approval.deadline_at }, now))) {
     return "Açık (onaylanınca)";
   }
@@ -542,17 +619,25 @@ export function notificationNote(notification: ApprovalNotification | undefined 
  * The result's numbers as the request's page lists them, with the words of a
  * send's recipient statuses: sent, skipped and failed always, pending while
  * there are any, and the summed opens and clicks when they are given (not
- * when the backend could not read them: tracking null). Null without a result (any request not
- * approved, or an older backend): the page shows no block.
+ * when the backend could not read them: tracking null). `mail` false, for one
+ * that went to the inbox alone, leaves the mail's numbers out. Then the inbox:
+ * how many items were written, and how many got none. Null without a result
+ * (any request not approved, or an older backend): the page shows no block.
  */
-export function approvalResultFacts(result: ApprovalResult | undefined | null): ReadonlyArray<Readonly<{ term: string; value: string }>> | null {
+export function approvalResultFacts(
+  result: ApprovalResult | undefined | null,
+  { mail = true }: { mail?: boolean } = {},
+): ReadonlyArray<Readonly<{ term: string; value: string }>> | null {
   if (!result) return null;
-  const facts = [
-    { term: RECIPIENT_STATUS_LABEL.sent, value: formatCount(result.sent) },
-    { term: "Atlandı", value: formatCount(result.skipped) },
-    { term: RECIPIENT_STATUS_LABEL.failed, value: formatCount(result.failed) },
-  ];
-  if (result.pending > 0) facts.push({ term: RECIPIENT_STATUS_LABEL.pending, value: formatCount(result.pending) });
+  const facts: { term: string; value: string }[] = [];
+  if (mail) {
+    facts.push(
+      { term: RECIPIENT_STATUS_LABEL.sent, value: formatCount(result.sent) },
+      { term: "Atlandı", value: formatCount(result.skipped) },
+      { term: RECIPIENT_STATUS_LABEL.failed, value: formatCount(result.failed) },
+    );
+    if (result.pending > 0) facts.push({ term: RECIPIENT_STATUS_LABEL.pending, value: formatCount(result.pending) });
+  }
   if (result.tracking) {
     facts.push(
       { term: "Takip edilen", value: formatCount(result.tracking.tracked_recipients) },
@@ -560,5 +645,11 @@ export function approvalResultFacts(result: ApprovalResult | undefined | null): 
       { term: "Tıklayan", value: formatCount(result.tracking.clicked) },
     );
   }
-  return facts;
+  if (result.inbox) {
+    facts.push(
+      { term: "Kutuya yazıldı", value: formatCount(result.inbox.written) },
+      { term: "Kutuya yazılmadı", value: formatCount(inboxSkippedTotal(result.inbox)) },
+    );
+  }
+  return facts.length > 0 ? facts : null;
 }

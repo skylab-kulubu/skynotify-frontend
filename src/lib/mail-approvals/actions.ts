@@ -3,13 +3,17 @@
  * (ticket 19): approvers (`skynotify:mails:approve`) decide a pending request,
  * their own too; the submitter answers an edit returned to
  * them and resubmits a rejected or declined request; an expired request is
- * final, and its submitter can start a new one from it. The page offers
+ * final, and its submitter can start a new one from it. An approved request
+ * that waits for its time is cancelled by its submitter or an approver and
+ * given another time by an approver; once cancelled, or given up, its
+ * submitter resubmits it. The page offers
  * exactly these, so no button leads to a refusal the viewer could have been
  * spared.
  */
 import type { Can } from "../access";
 import { samePerson } from "../people";
-import { effectiveState, type ApprovalItem, type ApprovalState } from "./approvals";
+import { approvedSchedule, effectiveState, type ApprovalItem, type ApprovalState } from "./approvals";
+import { inboxTextMissing, timePassed } from "./plan";
 
 export type ApprovalAction =
   /** Approve as it stands: it is sent as submitted. */
@@ -25,7 +29,11 @@ export type ApprovalAction =
   /** The submitter edits a rejected or declined request and submits it again. */
   | "resubmit"
   /** The submitter starts a new request from an expired one. */
-  | "copy";
+  | "copy"
+  /** An approver gives an approved request that waits another time, or sends it now. */
+  | "reschedule"
+  /** The submitter or an approver cancels an approved request before its time. */
+  | "cancel";
 
 export type ViewerActions = Readonly<{
   /** The state as it stands now (effectiveState). */
@@ -45,7 +53,7 @@ export function approvalViewer(can: Can, user: Readonly<{ sub?: string | null }>
 }
 
 export function viewerActions(
-  request: Pick<ApprovalItem, "state" | "deadline_at" | "submitter" | "template">,
+  request: Pick<ApprovalItem, "state" | "deadline_at" | "submitter" | "template" | "schedule" | "channels" | "inbox">,
   viewer: ApprovalViewer,
   now: Date = new Date(),
 ): ViewerActions {
@@ -53,9 +61,20 @@ export function viewerActions(
   const mine = samePerson(viewer.sub, request.submitter.sub);
   const republished = request.template.republished;
   const actions: ApprovalAction[] = [];
-  if (viewer.approver && state === "pending") actions.push(...(republished ? (["reject"] as const) : (["approve", "edit", "reject"] as const)));
+  // An erased inbox text goes nowhere until an approver writes it again.
+  const unwritten = inboxTextMissing(request);
+  if (viewer.approver && state === "pending") {
+    actions.push(...(republished ? (["reject"] as const) : unwritten ? (["edit", "reject"] as const) : (["approve", "edit", "reject"] as const)));
+  }
+  const schedule = approvedSchedule(request);
+  if (schedule === "scheduled") {
+    if (viewer.approver) actions.push("reschedule");
+    if (viewer.approver || mine) actions.push("cancel");
+  }
   if (mine) {
-    if (state === "returned") actions.push(...(republished ? (["decline"] as const) : (["accept", "decline"] as const)));
+    // An acceptance names no time: once the one asked for passed, the submitter declines and submits again.
+    if (state === "returned") actions.push(...(republished || unwritten || timePassed(request, now) ? (["decline"] as const) : (["accept", "decline"] as const)));
+    else if (schedule === "cancelled" || schedule === "fire_failed") actions.push("resubmit");
     else if (state === "rejected" || state === "declined") actions.push("resubmit");
     else if (state === "expired") actions.push("copy");
   }

@@ -6,7 +6,9 @@ import { useCan } from '@/components/layout/ConsoleContext';
 import { formatClubTime } from '@/lib/format';
 import {
   APPROVAL_STATE_LABEL,
+  APPROVED_SCHEDULE_LABEL,
   RECIPIENTS_ANCHOR,
+  approvedSchedule,
   deadlineHint,
   effectiveState,
   isWaiting,
@@ -15,6 +17,7 @@ import {
   type ApprovalItem,
   type ApprovalState,
   type ApprovalSubmitter,
+  type ApprovedSchedule,
 } from '@/lib/mail-approvals/approvals';
 import { sendHref } from '@/lib/sends';
 
@@ -27,7 +30,12 @@ const STATE_TONE: Readonly<Record<ApprovalState, Tone>> = {
   expired: 'idle',
 };
 
-export function ApprovalStateBadge({ state }: { state: ApprovalState }) {
+const SCHEDULE_TONE: Readonly<Record<ApprovedSchedule, Tone>> = { scheduled: 'busy', fire_failed: 'bad', cancelled: 'idle' };
+
+/** The state; of an approved request with a time of its own, where that stands: waiting, given up or cancelled. */
+export function ApprovalStateBadge({ state, schedule }: { state: ApprovalState } & Pick<ApprovalItem, 'schedule'>) {
+  const stands = approvedSchedule({ state, schedule });
+  if (stands) return <ToneBadge tone={SCHEDULE_TONE[stands]} label={APPROVED_SCHEDULE_LABEL[stands]} />;
   return <ToneBadge tone={STATE_TONE[state]} label={APPROVAL_STATE_LABEL[state]} />;
 }
 

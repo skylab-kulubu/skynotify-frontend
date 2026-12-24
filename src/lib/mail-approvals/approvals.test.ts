@@ -13,6 +13,8 @@ import { describe, it } from "node:test";
 import { TEST_BASE_URL, json, scriptedClient } from "../api/testing";
 import {
   approvalTracking,
+  approvedSchedule,
+  type ApprovalSchedule,
   APPROVAL_PAGE_SIZE,
   APPROVAL_STATE_LABEL,
   approvalAudience,
@@ -522,5 +524,34 @@ describe("an approved request's result", () => {
   it("shows no block without a result: a request not approved, or an older backend", () => {
     assert.equal(approvalResultFacts(undefined), null);
     assert.equal(approvalResultFacts(null), null);
+  });
+});
+
+describe("a request with channels and a time of its own", () => {
+  const schedule = (state: ApprovalSchedule["state"]): ApprovalSchedule => ({ scheduled_at: "2026-12-28T15:00:00Z", state, fired_at: null, attempts: 0, error: null, next_attempt_at: null });
+
+  it("stands apart from a sent one only once approved, until it goes", () => {
+    assert.equal(approvedSchedule({ state: "pending", schedule: schedule("proposed") }), null);
+    assert.equal(approvedSchedule({ state: "approved", schedule: schedule("scheduled") }), "scheduled");
+    assert.equal(approvedSchedule({ state: "approved", schedule: schedule("cancelled") }), "cancelled");
+    assert.equal(approvedSchedule({ state: "approved", schedule: schedule("fired") }), null);
+    assert.equal(approvedSchedule({ state: "approved" }), null);
+  });
+
+  it("does not say an approval that waits was sent", () => {
+    assert.doesNotMatch(eventLabel({ kind: "approved" }, { waits: true }), /gönder/i);
+    assert.notEqual(eventLabel({ kind: "approved" }, { waits: false }), eventLabel({ kind: "approved" }, { waits: true }));
+  });
+
+  it("counts the inbox items beside the mail, or alone", () => {
+    const result = { sent: 3, skipped: 0, failed: 0, pending: 0, tracking: null, inbox: { written: 5, skipped: { no_account: 1 } } } as never;
+    assert.deepEqual(approvalResultFacts(result)?.map(({ term, value }) => `${term} ${value}`), ["Gönderildi 3", "Atlandı 0", "Başarısız 0", "Kutuya yazıldı 5", "Kutuya yazılmadı 1"]);
+    assert.deepEqual(approvalResultFacts(result, { mail: false })?.map(({ term }) => term), ["Kutuya yazıldı", "Kutuya yazılmadı"]);
+  });
+
+  it("is named by its inbox title when it sends no mail", () => {
+    const item = { body_variables: { Subject: "Konu" }, template: { name: "Duyuru" } as never, inbox: { title: "Kutu başlığı", summary: "", link: null } };
+    assert.equal(approvalSubject({ ...item, channels: ["inbox"] }), "Kutu başlığı");
+    assert.equal(approvalSubject({ ...item, channels: ["email", "inbox"] }), "Konu");
   });
 });

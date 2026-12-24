@@ -3,8 +3,13 @@
  * confirmation calls it and says will happen, the text it asks for, the
  * API action it posts to (ticket 19), and what the page says once it went
  * through. An approver approves (as it stands, or with an edit), returns an
- * edit or rejects; the submitter accepts or declines a returned edit.
+ * edit or rejects; the submitter accepts or declines a returned edit. A
+ * request with a time of its own is approved for that time, for another, or
+ * to go at once (`GoesAt`).
  */
+import type { InboxMessage, SendChannels } from "../send-channels";
+import { scheduleWords } from "../send-schedule";
+import type { MailApproval } from "./approvals";
 
 export type Decision = "approve" | "approveEdited" | "return" | "reject" | "accept" | "decline";
 
@@ -93,14 +98,59 @@ export const DECISIONS: Readonly<Record<Decision, DecisionWords>> = {
   },
 };
 
+/** When an approval sends: at once, at the time the submitter asked for, or at another. */
+export type GoesAt = Readonly<{ kind: "now" | "requested" } | { kind: "other"; at: string }>;
+
+/** The words of a decision whose send waits for its time: approving is not sending. */
+const LATER: Partial<Record<Decision, Pick<DecisionWords, "title" | "pending" | "explains" | "done">>> = {
+  approve: {
+    title: "Onayla",
+    pending: "Onaylanıyor…",
+    explains: "Gidiş saatinde gönderilir; o saate kadar iptal edilebilir. İsteyene e-postayla bildirilir.",
+    done: "Onaylandı.",
+  },
+  approveEdited: {
+    title: "Düzenlemeyle onayla",
+    pending: "Onaylanıyor…",
+    explains: "Düzenlenmiş hâli gidiş saatinde gönderilir; o saate kadar iptal edilebilir. Değişiklik kayda geçer ve isteyene bildirilir.",
+    done: "Düzenlemeyle onaylandı.",
+  },
+  accept: {
+    title: "Kabul et",
+    pending: "Kaydediliyor…",
+    explains: "Onaycının düzenlemesiyle, gidiş saatinde gönderilir; o saate kadar iptal edilebilir.",
+    done: "Düzenlemeyi kabul ettin.",
+  },
+};
+
+/** A decision's words; `later` when its send waits for its time. */
+export function decisionWords(decision: Decision, { later }: { later: boolean }): DecisionWords {
+  return later ? { ...DECISIONS[decision], ...LATER[decision] } : DECISIONS[decision];
+}
+
+/** What the page says once the decision went through: with the time, when the answer says the send waits for it. */
+export function decisionDone(decision: Decision, answer: Pick<MailApproval, "schedule"> | null | undefined): string {
+  const schedule = answer?.schedule;
+  if (schedule?.state !== "scheduled" || !LATER[decision]) return DECISIONS[decision].done;
+  return `${decisionWords(decision, { later: true }).done} Gidiş: ${scheduleWords(schedule.scheduled_at)}.`;
+}
+
+/** What an approver's edit changed, as the API takes it: only the parts that did. */
+export type DecisionEdit = Readonly<{ body_variables?: Readonly<Record<string, unknown>>; channels?: SendChannels; inbox?: InboxMessage }>;
+
 /**
- * What a decision posts: a rejection's reason; the approver's edit, whole,
- * with a note when there is one; else a note, or nothing — an approval
- * without an edit sends the request as it stands.
+ * What a decision posts: a rejection's reason; the approver's edit with a
+ * note when there is one; else a note, or nothing — an approval without an
+ * edit sends the request as it stands. `goes` is an approval's choice of
+ * time: the one asked for is left out, as the API then keeps it.
  */
-export function decisionBody(decision: Decision, text: string, edited: Readonly<Record<string, unknown>> | null): unknown {
+export function decisionBody(decision: Decision, text: string, edit: DecisionEdit | null, goes: GoesAt | null = null): unknown {
   if (decision === "reject") return { reason: text };
-  const note = text ? { note: text } : {};
-  if (DECISIONS[decision].withEdit) return { body_variables: edited, ...note };
-  return text ? note : undefined;
+  const time = goes?.kind === "now" ? { send_now: true } : goes?.kind === "other" ? { scheduled_at: goes.at } : {};
+  const body = {
+    ...(DECISIONS[decision].withEdit ? edit : {}),
+    ...(DECISIONS[decision].path === "approve" ? time : {}),
+    ...(text ? { note: text } : {}),
+  };
+  return Object.keys(body).length > 0 ? body : undefined;
 }
