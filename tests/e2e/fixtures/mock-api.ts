@@ -2426,7 +2426,7 @@ export class MockSkyNotify {
       purpose: kind === "bulk" ? "duyuru" : "islem",
       recipients: send.recipients.length,
       sent: count("sent"),
-      pending: count("pending") + count("processing"),
+      pending: count("pending"),
       cancelled_at: send.cancelled_at ?? null,
       tracking_requested: send.report?.tracking != null,
       delivered: count("sent"),
