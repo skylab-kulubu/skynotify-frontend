@@ -5,9 +5,9 @@
  * with nothing a reader could write; and a body in the old mail frame said
  * once. axe checks each page here (the shared accessibility file is ticket 16's).
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, preview, test, writeSource } from "./fixtures";
+import { asksFirst, discardQuestion, expect, preview, sourceIn, test, writeSource } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { VIEWER } from "./fixtures/session";
 
@@ -29,10 +29,9 @@ function bulletin(skynotify: MockSkyNotify, extra: Partial<Parameters<MockSkyNot
 }
 
 async function axe(page: Page) {
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .exclude('iframe[sandbox=""]')
+    .exclude("iframe:not([data-render-sandbox])")
     // Monaco's own syntax colours (third-party, the same on the old page) are not the panel's.
     .exclude(".monaco-editor")
     .analyze();
@@ -168,6 +167,27 @@ test("a writer creates a template from the RadioCard of its first source", async
   expect(skynotify.writes().filter((write) => write.method === "POST" && write.path === "/templates")).toHaveLength(1);
 });
 
+test("the menu asks before it takes a new template, in the panel", async ({ page, skynotify, signIn, place }) => {
+  await signIn("writer");
+  await page.goto("/templates/create");
+  await page.getByRole("radio", { name: /^HTML/ }).click();
+  expect(await asksFirst(page)).toBe(false);
+  await page.getByLabel("Şablon adı").fill("Duyuru");
+  await expect.poll(() => asksFirst(page)).toBe(place === "panel");
+
+  const away = page.getByRole("link", { name: "Onaya sunduklarım" });
+  await away.click();
+  if (place === "panel") {
+    await discardQuestion(page).getByRole("button", { name: "Vazgeç" }).click();
+    await expect(discardQuestion(page)).toBeHidden();
+    await expect(page.getByLabel("Şablon adı")).toHaveValue("Duyuru");
+    await away.click();
+    await discardQuestion(page).getByRole("button", { name: "Değişiklikleri sil" }).click();
+  }
+  await expect(page).toHaveURL("/mail-approvals");
+  expect(skynotify.writes()).toEqual([]);
+});
+
 test("DK reads the template on the read-only page, with nothing to write", async ({ page, skynotify, signIn }) => {
   await signIn("dk");
   const id = bulletin(skynotify, { contentSensitive: true });
@@ -181,4 +201,29 @@ test("DK reads the template on the read-only page, with nothing to write", async
   await page.getByRole("tab", { name: /^Gönderilen içerik/ }).click();
   await expect(page.getByRole("switch", { name: /İçeriği açanları kaydet/ })).toBeDisabled();
   expect(skynotify.writes()).toHaveLength(0);
+});
+
+test("unsaved work is asked for before a link leaves the editor, one of the page's or of the menu's", async ({ page, skynotify, signIn }) => {
+  await signIn("writer");
+  const id = bulletin(skynotify);
+  const question = discardQuestion(page);
+  const history = page.getByRole("link", { name: "Sürüm geçmişi" });
+  await page.goto(`/templates/edit/${id}`);
+  await writeSource(page, "html", HTML.replace("Eylül</h1>", "Ekim</h1>"));
+  await expect(page.getByText("· kaydedilmedi")).toBeVisible();
+
+  await history.click();
+  await question.getByRole("button", { name: "Vazgeç" }).click();
+  await expect(question).toBeHidden();
+  await expect(page).toHaveURL(`/templates/edit/${id}`);
+  expect(await sourceIn(page, "html")).toContain("Ekim</h1>");
+
+  await page.getByRole("link", { name: "Onaya sunduklarım" }).click();
+  await question.getByRole("button", { name: "Değişiklikleri sil" }).click();
+  await expect(page).toHaveURL("/mail-approvals");
+
+  // Nothing written, nothing asked
+  await page.goto(`/templates/edit/${id}`);
+  await history.click();
+  await expect(page).toHaveURL(`/templates/history/${id}`);
 });

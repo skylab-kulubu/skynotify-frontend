@@ -14,7 +14,11 @@
  *    literals, or `and` of those (`and .X (eq .X "a")`, the guarded test the
  *    event theme uses), shows the branch the sample values select, `else if`
  *    and `else` included; any other condition shows as true;
- *  - `len .X` prints how many elements a list sample value has;
+ *  - `len .X` prints how many elements a list sample value has, and
+ *    `if eq (len .X) 1` asks it; `if le (len .X) 60` and `gt` ask how many
+ *    bytes a text has, and `if index . `X`` whether X came and is not empty;
+ *  - `printf `%.60s` .X` prints the value cut at so many characters, and
+ *    `if ne (printf `%.60s` .X) .X` asks whether that cut it;
  *  - an action holding only a literal prints it (the Visual editor writes
  *    braces an operator typed as {{`{{`}});
  *  - `range`, `with`, `define` and `block` stay as written, with everything
@@ -46,6 +50,16 @@ const ONLY_FIELD = new RegExp(String.raw`^\$?\.(${NAME})$`, "u");
 export const SAFE_HTML = new RegExp(String.raw`^safeHTML\s+\$?\.(${NAME})$`, "u");
 /** `len .X`: the field's name in group 1. */
 const LEN_FIELD = new RegExp(String.raw`^len\s+\$?\.(${NAME})$`, "u");
+/** `eq (len .X) 1`: the field in group 1, the number in group 2. */
+const EQ_LEN = new RegExp(String.raw`^eq\s+\(len\s+\$?\.(${NAME})\)\s+(\d+)$`, "u");
+/** `index . `X``: true for a value that came and is not empty; unlike `.X` it does not fail an inbox text without X. */
+const INDEX_FIELD = new RegExp(String.raw`^index\s+\$?\.\s+[\x60"](${NAME})[\x60"]$`, "u");
+/** `le (len .X) 60` or `gt`: the comparison in group 1, the field in group 2, the number in group 3. */
+const LEN_LIMIT = new RegExp(String.raw`^(le|gt)\s+\(len\s+\$?\.(${NAME})\)\s+(\d+)$`, "u");
+/** `printf `%.60s` .X`: the characters kept in group 1, the field in group 2. Go counts characters here, not bytes. */
+const CUT = String.raw`printf\s+[\x60"]%\.(\d+)s[\x60"]\s+\$?\.(${NAME})`;
+const CUT_FIELD = new RegExp(`^${CUT}$`, "u");
+const IS_CUT = new RegExp(String.raw`^ne\s+\(${CUT}\)\s+\$?\.\2$`, "u");
 const NOT_FIELD = new RegExp(String.raw`^not\s+\$?\.(${NAME})$`, "u");
 const EQ = new RegExp(String.raw`^eq\s+\$?\.(${NAME})\s+([\s\S]+)$`, "u");
 /** `and` of a field and one condition in parentheses: the field in group 1, the condition in group 2. */
@@ -96,6 +110,24 @@ function holds(condition: string, sample: SampleValues): boolean {
   if (not) {
     return !truthy(sample[not[1]]);
   }
+  const one = EQ_LEN.exec(condition);
+  if (one && Array.isArray(sample[one[1]])) {
+    return (sample[one[1]] as unknown[]).length === Number(one[2]);
+  }
+  const given = INDEX_FIELD.exec(condition);
+  if (given) {
+    return truthy(sample[given[1]]);
+  }
+  const limit = LEN_LIMIT.exec(condition);
+  if (limit && typeof sample[limit[2]] === "string") {
+    // Go's len of a string counts bytes.
+    const fits = new TextEncoder().encode(sample[limit[2]] as string).length <= Number(limit[3]);
+    return limit[1] === "le" ? fits : !fits;
+  }
+  const cut = IS_CUT.exec(condition);
+  if (cut) {
+    return [...String(sample[cut[2]] ?? "")].length > Number(cut[1]);
+  }
   const eq = EQ.exec(condition);
   const candidates = eq ? literals(eq[2]) : null;
   if (eq && candidates) {
@@ -104,6 +136,12 @@ function holds(condition: string, sample: SampleValues): boolean {
   }
   return true;
 }
+
+/** Said wherever a mail's subject comes out empty. A warning alone: the mail goes, without a subject. */
+export const EMPTY_SUBJECT = "Konu boş.";
+
+/** Whether a filled subject came out empty, by the server's rule (`subject_empty`). */
+export const isEmptySubject = (subject: string) => subject.trim() === "";
 
 export function fillSampleValues(body: string, sample: SampleValues, { as = "html", labels }: FillOptions = {}): string {
   const frames: Frame[] = [];
@@ -171,6 +209,11 @@ export function fillSampleValues(body: string, sample: SampleValues, { as = "htm
     const counted = LEN_FIELD.exec(inside);
     if (counted && Array.isArray(sample[counted[1]])) {
       return { emit: String((sample[counted[1]] as unknown[]).length), trims: true };
+    }
+    const cut = CUT_FIELD.exec(inside);
+    if (cut) {
+      const text = [...value(cut[2])].slice(0, Number(cut[1])).join("");
+      return { emit: as === "html" ? escapeHtml(text) : text, trims: true };
     }
     const printed = literals(inside);
     if (printed?.length === 1) {

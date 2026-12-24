@@ -15,7 +15,7 @@
  * the one they replace.
  */
 import type { VariableLabel } from "./variable-labels";
-import { ROLE, hasRole } from "./access";
+import type { Can } from "./access";
 import type { ApiClient } from "./api/client";
 import { asApiError } from "./api/errors";
 import { listViewQuery, type ListView } from "./list-view";
@@ -273,9 +273,9 @@ export type TemplateActions = Readonly<{
   systemNote: boolean;
 }>;
 
-export function templateActions(row: TemplateRow, roles: readonly string[]): TemplateActions {
+export function templateActions(row: TemplateRow, can: Can): TemplateActions {
   const archived = row.archivedAt !== null;
-  const canWrite = hasRole(roles, ROLE.templatesWrite);
+  const canWrite = can["template.write"];
   const href = archived || !canWrite ? templateHref.show(row.id) : templateHref.edit(row.id);
   return {
     href,

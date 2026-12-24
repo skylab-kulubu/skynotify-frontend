@@ -11,9 +11,8 @@ import { formatCount, formatSendTime } from '@/lib/sends';
  * when it was prepared, and the way back to Forms to prepare it again.
  */
 export function FormAudienceCard({ source }: { source: FormSource }) {
-  const { config } = useConsole();
-  const console = config.consoles.find((item) => item.id === 'forms');
-  const href = console ? formResponsesHref(console.href, source.form_id) : null;
+  const { formsUrl } = useConsole();
+  const href = formsUrl ? formResponsesHref(formsUrl, source.form_id) : null;
   const unnamed = source.unnamed_count ?? 0;
   return (
     <section aria-label="Forms kitlesi" className="space-y-1.5 rounded-lg border border-border-subtle p-3.5">

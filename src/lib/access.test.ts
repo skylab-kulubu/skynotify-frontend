@@ -5,27 +5,22 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  NAVIGATION,
-  ROLE,
-  TEAM_SEAT_COMPOSE_LABEL,
-  activeNavHref,
-  approvalsLabel,
-  composeAction,
-  hasAccess,
-  hasAnyRole,
-  homeScreen,
-  homeView,
-  isApprover,
-  navigationSections,
-  readsLists,
-  readsTemplates,
-  requiredRolesFor,
-  sectionLabel,
-  seesOwnRequestsOnly,
-  teamSeatAllows,
-  visibleNavigation,
-} from "./access";
+import * as access from "./access";
+import { NAVIGATION, TEAM_SEAT_COMPOSE_LABEL, activeNavHref, navigationSections, sectionLabel, teamSeatAllows } from "./access";
+import { ROLE, accessOf, hasAccess, rolesFor } from "./roles";
+
+// The viewers here are written as the roles their token carries: what each of them sees, through accessOf.
+type Seat = { teamSeat?: boolean };
+type Roles = readonly string[];
+const visibleNavigation = (roles: Roles, seat?: Seat) => access.visibleNavigation(accessOf(roles, seat));
+const composeAction = (roles: Roles, seat?: Seat) => access.composeAction(accessOf(roles, seat));
+const approvalsLabel = (roles: Roles) => access.approvalsLabel(accessOf(roles).can);
+const seesOwnRequestsOnly = (roles: Roles) => access.seesOwnRequestsOnly(accessOf(roles).can);
+const homeView = (roles: Roles) => access.homeView(accessOf(roles).can);
+const homeScreen = (roles: Roles, state: { confirmed: boolean }) => access.homeScreen(accessOf(roles).can, state);
+/** The roles any one of which opens the page at `path`; none for a page that needs only access. */
+const requiredRolesFor = (path: string) => rolesFor(access.requiredPermission(path));
+const opens = (roles: Roles, path: string) => access.mayOpen(accessOf(roles), access.requiredPermission(path));
 
 const hrefs = (roles: string[]) => visibleNavigation(roles).map((item) => item.href);
 const labels = (roles: string[]) => visibleNavigation(roles).map((item) => item.label);
@@ -118,7 +113,7 @@ describe("the menu", () => {
       const menu = hrefs([...roles]);
       for (const item of NAVIGATION) {
         if (item.topBar || item.href === "/") continue;
-        assert.equal(menu.includes(item.href), hasAnyRole(roles, requiredRolesFor(item.href)), `${who} ${item.href}`);
+        assert.equal(menu.includes(item.href), opens(roles, item.href), `${who} ${item.href}`);
       }
     }
   });
@@ -231,12 +226,12 @@ describe("a page opened by its address", () => {
   // DK reads Yönetim by its address too, and none of its write pages answer (each wraps its own RoleGate).
   it("opens the templates, the lists and the blocked addresses to DK, and the sends to no team leader", () => {
     for (const path of ["/templates", "/templates/show/1", "/templates/history/1", "/mailing-lists", "/mailing-lists/show/1", "/suppressions"]) {
-      assert.ok(hasAnyRole(PEOPLE.dk, requiredRolesFor(path)), path);
+      assert.ok(opens(PEOPLE.dk, path), path);
     }
     for (const path of ["/mail-tasks", "/mail-tasks/show/1", "/people", "/mailing-lists", "/suppressions"]) {
-      assert.ok(!hasAnyRole(PEOPLE.leader, requiredRolesFor(path)), path);
+      assert.ok(!opens(PEOPLE.leader, path), path);
     }
-    assert.ok(hasAnyRole(PEOPLE.leader, requiredRolesFor("/templates/show/1")));
+    assert.ok(opens(PEOPLE.leader, "/templates/show/1"));
   });
 
   // The send form submits for approval what the viewer may not send
@@ -324,20 +319,24 @@ describe("the home screen once the token is checked", () => {
 });
 
 describe("an approver", () => {
+  const decides = (roles: Roles) => accessOf(roles).can["approval.decide"];
+
   it("holds skynotify:mails:approve, apart from sending, with access", () => {
     assert.equal(ROLE.mailsApprove, "skynotify:mails:approve");
-    assert.equal(isApprover([ROLE.access, ROLE.mailsApprove]), true);
-    assert.equal(isApprover([ROLE.access, ROLE.mailsWrite, ROLE.mailsSend]), false);
-    assert.equal(isApprover([ROLE.mailsApprove]), false);
+    assert.equal(decides([ROLE.access, ROLE.mailsApprove]), true);
+    assert.equal(decides([ROLE.access, ROLE.mailsWrite, ROLE.mailsSend]), false);
+    assert.equal(decides([ROLE.mailsApprove]), false);
   });
 });
 
-describe("any of some roles", () => {
-  it("is held when one is, with access", () => {
-    assert.equal(hasAnyRole([ROLE.access, ROLE.mailsSend], [ROLE.mailsSend, ROLE.mailsWrite]), true);
-    assert.equal(hasAnyRole([ROLE.access, ROLE.mailsRead], [ROLE.mailsSend, ROLE.mailsWrite]), false);
-    assert.equal(hasAnyRole([ROLE.mailsSend], [ROLE.mailsSend]), false);
-    assert.equal(hasAnyRole([ROLE.access], []), true);
+describe("a page that needs a permission", () => {
+  it("opens to one who has it, with access", () => {
+    const { mayOpen } = access;
+    assert.equal(mayOpen(accessOf([ROLE.access, ROLE.mailsSend]), "send.to_people"), true);
+    assert.equal(mayOpen(accessOf([ROLE.access, ROLE.mailsRead]), "send.to_people"), false);
+    assert.equal(mayOpen(accessOf([ROLE.mailsSend]), "send.to_people"), false);
+    assert.equal(mayOpen(accessOf([ROLE.access]), null), true);
+    assert.equal(mayOpen(accessOf([]), null), false);
   });
 });
 
@@ -368,6 +367,8 @@ describe("the team seat", () => {
 // The rewrite's reading helpers (#248): a list's or a template's name is a link for one who reads it.
 describe("who reads what a send is made of", () => {
   const dk = [ROLE.access, ROLE.mailsRead, "skynotify:system-mails:read", ROLE.auditRead];
+  const readsTemplates = (roles: Roles) => accessOf(roles).can["template.read"];
+  const readsLists = (roles: Roles) => accessOf(roles).can["list.read"];
 
   it("lets one who reads the sends (DK) read the templates and the lists", () => {
     assert.equal(readsTemplates(dk), true);

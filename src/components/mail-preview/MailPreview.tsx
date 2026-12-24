@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, type ComponentProps } from 'react';
 import { Loader2 } from 'lucide-react';
-import { fillSampleValues, type FillOptions, type SampleValues } from '@/lib/mail-render/preview';
+import { EMPTY_SUBJECT, fillSampleValues, isEmptySubject, type FillOptions, type SampleValues } from '@/lib/mail-render/preview';
+import { useConsole } from '@/components/layout/ConsoleContext';
 import { previewDocument, type MailScheme, type RemoteContent } from './preview-document';
 import { FilterPills } from '@skylab-kulubu/skylcn-ui';
 
@@ -17,9 +18,26 @@ export function SchemeToggle({ value, onChange }: { value: MailScheme; onChange:
 }
 
 /**
+ * The mail given to a page that is there for it (module/public/mail-frame.html), which has a content
+ * policy of its own and shows the mail in a frame of its own, sandboxed with no flags. It takes one
+ * mail: `key` makes a new frame for the next.
+ */
+function MailPage({ html, scheme, ...frame }: { html: string; scheme: MailScheme } & ComponentProps<'iframe'>) {
+  return (
+    <iframe
+      {...frame}
+      sandbox="allow-scripts"
+      // A sandboxed frame has no origin to name
+      onLoad={({ currentTarget }) => currentTarget.contentWindow?.postMessage({ html, scheme }, '*')}
+    />
+  );
+}
+
+/**
  * A mail as a recipient sees it. The frame is sandboxed with no flags at all:
  * a body is markup someone wrote, and nothing in it — a script, a form, a
- * link that opens a window — runs or reaches the panel.
+ * link that opens a window, a page it would move on to by itself — runs or
+ * reaches the panel. In the admin panel MailPage keeps the same.
  */
 export function MailFrame({
   title,
@@ -49,6 +67,7 @@ export function MailFrame({
   /** The template's variable labels: a field with no value shows as «its label». */
   labels?: FillOptions['labels'];
 }) {
+  const { mailFrameUrl } = useConsole();
   const srcDoc = useMemo(
     () => (html === null ? null : previewDocument(html, { scheme, sample, remote, labels })),
     [html, scheme, sample, remote, labels],
@@ -68,17 +87,14 @@ export function MailFrame({
       </div>
     );
   }
-  return (
-    <iframe
-      title={title}
-      sandbox=""
-      referrerPolicy="no-referrer"
-      srcDoc={srcDoc}
-      style={{ colorScheme: scheme }}
-      // Literal colours: the light theme redefines "white" as its ink.
-      className={`block w-full rounded-lg border border-border ${scheme === 'dark' ? 'bg-[#08070b]' : 'bg-[#ffffff]'} ${className}`}
-    />
-  );
+  const frame = {
+    title,
+    referrerPolicy: 'no-referrer',
+    style: { colorScheme: scheme },
+    // Literal colours: the light theme redefines "white" as its ink.
+    className: `block w-full rounded-lg border border-border ${scheme === 'dark' ? 'bg-[#08070b]' : 'bg-[#ffffff]'} ${className}`,
+  } as const;
+  return mailFrameUrl ? <MailPage key={srcDoc} {...frame} src={mailFrameUrl} html={srcDoc} scheme={scheme} /> : <iframe {...frame} sandbox="" srcDoc={srcDoc} />;
 }
 
 /** The subject as it reaches an inbox: variables filled, as text. */
@@ -91,11 +107,25 @@ export function SubjectPreview({
   sample: SampleValues;
   labels?: FillOptions['labels'];
 }) {
-  const filled = fillSampleValues(subject, sample, { as: 'text', labels });
+  return <SubjectLine subject={fillSampleValues(subject, sample, { as: 'text', labels })} />;
+}
+
+type FilledSubject = {
+  subject: string;
+  /** Whether it came out empty, as the server that filled it says; read from the subject itself when nobody says. */
+  empty?: boolean;
+};
+
+/** A filled subject, or that it came out empty. */
+export function SubjectText({ subject, empty = isEmptySubject(subject) }: FilledSubject) {
+  return empty ? <span className="text-warning">{EMPTY_SUBJECT}</span> : subject;
+}
+
+export function SubjectLine(filled: FilledSubject) {
   return (
     <p className="text-sm break-words text-secondary-foreground">
       <span className="text-2xs mr-2 font-medium tracking-[0.14em] text-subtle-foreground uppercase">Konu</span>
-      {filled.trim() === '' ? <span className="text-subtle-foreground">—</span> : filled}
+      <SubjectText {...filled} />
     </p>
   );
 }

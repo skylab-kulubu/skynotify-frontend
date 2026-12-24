@@ -33,6 +33,16 @@ function clubTimeFormat(timeZone: string): Intl.DateTimeFormat {
   return format;
 }
 
+const CLUB_DAY = new Intl.DateTimeFormat('tr-TR', { timeZone: CLUB_TIME_ZONE, dateStyle: 'short' });
+const CLUB_HOUR = new Intl.DateTimeFormat('tr-TR', { timeZone: CLUB_TIME_ZONE, hour: '2-digit', minute: '2-digit' });
+
+/** "14:32" on the club's clock for a time today; another day's as formatClubTime. */
+export function formatClubHour(iso: string, now: Date = new Date()): string {
+  const time = new Date(iso);
+  if (Number.isNaN(time.getTime()) || CLUB_DAY.format(time) !== CLUB_DAY.format(now)) return formatClubTime(iso);
+  return CLUB_HOUR.format(time);
+}
+
 /**
  * "23 Eyl 2026 09:00" in the club's zone (Europe/Istanbul) whatever the
  * browser's, so a send or a Mail template version reads the same time on

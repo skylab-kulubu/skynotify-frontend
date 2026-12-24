@@ -1,6 +1,17 @@
 # The panel module's files behind a static file server. One image for sandbox and production: nothing
-# in it names either. Built from the repository's root, because the screens use src/lib, and it emails/:
+# in it names either. Built from the repository's root, because the screens are src/'s, and src/lib reads emails/:
 #   docker build -f module/Dockerfile --build-arg MODULE_COMMIT="$(git rev-parse HEAD)" .
+# The page a template is rendered in, with the site's own packages, so that a mail looks alike in both places
+FROM node:26.15.1-alpine3.25@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS sandbox
+WORKDIR /repo
+COPY package.json yarn.lock .yarnrc.yml tsconfig.json ./
+COPY .yarn/releases .yarn/releases
+RUN node .yarn/releases/yarn-4.14.1.cjs install --immutable
+COPY scripts/build-editor-assets.ts scripts/
+COPY src src
+COPY emails emails
+RUN node .yarn/releases/yarn-4.14.1.cjs editor:assets
+
 FROM node:26.15.1-alpine3.25@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /repo
 COPY .yarnrc.yml ./
@@ -12,6 +23,7 @@ COPY src src
 # src/lib reads a few of the e-mails' helpers
 COPY emails emails
 COPY module module
+COPY --from=sandbox /repo/public/render-sandbox public/render-sandbox
 # The commit names the build: the path it is served at and the image's tag are its first seven characters
 ARG MODULE_COMMIT
 RUN cd module && MODULE_COMMIT="$MODULE_COMMIT" node scripts/build.ts \

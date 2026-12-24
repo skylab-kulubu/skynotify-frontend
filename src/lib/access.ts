@@ -1,39 +1,75 @@
 /**
- * The `skynotify` client roles and what each one opens in the panel.
+ * What a person may do in Notify, and what the panel offers them for it.
  *
- * Keycloak names them with the client prefix — `skynotify:templates:read`, not
- * `templates:read` — and skynotify-backend checks exactly these strings.
- * `skynotify:access` is the gate: without it nothing else counts.
+ * The permissions are the ones SkyNotify itself answers with (`GET
+ * /v1/me/access`). Notify's own site works them out from the token's roles
+ * (roles.ts); the admin panel's module asks SkyNotify. A screen asks for a
+ * permission and never for a role.
  */
 
-export const ROLE = {
-  access: "skynotify:access",
-  templatesRead: "skynotify:templates:read",
-  templatesWrite: "skynotify:templates:write",
-  listsRead: "skynotify:lists:read",
-  listsWrite: "skynotify:lists:write",
-  mailsRead: "skynotify:mails:read",
-  mailsWrite: "skynotify:mails:write",
-  mailsSend: "skynotify:mails:send",
-  /** Mail onayı (ticket 18): decides sends submitted for approval; apart from sending. */
-  mailsApprove: "skynotify:mails:approve",
-  /** Reverses an address's unsubscribe at the person's request, with a reason (abonelik-cikisi 04, Keycloak ticket 10). */
-  unsubscribesReactivate: "skynotify:unsubscribes:reactivate",
-  /** Removes a bounce from the suppression list and reads the bounce rate (skymail-bounce-isleme 08, Keycloak ticket 06). */
-  suppressionsManage: "skynotify:suppressions:manage",
-  /** Who opened a sensitive send's content (ticket 32; DK alone): not the roles that open it. */
-  auditRead: "skynotify:audit:read",
-} as const;
+export const PERMISSIONS = [
+  /** The templates, their versions and the notification types. */
+  "template.read",
+  "template.write",
+  /** The mailing lists and their recipients. */
+  "list.read",
+  "list.write",
+  /** Every send, its recipients and content, the summary, and a person's mail history. */
+  "send.read",
+  /** Who opened a sensitive send's content. */
+  "send.read_content_views",
+  /** Send at once, without approval: to a list or a form's respondents, and to named people. */
+  "send.to_list",
+  "send.to_people",
+  /** Keep a send being written as a draft on the server. */
+  "send.draft",
+  /** Pause, resume and cancel: their own sends, and anyone's. */
+  "send.control_own",
+  "send.control_any",
+  /** Retry the failures: of their own sends, of anyone's, and of the mail that may already have gone out. */
+  "send.retry_own",
+  "send.retry_any",
+  "send.retry_uncertain",
+  /** A News send: its preview, test mail and count; and sending it. */
+  "news.prepare",
+  "news.send",
+  /** The approval requests they submitted, and everyone's. */
+  "approval.read_own",
+  "approval.read_any",
+  /** Compose a send: what they may not send at once goes for approval. */
+  "approval.submit",
+  "approval.submit_to_list",
+  "approval.decide",
+  "suppression.read",
+  "suppression.read_bounces",
+  "suppression.read_reactivations",
+  /** Remove a bounced address from the list. */
+  "suppression.remove",
+  /** Reverse an unsubscribe at the person's request. */
+  "suppression.reactivate",
+  /** What people did, for the auditor: who downloaded a CSV file, and who sent a test mail. */
+  "csv_download.read",
+  "test_mail.read",
+] as const;
 
-export type Role = (typeof ROLE)[keyof typeof ROLE];
+export type Permission = (typeof PERMISSIONS)[number];
+
+export type Can = Readonly<Record<Permission, boolean>>;
+
+/**
+ * `entry`: how they get in. `team_seat` is a Leader without
+ * `skynotify:access`: Team mail and their own requests only. `none` may do
+ * nothing here.
+ */
+export type Access = Readonly<{ entry: "roles" | "team_seat" | "none"; can: Can }>;
 
 export type NavItem = Readonly<{
   href: string;
   label: string;
-  /** The role that opens this section, or the roles any one of which does; the home screen needs only access. */
-  requires?: Role | readonly Role[];
+  /** What opens this section; the home screen and the mail approvals need only access. */
+  requires?: Permission;
   /** Who finds it in the menu, when that is fewer than `requires` opens it for. */
-  menu?: Role | readonly Role[];
+  menu?: Permission;
   /** The menu's Yönetim section: what sets Notify up, not the day's sends. */
   admin?: true;
   /** Not in the menu: the top bar's button (as SkyMail's Yeni posta), for whoever may open it (`composeAction`). */
@@ -46,8 +82,8 @@ export type NavItem = Readonly<{
  * The mail approvals need nothing beyond access: anyone may submit, and the
  * API lists each viewer what they may see — an approver everyone's, anyone
  * else their own. Yeni gönderim is the send form, for whoever may compose
- * one (`templates:read`, send-form/access.ts): a team leader holds only that
- * and access, and has no send list to reach it from.
+ * one (`approval.submit`, send-form/access.ts): a team leader holds only that,
+ * and has no send list to reach it from.
  *
  * The menu: the day's work on top, then Yönetim:
  * templates, lists and blocked addresses. Every section the viewer may open
@@ -55,32 +91,21 @@ export type NavItem = Readonly<{
  * templates as well as their writer. Özet alone is narrower: it is in the
  * menu of one who reads the sends, and anyone else's home screen leads on
  * (homeScreen). Kişi geçmişi (every mail to one address) is a reading of
- * the sends, so it sits with them.
- *
- * Who reads the sends (`mails:read`) also reads what they are made of and
- * whom they skip (templates, lists, blocked addresses) and changes none of
- * it (skynotify-backend #188): that is how DK, who holds `mails:read` and
- * none of the other reading roles, reads everything in Notify and writes
- * nothing. Each page decides its buttons by the write roles.
- * DK reads everything and writes nothing: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0077-dk-reads-everything-and-writes-nothing.md
+ * the sends, so it sits with them. Reading a section changes nothing in it:
+ * each page decides its buttons by the write permissions.
  *
  * Yeni gönderim is not in the menu: it is the top bar's button, where
  * SkyMail has Yeni posta (`composeAction`).
  */
 export const NAVIGATION: readonly NavItem[] = [
-  { href: "/", label: "Özet", menu: ROLE.mailsRead },
-  { href: "/mail-tasks/create", label: "Yeni gönderim", requires: ROLE.templatesRead, topBar: true },
-  { href: "/mail-tasks", label: "Gönderimler", requires: ROLE.mailsRead },
+  { href: "/", label: "Özet", menu: "send.read" },
+  { href: "/mail-tasks/create", label: "Yeni gönderim", requires: "approval.submit", topBar: true },
+  { href: "/mail-tasks", label: "Gönderimler", requires: "send.read" },
   { href: "/mail-approvals", label: "Onaylar" },
-  { href: "/people", label: "Kişi geçmişi", requires: ROLE.mailsRead },
-  { href: "/templates", label: "Şablonlar", requires: [ROLE.templatesRead, ROLE.mailsRead], admin: true },
-  { href: "/mailing-lists", label: "Listeler", requires: [ROLE.listsRead, ROLE.mailsRead], admin: true },
-  {
-    href: "/suppressions",
-    label: "Engellenen adresler",
-    requires: [ROLE.suppressionsManage, ROLE.unsubscribesReactivate, ROLE.mailsRead],
-    admin: true,
-  },
+  { href: "/people", label: "Kişi geçmişi", requires: "send.read" },
+  { href: "/templates", label: "Şablonlar", requires: "template.read", admin: true },
+  { href: "/mailing-lists", label: "Listeler", requires: "list.read", admin: true },
+  { href: "/suppressions", label: "Engellenen adresler", requires: "suppression.read", admin: true },
 ];
 
 /** The mail approvals' name for one who only submits: their own requests are all they see there. */
@@ -95,24 +120,9 @@ export function sectionLabel(href: SectionHref): string {
   return section.label;
 }
 
-export function hasAccess(roles: readonly string[]): boolean {
-  return roles.includes(ROLE.access);
-}
-
-export function hasRole(roles: readonly string[], role: Role): boolean {
-  return hasAccess(roles) && roles.includes(role);
-}
-
-/** The roles any one of which opens a section; none beyond access when it names none. */
-function sectionRoles(item: NavItem): readonly Role[] {
-  if (!item.requires) return [];
-  return typeof item.requires === "string" ? [item.requires] : item.requires;
-}
-
-/** The roles any one of which shows a section in the menu. */
-function menuRoles(item: NavItem): readonly Role[] {
-  if (!item.menu) return sectionRoles(item);
-  return typeof item.menu === "string" ? [item.menu] : item.menu;
+/** Whether someone in Notify by their roles may use what `permission` opens; nothing asked for is only access. */
+export function mayOpen({ entry, can }: Access, permission: Permission | null): boolean {
+  return entry === "roles" && (permission === null || can[permission]);
 }
 
 /**
@@ -120,28 +130,27 @@ function menuRoles(item: NavItem): readonly Role[] {
  * who neither decides requests nor reads the sends (a team leader, the team
  * seat). Their menu names the page Onaya sunduklarım.
  */
-export function seesOwnRequestsOnly(roles: readonly string[]): boolean {
-  return !isApprover(roles) && !hasRole(roles, ROLE.mailsRead);
+export function seesOwnRequestsOnly(can: Can): boolean {
+  return !can["approval.read_any"];
 }
 
 /** The mail approvals' name for this viewer: Onaylar, or Onaya sunduklarım to one who only submits. */
-export function approvalsLabel(roles: readonly string[]): string {
-  return seesOwnRequestsOnly(roles) ? OWN_REQUESTS_LABEL : sectionLabel("/mail-approvals");
+export function approvalsLabel(can: Can): string {
+  return seesOwnRequestsOnly(can) ? OWN_REQUESTS_LABEL : sectionLabel("/mail-approvals");
 }
 
 /**
- * The menu. A Leader without skynotify:access (`teamSeat`, ekip-postasi 06)
- * gets their own requests, and the send form (their Teams only) in the top
- * bar: nothing else of Notify answers them. The mail approvals carry the
- * viewer's name for them (approvalsLabel).
+ * The menu. A Leader without skynotify:access (`team_seat`) gets their own
+ * requests, and the send form (their Teams only) in the top bar: nothing
+ * else of Notify answers them. The mail approvals carry the viewer's name
+ * for them (approvalsLabel).
  */
-export function visibleNavigation(roles: readonly string[], { teamSeat = false }: { teamSeat?: boolean } = {}): NavItem[] {
-  const items = hasAccess(roles)
-    ? NAVIGATION.filter((item) => !item.topBar && hasAnyRole(roles, menuRoles(item)))
-    : teamSeat
+export function visibleNavigation(access: Access): NavItem[] {
+  const items =
+    access.entry === "team_seat"
       ? NAVIGATION.filter((item) => TEAM_SEAT_SECTIONS.includes(item.href))
-      : [];
-  return items.map((item) => (item.href === "/mail-approvals" ? { ...item, label: approvalsLabel(roles) } : item));
+      : NAVIGATION.filter((item) => !item.topBar && mayOpen(access, item.menu ?? item.requires ?? null));
+  return items.map((item) => (item.href === "/mail-approvals" ? { ...item, label: approvalsLabel(access.can) } : item));
 }
 
 /** The top bar's name for the News send, for one who may prepare it and not compose a send. */
@@ -155,20 +164,18 @@ const NEWS_SEND_START = "/mail-tasks/create?source=news";
 
 /**
  * The top bar's button to the send form: for one who may compose a send
- * (`templates:read`, send-form/access.ts sendAccess) and for the team seat,
+ * (`approval.submit`, send-form/access.ts sendAccess) and for the team seat,
  * whose form sends to their Teams ("Ekibime gönder"). One who may prepare a
- * News send (`mails:write`) but not compose one gets "Haberden gönder"
+ * News send (`news.prepare`) but not compose one gets "Haberden gönder"
  * instead (/ROLLER/SKYNOTIFY-MAILS-WRITE without TEMPLATES-READ; spec §6).
  * Null for anyone else: DK, a reader of the sends alone, an approver alone.
  */
-export function composeAction(roles: readonly string[], { teamSeat = false }: { teamSeat?: boolean } = {}): Readonly<{ href: string; label: string }> | null {
+export function composeAction(access: Access): Readonly<{ href: string; label: string }> | null {
   const compose = NAVIGATION.find((item) => item.topBar);
   if (!compose) return null;
-  if (hasAccess(roles)) {
-    if (hasAnyRole(roles, sectionRoles(compose))) return { href: compose.href, label: compose.label };
-    return hasRole(roles, ROLE.mailsWrite) ? { href: NEWS_SEND_START, label: NEWS_SEND_LABEL } : null;
-  }
-  return teamSeat ? { href: compose.href, label: TEAM_SEAT_COMPOSE_LABEL } : null;
+  if (access.entry === "team_seat") return { href: compose.href, label: TEAM_SEAT_COMPOSE_LABEL };
+  if (mayOpen(access, compose.requires ?? null)) return { href: compose.href, label: compose.label };
+  return access.can["news.prepare"] ? { href: NEWS_SEND_START, label: NEWS_SEND_LABEL } : null;
 }
 
 /** The menu in its two parts: the day's work, and Yönetim (empty for one who may change none of it). */
@@ -200,88 +207,53 @@ export function activeNavHref(pathname: string, items: readonly NavItem[]): stri
 
 /**
  * What the home screen shows: the send summary to one who reads the send
- * list (`mails:read`); one who may compose a send but not read the list —
+ * list (`send.read`); one who may compose a send but not read the list —
  * a team leader — goes on to their own requests (Onaya sunduklarım), where a
  * new send starts; and that there is nothing here only to one who can do
  * neither.
  */
-export function homeView(roles: readonly string[]): "summary" | "composer" | "none" {
-  if (hasRole(roles, ROLE.mailsRead)) return "summary";
-  return hasRole(roles, ROLE.templatesRead) ? "composer" : "none";
+export function homeView(can: Can): "summary" | "composer" | "none" {
+  if (can["send.read"]) return "summary";
+  return can["approval.submit"] ? "composer" : "none";
 }
 
 /**
- * The home screen once the token's roles are known: `homeView`, except that
- * one who can do neither waits for the token to be refreshed once (a role
- * may have been granted after it was issued) before the lock shows; and an
- * approver's lock leads to the mail approvals, which they can decide.
+ * The home screen once the permissions are known: `homeView`, except that
+ * one who can do neither waits for them to be read once more (a role may
+ * have been granted since) before the lock shows; and an approver's lock
+ * leads to the mail approvals, which they can decide.
  */
 export function homeScreen(
-  roles: readonly string[],
+  can: Can,
   { confirmed }: { confirmed: boolean },
 ): "summary" | "composer" | "checking" | "locked" | "lockedApprover" {
-  const view = homeView(roles);
+  const view = homeView(can);
   if (view !== "none") return view;
   if (!confirmed) return "checking";
-  return isApprover(roles) ? "lockedApprover" : "locked";
-}
-
-/** Whether the viewer decides sends submitted for approval (Mail onayı). */
-export function isApprover(roles: readonly string[]): boolean {
-  return hasRole(roles, ROLE.mailsApprove);
+  return can["approval.decide"] ? "lockedApprover" : "locked";
 }
 
 /**
- * Reading helpers for the rewrite's screens: who reads the sends (`mails:read`, DK among them) also reads what they are made of and whom they skip, and changes
- * none of it (skynotify-backend #188). A screen uses these to make a list's or a template's name a link; its write buttons still go by the write roles. DK reads
- * everything and writes nothing: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0077-dk-reads-everything-and-writes-nothing.md
+ * Pages that need something else than their section does. The send form
+ * (`/mail-tasks/create`) sends what the viewer may send and submits the rest
+ * for approval, so it needs only access; a sender need not read the send
+ * list. It asks for `approval.submit` itself, to offer a template. The
+ * drafts are the viewer's own, for whoever may keep one.
  */
-
-/** Whether the viewer reads the templates: with `templates:read`, or as one who reads the sends (DK). Reading opens no send form. */
-export function readsTemplates(roles: readonly string[]): boolean {
-  return hasRole(roles, ROLE.templatesRead) || hasRole(roles, ROLE.mailsRead);
-}
-
-/** Whether the viewer reads the mailing lists and their recipients: with `lists:read`, or as one who reads the sends (DK). */
-export function readsLists(roles: readonly string[]): boolean {
-  return hasRole(roles, ROLE.listsRead) || hasRole(roles, ROLE.mailsRead);
-}
+const PAGE_NEEDS: ReadonlyArray<Readonly<{ path: string; permission: Permission | null }>> = [
+  { path: "/mail-tasks/create", permission: null },
+  { path: "/mail-tasks/drafts", permission: "send.draft" },
+];
 
 /**
- * Whether the viewer sends at once to everyone and controls every send: both
- * `mails:write` and `mails:send`, which Keycloak maps together to ADMIN and
- * YK only: YK sends directly, without a request for approval.
- * skynotify-backend handlers.DirectSender asks the same, and a person
- * besides. The old `skynotify:announcements:send` left Keycloak's seed and
- * opens nothing. News and announcements go out through Notify: https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0067-news-and-announcements-are-mailed-through-skymail-and-core-picks-the-audience.md
+ * What a page needs: its own permission, or that of the section its address
+ * sits under; null, only access, for the home screen.
  */
-export function isDirectSender(roles: readonly string[]): boolean {
-  return hasRole(roles, ROLE.mailsWrite) && hasRole(roles, ROLE.mailsSend);
-}
-
-/** Whether `roles` hold any one of `anyOf` (and `skynotify:access`); none asked for is only access. */
-export function hasAnyRole(roles: readonly string[], anyOf: readonly Role[]): boolean {
-  return hasAccess(roles) && (anyOf.length === 0 || anyOf.some((role) => roles.includes(role)));
-}
-
-/**
- * Pages whose roles are not their section's read role. The send form
- * (`/mail-tasks/create`, ticket 16) sends what the viewer may send and
- * submits the rest for approval (ticket 20), so it needs only access; a
- * sender need not read the send list. It asks for `templates:read` itself,
- * to offer a template.
- */
-const PAGE_ROLES: ReadonlyArray<Readonly<{ path: string; anyOf: readonly Role[] }>> = [{ path: "/mail-tasks/create", anyOf: [] }];
-
-/**
- * The roles a page needs, any one of them: its own, or the read role of the
- * section its address sits under; none beyond access for the home screen.
- */
-export function requiredRolesFor(pathname: string): readonly Role[] {
-  const page = PAGE_ROLES.find((entry) => entry.path === pathname);
-  if (page) return page.anyOf;
+export function requiredPermission(pathname: string): Permission | null {
+  const page = PAGE_NEEDS.find((entry) => entry.path === pathname);
+  if (page) return page.permission;
   const section = NAVIGATION.find(
     (item) => item.href !== "/" && (pathname === item.href || pathname.startsWith(`${item.href}/`)),
   );
-  return section ? sectionRoles(section) : [];
+  return section?.requires ?? null;
 }

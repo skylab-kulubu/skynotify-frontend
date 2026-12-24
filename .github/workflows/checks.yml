@@ -8,7 +8,8 @@ name: Checks
 #   ghcr.yml and the tested mode read only main's push runs.
 # - fast: pull requests into main. verify and e2e run unless only documentation changed
 #   (docs/, examples/, *.md, LICENSE) or the panel module (module/). The module's own job runs only
-#   for module/, for the part of src/ the module is built from (src/lib/, and emails/ which it reads) and for its workflows.
+#   for module/, for what the module is built from (src/, and emails/ which src/lib reads), for the
+#   browser tests it shares with the site and for its workflows.
 # - tested: pull requests into production (the release squash) whose tree a push to main has
 #   already tested green. Nothing runs again; ghcr.yml promotes that tree's main image.
 # The required check is the job named checks (the gate), as the branch protection rules ask.
@@ -102,7 +103,7 @@ jobs:
             case $path in
               docs/* | examples/* | *.md | LICENSE) ;;
               module/*) module=true ;;
-              src/lib/* | emails/* | .yarnrc.yml | .yarn/* | .github/workflows/checks.yml | .github/workflows/module-ghcr.yml) code=true module=true ;;
+              src/* | emails/* | tests/e2e/* | playwright*.config.ts | package.json | yarn.lock | tsconfig.json | scripts/build-editor-assets.ts | .yarnrc.yml | .yarn/* | .github/workflows/checks.yml | .github/workflows/module-ghcr.yml) code=true module=true ;;
               *) code=true ;;
             esac
           done <<<"$changed"
@@ -209,7 +210,9 @@ jobs:
 
       - name: Install Chromium
         if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: yarn playwright install --with-deps --only-shell chromium
+        # No --with-deps: the runner image has Chrome, so Chromium's libraries are there; apt would add
+        # only fonts no test looks at, and a slow mirror took minutes
+        run: yarn playwright install --only-shell chromium
 
       - name: Save the Playwright browser
         if: steps.pw-cache.outputs.cache-hit != 'true'
@@ -217,10 +220,6 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.pw-cache.outputs.cache-primary-key }}
-
-      - name: Install Chromium's system packages
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: yarn playwright install-deps chromium
 
       # The config's webServer builds the panel and starts it on its own port.
       - name: yarn test:e2e
@@ -268,18 +267,29 @@ jobs:
           node-version: 26
           check-latest: true
           cache: yarn
-          cache-dependency-path: module/yarn.lock
+          cache-dependency-path: |
+            module/yarn.lock
+            yarn.lock
 
       - name: Install dependencies
         id: install
         run: yarn install --immutable
 
+      # The site's packages: for the page a template is rendered in, which both have, and for the
+      # site's browser tests below. The module's own must not come from there; the image's build,
+      # which has them in another stage, would not find them.
+      - name: Install the site's dependencies and build the render sandbox
+        working-directory: .
+        run: |
+          yarn install --immutable
+          yarn editor:assets
+
       - name: yarn typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: yarn typecheck
 
-      # Each refusal is tried: a second React, skylcn-ui or contract, an unpinned file, a stylesheet,
-      # an environment's address.
+      # Each refusal is tried: a second React, skylcn-ui or contract, an unpinned file, a style past the module,
+      # a class without its style, an environment's address.
       - name: yarn test (the build's own checks)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: yarn test
@@ -305,10 +315,15 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-shell
 
       - name: Install Chromium
-        run: yarn playwright install --with-deps --only-shell chromium
+        run: yarn playwright install --only-shell chromium
 
       - name: yarn test:e2e
         run: yarn test:e2e
+
+      # The site's browser tests of the screens the module has, on the module.
+      - name: yarn test:e2e:panel
+        working-directory: .
+        run: yarn test:e2e:panel
 
       - name: Build the image
         working-directory: .
@@ -322,7 +337,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: module-test-results
-          path: module/dist-test/results/
+          path: |
+            module/dist-test/results/
+            test-results/panel/
           if-no-files-found: ignore
           retention-days: 7
 

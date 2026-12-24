@@ -9,6 +9,7 @@ import { ApiError } from "./api/errors";
 import { formatClubTime } from "./format";
 import { eventLabel as approvalEventLabel, type ApprovalEventKind } from "./mail-approvals/approvals";
 import { ERASED_PERSON, isErasedSubject } from "./people";
+import { scheduleReason } from "./send-schedule";
 import { formatCount } from "./sends";
 
 export type SendEventKind =
@@ -21,7 +22,11 @@ export type SendEventKind =
   | "cancelled"
   | "finished"
   | "bounced"
-  | "retry_requested";
+  | "retry_requested"
+  | "scheduled"
+  | "rescheduled"
+  | "schedule_failed"
+  | "fired";
 
 /** Who did it: a person, a service account's token, or Notify itself. */
 export type SendEventActor = Readonly<{
@@ -42,10 +47,12 @@ export type SendEvent = Readonly<{
   at: string;
   /** retried: the last retry of the hour. */
   until?: string | null;
-  /** Null for what Notify did by itself (queued, retried, finished, bounced, a pause by the failure rate). */
+  /** Null for what Notify did by itself (queued, retried, finished, bounced, fired, schedule_failed, a pause by the failure rate). */
   actor?: SendEventActor | null;
-  /** retry_requested: `with_uncertain` when the mails that may have gone out were retried too. */
-  reason?: "operator" | "failure_rate" | "with_uncertain" | null;
+  /** retry_requested: `with_uncertain` when the mails that may have gone out were retried too. schedule_failed: why (send-schedule.ts scheduleReason). */
+  reason?: string | null;
+  /** scheduled, rescheduled: the time it was given. */
+  scheduled_at?: string | null;
   /** An approval event's note, or a rejection's reason. */
   note?: string | null;
   approval_id?: string | null;
@@ -74,6 +81,8 @@ const DONE_BY: Partial<Record<SendEventKind, string>> = {
   resumed: "sürdürdü",
   cancelled: "kalanları iptal etti",
   retry_requested: "başarısızları yeniden denedi",
+  scheduled: "zamanladı",
+  rescheduled: "değiştirdi",
 };
 
 /** What happened by itself. */
@@ -87,6 +96,10 @@ const HAPPENED: Partial<Record<SendEventKind, string>> = {
   finished: "Bitti",
   bounced: "Geri döndü",
   retry_requested: "Başarısızlar yeniden denendi",
+  scheduled: "Zamanlandı",
+  rescheduled: "Değiştirildi",
+  schedule_failed: "Başlatılamadı",
+  fired: "Zamanı geldi, sıraya alındı",
 };
 
 /**
@@ -134,6 +147,9 @@ export function eventCounts(event: Pick<SendEvent, "kind" | "counts">): string[]
     case "retry_requested":
       add(counts.requeued, "alıcı yeniden sıraya alındı");
       break;
+    case "fired":
+      add(counts.recipients, "alıcı");
+      break;
     case "finished":
       add(counts.sent, "gönderildi");
       add(counts.failed, "başarısız");
@@ -145,6 +161,13 @@ export function eventCounts(event: Pick<SendEvent, "kind" | "counts">): string[]
       break;
   }
   return parts;
+}
+
+/** What a schedule's event adds: the time it was given, or why it could not go. */
+export function eventScheduleNote(event: Pick<SendEvent, "kind" | "reason" | "scheduled_at">): string | null {
+  if (event.kind === "schedule_failed") return scheduleReason(event.reason);
+  if ((event.kind === "scheduled" || event.kind === "rescheduled") && event.scheduled_at) return `Gidiş: ${formatClubTime(event.scheduled_at)}`;
+  return null;
 }
 
 /** When: a retry hour's first and last, otherwise the moment. */
@@ -167,6 +190,7 @@ export function eventTone(event: Pick<SendEvent, "kind" | "counts">): EventTone 
       return "warning";
     case "cancelled":
     case "bounced":
+    case "schedule_failed":
     case "approval_rejected":
     case "approval_declined":
     case "approval_expired":

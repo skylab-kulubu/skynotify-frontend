@@ -43,7 +43,8 @@ export const meta: TemplateMeta = {
     lane: "system",
     inbox: {
       title: `${v("EventName")}: günün özeti`,
-      summary: `Bugün ${v("DayTotal")} oturumdan ${v("DayAttended")} tanesine katıldın.`,
+      // The mail may come days after the day (a late plan): the date, never "bugün".
+      summary: `${v("DayLabel")}: ${v("DayTotal")} oturumdan ${v("DayAttended")} tanesine katıldın.`,
       link: `/events/${v("EventId")}`,
     },
   },
@@ -83,7 +84,7 @@ export default function EventAttendanceDaySummary() {
 
       <Paragraph>
         {ifSet("FirstName")}Merhaba {v("FirstName")}, {end}
-        bugün <Strong>{v("EventName")}</Strong> etkinliğinde {v("DayTotal")} oturumdan {v("DayAttended")} tanesine katıldın.
+        <Strong>{v("EventName")}</Strong> etkinliğinde günün {v("DayTotal")} oturumundan {v("DayAttended")} tanesine katıldın.
       </Paragraph>
 
       <Rows>

@@ -2,7 +2,8 @@
 
 // One send, on one page. The header says what went out, its status, to whom
 // and when, and holds the actions: the first recipient's mail, the failures'
-// retry, pause, resume and cancel; what does not fit goes under "⋯". On the
+// retry, a scheduled send's change, pause, resume and cancel; what does not fit
+// goes under "⋯". On the
 // left the recipients, each row a link to that person's mail (Posta takibi).
 // On the right Teslim, then Ayrıntılar, Geçmiş and İçeriği açanlar. The old
 // tab addresses (`?tab=takip|icerik|gecmis`) open the same page at that part;
@@ -10,17 +11,18 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { Eye, Inbox, SearchX } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CalendarClock, Eye, Inbox, Pencil, SearchX } from 'lucide-react';
 import { Button, OverflowActions, Section, StateCard, type OverflowAction } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useConsole } from '@/components/layout/ConsoleContext';
-import { readsLists } from '@/lib/access';
 import { isBrokenLink } from '@/lib/api/errors';
-import { useApiLoad } from '@/lib/api/react';
+import { useApi, useApiLoad } from '@/lib/api/react';
 import { listHref } from '@/lib/mailing-lists';
 import { useFlashNotice, type NoticeData } from '@/lib/notice';
 import { mailRecipientLabel } from '@/lib/people';
+import { changesSchedule } from '@/lib/send-controls';
+import { editableUntil, goesAt, lateNote, neverWentOut, sendWaits } from '@/lib/send-schedule';
 import {
   audienceLabel,
   contentOpens,
@@ -30,26 +32,38 @@ import {
   formatSendTime,
   noRecipientsNote,
   readSendTab,
+  recipientsCsv,
   SEND_LIST_PATH,
   sendFigures,
   sendHref,
   templateLabel,
   type Send,
 } from '@/lib/sends';
-import { fetchTrackingSummary, sendTracked, trackingPeopleView, type TrackingSummary } from '@/lib/tracking-report';
+import { fetchTrackingSummary, neverTrackedText, sendTracked, trackingPeopleView, type TrackingSummary } from '@/lib/tracking-report';
+import { DownloadCsv } from '@/components/common/DownloadCsv';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { loadFailureArt } from '@/components/common/load-failure';
 import { SendStatusBadge } from './StatusBadge';
 import { SentContentDialog } from './SentContentDialog';
 import { SendControlBadge, SendControlNotice, useSendControls } from './SendControls';
 import { useRetryFailed } from './RetryFailed';
-import { TrackingBlock } from '@/components/send/tracking/TrackingBlock';
+import { ScheduleEdit } from './ScheduleEdit';
+import { NeverTrackedBlock, TrackingBlock } from '@/components/send/tracking/TrackingBlock';
 import { DeliveryBlock, SendAsideRest } from './SendAside';
 import { SendRecipients } from './SendRecipients';
 import { mailButtonNames, SECTION_ID } from './send-detail';
 
 export function SendDetail({ id }: { id: string }) {
-  const send = useApiLoad((api, signal) => fetchSend(api, id, signal), id);
+  const api = useApi();
+  const send = useApiLoad((client, signal) => fetchSend(client, id, signal), id);
+  // Read again without a press: a failure leaves the page, and what is being written on it, as it is.
+  const [newer, setNewer] = useState<{ than: Send; send: Send } | null>(null);
+  const than = send.data;
+  const refresh = useCallback(async () => {
+    const answer = await fetchSend(api, id).catch(() => null);
+    if (answer && than) setNewer({ than, send: answer });
+    return answer;
+  }, [api, id, than]);
   // The send form leaves one here when it opens a send.
   const [notice, setNotice] = useFlashNotice(sendHref(id));
 
@@ -69,7 +83,16 @@ export function SendDetail({ id }: { id: string }) {
       </StateCard>
     );
   }
-  return <SendView send={send.data} notice={notice} onNotice={setNotice} onDismiss={() => setNotice(null)} onChanged={send.reload} />;
+  return (
+    <SendView
+      send={newer?.than === send.data ? newer.send : send.data}
+      notice={notice}
+      onNotice={setNotice}
+      onDismiss={() => setNotice(null)}
+      onChanged={send.reload}
+      onRefresh={refresh}
+    />
+  );
 }
 
 function SendView({
@@ -78,29 +101,43 @@ function SendView({
   onNotice,
   onDismiss,
   onChanged,
+  onRefresh,
 }: {
   send: Send;
   notice: NoticeData | null;
   onNotice: (notice: NoticeData) => void;
   onDismiss: () => void;
   onChanged: () => Promise<void>;
+  /** Reads the send again quietly; what it answered, or null. */
+  onRefresh: () => Promise<Send | null>;
 }) {
-  const { roles, user } = useConsole();
-  const tracked = sendTracked(send);
+  const { access: { can }, user } = useConsole();
+  const unsent = neverWentOut(send);
+  const tracked = !unsent && sendTracked(send);
+  const neverTracked = unsent ? null : neverTrackedText(send);
   // One summary for the recipients' opens and clicks; an untracked send asks for none.
   const summary = useApiLoad<TrackingSummary | null>(
     (api, signal) => (tracked ? fetchTrackingSummary(api, send.id, signal) : Promise.resolve(null)),
     `${send.id}:${tracked}`,
   );
   const report = summary.status === 'success' && summary.data?.tracking_requested ? summary.data : null;
-  const people = report ? trackingPeopleView(roles, user.sub, send, report) : 'none';
+  const people = report ? trackingPeopleView(can, user.sub, send, report) : 'none';
   const figures = sendFigures(send.recipient_counts);
   const buttons = mailButtonNames(report?.report?.clicks_by_link);
 
   const [mailOpen, setMailOpen] = useState(false);
   const [mailProblem, setMailProblem] = useState<string | null>(null);
   const retry = useRetryFailed(send, onChanged, onNotice);
-  const controls = useSendControls(send, onChanged);
+  const controls = useSendControls(send, onChanged, onRefresh);
+  useRefreshOnceDue(goesAt(send), onRefresh);
+  // A scheduled send changes until 2 minutes before it goes: the page says so when that passes while it is open.
+  const changes = changesSchedule(send, { can, sub: user.sub });
+  const late = usePassed(changes ? editableUntil(send) : null);
+  const [editing, setEditing] = useState(false);
+  /** How many times it was changed here: its history is read again after each. */
+  const [saves, setSaves] = useState(0);
+  // Once open it stays until it is closed, whatever becomes of the send: what was written in it is not lost.
+  const schedule = editing ? send.schedule : null;
   const actions: OverflowAction[] = [
     ...(contentOpens(send.content_access) && figures.total > 0
       ? [{ key: 'mail', label: 'Postayı gör', icon: Eye, onSelect: () => {
@@ -110,6 +147,7 @@ function SendView({
       : []),
     // While a pause, a resume or a cancel runs, the retry waits for its answer too.
     ...(retry.action ? [{ ...retry.action, disabled: controls.busy }] : []),
+    ...(changes ? [{ key: 'edit', label: 'Düzenle', icon: Pencil, disabled: late || editing || controls.busy, onSelect: () => setEditing(true) }] : []),
     ...controls.actions,
   ];
 
@@ -121,7 +159,7 @@ function SendView({
         title={templateLabel(send)}
         badge={
           <span className="flex items-center gap-1.5">
-            <SendStatusBadge status={send.status} />
+            <SendStatusBadge send={send} />
             <SendControlBadge send={send} />
           </span>
         }
@@ -132,7 +170,8 @@ function SendView({
             // On a phone every action is under "⋯", so the title keeps the row.
             // From md up the sidebar takes its share of the window: back to "⋯" alone there, until lg gives the room.
             <div className="flex w-9 justify-end sm:w-[45vw] md:w-9 lg:w-auto">
-              <OverflowActions aria-label="Gönderim eylemleri" size="sm" actions={actions} />
+              {/* It compares whole pixels, and at lg its room is just its buttons: 4px more, or a rounded width folds them for good. */}
+              <OverflowActions aria-label="Gönderim eylemleri" size="sm" actions={actions} className="lg:-ml-1 lg:pl-1" />
             </div>
           ) : undefined
         }
@@ -145,31 +184,52 @@ function SendView({
 
       {notice ? <OutcomeNotice notice={notice} onDismiss={onDismiss} /> : null}
       <SendControlNotice send={send} />
+      {late ? <p className="text-xs text-muted-foreground">{lateNote(send)}</p> : null}
 
       {/* On a phone: Teslim and the opens, the recipients, then the rest of the column. */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
         <div className="space-y-6 lg:col-start-2 lg:row-start-1">
-          <DeliveryBlock send={send} />
-          {tracked ? <TrackingBlock summary={summary} /> : null}
+          {unsent ? null : <DeliveryBlock send={send} />}
+          {tracked ? <TrackingBlock summary={summary} /> : neverTracked ? <NeverTrackedBlock text={neverTracked} /> : null}
         </div>
-        <Section
-          aria-label="Alıcılar"
-          title={
-            <>
-              Alıcılar <span className="font-normal text-subtle-foreground tabular-nums">{formatCount(figures.total)}</span>
-            </>
-          }
-          level={2}
-          className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1"
-        >
-          {figures.total === 0 ? (
-            <StateCard icon={Inbox} title="Alıcı yok" description={noRecipientsNote(send.created_at)} />
-          ) : (
-            <SendRecipients send={send} people={people === 'people'} total={figures.total} buttons={buttons} />
-          )}
-        </Section>
+        {schedule ? (
+          <ScheduleEdit
+            send={send}
+            schedule={schedule}
+            onClose={() => setEditing(false)}
+            onRefresh={onRefresh}
+            onSaved={(notice) => {
+              setEditing(false);
+              setSaves((count) => count + 1);
+              onNotice(notice);
+              void onChanged();
+            }}
+          />
+        ) : (
+          <Section
+            aria-label="Alıcılar"
+            title={
+              <>
+                Alıcılar {unsent ? null : <span className="font-normal text-subtle-foreground tabular-nums">{formatCount(figures.total)}</span>}
+              </>
+            }
+            level={2}
+            action={can['send.read'] && figures.total > 0 ? <DownloadCsv source={recipientsCsv(send.id)} label="Bütün alıcıları indir" /> : undefined}
+            className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1"
+          >
+            {figures.total === 0 ? (
+              <StateCard
+                icon={sendWaits(send) ? CalendarClock : Inbox}
+                title={sendWaits(send) ? 'Daha gitmedi' : unsent ? 'Kimseye gitmedi' : 'Alıcı yok'}
+                description={noRecipientsNote(send)}
+              />
+            ) : (
+              <SendRecipients send={send} people={people === 'people'} total={figures.total} buttons={buttons} />
+            )}
+          </Section>
+        )}
         <div className="lg:col-start-2 lg:row-start-2">
-          <SendAsideRest send={send} />
+          <SendAsideRest key={`${saves}:${send.schedule?.state}`} send={send} />
         </div>
       </div>
 
@@ -187,6 +247,48 @@ function SendView({
       ) : null}
     </div>
   );
+}
+
+/** Whether a moment has passed, drawn again when it does; null for none. */
+function usePassed(moment: number | null): boolean {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (moment === null || Number.isNaN(moment) || now >= moment) return;
+    // At most a day ahead: a longer wait than setTimeout holds would end at once.
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(Math.max(moment - Date.now(), 0), 86_400_000));
+    return () => window.clearTimeout(timer);
+  }, [moment, now]);
+  return moment !== null && now >= moment;
+}
+
+/**
+ * Reads the send again once its time comes, and every 15 seconds until it
+ * went or was given up: the server looks for what is due every 30. Not while
+ * the tab is hidden.
+ */
+function useRefreshOnceDue(due: number | null, refresh: () => Promise<unknown>) {
+  const latest = useRef(refresh);
+  useEffect(() => {
+    latest.current = refresh;
+  });
+  useEffect(() => {
+    if (due === null || Number.isNaN(due)) return;
+    let timer = 0;
+    let closed = false;
+    const wait = () => {
+      const left = due - Date.now();
+      timer = window.setTimeout(() => void look(), left > 0 ? Math.min(left + 1_000, 86_400_000) : 15_000);
+    };
+    const look = async () => {
+      if (Date.now() >= due && document.visibilityState !== 'hidden') await latest.current();
+      if (!closed) wait();
+    };
+    wait();
+    return () => {
+      closed = true;
+      window.clearTimeout(timer);
+    };
+  }, [due]);
 }
 
 /** An old tab address (`?tab=takip|icerik|gecmis`) opens this page at that part, once it is drawn. */
@@ -209,11 +311,11 @@ function useSectionFromTab() {
 
 /** "GECEKODU üyeleri · 24 Kas 14:02": who it went to (a list linked for one who reads lists, a person's address) and when. */
 function SendLine({ send }: { send: Send }) {
-  const { roles } = useConsole();
+  const { can } = useConsole().access;
   const audience = audienceLabel(send.audience);
   return (
     <p className="min-w-0 text-xs break-words text-muted-foreground">
-      {audience.listId && readsLists(roles) ? (
+      {audience.listId && can['list.read'] ? (
         <Link href={listHref.show(audience.listId)} className="hover:text-skylab-300 transition-colors">
           {audience.name}
         </Link>
@@ -222,7 +324,9 @@ function SendLine({ send }: { send: Send }) {
       )}
       {audience.kind === 'person' && audience.detail && audience.detail !== audience.name ? ` (${audience.detail})` : null}
       {' · '}
-      <span className="tabular-nums">{formatSendTime(send.created_at)}</span>
+      <span className="tabular-nums">
+        {neverWentOut(send) ? `${formatSendTime(send.created_at)} tarihinde zamanlandı` : formatSendTime(send.schedule?.fired_at ?? send.created_at)}
+      </span>
     </p>
   );
 }

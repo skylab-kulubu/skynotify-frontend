@@ -5,13 +5,12 @@
  * list are read only; DK reads and writes nothing. axe checks the pages here
  * (the shared accessibility file is ticket 16's).
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { asksFirst, expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 
 async function axe(page: Page) {
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(result.violations, JSON.stringify(result.violations, null, 2)).toEqual([]);
 }
@@ -147,4 +146,37 @@ test("on a phone the lists and a list keep the name, without sideways scrolling"
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   }
+});
+
+test("where the page goes to the sign-in by itself, a list's name and a new recipient are asked for first", async ({ page, skynotify, signIn, place }) => {
+  const goesByItself = place === "panel";
+  await signIn("listWriter");
+  const { gecekodu } = seed(skynotify);
+  await page.goto(`/mailing-lists/edit/${gecekodu}`);
+  await expect(page.getByLabel("Liste adı")).toHaveValue("GECEKODU katılımcıları");
+  expect(await asksFirst(page)).toBe(false);
+  await page.getByLabel("Liste adı").fill("GECEKODU 2026");
+  await expect.poll(() => asksFirst(page)).toBe(goesByItself);
+
+  // While it is saved the menu asks another question, and lets go of it once the list is saved
+  const saving = skynotify.hold("PATCH", `/mailing_lists/${gecekodu}`, "answer");
+  await page.getByRole("button", { name: "Kaydet" }).click();
+  await saving.reached;
+  if (goesByItself) {
+    await page.getByRole("link", { name: "Onaya sunduklarım" }).click();
+    await expect(page.getByRole("alertdialog", { name: "İşlem sürüyor. Sayfadan çıkılsın mı?" })).toBeVisible();
+  }
+  saving.release();
+  await expect(page).toHaveURL(`/mailing-lists/show/${gecekodu}`);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+
+  await page.goto(`/mailing-lists/show/${gecekodu}`);
+  await main(page).getByRole("button", { name: "Alıcı ekle" }).first().click();
+  const add = page.getByRole("dialog", { name: "Alıcı ekle" });
+  await expect(add).toBeVisible();
+  expect(await asksFirst(page)).toBe(false);
+  await add.getByLabel("Ad soyad").fill("Zeynep Kara");
+  await expect.poll(() => asksFirst(page)).toBe(goesByItself);
+  await add.getByRole("button", { name: "İptal" }).click();
+  await expect.poll(() => asksFirst(page)).toBe(false);
 });

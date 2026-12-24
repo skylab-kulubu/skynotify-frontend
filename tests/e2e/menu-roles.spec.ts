@@ -5,10 +5,10 @@
  * posta, for whoever may compose a send; the team seat's says Ekibime
  * gönder. A page opened by its address that the viewer may not use says so.
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { encode } from "next-auth/jwt";
 import { expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import { E2E_API_URL, E2E_AUTH_SECRET, E2E_BASE_URL } from "./fixtures/env";
 import { SESSION_COOKIE, VIEWER, accessToken as profileToken, type Profile } from "./fixtures/session";
 import { TEAMS } from "./ekran/veri";
@@ -27,10 +27,6 @@ async function menuLinks(page: Page): Promise<string[]> {
 }
 
 async function axe(page: Page) {
-  // Colours are judged once the entrance animations have settled; a scene's drawing moves for ever and is not waited for.
-  await page.waitForFunction(() =>
-    document.getAnimations().every((animation) => animation.playState !== "running" || animation.effect?.getComputedTiming().endTime === Infinity),
-  );
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(result.violations, JSON.stringify(result.violations, null, 2)).toEqual([]);
 }

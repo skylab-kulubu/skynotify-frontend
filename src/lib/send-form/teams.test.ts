@@ -95,6 +95,7 @@ describe("the Teams a request goes to", () => {
   it("says how many the Teams reach: one exactly, several at most", () => {
     assert.equal(pickedCountText([]), null);
     assert.equal(pickedCountText([TEAMS[0]]), "40 üye. E-posta adresi olmayan üye sayılmaz.");
+    assert.equal(pickedCountText([{ ...TEAMS[0], group_skipped: { disabled: 1, no_email: 0, unverified: 2 } }]), "40 üye.");
     assert.equal(pickedCountText([TEAMS[0], TEAMS[3]]), "2 ekip, en çok 60 üye. Birden çok ekipte olan kişiye tek posta gider.");
     assert.equal(pickedCountText([team("x", null, 0, null)]), "Seçilen ekiplerin üye sayısı alınamadı.");
   });

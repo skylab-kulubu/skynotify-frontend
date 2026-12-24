@@ -9,10 +9,10 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ROLE } from "../access";
+import { accessOf, ROLE } from "../roles";
 import { approvalNote, defaultAudience, directSend, formAudience, pinAudience, sendAccess } from "./access";
 
-const roles = (...granted: string[]) => [ROLE.access, ...granted];
+const roles = (...granted: string[]) => accessOf([ROLE.access, ...granted]).can;
 
 describe("what the send form offers", () => {
   it("offers a list and people, sent at once, to a writer who reads templates and lists, and the send's page to a reader of sends", () => {
@@ -53,7 +53,7 @@ describe("what the send form offers", () => {
       detail: false,
       listNote: null,
     });
-    assert.equal(sendAccess([ROLE.templatesRead, ROLE.mailsWrite, ROLE.listsRead]).people, false);
+    assert.equal(sendAccess(accessOf([ROLE.templatesRead, ROLE.mailsWrite, ROLE.listsRead]).can).people, false);
   });
 });
 
@@ -179,8 +179,8 @@ describe("the audience the form shows", () => {
   });
 
   it("keeps the team seat on its Teams", () => {
-    assert.equal(formAudience(null, { access: sendAccess([]), presetList: false, teams: 0, teamSeat: true }), "team");
-    assert.equal(formAudience("people", { access: sendAccess([]), presetList: false, teams: 1, teamSeat: true }), "team");
+    assert.equal(formAudience(null, { access: sendAccess(accessOf([], { teamSeat: true }).can), presetList: false, teams: 0, teamSeat: true }), "team");
+    assert.equal(formAudience("people", { access: sendAccess(accessOf([], { teamSeat: true }).can), presetList: false, teams: 1, teamSeat: true }), "team");
   });
 });
 

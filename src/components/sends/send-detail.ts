@@ -50,8 +50,8 @@ export function detailHref(id: string, view: Partial<DetailView>): string {
 
 export type FilterOption = Readonly<{ value: DetailFilter; label: string; count?: number }>;
 
-/** How many of a joined list each open filter keeps; null for a send whose opens are not at hand. */
-export type OpenCounts = Readonly<{ opened: number; notOpened: number; automatedOnly: number; clicked: number }>;
+/** How many of a joined list Ulaşmayan and each open filter keep; null for a send whose opens are not at hand. */
+export type OpenCounts = Readonly<{ notReached: number; opened: number; notOpened: number; automatedOnly: number; clicked: number }>;
 
 /**
  * Tümü, Ulaşmayan, Sırada; for a tracked send whose people the viewer reads,
@@ -70,7 +70,7 @@ export function detailFilters(
   const total = counts.pending + counts.processing + counts.sent + counts.failed;
   const filters: FilterOption[] = [
     { value: "all", label: "Tümü", count: total },
-    { value: "failed", label: "Ulaşmayan", count: opens ? counts.failed + (counts.undelivered ?? 0) : counts.failed },
+    { value: "failed", label: "Ulaşmayan", count: opens ? opens.notReached : counts.failed },
     { value: "pending", label: RECIPIENT_SHOWN_LABEL.pending, count: counts.pending },
   ];
   if (opens || byServer) {
@@ -164,8 +164,8 @@ export function keptBy(filter: DetailFilter, item: JoinedItem, buttons: Readonly
   }
 }
 
-/** How many of a joined list each open filter keeps. */
+/** How many of a joined list Ulaşmayan and each open filter keep. */
 export function openCounts(items: readonly JoinedItem[], buttons: ReadonlyMap<number, string>): OpenCounts {
   const count = (filter: DetailFilter) => items.filter((item) => keptBy(filter, item, buttons)).length;
-  return { opened: count("opened"), notOpened: count("not_opened"), automatedOnly: count("automated_only"), clicked: count("clicked") };
+  return { notReached: count("failed"), opened: count("opened"), notOpened: count("not_opened"), automatedOnly: count("automated_only"), clicked: count("clicked") };
 }

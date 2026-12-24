@@ -17,22 +17,22 @@ import { SearchX } from 'lucide-react';
 import { Badge, Button, Notice, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useCan, useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { MailFrame, SchemeToggle, SubjectPreview } from '@/components/mail-preview/MailPreview';
+import { MailFrame, SchemeToggle, SubjectLine, SubjectPreview } from '@/components/mail-preview/MailPreview';
 import type { MailScheme } from '@/components/mail-preview/preview-document';
 import { Audience } from '@/components/sends/Audience';
 import { SectionTitle } from '@/components/sends/SectionTitle';
 import { VariableFields } from '@/components/sends/compose/VariableFields';
-import { hasAnyRole, readsLists, readsTemplates, requiredRolesFor, ROLE } from '@/lib/access';
 import { isBrokenLink } from '@/lib/api/errors';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { approvalViewer, viewerActions, type ViewerActions } from '@/lib/mail-approvals/actions';
 import { formatClubTime } from '@/lib/format';
-import { fetchTemplate, templateHref } from '@/lib/templates';
+import { templateHref } from '@/lib/templates';
 import { fetchTrackingMode } from '@/lib/send-form/tracking';
 import { approvalPurposeText, categoryTeam, ownEventText, statementText } from '@/lib/send-form/purpose';
 import { fetchList, listHref } from '@/lib/mailing-lists';
+import { membersLeftOut } from '@/lib/send-form/skips';
 import { TEAM_PURPOSE_TEXT, droppedTeamIds, namedTeams } from '@/lib/send-form/teams';
-import { fetchTeamNames, teamNamesOf } from '@/lib/mail-approvals/team-names';
+import { fetchTeamNames, readsTeams, teamNamesOf } from '@/lib/mail-approvals/team-names';
 import {
   APPROVAL_LIST_PATH,
   approvalAudience,
@@ -45,7 +45,6 @@ import {
   fetchApproval,
   isWaiting,
   approvalTracking,
-  approvalTrackingAudience,
   notificationNote,
   previewFailureNote,
   previewNote,
@@ -71,6 +70,7 @@ import { useFlashNotice, type NoticeData } from '@/lib/notice';
 import { recipientLabel } from '@/lib/people';
 import { fieldWarnings, type FieldInput, type VariableField } from '@/lib/send-form/fields';
 import { formatCount, sendHref } from '@/lib/sends';
+import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 import { ApprovalStateBadge, Deadline, SendsLink, Submitter } from './ApprovalParts';
 import { ApprovalHistory } from './ApprovalHistory';
 import { DecisionDialog } from './DecisionDialog';
@@ -121,9 +121,10 @@ function ApprovalView({
   setNotice: (notice: NoticeData | null) => void;
 }) {
   const api = useApi();
-  const { roles, user } = useConsole();
-  const canReadTemplates = useCan(ROLE.templatesRead);
-  const viewer = approvalViewer(roles, user);
+  const { access: { can }, user } = useConsole();
+  // Those who work with templates; one who reads them only because they read the sends (DK) sees the request without its template.
+  const canReadTemplates = can['approval.submit'];
+  const viewer = approvalViewer(can, user);
   const now = new Date();
   const actions = viewerActions(approval, viewer, now);
 
@@ -141,23 +142,17 @@ function ApprovalView({
         : { status: 'unreadable' };
   const source = pinnedSource.status === 'ready' ? pinnedSource.source : null;
   const fields = useMemo(() => approvalFields(source, approval.body_variables, approval.template.key), [source, approval]);
-  // "Takip: Kapalı" only where tracking could be on: a request to a list or to people of a trackable template, read when it is needed.
-  const asksTemplate = canReadTemplates && approval.tracking === false && approvalTrackingAudience(approval.audience.kind) !== null;
-  const trackingTemplate = useApiLoad(
-    (client, signal) => (asksTemplate ? fetchTemplate(client, approval.template.id, signal) : Promise.resolve(null)),
-    `tracking:${asksTemplate}:${approval.template.id}`,
-  );
   // While SkyNotify tracks every send, a waiting request is tracked once approved, whatever it asked.
-  const canReadSummary = useCan(ROLE.mailsRead);
+  const canReadSummary = useCan('send.read');
   const trackingMode = useApiLoad(
     (client, signal) => fetchTrackingMode(client, { canReadSummary, signal }),
     `tracking-mode:${canReadSummary}`,
   );
 
-  // A team category names its group by id; the request's own group is named already, any other is read (skynotify:lists:read).
+  // A team category names its group by id; the request's own group is named already, any other is read, for one who reads the lists.
   const groupId = approval.audience.source === 'keycloak' ? approval.audience.mail_list_id?.toLowerCase() : null;
-  const canReadLists = useCan(ROLE.listsRead);
-  const otherTeam = canReadLists ? categoryTeam(approval.category, groupId) : null;
+  const namesTeams = readsTeams(can);
+  const otherTeam = namesTeams ? categoryTeam(approval.category, groupId) : null;
   const team = useApiLoad(
     (client, signal) => (otherTeam ? fetchList(client, otherTeam, signal) : Promise.resolve(null)),
     `team:${otherTeam}`,
@@ -171,8 +166,8 @@ function ApprovalView({
   const firstTeam = teamIds.length > 0 ? approval.audience.mail_list_id : null;
   const teamNames = useApiLoad(
     (client, signal) =>
-      fetchTeamNames(client, [...teamIds, ...dropped], { known: firstTeam ? { [firstTeam]: approval.audience.name } : {}, canReadLists }, signal),
-    `team-names:${canReadLists}:${teamIds.join(',')}:${dropped.join(',')}:${approval.audience.name ?? ''}`,
+      fetchTeamNames(client, [...teamIds, ...dropped], { known: firstTeam ? { [firstTeam]: approval.audience.name } : {}, can }, signal),
+    `team-names:${namesTeams}:${teamIds.join(',')}:${dropped.join(',')}:${approval.audience.name ?? ''}`,
   );
   const nameOfTeam = teamNamesOf(teamNames.status === 'success' ? teamNames.data : null);
 
@@ -238,7 +233,7 @@ function ApprovalView({
   }
 
   const audience = approvalAudience(approval, PEOPLE_NAMED);
-  const tracking = approvalTracking(approval, trackingTemplate.status === 'success' ? trackingTemplate.data : null, {
+  const tracking = approvalTracking(approval, {
     always: trackingMode.status === 'success' && trackingMode.data.available && trackingMode.data.always,
   });
   // The approver reads the purpose, category and statement as submitted; a list or group request is a duyuru.
@@ -254,6 +249,8 @@ function ApprovalView({
           },
         );
   const statement = statementText(approval);
+  // Counted as of now: nothing about a request that has been decided.
+  const leftOut = isWaiting(actions.state) ? membersLeftOut(approval.group_skipped) : null;
   const ownEvent = ownEventText(approval);
   const warnings = editing && edit?.ok ? fieldWarnings(fields.filter((field) => edit.changed.includes(field.name)), editing.current) : {};
 
@@ -316,7 +313,7 @@ function ApprovalView({
         <Facts
           className="rounded-lg border border-border-subtle px-3.5 py-3"
           items={[
-            { label: 'Kime', value: <DetailAudience audience={audience} linkLists={opens(roles, readsLists, listHref.show(audience.listId ?? '-'))} /> },
+            { label: 'Kime', value: <DetailAudience audience={audience} linkLists={can['list.read']} /> },
             ...(teamIds.length > 0
               ? [
                   {
@@ -332,7 +329,15 @@ function ApprovalView({
                   },
                 ]
               : []),
-            { label: 'Kişi sayısı', value: approval.recipient_count === null ? 'Bilinmiyor' : formatCount(approval.recipient_count) },
+            {
+              label: 'Kişi sayısı',
+              value: (
+                <>
+                  {approval.recipient_count === null ? 'Bilinmiyor' : formatCount(approval.recipient_count)}
+                  {leftOut ? <span className="text-2xs block whitespace-normal text-subtle-foreground">{leftOut}</span> : null}
+                </>
+              ),
+            },
             { label: 'İsteyen', value: <Submitter submitter={approval.submitter} /> },
             { label: 'Sunuldu', value: formatClubTime(approval.submitted_at) },
             { label: 'Son tarih', value: <Deadline item={approval} now={now} inline /> },
@@ -340,7 +345,7 @@ function ApprovalView({
               label: 'Şablon',
               value: (
                 <>
-                  {opens(roles, readsTemplates, templateHref.show(approval.template.id)) ? (
+                  {can['template.read'] ? (
                     <Link href={templateHref.show(approval.template.id)} className="hover:text-skylab-300 block truncate underline-offset-4 hover:underline">
                       {approval.template.name}
                     </Link>
@@ -405,18 +410,8 @@ function ApprovalView({
 }
 
 /**
- * Whether a name links to its page: the viewer reads it (readsLists,
- * readsTemplates; #248) and the panel's gate opens that page for them, so
- * no link lands on "yetkin yok".
- */
-function opens(roles: readonly string[], reads: (roles: readonly string[]) => boolean, href: string): boolean {
-  return reads(roles) && hasAnyRole(roles, requiredRolesFor(href));
-}
-
-/**
  * Kime in the details: the request's audience as the list shows it, with a
- * list or group a link for one who reads the lists (readsLists, #248: DK too,
- * who has no lists:read). The shared Audience links by lists:read alone.
+ * list or group a link for one who reads the lists (`list.read`, DK too).
  */
 function DetailAudience({ audience, linkLists }: { audience: ReturnType<typeof approvalAudience>; linkLists: boolean }) {
   if (!audience.listId || !linkLists) return <Audience audience={audience} />;
@@ -683,6 +678,7 @@ function EditPanel({
   onSend: () => void;
 }) {
   const { current } = editing;
+  const leaving = useAskBeforeLosing(current, { sending: busy });
   const inexact = fields.filter((field) => editing.inexact.includes(field.name));
   return (
     <>
@@ -721,6 +717,7 @@ function EditPanel({
           </Button>
         </div>
       </div>
+      {leaving}
     </>
   );
 }
@@ -731,7 +728,7 @@ function EditPanel({
  * One person is named in the facts above, a list by its name.
  */
 function Recipients({ approval }: { approval: MailApproval }) {
-  const canSeeSends = useCan(ROLE.mailsRead);
+  const canSeeSends = useCan('send.read');
   const people = approval.recipients;
   if (approval.audience.kind === 'form' || people.length < 2) return null;
   const sends = approval.task_ids;
@@ -821,10 +818,7 @@ function PreviewSection({ approval, edited }: { approval: MailApproval; edited: 
           <p className="text-xs text-subtle-foreground">{previewNote(approval)}</p>
           {edited === 'invalid' ? <p className="text-xs text-warning">Alanlar düzelince önizleme düzenlemeyi gösterir.</p> : null}
           {edited === 'unread' ? <p className="text-xs text-warning">Şablon okunamadığı için önizleme düzenlemeyi göstermiyor.</p> : null}
-          <p className="text-sm break-words text-secondary-foreground">
-            <span className="text-2xs mr-2 font-medium tracking-[0.14em] text-subtle-foreground uppercase">Konu</span>
-            {preview.subject.trim() === '' ? <span className="text-subtle-foreground">—</span> : preview.subject}
-          </p>
+          <SubjectLine subject={preview.subject} empty={preview.subject_empty} />
           <MailFrame title="İsteğin önizlemesi" html={preview.html} scheme={scheme} className="h-[60vh] max-h-[640px] min-h-[420px]" />
         </>
       ) : (

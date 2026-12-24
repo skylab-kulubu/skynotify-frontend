@@ -6,9 +6,9 @@
  * Tıklayan stays. No text on any of them reads "1. bağlantı". Every person
  * here is made up.
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import type { MockSkyNotify, TrackingFixture } from "./fixtures/mock-api";
 
 const NEWS = "https://yildizskylab.com/haber/eylul-bulteni";
@@ -103,10 +103,9 @@ test("a mail with buttons: Tıklayan, each button by its text and target, the cl
   await expect(page.locator("main")).not.toContainText(PLACEHOLDER);
   await expect(page.locator("main")).not.toContainText("SKY LAB");
 
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const accessibility = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .exclude('iframe[sandbox=""]')
+    .exclude("iframe")
     .analyze();
   expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
 });

@@ -34,6 +34,7 @@ function harness(overrides: Partial<RoleSyncOptions> = {}) {
       calls.refresh += 1;
       return session;
     },
+    same: sameRoles,
     apply: (roles) => {
       shown = roles;
       applied.push(roles);

@@ -16,7 +16,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Check, CheckCircle2, ChevronRight, ClipboardCheck, Send as SendIcon } from 'lucide-react';
+import { CalendarClock, Check, CheckCircle2, ChevronRight, ClipboardCheck, MailCheck, Send as SendIcon } from 'lucide-react';
 import { Button, Notice, StateCard, Stepper } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { FormActions } from '@/components/common/FormActions';
@@ -26,12 +26,16 @@ import { NEWS_SLUG_MAX, fetchNewsAvailability, newsAccess, newsSendHref } from '
 import { fetchSkipCount, skipCountRequest, skipLine } from '@/lib/send-form/skips';
 import { approvalHref, type MailApproval } from '@/lib/mail-approvals/approvals';
 import { approvalCrowd, approvalRequest, type ComposePrefill } from '@/lib/mail-approvals/edit';
-import { fillSampleValues } from '@/lib/mail-render/preview';
+import { fillSampleValues, isEmptySubject } from '@/lib/mail-render/preview';
 import { refusalNow, withRefusedRows } from '@/lib/mail-approvals/refusals';
 import type { ListRow } from '@/lib/mailing-lists';
 import { SEND_LIST_PATH, formatCount } from '@/lib/sends';
 import { approvalNote, directSend, formAudience, pinAudience, type SendAccess } from '@/lib/send-form/access';
 import { fieldValues, variableFields } from '@/lib/send-form/fields';
+import { scheduleOffered } from '@/lib/send-form/schedule';
+import { testMail } from '@/lib/send-form/test-mail';
+import { formDraft, type StoredDraft } from '@/lib/send-form/drafts';
+import { NO_TIME, scheduleInput, scheduleTime, type ScheduleInput } from '@/lib/send-schedule';
 import {
   audienceSize,
   freeTemplate,
@@ -44,15 +48,15 @@ import {
   templateChoices,
 } from '@/lib/send-form/send';
 import {
-  TRACKING_LABEL,
+  OPENS_ONLY,
   TRACKING_UNKNOWN,
+  bulkLaneNote,
   fetchTrackingMode,
+  opensOnly,
   peopleTrackingDropped,
-  templateTrackable,
   trackingAsked,
+  trackingLabel,
   trackingOffered,
-  untrackedCount,
-  untrackedRecipientsNote,
 } from '@/lib/send-form/tracking';
 import {
   CATEGORY_REFUSALS,
@@ -89,17 +93,24 @@ import { ConfirmSend, confirmedSend, type Confirming } from './ConfirmSend';
 import { PeopleSummary } from './PeopleSummary';
 import { PurposePart } from './PurposePart';
 import { ReviewPart } from './ReviewPart';
+import { ScheduleSend, type Scheduling } from './ScheduleSend';
+import { DraftConflict, DraftLine } from './DraftStatus';
+import { DraftsLink } from '../drafts/DraftsLink';
+import { useDraftsKept } from '../drafts/use-drafts-kept';
+import { TestMailDialog, type Testing } from './TestMail';
 import { personEntry, type PersonEntry } from './PeopleEditor';
 import { SendPreview } from './SendPreview';
 import { WithPreview } from './PreviewPane';
 import { FormAudienceCard } from './FormAudienceCard';
-import { useSending } from './use-sending';
+import { useDraft } from './use-draft';
+import { DRAFT_LEFT, draftUnsaved, useSending } from './use-sending';
 import { useSubmitting } from './use-submitting';
 import { VariableFields } from './VariableFields';
 import { WhatPart, type What } from './WhatPart';
 import { NavButton } from '@/components/common/NavButton';
 import { TeamPurpose } from './TeamPicker';
 import { TEAM_SEAT_SEND_LABEL } from '@/lib/chrome-breadcrumbs';
+import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 
 export const SEND_FORM_TITLE = 'Yeni gönderim';
 
@@ -117,6 +128,13 @@ export type ComposeMode =
   | { kind: 'resubmit'; approval: MailApproval };
 
 const NEW: ComposeMode = { kind: 'new' };
+
+/** Someone who may be sent to again is named only on this page. */
+const TO_SEND_AGAIN = {
+  title: 'Sayfadan çıkılsın mı?',
+  description: 'Yeniden gönderebileceğin kişiler yalnız bu sayfada yazıyor.',
+  actionLabel: 'Çık',
+};
 
 /** Who the send goes to, on İçerik: the audience Kime settled, and the way back to it. */
 function AudienceRow({ line, onChange, disabled }: { line: AudienceLine | null; onChange: (() => void) | null; disabled: boolean }) {
@@ -150,6 +168,8 @@ export function Compose({
   onTeamsRefused,
   teamsUnavailable = null,
   startOnNews = false,
+  opened = null,
+  onOpenDraft,
 }: {
   access: SendAccess;
   templates: MailTemplate[];
@@ -171,9 +191,13 @@ export function Compose({
   teamsUnavailable?: string | null;
   /** Kime opens on Haber: the News send's own address without a record (`?source=news`). */
   startOnNews?: boolean;
+  /** The draft the form was filled from; what is changed is written over it. */
+  opened?: StoredDraft | null;
+  /** Opens the draft again as the server has it now, in place of what is on the form. */
+  onOpenDraft: (id: string) => void;
 }) {
   const router = useRouter();
-  const { roles } = useConsole();
+  const { access: { can }, pageAddress, user } = useConsole();
   const presetListId = useSearchParams().get('mail_list_id');
   const preset = presetListId ? (lists.find((list) => list.id === presetListId) ?? null) : null;
   const free = freeTemplate(templates);
@@ -203,12 +227,17 @@ export function Compose({
   /** Whether the sender last asked to send, or to submit for approval. */
   const [intent, setIntent] = useState<'send' | 'submit'>('send');
   const [confirming, setConfirming] = useState<Confirming | null>(null);
-  const sending = useSending({ canSeeSends: access.detail });
+  /** "Zamanla…": its own window, and the time picked in it, kept when it closes. */
+  const [scheduling, setScheduling] = useState<Scheduling | null>(null);
+  const [when, setWhen] = useState<ScheduleInput>(() => (opened?.scheduled_at ? scheduleInput(opened.scheduled_at) : NO_TIME));
+  /** "Test postası…": its own window, and the addresses written in it, kept when it closes; the sender's own to start with, where it is known. */
+  const [testing, setTesting] = useState<Testing | null>(null);
+  const [testTo, setTestTo] = useState(user.email ?? '');
   const submitting = useSubmitting();
   const rootRef = useRef<HTMLDivElement>(null);
   const resubmit = mode.kind === 'resubmit' ? mode.approval : null;
   // Haber on Kime: a new send only, to who may prepare a News send; Devam opens its own form.
-  const newsAllowed = newsAccess(roles).prepare && mode.kind === 'new' && !teamSeat && !prefill && !legacyForms;
+  const newsAllowed = newsAccess(can).prepare && mode.kind === 'new' && !teamSeat && !prefill && !legacyForms;
   const newsState = useApiLoad((loader, signal) => (newsAllowed ? fetchNewsAvailability(loader, signal) : Promise.resolve(null)), `news-availability:${newsAllowed}`);
   // Offered only while News sends are on (SKYNOTIFY_NEWS_SEND); not known yet or not answered, it is not offered.
   const newsOffered = newsAllowed && newsState.status === 'success' && newsState.data?.available === true;
@@ -233,11 +262,7 @@ export function Compose({
   const trackingMode = trackingState.status === 'success' ? trackingState.data : TRACKING_UNKNOWN;
   const trackingShown = trackingOffered({ ...trackingMode, audience, template });
   const tracking = trackingAsked({ mode: trackingMode, audience, template, ticked: trackingTicked });
-  // A template that may not be tracked to this audience clears the box: going back to one that may does not tick it again.
-  const untrackable = template !== null && audience !== 'form' && audience !== 'team' && !templateTrackable(template, audience);
-  useEffect(() => {
-    if (untrackable) setTrackingTicked(false);
-  }, [untrackable]);
+  const countsOpensOnly = template !== null && opensOnly(template, audience, { always: trackingMode.always });
   // With an older backend, or SKYNOTIFY_MAIL_PURPOSE off, the form says and sends nothing of it.
   // Team mail's purpose is the server's, always shown fixed; only its statement is the sender's.
   const purposeShown = trackingMode.purpose && !team;
@@ -249,12 +274,47 @@ export function Compose({
     : purposeShown
       ? purposeProblem(purposeChoice, audience, list)
       : null;
+  // The send is kept as a draft while it is written, but for a request sent in again and people from Forms: each has a record of its own.
+  const keepsDrafts = useDraftsKept() && !teamSeat && !resubmit && !legacyForms;
+  const time = scheduleTime(when);
+  const drafting = keepsDrafts && audience !== 'form' && !toNews;
+  const formDrafted = formDraft({
+    template,
+    fields: input,
+    audience,
+    listId: list?.id ?? null,
+    people,
+    tracking: tracking || trackingTicked,
+    purpose,
+    statements: purposeChoice,
+    scheduledAt: time.ok ? time.at : null,
+  });
+  const saved = useDraft({
+    enabled: drafting,
+    opened,
+    typed: [what, templateId, values, rich, chosenAudience, listId, people.map(({ name, email }) => [name, email]), trackingTicked, purposeChoice, when],
+    draft: formDrafted,
+  });
+  const { saver } = saved;
+  const sending = useSending({ canSeeSends: access.detail, draft: keepsDrafts ? saver : null });
+  const retry = sending.people ? retryOf(sending.people.requests, sending.people.outcomes) : null;
+  const leaving = useAskBeforeLosing([values, rich, people, newsSlug], {
+    sending: sending.progress !== null || submitting.busy,
+    sent: retry ? retry.requests.length === 0 : sending.queued !== null || (saved.kept && newsSlug === ''),
+    asks: retry ? TO_SEND_AGAIN : undefined,
+  });
+  /** Changed, sent or deleted in another tab: which one stays is chosen first. */
+  const conflict = ['changed', 'sent', 'deleted'].includes(saved.state.status.kind);
+
   const draft = { what, template, fields: input, audience, list, people, formSource, tracking, purpose, teams: chosenTeams };
   const check = sendPlan(draft);
   const failing = check.ok ? null : check.problems;
   const held = repeatsUncertainSend(draft, sending.uncertain);
   // A resubmission only goes for approval; anything else goes at once where the viewer may send it.
   const direct = !resubmit && directSend(access, audience, { legacyForms });
+  const schedules = scheduleOffered({ can, direct, audience, legacyForms, serverSchedules: trackingMode.schedules, templates });
+  // A test goes at once to whoever may send to people at once, for a send that goes for approval too; not for Teams, whose purpose is the server's.
+  const tests = can['send.to_people'] && !team;
   // More people than a request for approval takes are held on Kime when the send can only go for approval.
   const crowd = audience === 'people' && !direct ? approvalCrowd(sentRowIndexes(people).length, { lists: access.list }) : null;
 
@@ -301,6 +361,9 @@ export function Compose({
   const sample = previewValues(current, previewRecipient, fields);
   const whatLabel =
     what === 'free' ? `Serbest duyuru${current.Subject ? ` “${current.Subject}”` : ''}` : template ? `“${template.name}”` : '';
+  const subject = template ? fillSampleValues(template.subject, sample, { as: 'text', labels: template.variable_labels }) : '';
+  /** What a window that confirms the send says of it, kept as it was when the window opened. */
+  const said = { what: whatLabel, subjectEmpty: isEmptySubject(subject) };
   const draftNote = template ? publishedOnlyNote(template) : null;
   const busy = sending.progress !== null || submitting.busy;
   const forApproval = check.ok ? approvalRequest(check.plan, { lists: access.list }) : null;
@@ -343,7 +406,9 @@ export function Compose({
     if (moreProblem) setMoreOpen(true);
   }, [moreProblem]);
   // Why the actions do not go, beside them as well as on hover.
-  const sendBlock = held ? 'Önce yeniden göndermeyi onayla.' : purposeBlock;
+  const conflictBlock = conflict ? 'Önce taslağın hangi hâlinin kalacağını seç.' : null;
+  const submitBlock = conflictBlock ?? purposeBlock;
+  const sendBlock = conflictBlock ?? (held ? (sending.uncertain?.later ? 'Önce yeniden zamanlamayı onayla.' : 'Önce yeniden göndermeyi onayla.') : purposeBlock);
 
   /** To another step; what was written stays. */
   function goTo(to: SendStep) {
@@ -382,22 +447,52 @@ export function Compose({
   }
 
   function send() {
-    if (busy || held) return;
+    if (busy || held || conflict) return;
     setIntent('send');
     setAttempts((count) => count + 1);
     if (!ready()) return;
-    if (check.ok && !purposeBlock) setConfirming({ kind: 'send', plan: check.plan, list, what: whatLabel });
+    if (check.ok && !purposeBlock) setConfirming({ kind: 'send', plan: check.plan, list, ...said });
+  }
+
+  /** "Zamanla…": the same checks, and a window that only schedules. */
+  function schedule() {
+    if (busy || held || conflict) return;
+    setIntent('send');
+    setAttempts((count) => count + 1);
+    if (!ready() || !check.ok || purposeBlock) return;
+    if (check.plan.kind === 'list' && list) setScheduling({ kind: 'list', request: check.plan.request, list, ...said, again: false });
+    if (check.plan.kind === 'people') setScheduling({ kind: 'people', requests: check.plan.requests, ...said });
+  }
+
+  /** "Test postası…": the mail as it would go, to a few addresses; nothing of the send itself goes. */
+  function test() {
+    if (busy || purposeBlock) return;
+    setAttempts((count) => count + 1);
+    if (!ready() || !check.ok) return;
+    const mail = testMail(check.plan);
+    if (mail) setTesting({ mail, what: whatLabel, labels: template?.variable_labels });
+  }
+
+  async function confirmSchedule(chosen: Scheduling, at: string): Promise<string | null> {
+    const problem =
+      chosen.kind === 'list'
+        ? await sending.scheduleList(chosen.request, at, chosen.list, chosen.what)
+        : chosen.kind === 'people'
+          ? await sending.schedulePeople(chosen.requests, at, chosen.what)
+          : await sending.reschedulePeople(chosen.retry.requests, at);
+    if (!problem) setScheduling(null);
+    return problem;
   }
 
   function submitForApproval() {
-    if (busy) return;
+    if (busy || conflict) return;
     setIntent('submit');
     setAttempts((count) => count + 1);
     if (!ready()) return;
     if (!check.ok || !forApproval?.ok || purposeBlock) return;
     // The API's last refusal, and the rows it marked, stand until another submission is on its way.
     submitting.clear();
-    setConfirming({ kind: 'submit', plan: check.plan, request: forApproval.request, resubmit: resubmit !== null, list, what: whatLabel });
+    setConfirming({ kind: 'submit', plan: check.plan, request: forApproval.request, resubmit: resubmit !== null, list, ...said });
   }
 
 
@@ -412,7 +507,9 @@ export function Compose({
 
   function resendList() {
     setAttempts((count) => count + 1);
-    if (check.ok && check.plan.kind === 'list' && list) setConfirming({ kind: 'resendList', plan: check.plan, list, what: whatLabel });
+    if (!check.ok || check.plan.kind !== 'list' || !list) return;
+    if (sending.uncertain?.later) setScheduling({ kind: 'list', request: check.plan.request, list, ...said, again: true });
+    else setConfirming({ kind: 'resendList', plan: check.plan, list, ...said });
   }
 
   async function confirm(chosen: Confirming) {
@@ -420,8 +517,18 @@ export function Compose({
       const said = resubmit
         ? `Yeniden onaya sunuldu: ${chosen.what}, ${audienceWords(chosen)}. 7 günlük süre yeniden başladı.`
         : `Onaya sunuldu: ${chosen.what}, ${audienceWords(chosen)}. Bir onaycı onaylayınca gönderilir.`;
-      const went = await submitting.submit(chosen.request, { resubmitId: resubmit?.id ?? null, said, people });
-      if (!went) setConfirming(null);
+      // One changed, sent or submitted elsewhere stops it, and the form says so; submitted here, it is not submitted again from its draft.
+      const before = async () => {
+        const standing = await saver.check(formDrafted.content);
+        if (standing.kind === 'without') return null;
+        return standing.kind === 'stopped' ? '' : draftUnsaved(standing.error);
+      };
+      const forget = async () => ((await saver.discard()) ? null : DRAFT_LEFT);
+      const went = await submitting.submit(chosen.request, { resubmitId: resubmit?.id ?? null, said, people, ...(drafting ? { before, went: forget } : {}) });
+      if (!went) {
+        saver.release();
+        setConfirming(null);
+      }
       return;
     }
     // The send the dialog opened with: a list or audience changed behind it does not reach it.
@@ -435,10 +542,11 @@ export function Compose({
 
   function startOver() {
     if (audience === 'form') {
-      window.location.assign(access.detail ? SEND_LIST_PATH : '/');
+      window.location.assign(pageAddress(access.detail ? SEND_LIST_PATH : '/'));
       return;
     }
     sending.reset();
+    saved.restart();
     setPeople([personEntry()]);
     setAttempts(0);
     setTried(-1);
@@ -446,36 +554,52 @@ export function Compose({
   }
 
   const dialog = (
-    <ConfirmSend
-      confirming={confirming}
-      what={whatLabel}
-      list={list}
-      size={size.status === 'success' ? size.data : null}
-      draftNote={draftNote}
-      progress={sending.progress}
-      submitting={submitting.busy}
-      teamsText={confirming && 'plan' in confirming && confirming.plan.kind === 'team' ? teamsWords(confirming.plan.teams) : null}
-      onCancel={() => setConfirming(null)}
-      onConfirm={(chosen) => void confirm(chosen)}
-    />
+    <>
+      <ConfirmSend
+        confirming={confirming}
+        what={whatLabel}
+        list={list}
+        size={size.status === 'success' ? size.data : null}
+        draftNote={draftNote}
+        progress={sending.progress}
+        submitting={submitting.busy}
+        teamsText={confirming && 'plan' in confirming && confirming.plan.kind === 'team' ? teamsWords(confirming.plan.teams) : null}
+        onCancel={() => setConfirming(null)}
+        onConfirm={(chosen) => void confirm(chosen)}
+      />
+      {scheduling ? (
+        <ScheduleSend
+          scheduling={scheduling}
+          when={when}
+          onWhen={setWhen}
+          size={scheduling.kind === 'list' && scheduling.list.id === list?.id && size.status === 'success' ? size.data : null}
+          draftNote={draftNote}
+          progress={sending.progress}
+          onCancel={() => setScheduling(null)}
+          onSchedule={confirmSchedule}
+        />
+      ) : null}
+      {testing ? <TestMailDialog testing={testing} to={testTo} onTo={setTestTo} onClose={() => setTesting(null)} /> : null}
+    </>
   );
 
-  if (sending.people) {
-    const retry = retryOf(sending.people.requests, sending.people.outcomes);
+  if (sending.people && retry) {
     return (
       <div className="space-y-6">
         <PageHeader title={SEND_FORM_TITLE} />
         <PeopleSummary
           what={sending.people.what}
+          later={sending.people.later}
           outcomes={sending.people.outcomes}
           canOpen={access.detail}
           canRetry={retry.requests.length > 0}
           busy={busy}
-          trackingNote={peopleTrackingDropped(sending.people.requests, sending.people.outcomes)}
-          onRetry={() => setConfirming({ kind: 'retryPeople', retry })}
+          note={[peopleTrackingDropped(sending.people.requests, sending.people.outcomes), sending.people.note].filter(Boolean).join(' ') || null}
+          onRetry={() => (sending.people?.later ? setScheduling({ kind: 'retry', retry, what: sending.people.what }) : setConfirming({ kind: 'retryPeople', retry }))}
           onNew={startOver}
         />
         {dialog}
+        {leaving}
       </div>
     );
   }
@@ -484,7 +608,7 @@ export function Compose({
     return (
       <div className="space-y-6">
         <PageHeader title={SEND_FORM_TITLE} />
-        <StateCard icon={CheckCircle2} tone="brand" title="Gönderime alındı" description={sending.queued}>
+        <StateCard icon={CheckCircle2} tone="brand" title={sending.queued.title} description={sending.queued.text}>
           <Button variant="outline" onClick={startOver}>
             Yeni gönderim
           </Button>
@@ -502,9 +626,13 @@ export function Compose({
       : check.plan.kind === 'people'
         ? check.plan.requests.some((request) => request.tracking === true)
         : trackingMode.available && trackingMode.always);
-  const untrackedNote = check.ok && tracked ? untrackedRecipientsNote(untrackedCount(check.plan, list, sizeKnown ?? null)) : null;
+  const trackingNotes = tracked
+    ? [
+        countsOpensOnly ? OPENS_ONLY : null,
+        bulkLaneNote({ mode: trackingMode, audience, purpose: purpose?.purpose ?? null, direct }),
+      ].filter((note) => note !== null)
+    : [];
   const guestsNote = purpose && audience !== 'team' ? guestsSkippedNote(purpose, audience, list, trackingMode.listConsent) : null;
-  const subject = template ? fillSampleValues(template.subject, sample, { as: 'text', labels: template.variable_labels }) : '';
   // What is rarely changed waits under "Diğer seçenekler": the category and the own event statement, and tracking.
   const categoryOffered = purposeShown && purposeOf(purposeChoice, audience) === 'duyuru';
   const moreOffered = categoryOffered || trackingShown;
@@ -547,11 +675,15 @@ export function Compose({
 
   return (
     <div ref={rootRef} className="space-y-6">
-      <PageHeader title={resubmit ? 'İsteği yeniden sun' : teamSeat ? TEAM_SEAT_SEND_LABEL : SEND_FORM_TITLE} />
+      <PageHeader title={resubmit ? 'İsteği yeniden sun' : teamSeat ? TEAM_SEAT_SEND_LABEL : SEND_FORM_TITLE} actions={keepsDrafts ? <DraftsLink /> : undefined} />
 
       {intro}
 
-      <Stepper steps={SEND_STEPS} current={step} className="max-w-xl" />
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+        <Stepper steps={SEND_STEPS} current={step} className="max-w-xl min-w-0 flex-1 basis-80" />
+        <DraftLine draft={saved} />
+      </div>
+      <DraftConflict draft={saved} canSeeSends={access.detail} onOpen={onOpenDraft} />
 
       {step === AUDIENCE_STEP ? (
         <section aria-label="Kime" className="max-w-3xl min-w-0 space-y-4">
@@ -695,7 +827,7 @@ export function Compose({
                 category={purpose ? categoryText(purpose, teamNames(lists)) : null}
                 ownEvent={purpose?.own_event_statement === true}
                 tracking={tracked ? 'on' : trackingShown ? 'off' : null}
-                untrackedNote={untrackedNote}
+                trackingNotes={trackingNotes}
                 warnings={check.warnings.lines}
                 guestsNote={guestsNote}
               />
@@ -731,11 +863,26 @@ export function Compose({
                           disabled={busy}
                           className="accent-skylab-500 h-4 w-4 shrink-0 cursor-pointer"
                         />
-                        {TRACKING_LABEL}
+                        {trackingLabel(countsOpensOnly)}
                       </label>
                     ) : null}
                   </div>
                 </details>
+              ) : null}
+              {tests ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    variant="outline"
+                    onClick={test}
+                    disabled={busy || purposeBlock !== null}
+                    title={purposeBlock ?? undefined}
+                    aria-describedby={purposeBlock ? 'send-blocked' : undefined}
+                  >
+                    <MailCheck className="h-4 w-4" aria-hidden />
+                    Test postası…
+                  </Button>
+                  <span className="text-xs text-subtle-foreground">Yazdığın adreslere gider, gönderime sayılmaz.</span>
+                </div>
               ) : null}
               {audienceNote ? <Notice tone="info">{audienceNote}</Notice> : null}
 
@@ -743,24 +890,24 @@ export function Compose({
               {refusalNotice}
               {failure && held ? (
                 <Notice tone="warning">
-                  <p className="font-medium">Bu listeye gönderim açılmış olabilir.</p>
+                  <p className="font-medium">{failure.later ? 'Bu listeye gönderim zamanlanmış olabilir.' : 'Bu listeye gönderim açılmış olabilir.'}</p>
                   <p className="mt-1">{failure.reason}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-3">
                     <Button variant="outline" onClick={resendList} disabled={busy}>
-                      Yine de yeniden gönder…
+                      {sending.uncertain?.later ? 'Yine de yeniden zamanla…' : 'Yine de yeniden gönder…'}
                     </Button>
                     {access.detail ? (
-                      <a href={SEND_LIST_PATH} target="_blank" rel="noopener" className="text-skylab-300 text-xs hover:underline">
+                      <a href={pageAddress(SEND_LIST_PATH)} target="_blank" rel="noopener" className="text-skylab-300 text-xs hover:underline">
                         Gönderimleri yeni sekmede aç
                       </a>
                     ) : null}
                   </div>
                 </Notice>
-              ) : failure && audience === 'form' && failure.kind === 'uncertain' ? (
+              ) : failure && failure.kind === 'uncertain' && (audience === 'form' || failure.again) ? (
                 <Notice tone="warning"><p className="font-medium">Gönderimin sonucu henüz bilinmiyor.</p><p className="mt-1">{failure.reason}</p></Notice>
               ) : failure && failure.kind !== 'uncertain' ? (
                 <Notice tone={failure.kind === 'final' ? 'danger' : 'warning'}>
-                  <p className="font-medium">Gönderim açılmadı.</p>
+                  <p className="font-medium">{failure.later ? 'Gönderim zamanlanmadı.' : 'Gönderim açılmadı.'}</p>
                   <p className="mt-1">{failure.reason}</p>
                 </Notice>
               ) : null}
@@ -769,26 +916,38 @@ export function Compose({
                 cancel={goBack}
                 submit={
                   <div className="flex flex-wrap items-center gap-2">
-                    {purposeBlock || (direct && held) ? (
+                    {submitBlock || (direct && held) ? (
                       <p id="send-blocked" className="text-xs text-subtle-foreground">
-                        {direct ? sendBlock : purposeBlock}
+                        {direct ? sendBlock : submitBlock}
                       </p>
                     ) : null}
                     <Button
                       variant={direct ? 'outline' : 'primary'}
                       onClick={submitForApproval}
-                      disabled={busy || purposeBlock !== null}
-                      title={purposeBlock ?? undefined}
-                      aria-describedby={purposeBlock ? 'send-blocked' : undefined}
+                      disabled={busy || submitBlock !== null}
+                      title={submitBlock ?? undefined}
+                      aria-describedby={submitBlock ? 'send-blocked' : undefined}
                     >
                       <ClipboardCheck className="h-4 w-4" aria-hidden />
                       {resubmit ? 'Yeniden onaya sun…' : 'Onaya sun…'}
                     </Button>
+                    {schedules ? (
+                      <Button
+                        variant="outline"
+                        onClick={schedule}
+                        disabled={busy || held || conflict || purposeBlock !== null}
+                        title={sendBlock ?? undefined}
+                        aria-describedby={sendBlock ? 'send-blocked' : undefined}
+                      >
+                        <CalendarClock className="h-4 w-4" aria-hidden />
+                        Zamanla…
+                      </Button>
+                    ) : null}
                     {direct ? (
                       <Button
                         variant="primary"
                         onClick={send}
-                        disabled={busy || held || purposeBlock !== null}
+                        disabled={busy || held || conflict || purposeBlock !== null}
                         title={sendBlock ?? undefined}
                         aria-describedby={sendBlock ? 'send-blocked' : undefined}
                       >
@@ -805,6 +964,7 @@ export function Compose({
       )}
 
       {dialog}
+      {leaving}
     </div>
   );
 }

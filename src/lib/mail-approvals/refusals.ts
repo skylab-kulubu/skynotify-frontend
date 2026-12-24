@@ -12,7 +12,9 @@
  * person (`recipients[i].email`). The form puts that on the person's row
  * and keeps it there while the row still has the address refused.
  */
-import { ROLE } from "../access";
+// The API names the roles a refused submission lacks (`params.missing_roles`); nobody's own roles are read here.
+// eslint-disable-next-line no-restricted-imports
+import { ROLE } from "../roles";
 import { asApiError, type ApiError } from "../api/errors";
 import { EMAIL_MISSING, repeatedAddress, sentRowIndexes, type PeopleCheck, type PersonRow, type RowProblems } from "../send-form/audience";
 import { APPROVAL_PEOPLE_LIMIT, APPROVAL_STATE_LABEL, type ApprovalState } from "./approvals";
@@ -232,7 +234,7 @@ export function approvalRefusal(thrown: unknown, action: ApprovalActionName): Ap
     case "mail_approval.audience_unavailable":
       return say("Liste arşivlenmiş ya da kulüp grubu artık yok; gönderilemez.");
     case "mail_approval.audience_empty":
-      return say("Listede gönderilecek kimse yok; gönderilemez.");
+      return say("Listede ya da grupta posta gönderilebilecek kimse yok (hesap kapalı, e-posta yok ya da doğrulanmamış).");
     // core's preferences could not be read at the approval (skynotify-backend, abonelik-cikisi 09): nothing was queued and the request is as it was.
     case "mail_task.preference_unavailable":
       return say("İletişim tercihleri şu an okunamıyor; gönderim açılmadı. Birkaç dakika sonra yeniden dene.");

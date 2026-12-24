@@ -444,13 +444,72 @@
       "{{if and .Theme (eq .Theme `artlab`)}}"
     ]
   },
+  "core.award-certificate": {
+    "subject": "{{.AwardName}} sertifikan hazır",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "FirstName",
+      "AwardName",
+      "CompetitionName",
+      "EventName",
+      "VerifyURL",
+      "Serial",
+      "OwnerTeam",
+      "Theme",
+      "EventBannerUrl"
+    ],
+    "requiredVariables": [
+      "VerifyURL"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "AwardName",
+      "CompetitionName",
+      "EventBannerUrl",
+      "EventName",
+      "FirstName",
+      "OwnerTeam",
+      "Serial",
+      "Theme",
+      "VerifyURL"
+    ],
+    "referenced": [
+      "AwardName",
+      "CompetitionName",
+      "EventBannerUrl",
+      "EventName",
+      "FirstName",
+      "OwnerTeam",
+      "Serial",
+      "Theme",
+      "UnsubscribeUrl",
+      "VerifyURL"
+    ],
+    "actions": [
+      "{{.AwardName}}",
+      "{{.CompetitionName}}",
+      "{{.EventBannerUrl}}",
+      "{{.EventName}}",
+      "{{.FirstName}}",
+      "{{.OwnerTeam}}",
+      "{{.Serial}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.VerifyURL}}",
+      "{{end -}}",
+      "{{if .EventBannerUrl}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if and .Theme (eq .Theme `artlab`)}}"
+    ]
+  },
   "core.certificate-revoked": {
-    "subject": "{{.EventName}} sertifikan iptal edildi",
+    "subject": "{{.EventName}}{{if .AwardName}}: {{printf `%.60s` .AwardName}}{{if ne (printf `%.60s` .AwardName) .AwardName}}…{{end}}{{end}} sertifikan iptal edildi",
     "system": true,
     "contentSensitive": false,
     "variables": [
       "FirstName",
       "EventName",
+      "AwardName",
       "Serial",
       "OwnerTeam",
       "Theme",
@@ -462,6 +521,7 @@
     ],
     "sensitiveVariables": null,
     "sampleKeys": [
+      "AwardName",
       "EventBannerUrl",
       "EventName",
       "FirstName",
@@ -470,6 +530,7 @@
       "Theme"
     ],
     "referenced": [
+      "AwardName",
       "EventBannerUrl",
       "EventName",
       "FirstName",
@@ -479,6 +540,7 @@
       "UnsubscribeUrl"
     ],
     "actions": [
+      "{{.AwardName}}",
       "{{.EventBannerUrl}}",
       "{{.EventName}}",
       "{{.FirstName}}",
@@ -486,6 +548,7 @@
       "{{.Serial}}",
       "{{.UnsubscribeUrl}}",
       "{{end -}}",
+      "{{if .AwardName}}",
       "{{if .EventBannerUrl}}",
       "{{if .FirstName}}",
       "{{if .OwnerTeam}}",
@@ -2080,6 +2143,50 @@
       "{{if eq .Decision `returned`}}"
     ]
   },
+  "mail.schedule-failed": {
+    "subject": "Zamanladığın gönderim gitmedi: {{.TemplateName}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TemplateName",
+      "AudienceName",
+      "ScheduledAt",
+      "Reason",
+      "ReasonText",
+      "SendUrl"
+    ],
+    "requiredVariables": [
+      "TemplateName",
+      "ReasonText",
+      "SendUrl"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "AudienceName",
+      "Reason",
+      "ReasonText",
+      "ScheduledAt",
+      "SendUrl",
+      "TemplateName"
+    ],
+    "referenced": [
+      "AudienceName",
+      "ReasonText",
+      "ScheduledAt",
+      "SendUrl",
+      "TemplateName",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.AudienceName}}",
+      "{{.ReasonText}}",
+      "{{.ScheduledAt}}",
+      "{{.SendUrl}}",
+      "{{.TemplateName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
   "ops.send-failed": {
     "subject": "Notify gönderiminde hata",
     "system": false,
@@ -2451,11 +2558,12 @@
     ]
   },
   "club.access-request": {
-    "subject": "{{if eq .Notice `denied`}}Katılma talebin reddedildi{{else if eq .Notice `expired`}}Katılma talebinin süresi doldu{{else if eq .Notice `reminder`}}Yanıt bekleyen katılma talebi{{else}}Ekibe katılma talebi{{end}}: {{.TeamName}}",
+    "subject": "{{if .WaitingCount}}Yanıt bekleyen {{.WaitingCount}} katılma talebi{{else}}{{if eq .Notice `denied`}}Katılma talebin reddedildi{{else if eq .Notice `expired`}}Katılma talebinin süresi doldu{{else if eq .Notice `reminder`}}Yanıt bekleyen katılma talebi{{else}}Ekibe katılma talebi{{end}}: {{.TeamName}}{{end}}",
     "system": true,
     "contentSensitive": false,
     "variables": [
       "Notice",
+      "WaitingCount",
       "RequesterName",
       "TeamName",
       "RequestsUrl",
@@ -2471,25 +2579,29 @@
       "Notice",
       "RequesterName",
       "RequestsUrl",
-      "TeamName"
+      "TeamName",
+      "WaitingCount"
     ],
     "referenced": [
       "ExpiresAt",
       "Notice",
       "RequesterName",
       "RequestsUrl",
-      "TeamName"
+      "TeamName",
+      "WaitingCount"
     ],
     "actions": [
       "{{.ExpiresAt}}",
       "{{.RequesterName}}",
       "{{.RequestsUrl}}",
       "{{.TeamName}}",
+      "{{.WaitingCount}}",
+      "{{else if eq .Notice `denied`}}",
       "{{else if eq .Notice `expired`}}",
       "{{else if eq .Notice `reminder`}}",
       "{{if .RequesterName}}",
       "{{if .RequestsUrl}}",
-      "{{if eq .Notice `denied`}}"
+      "{{if .WaitingCount}}"
     ]
   },
   "club.access-review": {
@@ -2642,6 +2754,528 @@
       "{{safeHTML .BodyHtml}}"
     ]
   },
+  "news.review-requested": {
+    "subject": "{{if eq (len .Items) 1}}{{if eq .Decision `site`}}{{if .Title}}Ekip sitesinde yayımlanmak istiyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Ekip sitesinde yayımlanmak isteyen haber ya da duyuru var{{end}}{{else}}{{if .Title}}Ön onay bekliyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Ön onay bekleyen haber ya da duyuru var{{end}}{{end}}{{else}}Senden karar bekleyen haber ya da duyuru var{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Title",
+      "NewsKind",
+      "TeamName",
+      "Decision",
+      "Late",
+      "Live",
+      "Audience",
+      "Count",
+      "Items",
+      "Url"
+    ],
+    "requiredVariables": [
+      "Items"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Audience",
+      "Count",
+      "Decision",
+      "Items",
+      "Late",
+      "Live",
+      "NewsKind",
+      "TeamName",
+      "Title",
+      "Url"
+    ],
+    "referenced": [
+      "Count",
+      "Decision",
+      "Items",
+      "NewsKind",
+      "UnsubscribeUrl",
+      "Url"
+    ],
+    "actions": [
+      "{{.Count}}",
+      "{{.TeamName}}",
+      "{{.Title}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Url}}",
+      "{{if .TeamName}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Url}}",
+      "{{if eq (len .Items) 1}}",
+      "{{if eq .Change `site`}}",
+      "{{if eq .Decision `site`}}",
+      "{{if eq .NewsKind `duyuru`}}",
+      "{{range .Items}}"
+    ]
+  },
+  "news.approval-requested": {
+    "subject": "{{if eq (len .Items) 1}}{{if .Title}}YK onayı bekliyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}YK onayı bekleyen haber ya da duyuru var{{end}}{{else}}YK onayı bekleyen haber ya da duyuru var{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Title",
+      "NewsKind",
+      "TeamName",
+      "Decision",
+      "Late",
+      "Live",
+      "Audience",
+      "Count",
+      "Items",
+      "Url"
+    ],
+    "requiredVariables": [
+      "Items"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Audience",
+      "Count",
+      "Decision",
+      "Items",
+      "Late",
+      "Live",
+      "NewsKind",
+      "TeamName",
+      "Title",
+      "Url"
+    ],
+    "referenced": [
+      "Count",
+      "Items",
+      "UnsubscribeUrl",
+      "Url"
+    ],
+    "actions": [
+      "{{.Count}}",
+      "{{.TeamName}}",
+      "{{.Title}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Url}}",
+      "{{if .TeamName}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Url}}",
+      "{{if eq .NewsKind `duyuru`}}",
+      "{{range .Items}}"
+    ]
+  },
+  "news.reminder": {
+    "subject": "{{if eq .Decision `leader_review`}}{{if .Title}}Onay bekliyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Hatırlatma: onay bekleyen haber ya da duyuru var{{end}}{{else if eq .Audience `leaders`}}{{if .Title}}Ekip sitesi için yanıt bekliyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Hatırlatma: ekip sitesi için yanıt bekleyen haber ya da duyuru var{{end}}{{else}}{{if .Title}}Onay bekliyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Hatırlatma: onay bekleyen haber ya da duyuru var{{end}}{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Title",
+      "NewsKind",
+      "TeamName",
+      "Decision",
+      "Late",
+      "Live",
+      "Audience",
+      "Count",
+      "Items",
+      "Url"
+    ],
+    "requiredVariables": [],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Audience",
+      "Count",
+      "Decision",
+      "Items",
+      "Late",
+      "Live",
+      "NewsKind",
+      "TeamName",
+      "Title",
+      "Url"
+    ],
+    "referenced": [
+      "Audience",
+      "Decision",
+      "NewsKind",
+      "TeamName",
+      "Title",
+      "UnsubscribeUrl",
+      "Url"
+    ],
+    "actions": [
+      "{{.TeamName}}",
+      "{{.Title}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Url}}",
+      "{{else if eq .Audience `leaders`}}",
+      "{{if .TeamName}}",
+      "{{if .Title}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Url}}",
+      "{{if eq .Decision `leader_review`}}",
+      "{{if eq .NewsKind `duyuru`}}"
+    ]
+  },
+  "news.decided": {
+    "subject": "{{if eq .Decision `forwarded`}}{{if .Title}}YK onayına iletildi: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Gönderdiğin haber ya da duyuru YK onayına iletildi{{end}}{{else if eq .Decision `approved`}}{{if .Live}}{{if .Title}}Onaylandı ve yayında: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Gönderdiğin haber ya da duyuru onaylandı ve yayında{{end}}{{else}}{{if .Title}}Onaylandı: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Gönderdiğin haber ya da duyuru onaylandı{{end}}{{end}}{{else if eq .Decision `returned` `leader_returned`}}{{if .Title}}Sana geri döndü: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Gönderdiğin haber ya da duyuru sana geri döndü{{end}}{{else if eq .Decision `rejected` `leader_rejected`}}{{if .Title}}Reddedildi: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Gönderdiğin haber ya da duyuru reddedildi{{end}}{{else if eq .Decision `surface_declined`}}{{if .Title}}Ekip sitesine alınmadı: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Gönderdiğin haber ya da duyuru bir ekibin sitesine alınmadı{{end}}{{else if eq .Decision `surface_removed`}}{{if .Title}}Ekip sitesinden kaldırıldı: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Gönderdiğin haber ya da duyuru bir ekibin sitesinden kaldırıldı{{end}}{{else}}{{if .Title}}Karar verildi: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Gönderdiğin haber ya da duyuru hakkında karar verildi{{end}}{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Title",
+      "NewsKind",
+      "TeamName",
+      "Decision",
+      "Late",
+      "Live",
+      "Audience",
+      "Count",
+      "Items",
+      "Url"
+    ],
+    "requiredVariables": [],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Audience",
+      "Count",
+      "Decision",
+      "Items",
+      "Late",
+      "Live",
+      "NewsKind",
+      "TeamName",
+      "Title",
+      "Url"
+    ],
+    "referenced": [
+      "Decision",
+      "Late",
+      "Live",
+      "NewsKind",
+      "TeamName",
+      "Title",
+      "UnsubscribeUrl",
+      "Url"
+    ],
+    "actions": [
+      "{{.TeamName}}",
+      "{{.Title}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Url}}",
+      "{{else if eq .Decision `approved`}}",
+      "{{else if eq .Decision `rejected` `leader_rejected`}}",
+      "{{else if eq .Decision `returned` `leader_returned`}}",
+      "{{else if eq .Decision `surface_declined`}}",
+      "{{else if eq .Decision `surface_removed`}}",
+      "{{if .Late}}",
+      "{{if .Live}}",
+      "{{if .TeamName}}",
+      "{{if .Title}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Url}}",
+      "{{if eq .Decision `forwarded`}}",
+      "{{if eq .NewsKind `duyuru`}}"
+    ]
+  },
+  "news.dropped": {
+    "subject": "{{if .Title}}Taslağa döndü: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Gönderdiğin haber ya da duyuru taslağa döndü{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Title",
+      "NewsKind",
+      "TeamName",
+      "Decision",
+      "Late",
+      "Live",
+      "Audience",
+      "Count",
+      "Items",
+      "Url"
+    ],
+    "requiredVariables": [],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Audience",
+      "Count",
+      "Decision",
+      "Items",
+      "Late",
+      "Live",
+      "NewsKind",
+      "TeamName",
+      "Title",
+      "Url"
+    ],
+    "referenced": [
+      "NewsKind",
+      "TeamName",
+      "Title",
+      "UnsubscribeUrl",
+      "Url"
+    ],
+    "actions": [
+      "{{.TeamName}}",
+      "{{.Title}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Url}}",
+      "{{if .TeamName}}",
+      "{{if .Title}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Url}}",
+      "{{if eq .NewsKind `duyuru`}}"
+    ]
+  },
+  "news.published": {
+    "subject": "{{if .Title}}Yayında: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Gönderdiğin haber ya da duyuru yayında{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Title",
+      "NewsKind",
+      "TeamName",
+      "Decision",
+      "Late",
+      "Live",
+      "Audience",
+      "Count",
+      "Items",
+      "Url"
+    ],
+    "requiredVariables": [],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Audience",
+      "Count",
+      "Decision",
+      "Items",
+      "Late",
+      "Live",
+      "NewsKind",
+      "TeamName",
+      "Title",
+      "Url"
+    ],
+    "referenced": [
+      "NewsKind",
+      "TeamName",
+      "Title",
+      "UnsubscribeUrl",
+      "Url"
+    ],
+    "actions": [
+      "{{.TeamName}}",
+      "{{.Title}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Url}}",
+      "{{if .TeamName}}",
+      "{{if .Title}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Url}}",
+      "{{if eq .NewsKind `duyuru`}}"
+    ]
+  },
+  "news.restricted-digest": {
+    "subject": "{{if eq (len .Items) 1}}{{if eq .Decision `unpublished`}}{{if .Title}}Yayından kaldırıldı: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Kısıtlanan ve kaldırılan haber ve duyurular{{end}}{{else if eq .Decision `surface_removed`}}{{if .Title}}Ekip sitesinden kaldırıldı: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Kısıtlanan ve kaldırılan haber ve duyurular{{end}}{{else}}{{if .Title}}Kısıtlandı: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Kısıtlanan ve kaldırılan haber ve duyurular{{end}}{{end}}{{else}}Kısıtlanan ve kaldırılan haber ve duyurular{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Title",
+      "NewsKind",
+      "TeamName",
+      "Decision",
+      "Late",
+      "Live",
+      "Audience",
+      "Count",
+      "Items",
+      "Url"
+    ],
+    "requiredVariables": [
+      "Items"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Audience",
+      "Count",
+      "Decision",
+      "Items",
+      "Late",
+      "Live",
+      "NewsKind",
+      "TeamName",
+      "Title",
+      "Url"
+    ],
+    "referenced": [
+      "Count",
+      "Items",
+      "UnsubscribeUrl",
+      "Url"
+    ],
+    "actions": [
+      "{{.Count}}",
+      "{{.Title}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Url}}",
+      "{{else if eq .Change `restricted`}}",
+      "{{else if eq .Change `surface_removed`}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Url}}",
+      "{{if eq .Change `unpublished`}}",
+      "{{range .Items}}"
+    ]
+  },
+  "news.sync-failing": {
+    "subject": "{{if eq (len .Items) 1}}{{if .Title}}Sitelere yazılamıyor: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Haber ya da duyuru sitelere yazılamıyor{{end}}{{else}}Haber ya da duyuru sitelere yazılamıyor{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Title",
+      "NewsKind",
+      "TeamName",
+      "Decision",
+      "Late",
+      "Live",
+      "Audience",
+      "Count",
+      "Items",
+      "Url"
+    ],
+    "requiredVariables": [
+      "Items"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Audience",
+      "Count",
+      "Decision",
+      "Items",
+      "Late",
+      "Live",
+      "NewsKind",
+      "TeamName",
+      "Title",
+      "Url"
+    ],
+    "referenced": [
+      "Count",
+      "Items",
+      "UnsubscribeUrl",
+      "Url"
+    ],
+    "actions": [
+      "{{.Count}}",
+      "{{.Title}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Url}}",
+      "{{else if eq .Change `timeout` `unreachable` `server` `token` `invalid` `conflict` `archived` `answer` `core`}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Url}}",
+      "{{if eq .Change `unauthorized` `forbidden` `moved` `alias` `taken` `not_found`}}",
+      "{{range .Items}}"
+    ]
+  },
+  "news.sync-drift": {
+    "subject": "{{if eq (len .Items) 1}}{{if .Title}}Panel dışından değiştirilmiş: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Sitedeki haber ya da duyuru panel dışından değiştirilmiş{{end}}{{else}}Sitedeki haber ya da duyuru panel dışından değiştirilmiş{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Title",
+      "NewsKind",
+      "TeamName",
+      "Decision",
+      "Late",
+      "Live",
+      "Audience",
+      "Count",
+      "Items",
+      "Url"
+    ],
+    "requiredVariables": [
+      "Items"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Audience",
+      "Count",
+      "Decision",
+      "Items",
+      "Late",
+      "Live",
+      "NewsKind",
+      "TeamName",
+      "Title",
+      "Url"
+    ],
+    "referenced": [
+      "Count",
+      "Items",
+      "UnsubscribeUrl",
+      "Url"
+    ],
+    "actions": [
+      "{{.Count}}",
+      "{{.TeamName}}",
+      "{{.Title}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Url}}",
+      "{{if .TeamName}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Url}}",
+      "{{if eq .NewsKind `duyuru`}}",
+      "{{range .Items}}"
+    ]
+  },
+  "news.mail-failed": {
+    "subject": "{{if eq (len .Items) 1}}{{if .Title}}E-postası gitmedi: {{printf `%.60s` .Title}}{{if ne (printf `%.60s` .Title) .Title}}…{{end}}{{else}}Haber ya da duyuru e-postası gitmedi{{end}}{{else}}Haber ya da duyuru e-postası gitmedi{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "Title",
+      "NewsKind",
+      "TeamName",
+      "Decision",
+      "Late",
+      "Live",
+      "Audience",
+      "Count",
+      "Items",
+      "Url"
+    ],
+    "requiredVariables": [
+      "Items"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Audience",
+      "Count",
+      "Decision",
+      "Items",
+      "Late",
+      "Live",
+      "NewsKind",
+      "TeamName",
+      "Title",
+      "Url"
+    ],
+    "referenced": [
+      "Count",
+      "Items",
+      "UnsubscribeUrl",
+      "Url"
+    ],
+    "actions": [
+      "{{.Count}}",
+      "{{.Title}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Url}}",
+      "{{else if eq .Change `news_send.no_recipients`}}",
+      "{{else if eq .Change `news_send.not_published`}}",
+      "{{else if eq .Change `team_gone` `news_send.team_unknown`}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Url}}",
+      "{{if eq .Change `expired`}}",
+      "{{range .Items}}"
+    ]
+  },
   "team.task.assigned": {
     "subject": "{{.TeamName}}: sana görev verildi",
     "system": true,
@@ -2767,6 +3401,478 @@
       "{{.TeamName}}",
       "{{.TeamTaskId}}",
       "{{.UnsubscribeUrl}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "team.task.due-soon": {
+    "subject": "{{.TeamName}}: görevin son tarihi yaklaşıyor",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "TaskTitle",
+      "TeamTaskId",
+      "DueAt"
+    ],
+    "requiredVariables": [
+      "TaskTitle",
+      "DueAt",
+      "TeamId",
+      "TeamTaskId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "DueAt",
+      "TaskTitle",
+      "TeamId",
+      "TeamName",
+      "TeamTaskId"
+    ],
+    "referenced": [
+      "DueAt",
+      "TaskTitle",
+      "TeamId",
+      "TeamName",
+      "TeamTaskId",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.DueAt}}",
+      "{{.TaskTitle}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.TeamTaskId}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "team.task.changed": {
+    "subject": "{{.TeamName}}: görevinin son tarihi değişti",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "TaskTitle",
+      "TeamTaskId",
+      "DueAt"
+    ],
+    "requiredVariables": [
+      "TaskTitle",
+      "DueAt",
+      "TeamId",
+      "TeamTaskId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "DueAt",
+      "TaskTitle",
+      "TeamId",
+      "TeamName",
+      "TeamTaskId"
+    ],
+    "referenced": [
+      "DueAt",
+      "TaskTitle",
+      "TeamId",
+      "TeamName",
+      "TeamTaskId",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.DueAt}}",
+      "{{.TaskTitle}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.TeamTaskId}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "team.meeting.reminder": {
+    "subject": "{{.TeamName}}: toplantı hatırlatması",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "MeetingTitle",
+      "MeetingId",
+      "StartsAt",
+      "Venue",
+      "Online"
+    ],
+    "requiredVariables": [
+      "MeetingTitle",
+      "StartsAt",
+      "TeamId",
+      "MeetingId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "MeetingId",
+      "MeetingTitle",
+      "Online",
+      "StartsAt",
+      "TeamId",
+      "TeamName",
+      "Venue"
+    ],
+    "referenced": [
+      "MeetingId",
+      "MeetingTitle",
+      "Online",
+      "StartsAt",
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl",
+      "Venue"
+    ],
+    "actions": [
+      "{{.MeetingId}}",
+      "{{.MeetingTitle}}",
+      "{{.StartsAt}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Venue}}",
+      "{{if .Online}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Venue}}"
+    ]
+  },
+  "team.meeting.changed": {
+    "subject": "{{.TeamName}}: {{if eq .Change `cancelled`}}toplantı iptal edildi{{else if eq .Change `restored`}}iptal edilen toplantı yapılacak{{else}}{{if .OldStartsAt}}{{if .OldVenue}}toplantının saati ve yeri değişti{{else}}toplantının saati değişti{{end}}{{else}}toplantının yeri değişti{{end}}{{end}}",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "Change",
+      "MeetingTitle",
+      "MeetingId",
+      "OldStartsAt",
+      "StartsAt",
+      "OldVenue",
+      "Venue",
+      "Online"
+    ],
+    "requiredVariables": [
+      "Change",
+      "MeetingTitle",
+      "StartsAt",
+      "TeamId",
+      "MeetingId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Change",
+      "MeetingId",
+      "MeetingTitle",
+      "OldStartsAt",
+      "OldVenue",
+      "Online",
+      "StartsAt",
+      "TeamId",
+      "TeamName",
+      "Venue"
+    ],
+    "referenced": [
+      "Change",
+      "MeetingId",
+      "MeetingTitle",
+      "OldStartsAt",
+      "OldVenue",
+      "Online",
+      "StartsAt",
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl",
+      "Venue"
+    ],
+    "actions": [
+      "{{.MeetingId}}",
+      "{{.MeetingTitle}}",
+      "{{.OldStartsAt}}",
+      "{{.OldVenue}}",
+      "{{.StartsAt}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.Venue}}",
+      "{{else if eq .Change `restored`}}",
+      "{{if .OldStartsAt}}",
+      "{{if .OldVenue}}",
+      "{{if .Online}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if .Venue}}",
+      "{{if eq .Change `cancelled`}}",
+      "{{if eq .Change `moved` `restored`}}"
+    ]
+  },
+  "team.meeting.minutes-published": {
+    "subject": "{{.TeamName}}: toplantı tutanağı yayımlandı",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "MeetingTitle",
+      "MeetingId",
+      "StartsAt"
+    ],
+    "requiredVariables": [
+      "MeetingTitle",
+      "TeamId",
+      "MeetingId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "MeetingId",
+      "MeetingTitle",
+      "StartsAt",
+      "TeamId",
+      "TeamName"
+    ],
+    "referenced": [
+      "MeetingId",
+      "MeetingTitle",
+      "StartsAt",
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.MeetingId}}",
+      "{{.MeetingTitle}}",
+      "{{.StartsAt}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "team.poll.opened": {
+    "subject": "{{.TeamName}}: yeni oylama",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "PollTitle",
+      "PollId",
+      "ClosesAt"
+    ],
+    "requiredVariables": [
+      "PollTitle",
+      "ClosesAt",
+      "TeamId",
+      "PollId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "ClosesAt",
+      "PollId",
+      "PollTitle",
+      "TeamId",
+      "TeamName"
+    ],
+    "referenced": [
+      "ClosesAt",
+      "PollId",
+      "PollTitle",
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.ClosesAt}}",
+      "{{.PollId}}",
+      "{{.PollTitle}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "team.poll.closing": {
+    "subject": "{{.TeamName}}: oylama kapanıyor",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "PollTitle",
+      "PollId",
+      "ClosesAt"
+    ],
+    "requiredVariables": [
+      "PollTitle",
+      "ClosesAt",
+      "TeamId",
+      "PollId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "ClosesAt",
+      "PollId",
+      "PollTitle",
+      "TeamId",
+      "TeamName"
+    ],
+    "referenced": [
+      "ClosesAt",
+      "PollId",
+      "PollTitle",
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.ClosesAt}}",
+      "{{.PollId}}",
+      "{{.PollTitle}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "team.notice.posted": {
+    "subject": "{{.TeamName}}: yeni ekip notu",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId"
+    ],
+    "requiredVariables": [
+      "TeamId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "TeamId",
+      "TeamName"
+    ],
+    "referenced": [
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "team.leader.weekly-digest": {
+    "subject": "{{.TeamName}}: haftalık özet",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "WeekStart",
+      "WeekEnd",
+      "MeetingCount",
+      "AttendanceRate",
+      "MissingCount",
+      "AttentionCount",
+      "Alerts"
+    ],
+    "requiredVariables": [
+      "MeetingCount",
+      "MissingCount",
+      "TeamId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Alerts",
+      "AttendanceRate",
+      "AttentionCount",
+      "MeetingCount",
+      "MissingCount",
+      "TeamId",
+      "TeamName",
+      "WeekEnd",
+      "WeekStart"
+    ],
+    "referenced": [
+      "Alerts",
+      "AttendanceRate",
+      "AttentionCount",
+      "MeetingCount",
+      "MissingCount",
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl",
+      "WeekEnd",
+      "WeekStart"
+    ],
+    "actions": [
+      "{{.AttendanceRate}}",
+      "{{.AttentionCount}}",
+      "{{.MeetingCount}}",
+      "{{.MissingCount}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.WeekEnd}}",
+      "{{.WeekStart}}",
+      "{{else if eq .Code `attendance_drop`}}",
+      "{{else if eq .Code `low_attendance`}}",
+      "{{else if eq .Code `low_on_time`}}",
+      "{{else if eq .Code `no_leader`}}",
+      "{{else if eq .Code `no_status`}}",
+      "{{if .Alerts}}",
+      "{{if .AttendanceRate}}",
+      "{{if .TeamId}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if eq .Code `no_recent_meeting`}}",
+      "{{range .Alerts}}"
+    ]
+  },
+  "team.status.reminder": {
+    "subject": "{{.TeamName}}: ekip durumunu güncelle",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "TeamName",
+      "TeamId",
+      "LastStatusAt"
+    ],
+    "requiredVariables": [
+      "TeamId"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "LastStatusAt",
+      "TeamId",
+      "TeamName"
+    ],
+    "referenced": [
+      "LastStatusAt",
+      "TeamId",
+      "TeamName",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.LastStatusAt}}",
+      "{{.TeamId}}",
+      "{{.TeamName}}",
+      "{{.UnsubscribeUrl}}",
+      "{{if .LastStatusAt}}",
       "{{if .TeamId}}",
       "{{if .UnsubscribeUrl}}"
     ]

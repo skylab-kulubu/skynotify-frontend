@@ -5,6 +5,7 @@
 import Link from 'next/link';
 import { Badge, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
 import { SendStatusBadge } from '@/components/sends/StatusBadge';
+import { sendWaits } from '@/lib/send-schedule';
 import { audienceLabel, formatCount, formatSendTime, peopleLabel, sendFigures, templateLabel, type AudienceLabel, type Send } from '@/lib/sends';
 
 /** "12 / 12", and under it "3 ulaşmadı" in red, or "4 sırada" while some wait. */
@@ -66,6 +67,11 @@ export function AudienceCell({ send, listHref }: { send: Pick<Send, 'audience' |
   );
 }
 
+/** "Gidiş 24 Ara 2026 10:00" of a scheduled send that waits for its time; null for any other. */
+function goesAt(send: Pick<Send, 'schedule'>): string | null {
+  return send.schedule && sendWaits(send) ? `Gidiş ${formatSendTime(send.schedule.scheduled_at)}` : null;
+}
+
 /** On a phone, where Kime goes under the name, its tag in words. */
 const AUDIENCE_TAG: Partial<Record<AudienceLabel['kind'], string>> = { group: ' (Harici)', form: ' (Forms)' };
 
@@ -81,13 +87,13 @@ export const SEND_COLUMNS: DataListColumn<Send>[] = [
         <span className="text-2xs truncate font-mono text-subtle-foreground max-md:hidden">{send.template_key ?? ''}</span>
         <span className="text-2xs truncate text-subtle-foreground md:hidden">
           {audienceLabel(send.audience).name}
-          {AUDIENCE_TAG[audienceLabel(send.audience).kind] ?? ''} · {formatSendTime(send.created_at)}
+          {AUDIENCE_TAG[audienceLabel(send.audience).kind] ?? ''} · {goesAt(send) ?? formatSendTime(send.created_at)}
         </span>
       </span>
     ),
   },
   { id: 'audience', width: 'minmax(0,1.6fr)', from: 'md', header: 'Kime', cell: (send) => <AudienceCell send={send} /> },
-  { id: 'status', width: '7.5rem', header: 'Durum', cell: (send) => <SendStatusBadge status={send.status} /> },
+  { id: 'status', width: '7.5rem', header: 'Durum', cell: (send) => <SendStatusBadge send={send} /> },
   { id: 'delivery', width: '7rem', from: 'lg', header: 'Teslim', cell: (send) => <Delivery send={send} /> },
   {
     id: 'created_at',
@@ -96,6 +102,11 @@ export const SEND_COLUMNS: DataListColumn<Send>[] = [
     header: 'Tarih',
     align: 'end',
     sortable: true,
-    cell: (send) => <span className="text-xs text-muted-foreground tabular-nums">{formatSendTime(send.created_at)}</span>,
+    cell: (send) => (
+      <span className="flex flex-col text-xs leading-tight text-muted-foreground tabular-nums">
+        <span>{formatSendTime(send.created_at)}</span>
+        {goesAt(send) ? <span className="text-2xs text-secondary-foreground max-md:hidden">{goesAt(send)}</span> : null}
+      </span>
+    ),
   },
 ];

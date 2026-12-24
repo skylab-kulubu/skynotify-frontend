@@ -33,7 +33,7 @@ export const meta: TemplateMeta = {
     },
   },
   sample: {
-    FirstName: "Yusuf",
+    FirstName: "Elif",
     EventName: "GECEKODU 2026",
     EventId: "6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19",
     Items: [
