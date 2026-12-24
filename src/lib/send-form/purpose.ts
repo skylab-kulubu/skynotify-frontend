@@ -101,8 +101,8 @@ export const COMMERCIAL_STATEMENT = "Postanın asıl amacı tanıtım değildir.
 
 /** Guests with no account and no valid announcement consent are skipped: what the dispatcher writes `suppressed: no_announcement_consent`, in words. */
 export const GUESTS_SKIPPED = "Hesabı olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır.";
-/** The same of a Forms source's respondents: there everyone who is no club member needs the consent, with an account or without. */
-export const NON_MEMBERS_SKIPPED = "Kulüp üyesi olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır.";
+/** The same of a Forms source's respondents: there everyone in no Team and not in the club's management (no Member, as core has it) needs the consent, with an account or without. */
+export const NON_MEMBERS_SKIPPED = "Ekiplerde ya da yönetimde olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır.";
 
 /** The API's refusals of a send's purpose or category (skynotify-backend #99); api/errors.ts words each. */
 export const PURPOSE_REFUSALS: ReadonlySet<string> = new Set([

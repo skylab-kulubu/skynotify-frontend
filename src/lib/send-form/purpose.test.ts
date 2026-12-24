@@ -104,7 +104,7 @@ describe("a send's purpose", () => {
   });
 
   it("says a duyuru skips a Forms source's respondents who are no members, whatever the backend asks of guests", () => {
-    assert.equal(NON_MEMBERS_SKIPPED, "Kulüp üyesi olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır.");
+    assert.equal(NON_MEMBERS_SKIPPED, "Ekiplerde ya da yönetimde olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır.");
     for (const listConsent of [true, false]) {
       assert.equal(
         guestsSkippedNote({ purpose: "duyuru" }, "form", null, listConsent),
