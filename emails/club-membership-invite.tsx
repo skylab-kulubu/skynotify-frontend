@@ -47,7 +47,7 @@ export default function ClubMembershipInvite() {
         Ödemeni aldık, <Strong>{v("YearLabel")}</Strong> SKY LAB üyeliğin işlendi.
       </Paragraph>
       {ifSet("EndedOn")}
-      <Paragraph>Bu yıl {v("EndedOn")} tarihinde bitti.</Paragraph>
+      <Paragraph>Üyelik yılı {v("EndedOn")} tarihinde bitti.</Paragraph>
       {end}
       <Paragraph>Bu adresle hesap aç, üyeliğin hesabına bağlanır.</Paragraph>
 

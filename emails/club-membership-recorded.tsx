@@ -23,7 +23,7 @@ export const meta: TemplateMeta = {
     lane: "system",
     inbox: {
       title: `${v("YearLabel")} üyeliğin işlendi`,
-      summary: `${v("Amount")} · ${v("ReceivedOn")}${ifSet("EndedOn")} · Bu yıl ${v("EndedOn")} tarihinde bitti${end}`,
+      summary: `${v("Amount")} · ${v("ReceivedOn")}${ifSet("EndedOn")} · Üyelik yılı ${v("EndedOn")} tarihinde bitti${end}`,
       link: "https://my.yildizskylab.com",
     },
   },
@@ -46,7 +46,7 @@ export default function ClubMembershipRecorded() {
         Ödemeni aldık, <Strong>{v("YearLabel")}</Strong> SKY LAB üyeliğin hesabına işlendi.
       </Paragraph>
       {ifSet("EndedOn")}
-      <Paragraph>Bu yıl {v("EndedOn")} tarihinde bitti.</Paragraph>
+      <Paragraph>Üyelik yılı {v("EndedOn")} tarihinde bitti.</Paragraph>
       {end}
 
       <Rows>

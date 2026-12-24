@@ -138,7 +138,7 @@ describe("the club membership mails", () => {
       assert.match(subject, /^2026–2027 SKY LAB üyeliğin işlendi/);
       assert.match(shown, /Üyelik yılı 2026–2027 Tutar 20 TL Ödeme günü 01\.10\.2026/);
       assert.doesNotMatch(shown, /tarihinde bitti/);
-      assert.match((await received(key, { EndedOn: "31.08.2027" })).shown, /Bu yıl 31\.08\.2027 tarihinde bitti\./);
+      assert.match((await received(key, { EndedOn: "31.08.2027" })).shown, /Üyelik yılı 31\.08\.2027 tarihinde bitti\./);
     }
   });
 
