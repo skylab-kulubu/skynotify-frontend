@@ -11,6 +11,8 @@ import type { ReactNode } from 'react';
 import { Notice } from '@skylab-kulubu/skylcn-ui';
 import { SubjectText } from '@/components/mail-preview/MailPreview';
 import { OWN_EVENT_SUMMARY } from '@/lib/send-form/purpose';
+import type { ChannelLine } from '@/lib/send-form/delivery';
+import type { InboxMessage } from '@/lib/send-channels';
 import type { SkipLine } from '@/lib/send-form/skips';
 import type { AudienceLine } from '@/lib/send-form/steps';
 
@@ -26,6 +28,8 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
 export function ReviewPart({
   line,
   skips = null,
+  channels = null,
+  inbox = null,
   what,
   subject,
   purpose,
@@ -39,10 +43,14 @@ export function ReviewPart({
   line: AudienceLine | null;
   /** Who it would not reach (skips.ts): while counted, or not counted at all (null), the line is left out or says so. */
   skips?: SkipLine | 'counting' | null;
-  /** What goes: a free announcement, or a template by name. */
-  what: string;
-  /** The subject as the sample recipient gets it. */
-  subject: string;
+  /** The channels of a send that goes to the inbox, each with its count and who it does not reach; then `skips` says only the group's members left out. Null for mail alone. */
+  channels?: readonly ChannelLine[] | null;
+  /** What its inbox items say; null for mail alone. */
+  inbox?: InboxMessage | null;
+  /** What goes: a free announcement, or a template by name; null when no mail does. */
+  what: string | null;
+  /** The subject as the sample recipient gets it; null when no mail goes. */
+  subject: string | null;
   /** The purpose in words; null when the send carries none. */
   purpose: string | null;
   /** A duyuru's category in words (categoryText); null for none. */
@@ -71,7 +79,22 @@ export function ReviewPart({
           )}
           {skips && skips !== 'counting' && skips.members ? <span className="block text-muted-foreground">{skips.members}</span> : null}
         </Fact>
-        {skips ? (
+        {channels ? (
+          <Fact term="Kanallar">
+            {channels.map(({ label, count, notes }) => (
+              <span key={label} className="block">
+                {label}
+                {count || skips === 'counting' ? <span className="text-muted-foreground">: {count ?? 'sayılıyor…'}</span> : null}
+                {notes.map((note) => (
+                  <span key={note} className="block text-xs text-muted-foreground">
+                    {note}
+                  </span>
+                ))}
+              </span>
+            ))}
+          </Fact>
+        ) : null}
+        {skips && !channels ? (
           <Fact term="Gitmeyecek">
             {skips === 'counting' ? (
               <span className="text-muted-foreground">sayılıyor…</span>
@@ -83,10 +106,19 @@ export function ReviewPart({
             )}
           </Fact>
         ) : null}
-        <Fact term="İçerik">{what}</Fact>
-        <Fact term="Konu">
-          <SubjectText subject={subject} />
-        </Fact>
+        {what !== null ? <Fact term="İçerik">{what}</Fact> : null}
+        {subject !== null ? (
+          <Fact term="Konu">
+            <SubjectText subject={subject} />
+          </Fact>
+        ) : null}
+        {inbox ? (
+          <Fact term="Kutu">
+            <span className="block">{inbox.title}</span>
+            {inbox.summary ? <span className="block text-xs whitespace-pre-line text-muted-foreground">{inbox.summary}</span> : null}
+            {inbox.link ? <span className="block text-xs break-all text-muted-foreground">{inbox.link}</span> : null}
+          </Fact>
+        ) : null}
         {purpose ? <Fact term="Amaç">{purpose}</Fact> : null}
         {category ? <Fact term="Kategori">{category}</Fact> : null}
         {ownEvent ? <Fact term="Beyan">{OWN_EVENT_SUMMARY}</Fact> : null}

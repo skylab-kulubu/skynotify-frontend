@@ -12,6 +12,7 @@
 import type { Can } from "../access";
 import type { ApiClient } from "../api/client";
 import { asApiError, type ApiError } from "../api/errors";
+import { inboxProblem } from "../send-channels";
 import { scheduleRefusal, timeRefusal, unanswered } from "../send-schedule";
 import type { MailTemplate } from "../templates";
 import { PURPOSE_REFUSALS } from "./purpose";
@@ -114,5 +115,6 @@ export function scheduleFailure(error: unknown, to: "list" | "person", { canSeeS
   if (status === 403) return { kind: "final", reason: `Zamanlama yetkin yok; ${nothing}.` };
   if (invalidAddress(refusal)) return { kind: "final", reason: "Notify bu adresi geçerli bir e-posta adresi saymadı." };
   if (PURPOSE_REFUSALS.has(code)) return { kind: "final", reason: refusal.message, code };
+  if (code === "send.inbox_invalid") return { kind: "final", reason: inboxProblem(refusal), code };
   return { kind: "final", reason: `Notify zamanlamayı reddetti: ${scheduleRefusal(refusal)}` };
 }

@@ -13,6 +13,8 @@ import type { ListRow } from '@/lib/mailing-lists';
 import { scheduleTime, type ScheduleInput } from '@/lib/send-schedule';
 import { peopleSentApart, type PersonRow } from '@/lib/send-form/audience';
 import type { ListSendRequest, Retry, SingleSendRequest } from '@/lib/send-form/send';
+import type { DeliveryFields } from '@/lib/send-form/delivery';
+import { channelsText, goesByMail, goesToInbox } from '@/lib/send-channels';
 import { formatCount } from '@/lib/sends';
 import { ScheduleFields } from '../ScheduleFields';
 import { audienceText, personText } from './ConfirmSend';
@@ -54,6 +56,8 @@ export function ScheduleSend({
   const apart = scheduling.kind === 'retry' ? uncertain.length + scheduling.retry.notSent.length : people.length;
   const again = scheduling.kind === 'list' ? scheduling.again : uncertain.length > 0;
 
+  const goes: Partial<DeliveryFields> = scheduling.kind === 'list' ? scheduling.request : {};
+
   async function schedule() {
     if (busy) return;
     const time = scheduleTime(when);
@@ -82,6 +86,12 @@ export function ScheduleSend({
               <dd className="break-words text-foreground">{[...uncertain, ...scheduling.retry.notSent].map(personText).join(', ')}</dd>
             )}
           </div>
+          {goesToInbox(goes) ? (
+            <div>
+              <dt className="text-xs text-subtle-foreground">Kanallar</dt>
+              <dd className="text-foreground">{channelsText(goes.channels)}</dd>
+            </div>
+          ) : null}
         </dl>
         {scheduling.kind !== 'retry' && scheduling.subjectEmpty ? <p className="text-xs text-warning">{EMPTY_SUBJECT}</p> : null}
         {again ? (
@@ -94,7 +104,7 @@ export function ScheduleSend({
         <ScheduleFields value={when} onChange={onWhen} problem={problem} disabled={busy} />
         <p className="text-xs text-subtle-foreground">
           {scheduling.kind === 'list' ? 'Alıcılar gidiş saatinde listeden okunur. ' : ''}
-          {draftNote ?? 'Şablonun şu anki yayımlanmış sürümü gider.'}{' '}
+          {goesByMail(goes) ? `${draftNote ?? 'Şablonun şu anki yayımlanmış sürümü gider.'} ` : ''}
           {apart > 1
             ? `${formatCount(apart)} kişi için ${formatCount(apart)} ayrı gönderim açılır; gidene kadar her biri kendi sayfasından değiştirilir ya da iptal edilir.`
             : 'Gidene kadar gönderimin sayfasından iptal edilebilir.'}

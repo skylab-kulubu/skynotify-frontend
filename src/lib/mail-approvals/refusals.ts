@@ -17,9 +17,9 @@
 import { ROLE } from "../roles";
 import { asApiError, type ApiError } from "../api/errors";
 import { EMAIL_MISSING, repeatedAddress, sentRowIndexes, type PeopleCheck, type PersonRow, type RowProblems } from "../send-form/audience";
+import { inboxProblem } from "../send-channels";
 import { timeRefusal } from "../send-schedule";
 import { APPROVAL_PEOPLE_LIMIT, APPROVAL_STATE_LABEL, type ApprovalState } from "./approvals";
-import { INBOX_LIMITS } from "./plan";
 
 export type ApprovalActionName =
   | "submit"
@@ -186,7 +186,7 @@ export function withRefusedRows(
 function unanswered(error: ApiError, action: ApprovalActionName): ApprovalRefusal {
   const cause = error.status === 0 ? "Sunucudan yanıt gelmedi." : `Sunucu bir hatayla yanıt verdi (HTTP ${error.status}).`;
   if (SUBMISSIONS.includes(action)) {
-    return { text: `${cause} İstek açılmış olabilir; yeniden sunmadan önce Onaylar listesine bak.`, reload: false };
+    return { text: `${cause} İstek sunulmuş olabilir. Yeniden sunarsan önce ona bakılır, ikinci istek açılmaz.`, reload: false };
   }
   if (action === "approve") {
     return {
@@ -198,34 +198,6 @@ function unanswered(error: ApiError, action: ApprovalActionName): ApprovalRefusa
     return { text: `${cause} Gönderim açılmış olabilir; istek yeniden yüklendi, durumuna bak.`, reload: true };
   }
   return { text: `${cause} İşlem yapılmış olabilir; istek yeniden yüklendi, durumuna bak.`, reload: true };
-}
-
-const INBOX_PART: ReadonlyMap<unknown, string> = new Map([
-  ["title", "Kutu başlığı"],
-  ["summary", "Kutu özeti"],
-  ["link", "Kutu bağlantısı"],
-]);
-
-/** What the API found wrong with the inbox text (`params.part`, `params.reason`). */
-function inboxProblem(error: ApiError): string {
-  const { part, reason } = error.params ?? {};
-  const name = INBOX_PART.get(part) ?? "Kutu metni";
-  switch (reason) {
-    case "empty":
-      return `${name} boş olamaz.`;
-    case "too_long":
-      return part === "title" || part === "summary" ? `${name} en çok ${INBOX_LIMITS[part]} karakter olur.` : `${name} çok uzun.`;
-    case "variable":
-      return `${name} değişken ({{…}}) içeremez.`;
-    case "contact":
-      return `${name} e-posta adresi ya da telefon numarası içeremez.`;
-    case "web_address":
-      return `${name} yalnız yildizskylab.com adresi içerebilir.`;
-    case "link_not_allowed":
-      return `${name} uygulama içi bir yol (/events/…) ya da https ile başlayan bir yildizskylab.com adresi olmalı.`;
-    default:
-      return `${name} kabul edilmedi.`;
-  }
 }
 
 export function approvalRefusal(thrown: unknown, action: ApprovalActionName): ApprovalRefusal {

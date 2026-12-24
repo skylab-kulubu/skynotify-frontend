@@ -607,7 +607,8 @@ export class MockSkyNotify {
   private listRefusal: Answer | null = null;
   private readonly approvals = new Map<string, ApprovalRecord>();
   private readonly approvalRefusals = new Map<string, Answer>();
-  private approvalChannels: { inbox: boolean } | null = null;
+  private approvalChannels: { inbox: boolean; schedule: boolean } | null = null;
+  private submissionLost = false;
   private approvalRevisions = false;
   private notificationProblem: string | null = null;
   private senderPaused = false;
@@ -1073,6 +1074,8 @@ export class MockSkyNotify {
     if (list === undefined || (list !== null && (list.archived_at !== null || list.recipients.length === 0))) return refuse(422, "mail_task_draft.audience_unavailable");
     if (list === null && people.length === 0) return refuse(422, "mail_task_draft.incomplete");
     const body = { body_variables: draft.body_variables, tracking: draft.tracking };
+    const unfit = this.inboxRefusal(draft as Record<string, unknown>, list);
+    if (unfit) return unfit;
     const to = list ? [undefined] : people;
     return to.map((person) =>
       at
@@ -1110,6 +1113,7 @@ export class MockSkyNotify {
     if (sent) return refuse(409, "mail_task_draft.sent", { task_ids: sent.tasks.map((task) => task.id) });
     if (method === "PUT") {
       const { revision, ...content } = body;
+      if (this.channelsOf(content).includes("inbox") && !this.approvalChannels?.inbox) return refuse(400, "send.inbox_not_enabled");
       if (!draft && (found || revision !== 0)) return refuse(404, "server.not_found");
       if (draft && draft.revision !== revision) return refuse(409, "mail_task_draft.changed", { revision: draft.revision });
       this.writeDraft(content, id, viewer.sub);
@@ -1278,10 +1282,16 @@ export class MockSkyNotify {
   /**
    * SkyNotify says the channels and the time of a request (skynotify-backend
    * docs/zamanlanmis-gonderim.md, docs/inbox.md); before that it says neither, and
-   * takes neither. `inbox`: whether a request may be given the inbox.
+   * takes neither. `inbox`: whether a send or a request may be given the inbox;
+   * `schedule`: whether the send form may ask for a request's time.
    */
-  openApprovalChannels({ inbox = true }: { inbox?: boolean } = {}) {
-    this.approvalChannels = { inbox };
+  openApprovalChannels({ inbox = true, schedule = false }: { inbox?: boolean; schedule?: boolean } = {}) {
+    this.approvalChannels = { inbox, schedule };
+  }
+
+  /** The next request for approval is opened, and its answer is lost on the way. */
+  loseNextSubmission() {
+    this.submissionLost = true;
   }
 
   /**
@@ -1718,7 +1728,7 @@ export class MockSkyNotify {
       return this.page(sends.map((send) => this.readSend(send.id, false).body), query);
     }
     if (method === "GET" && path === "/mail_tasks/tracking-mode" && (this.trackingMode || this.approvalChannels)) {
-      return { status: 200, body: { ...this.trackingMode, ...(this.approvalChannels ? { inbox_available: this.approvalChannels.inbox } : {}) } };
+      return { status: 200, body: { ...this.trackingMode, ...(this.approvalChannels ? { inbox_available: this.approvalChannels.inbox, approval_schedule_available: this.approvalChannels.schedule } : {}) } };
     }
     if (method === "GET" && path === "/mail_tasks/summary") {
       return can("skynotify:mails:read") ? this.sendSummary(query) : refuse(403, "server.forbidden");
@@ -1989,6 +1999,8 @@ export class MockSkyNotify {
     const list = typeof body.mail_list_id === "string" ? this.lists.get(body.mail_list_id) : undefined;
     if (!template || !list || list.archived_at !== null) return refuse(404, "server.not_found");
     if (list.source === "keycloak" && list.recipients.length === 0) return refuse(404, "server.not_found");
+    const wrong = this.inboxRefusal(body, list);
+    if (wrong) return wrong;
     return this.open(template, list, list.recipients, body);
   }
 
@@ -2051,6 +2063,8 @@ export class MockSkyNotify {
     const template = this.sendableTemplate(body.template_id);
     const list = toList && typeof body.mail_list_id === "string" ? this.lists.get(body.mail_list_id) : null;
     if (!template || list === undefined || (toList && (list === null || list.archived_at !== null))) return refuse(404, "server.not_found");
+    const unfit = this.inboxRefusal(body, list);
+    if (unfit) return unfit;
     const name = typeof body.recipient_full_name === "string" ? body.recipient_full_name : "";
     const at = new Date(String(body.scheduled_at)).toISOString();
     return this.openScheduled(template, list, toList ? undefined : { full_name: name, email }, body, at, viewer.sub);
@@ -2632,7 +2646,7 @@ export class MockSkyNotify {
   private checkSubmission(
     body: Record<string, unknown>,
     can: (...roles: string[]) => boolean,
-  ): { ok: true; row: Row; list: ListFixture | null; recipients: ApprovalRecipient[]; variables: Record<string, unknown> } | { ok: false; answer: Answer } {
+  ): { ok: true; row: Row; list: ListFixture | null; recipients: ApprovalRecipient[]; variables: Record<string, unknown>; goes: Pick<ApprovalRecord, "channels" | "inbox" | "schedule"> } | { ok: false; answer: Answer } {
     const invalid = (...errors: Array<{ field: string; code: string; params?: Record<string, unknown> }>) => ({
       ok: false as const,
       answer: refuse(400, "validation.error", { errors }),
@@ -2672,9 +2686,43 @@ export class MockSkyNotify {
     const list = listId ? this.lists.get(listId) : null;
     if (listId && (!list || list.archived_at !== null)) return { ok: false, answer: refuse(422, "mail_approval.audience_unavailable") };
     const variables = asFields(body.body_variables);
-    const missing = this.emptyRequired(row, variables);
+    const wrong = this.inboxRefusal(body, list ?? null) ?? this.askedTimeRefusal(body.scheduled_at);
+    if (wrong) return { ok: false, answer: wrong };
+    const channels = this.channelsOf(body);
+    const missing = channels.includes("email") ? this.emptyRequired(row, variables) : [];
     if (missing.length > 0) return { ok: false, answer: refuse(422, "mail_approval.required_variables_missing", { missing }) };
-    return { ok: true, row, list: list ?? null, recipients, variables };
+    const { title, summary, link } = asFields(body.inbox);
+    const goes: Pick<ApprovalRecord, "channels" | "inbox" | "schedule"> = {
+      channels,
+      inbox: channels.includes("inbox") ? { title: String(title), summary: String(summary ?? ""), link: String(link ?? "") || null } : null,
+      schedule: typeof body.scheduled_at === "string" ? { scheduled_at: new Date(body.scheduled_at).toISOString(), state: "proposed", fired_at: null, attempts: 0, error: null, next_attempt_at: null } : null,
+    };
+    return { ok: true, row, list: list ?? null, recipients, variables, goes };
+  }
+
+  private channelsOf(body: Record<string, unknown>): ("email" | "inbox")[] {
+    const named = Array.isArray(body.channels) ? body.channels : ["email"];
+    return (["email", "inbox"] as const).filter((channel) => named.includes(channel));
+  }
+
+  /** What the API finds wrong with a send to the inbox (skynotify-backend docs/inbox.md); null for mail alone. */
+  private inboxRefusal(body: Record<string, unknown>, list: ListFixture | null): Answer | null {
+    if (!this.channelsOf(body).includes("inbox")) return body.inbox ? refuse(400, "send.inbox_unused") : null;
+    if (!this.approvalChannels?.inbox) return refuse(400, "send.inbox_not_enabled");
+    if (list?.source !== "keycloak") return refuse(400, "send.inbox_needs_accounts");
+    const { title, summary, link } = asFields(body.inbox);
+    const invalid = (part: string, reason: string) => refuse(400, "send.inbox_invalid", { part, reason });
+    if (typeof title !== "string" || title.trim() === "") return invalid("title", "empty");
+    if (/@/.test(`${title} ${String(summary ?? "")}`)) return invalid(/@/.test(title) ? "title" : "summary", "contact");
+    return link && !/^(\/|https:\/\/([a-z-]+\.)?yildizskylab\.com)/.test(String(link)) ? invalid("link", "link_not_allowed") : null;
+  }
+
+  /** What the API finds wrong with the time a request asks for. */
+  private askedTimeRefusal(at: unknown): Answer | null {
+    if (at === undefined) return null;
+    if (!this.approvalChannels?.schedule) return refuse(400, "validation.error", { errors: [{ field: "body", code: "unknown_field" }] });
+    const earliest = (this.schedulesAt ?? Date.now()) + 10 * 60_000;
+    return Date.parse(String(at)) < earliest ? refuse(400, "schedule.too_soon", { earliest: new Date(earliest).toISOString() }) : null;
   }
 
   private emptyRequired(row: Row, variables: Record<string, unknown>) {
@@ -2737,6 +2785,7 @@ export class MockSkyNotify {
         listId: check.list?.id ?? null,
         recipients: check.recipients,
         body_variables: check.variables,
+        ...check.goes,
         created_at: at,
         submitted_at: at,
         deadline_at: new Date(now + WEEK).toISOString(),
@@ -2746,6 +2795,10 @@ export class MockSkyNotify {
       };
       this.record(record, "submitted", caller, { at });
       this.approvals.set(record.id, record);
+      if (this.submissionLost) {
+        this.submissionLost = false;
+        return refuse(502, "server.bad_gateway");
+      }
       return { status: 201, body: { ...this.approvalView(record, true), notification: this.notified("mail.approval-requested") } };
     }
 
@@ -2910,9 +2963,7 @@ export class MockSkyNotify {
           listId: check.list?.id ?? null,
           recipients: check.recipients,
           body_variables: check.variables,
-          channels: ["email"],
-          inbox: null,
-          schedule: null,
+          ...check.goes,
           submitted_at: new Date().toISOString(),
           deadline_at: new Date(Date.now() + WEEK).toISOString(),
         });

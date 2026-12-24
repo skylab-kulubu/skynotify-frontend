@@ -2,6 +2,9 @@
 
 import { PanelDialog } from '@/components/common/PanelDialog';
 import { PrimaryActions } from '@/components/common/PanelDialog';
+import { channelsText, goesByMail, goesToInbox } from '@/lib/send-channels';
+import type { DeliveryFields } from '@/lib/send-form/delivery';
+import { ApprovalTime, type AskedTime } from './ApprovalTime';
 import type { ApprovalRequest } from '@/lib/mail-approvals/edit';
 import type { ListRow } from '@/lib/mailing-lists';
 import { EMPTY_SUBJECT } from '@/lib/mail-render/preview';
@@ -65,6 +68,7 @@ export function ConfirmSend({
   progress,
   submitting = false,
   teamsText = null,
+  time = null,
   onCancel,
   onConfirm,
 }: {
@@ -78,6 +82,8 @@ export function ConfirmSend({
   submitting?: boolean;
   /** A Team request (ekip-postasi 05): whom it goes to, in words. */
   teamsText?: string | null;
+  /** When a submission goes, where SkyNotify takes a time for one; null leaves it out: it goes as it is approved. */
+  time?: Readonly<{ value: AskedTime; onChange: (value: AskedTime) => void; problem: string | null }> | null;
   onCancel: () => void;
   onConfirm: (confirming: Confirming) => void;
 }) {
@@ -96,6 +102,9 @@ export function ConfirmSend({
   const source = (confirming?.kind === 'send' || confirming?.kind === 'submit') && confirming.plan.kind === 'form' ? confirming.plan.source : null;
   const plan = confirming?.kind === 'send' || confirming?.kind === 'submit' || confirming?.kind === 'resendList' ? confirming.plan : null;
   const toTeams = plan?.kind === 'team';
+  const goes: Partial<DeliveryFields> = plan?.kind === 'list' || plan?.kind === 'team' ? plan.request : {};
+  const published = goesByMail(goes) ? `${draftNote ?? 'Yalnız yayımlanmış sürüm gönderilir.'} ` : '';
+  const later = submission && time?.value.later === true;
   return (
     <PanelDialog isOpen={confirming !== null} onClose={busy ? () => {} : onCancel} title={title}>
       {confirming?.kind === 'retryPeople' ? (
@@ -132,7 +141,18 @@ export function ConfirmSend({
                 <dd className="mt-1 max-h-32 overflow-y-auto text-xs text-muted-foreground">{people.map(({ name, email }) => name || email).join(', ')}</dd>
               ) : null}
             </div>
+            {goesToInbox(goes) ? (
+              <div>
+                <dt className="text-xs text-subtle-foreground">Kanallar</dt>
+                <dd className="text-foreground">{channelsText(goes.channels)}</dd>
+              </div>
+            ) : null}
           </dl>
+          {submission && time ? (
+            <div className="mt-4">
+              <ApprovalTime {...time} disabled={busy} />
+            </div>
+          ) : null}
           {opened?.subjectEmpty ? <p className="mt-3 text-xs text-warning">{EMPTY_SUBJECT}</p> : null}
           {confirming?.kind === 'resendList' ? (
             <div className="mt-3">
@@ -143,12 +163,14 @@ export function ConfirmSend({
           ) : null}
           {submission ? (
             <p className="mt-3 text-xs text-subtle-foreground">
-              {draftNote ?? 'Yalnız yayımlanmış sürüm gönderilir.'} Bir onaycı onaylayınca gönderilir; onaycı alanları düzenleyebilir
-              ya da gerekçesiyle reddedebilir. 7 gün içinde karar verilmezse süresi dolar ve gönderilmez.
+              {published}
+              {later
+                ? 'Bir onaycı onaylarsa seçtiğin saatte gönderilir; o saate kadar onaylanmazsa kendiliğinden gitmez. Onaycı alanları ve saati değiştirebilir ya da gerekçesiyle reddedebilir.'
+                : 'Bir onaycı onaylayınca gönderilir; onaycı alanları düzenleyebilir ya da gerekçesiyle reddedebilir. 7 gün içinde karar verilmezse süresi dolar ve gönderilmez.'}
             </p>
           ) : (
             <p className="mt-3 text-xs text-subtle-foreground">
-              {draftNote ?? 'Yalnız yayımlanmış sürüm gönderilir.'} Gönderim açıldıktan sonra geri alınamaz.
+              {published}Gönderim açıldıktan sonra geri alınamaz.
             </p>
           )}
         </>

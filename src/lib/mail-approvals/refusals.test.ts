@@ -105,7 +105,7 @@ describe("a refused approval action", () => {
       reload: true,
     });
     assert.deepEqual(approvalRefusal(refusal(502, "server.service_unavailable"), "submit"), {
-      text: "Sunucu bir hatayla yanıt verdi (HTTP 502). İstek açılmış olabilir; yeniden sunmadan önce Onaylar listesine bak.",
+      text: "Sunucu bir hatayla yanıt verdi (HTTP 502). İstek sunulmuş olabilir. Yeniden sunarsan önce ona bakılır, ikinci istek açılmaz.",
       reload: false,
     });
   });

@@ -390,6 +390,21 @@ describe("the send form filled from a request", () => {
     assert.equal(composePrefill(approval(), { templates: [FREE, template()], lists, access: member }).tracking, false);
   });
 
+  it("keeps the channels, the inbox text and the time it asked for", () => {
+    const inbox = { title: "Bahar şenliği", summary: "Cuma 18.00", link: null };
+    const schedule = { scheduled_at: "2026-12-26T10:00:00+03:00", state: "proposed" as const };
+    const fill = (over: Partial<MailApproval>) =>
+      composePrefill(approval(over), { templates: [FREE, template()], lists, access: member, now: new Date("2026-12-25T10:00:00+03:00") });
+    const kept = fill({ channels: ["inbox"], inbox, schedule });
+    assert.deepEqual(kept.delivery, { email: false, inbox: true, title: "Bahar şenliği", summary: "Cuma 18.00", link: "" });
+    assert.equal(kept.scheduledAt, schedule.scheduled_at);
+    assert.deepEqual(kept.notes, []);
+    const mail = fill({ channels: ["email"], inbox: null, schedule: null });
+    assert.deepEqual([mail.delivery, mail.scheduledAt], [undefined, undefined]);
+    assert.match(fill({ channels: ["email", "inbox"], inbox: null }).notes.join(), /Kutu metni silindi/);
+    assert.match(fill({ schedule: { ...schedule, scheduled_at: "2026-12-24T10:00:00+03:00" } }).notes.join(), /İstenen gidiş zamanı \(24 Ara 2026 10:00 \(İstanbul saati\)\) geçti/);
+  });
+
   // Ekip postası: a Team request is resubmitted to the Teams the viewer still leads.
   it("picks a Team request's Teams the viewer still leads, and says the others", () => {
     const seat = sendAccess(accessOf([]).can);
