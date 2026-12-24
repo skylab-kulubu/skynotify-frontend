@@ -39,6 +39,7 @@ import {
   approvalHref,
   approvalResultFacts,
   approvalSubject,
+  approvedSchedule,
   copyApprovalHref,
   deadlineHint,
   eventActorName,
@@ -379,7 +380,8 @@ function ApprovalView({
                 </>
               ),
             },
-            ...planFacts(approval, now),
+            // Said in the decision's box while it waits for a decision or for its time.
+            ...(!editing && (isWaiting(actions.state) || approvedSchedule(approval)) ? [] : planFacts(approval, now)),
             { label: 'İsteyen', value: <Submitter submitter={approval.submitter} /> },
             { label: 'Sunuldu', value: formatClubTime(approval.submitted_at) },
             { label: 'Son tarih', value: <Deadline item={approval} now={now} inline /> },
