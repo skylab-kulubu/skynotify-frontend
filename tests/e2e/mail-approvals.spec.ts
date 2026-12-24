@@ -466,7 +466,7 @@ test("an approver finds a pending request in the menu and the list, and approves
 
   await decision(page).getByRole("button", { name: "Onayla ve gönder…" }).click();
   const confirm = dialog(page, "Onayla ve gönder");
-  await expect(confirm).toContainText("“GECEKODU katılımcıları” listesi (3 alıcı)");
+  await expect(confirm).toContainText("“GECEKODU katılımcıları” listesi (3 kişi)");
   await confirm.getByRole("button", { name: "Onayla ve gönder" }).click();
 
   await expect(notice(page, "Onaylandı")).toHaveText("Onaylandı: gönderime alındı.");

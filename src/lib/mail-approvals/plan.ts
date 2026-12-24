@@ -57,16 +57,29 @@ export function goesWhen(item: Pick<ApprovalItem, "state" | "schedule">, now: Da
   return schedule.state === "fired" && schedule.fired_at ? scheduleWords(schedule.fired_at) : at;
 }
 
-/** Where an approved request with a time of its own stands: what its page's decision panel says. Null for any other. */
+/**
+ * Where an approved request with a time of its own stands: what its page's
+ * decision panel says. Null for any other. One whose template was published
+ * again since waits in vain: SkyNotify gives it up at its time.
+ */
 export function approvedScheduleWords(
-  item: Pick<ApprovalItem, "state" | "schedule">,
-  now: Date = new Date(),
+  item: Pick<ApprovalItem, "state" | "schedule"> & Readonly<{ template: Pick<ApprovalItem["template"], "name" | "republished"> }>,
+  { mine, now = new Date() }: Readonly<{ mine: boolean; now?: Date }>,
 ): Readonly<{ title: string; text: string; tone: "plain" | "warning" | "danger" }> | null {
   const schedule: ApprovalSchedule | null | undefined = item.schedule;
   const stands = approvedSchedule(item);
   if (!schedule || !stands) return null;
   if (stands === "cancelled") return { title: "Gönderim iptal edildi", text: "Gönderim yapılmadı.", tone: "plain" };
   if (stands === "fire_failed") return { title: "Gönderim başlatılamadı", text: `${scheduleReason(schedule.error)} Gönderim yapılmadı ve kendiliğinden yapılmaz.`, tone: "danger" };
+  if (item.template.republished) {
+    return {
+      title: "Bu gönderim yapılmayacak",
+      text: `“${item.template.name}” şablonunun onaydan sonra yeni sürümü yayımlandı; gidiş saati gelince gönderilmez. ${
+        mine ? "Gönderimi iptal et ve yeni sürümle yeniden sun." : "Gönderim iptal edilirse isteyen yeni sürümle yeniden sunabilir."
+      }`,
+      tone: "warning",
+    };
+  }
   if (schedule.next_attempt_at && schedule.error) {
     return {
       title: "Zamanında gönderilemedi, yeniden denenecek",

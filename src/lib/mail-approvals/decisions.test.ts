@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DECISIONS, decisionBody, decisionDone, decisionWords } from "./decisions";
+import { DECISIONS, decisionBody, decisionDone, decisionWords, returnExplains } from "./decisions";
 
 const EDIT = { Subject: "Yeni konu", BodyHtml: "<p>x</p>" };
 
@@ -69,6 +69,17 @@ describe("a decision on a request with a time of its own", () => {
   it("gives a time to approvals only", () => {
     assert.deepEqual(decisionBody("return", "", { channels: ["email"] }, { kind: "now" }), { channels: ["email"] });
     assert.deepEqual(decisionBody("reject", "Tarih yanlış.", null, { kind: "now" }), { reason: "Tarih yanlış." });
+  });
+
+  it("returned, is answered before its time when that comes before the seven days", () => {
+    const now = new Date("2026-12-25T09:00:00Z");
+    const at = (scheduled_at: string) => ({ scheduled_at, state: "proposed" }) as const;
+    assert.match(returnExplains(null, now), /Karar için 7 günü olur\.$/);
+    assert.match(returnExplains(at("2027-01-05T15:00:00Z"), now), /7 günü olur/);
+    const before = returnExplains(at("2026-12-28T15:00:00Z"), now);
+    assert.match(before, /gidiş saatine kadar süresi olur: .*18:00/);
+    assert.doesNotMatch(before, /7 gün/);
+    assert.match(returnExplains(at("2026-12-25T08:00:00Z"), now), /geçtiği için isteyen düzenlemeni kabul edemez/);
   });
 
   it("does not say it is sent before its time", () => {

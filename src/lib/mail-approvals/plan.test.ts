@@ -25,6 +25,8 @@ const LATER = "2026-12-28T15:00:00Z";
 const EARLIER = "2026-12-25T08:00:00Z";
 const INBOX = { title: "Başvurular açıldı", summary: "Son gün 7 Nisan.", link: "/events/gecekodu" };
 
+const template = { name: "Duyuru", republished: false };
+
 const schedule = (over: Partial<ApprovalSchedule> = {}): ApprovalSchedule => ({
   scheduled_at: LATER,
   state: "proposed",
@@ -71,14 +73,25 @@ describe("when a request goes", () => {
   });
 
   it("once approved, tells where the send stands", () => {
-    const words = (over: Partial<ApprovalSchedule>) => approvedScheduleWords({ state: "approved", schedule: schedule(over) }, NOW)?.title ?? null;
+    const words = (over: Partial<ApprovalSchedule>) => approvedScheduleWords({ state: "approved", schedule: schedule(over), template }, { mine: true, now: NOW })?.title ?? null;
     assert.equal(words({ state: "scheduled" }), "Onaylandı, gidiş saatini bekliyor");
     assert.equal(words({ state: "scheduled", scheduled_at: EARLIER }), "Onaylandı, gönderiliyor");
     assert.equal(words({ state: "scheduled", error: "audience_unavailable", next_attempt_at: LATER }), "Zamanında gönderilemedi, yeniden denenecek");
     assert.equal(words({ state: "fire_failed", error: "template_republished" }), "Gönderim başlatılamadı");
     assert.equal(words({ state: "cancelled" }), "Gönderim iptal edildi");
     assert.equal(words({ state: "fired" }), null);
-    assert.equal(approvedScheduleWords({ state: "pending", schedule: schedule() }, NOW), null);
+    assert.equal(approvedScheduleWords({ state: "pending", schedule: schedule(), template }, { mine: true, now: NOW }), null);
+  });
+
+  it("says that one whose template was published again will not go, and what to do", () => {
+    const item = { state: "approved", schedule: schedule({ state: "scheduled" }), template: { ...template, republished: true } } as const;
+    const words = approvedScheduleWords(item, { mine: true, now: NOW })!;
+    assert.equal(words.title, "Bu gönderim yapılmayacak");
+    assert.equal(words.tone, "warning");
+    assert.match(words.text, /“Duyuru”.*yeni sürümü yayımlandı.*Gönderimi iptal et ve yeni sürümle yeniden sun\.$/);
+    assert.match(approvedScheduleWords(item, { mine: false, now: NOW })!.text, /isteyen yeni sürümle yeniden sunabilir\.$/);
+    // Given up already: its reason is said.
+    assert.equal(approvedScheduleWords({ ...item, schedule: schedule({ state: "fire_failed", error: "template_republished" }) }, { mine: true, now: NOW })!.title, "Gönderim başlatılamadı");
   });
 });
 

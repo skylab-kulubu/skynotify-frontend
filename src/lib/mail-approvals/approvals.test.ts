@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { TEST_BASE_URL, json, scriptedClient } from "../api/testing";
 import {
+  answerBy,
   approvalTracking,
   approvedSchedule,
   type ApprovalSchedule,
@@ -230,6 +231,20 @@ describe("how long a request has left", () => {
     assert.equal(at("returned", -1), "expired");
     assert.equal(at("rejected", -DAY), "rejected");
     assert.equal(at("approved", -DAY), "approved");
+  });
+});
+
+describe("until when a request is answered", () => {
+  const at = (state: ApprovalState, scheduled_at: string | null) =>
+    answerBy({ state, deadline_at: "2026-10-01T09:00:00Z", schedule: scheduled_at ? { scheduled_at, state: "proposed" } : null }, new Date("2026-09-24T09:00:00Z"));
+
+  it("is its deadline, or the time of a returned one that comes first", () => {
+    assert.equal(at("returned", null), "2026-10-01T09:00:00Z");
+    assert.equal(at("returned", "2026-09-26T15:00:00Z"), "2026-09-26T15:00:00Z");
+    assert.equal(at("returned", "2026-10-05T15:00:00Z"), "2026-10-01T09:00:00Z");
+    // Passed, it is still declined; pending, an approver gives it another time.
+    assert.equal(at("returned", "2026-09-24T08:00:00Z"), "2026-10-01T09:00:00Z");
+    assert.equal(at("pending", "2026-09-26T15:00:00Z"), "2026-10-01T09:00:00Z");
   });
 });
 

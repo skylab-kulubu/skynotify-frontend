@@ -19,6 +19,7 @@ import {
   approvalHref,
   approvalListHref,
   approvalSubject,
+  answerBy,
   deadlineHint,
   fetchApprovalPage,
   submitterName,
@@ -170,7 +171,7 @@ function Row({ href, label, icon, lead, title, subtitle, trailing }: { href: str
 }
 
 function ApprovalRow({ item, icon, lead }: { item: ApprovalItem; icon: ReactNode; lead: string }) {
-  const deadline = deadlineHint(item.deadline_at);
+  const deadline = deadlineHint(answerBy(item));
   const subject = approvalSubject(item);
   return (
     <Row

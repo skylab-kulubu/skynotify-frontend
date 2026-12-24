@@ -35,6 +35,7 @@ import { TEAM_PURPOSE_TEXT, droppedTeamIds, namedTeams } from '@/lib/send-form/t
 import { fetchTeamNames, readsTeams, teamNamesOf } from '@/lib/mail-approvals/team-names';
 import {
   APPROVAL_LIST_PATH,
+  answerBy,
   approvalAudience,
   approvalHref,
   approvalResultFacts,
@@ -480,7 +481,7 @@ function headerLine(approval: MailApproval, audience: ReturnType<typeof approval
   const more = audience.more ? ` +${formatCount(audience.more)} ${audience.kind === 'team' ? 'ekip' : 'kişi'}` : '';
   const most = approval.channel_counts && isWaiting(state) ? 'en çok ' : '';
   const count = approval.recipient_count === null ? '' : ` (${most}${formatCount(approval.recipient_count)} kişi)`;
-  const hint = isWaiting(state) ? deadlineHint(approval.deadline_at, now) : null;
+  const hint = isWaiting(state) ? deadlineHint(answerBy(approval, now), now) : null;
   const left = hint && !hint.passed ? ` · ${hint.text}` : '';
   return `Kime: ${audience.name}${more}${count} · İsteyen: ${submitterName(approval.submitter)}${left}`;
 }
@@ -520,10 +521,11 @@ function Lead({ title, children }: { title: string; children?: ReactNode }) {
 
 /** How long is left, and until when: undecided by then, it is not sent. */
 function DeadlineLine({ approval }: { approval: MailApproval }) {
-  const hint = deadlineHint(approval.deadline_at);
+  const by = answerBy(approval);
+  const hint = deadlineHint(by);
   return (
     <p>
-      {hint && !hint.passed ? `${hint.text} · ` : ''}son tarih {formatClubTime(approval.deadline_at)}
+      {hint && !hint.passed ? `${hint.text} · ` : ''}son tarih {formatClubTime(by)}
     </p>
   );
 }
@@ -638,7 +640,7 @@ function DecisionPanel({
   }
 
   // Approved for a time of its own, and not gone out.
-  const stands = approvedScheduleWords(approval, now);
+  const stands = approvedScheduleWords(approval, { mine: actions.mine, now });
   if (stands) {
     return (
       <>

@@ -10,7 +10,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import AxeBuilder from "./fixtures/axe";
-import type { MockSkyNotify } from "./fixtures/mock-api";
+import { OTHER_OPERATOR, type MockSkyNotify } from "./fixtures/mock-api";
 import { APPROVER, MEMBER } from "./fixtures/session";
 
 const HOUR = 3600_000;
@@ -199,6 +199,43 @@ test("who reads the sends sees where it stands and changes nothing; another memb
   await signIn("member");
   await open(page, theirs);
   await expect(decision(page)).toHaveCount(0);
+});
+
+test("one whose template was published again since says it will not go, and is only cancelled", async ({ page, skynotify, signIn }) => {
+  await signIn("approver");
+  const { id, free } = seed(skynotify, { ...approved, schedule: { in: DAY } });
+  skynotify.publishAs(free.id, OTHER_OPERATOR, { subject: "[SKY LAB] {{.Subject}}" });
+  await open(page, id);
+  await expect(decision(page)).toContainText("Bu gönderim yapılmayacak");
+  await expect(decision(page)).toContainText("isteyen yeni sürümle yeniden sunabilir");
+  await expect(decision(page)).not.toContainText("gidiş saatini bekliyor");
+  await expect(button(page, "Zamanı değiştir…")).toHaveCount(0);
+  await expect(button(page, "Gönderimi iptal et…")).toBeVisible();
+
+  await signIn("member");
+  await open(page, id);
+  await expect(decision(page)).toContainText("Gönderimi iptal et ve yeni sürümle yeniden sun.");
+  await passesAxe(page);
+});
+
+test("returning an edit says the time is the last day, and an edit of the channels leaves no number of the old ones", async ({ page, skynotify, signIn }) => {
+  await signIn("approver");
+  const { id } = seed(skynotify, { ...both, schedule: { in: 2 * DAY } });
+  await open(page, id);
+  await button(page, "Düzenle").click();
+  await decision(page).getByLabel("Kutu başlığı").fill("Son gün 7 Nisan");
+  await button(page, "İsteyene geri gönder…").click();
+  const back = dialog(page, "İsteyene geri gönder");
+  await expect(back).toContainText("Karar için gidiş saatine kadar süresi olur");
+  await expect(back).toContainText(`“${LIST}” kulüp grubu (en çok 1 kişi)`);
+  await back.getByRole("button", { name: "Vazgeç", exact: true }).click();
+
+  await decision(page).getByRole("checkbox", { name: "E-posta" }).click();
+  await button(page, "İsteyene geri gönder…").click();
+  await expect(back).toContainText(`“${LIST}” kulüp grubu`);
+  await expect(back).not.toContainText("(en çok 1 kişi)");
+  await expect(back).toContainText("Uygulama içi kutu: en çok 1.204 kişi");
+  await expect(back).not.toContainText("1.318");
 });
 
 test("one given up says why, and one refused shows no time to act on", async ({ page, skynotify, signIn }) => {

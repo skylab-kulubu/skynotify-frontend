@@ -469,6 +469,17 @@ export function deadlineHint(deadline: string, now: Date = new Date()): Deadline
 export const isWaiting = (state: ApprovalState) => state === "pending" || state === "returned";
 
 /**
+ * Until when it is answered: its deadline, but for a returned request with a
+ * time of its own that comes first, since an acceptance cannot change that
+ * time. Once the time passed it is only declined, until the deadline.
+ */
+export function answerBy({ state, deadline_at, schedule }: Pick<ApprovalItem, "state" | "deadline_at" | "schedule">, now: Date = new Date()): string {
+  if (state !== "returned" || !schedule) return deadline_at;
+  const at = Date.parse(schedule.scheduled_at);
+  return at > now.getTime() && at < Date.parse(deadline_at) ? schedule.scheduled_at : deadline_at;
+}
+
+/**
  * The state as it stands now. The API reads a request past its deadline as
  * expired; a page left open past it does the same, rather than offer an
  * action the API would refuse.

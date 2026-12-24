@@ -151,6 +151,11 @@ describe("a request with a time of its own", () => {
     assert.deepEqual(viewerActions(scheduled("approved"), bystander, NOW).actions, []);
   });
 
+  it("is only cancelled once its template was published again: it goes at no time", () => {
+    assert.deepEqual(viewerActions(scheduled("approved", {}, { republished: true }), approver, NOW).actions, ["cancel"]);
+    assert.deepEqual(viewerActions(scheduled("approved", {}, { republished: true }), submitter, NOW).actions, ["cancel"]);
+  });
+
   it("is submitted again by its submitter once cancelled or given up, and left alone once it went", () => {
     assert.deepEqual(viewerActions(scheduled("approved", { state: "cancelled" }), submitter, NOW).actions, ["resubmit"]);
     assert.deepEqual(viewerActions(scheduled("approved", { state: "fire_failed" }), submitter, NOW).actions, ["resubmit"]);

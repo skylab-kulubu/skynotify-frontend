@@ -68,7 +68,8 @@ export function viewerActions(
   }
   const schedule = approvedSchedule(request);
   if (schedule === "scheduled") {
-    if (viewer.approver) actions.push("reschedule");
+    // Another time does not help one whose template was published again: it is given up at any.
+    if (viewer.approver && !republished) actions.push("reschedule");
     if (viewer.approver || mine) actions.push("cancel");
   }
   if (mine) {

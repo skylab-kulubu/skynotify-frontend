@@ -34,6 +34,7 @@ import {
   approvalTabs,
   approvalTabView,
   approvedSchedule,
+  answerBy,
   deadlineHint,
   effectiveState,
   fetchApprovalPage,
@@ -67,9 +68,9 @@ const EMPTY_TEXT: Readonly<Record<ApprovalTab | 'filtered', string>> = {
 };
 
 /** How long a waiting request has left, in a column headed Kalan: "6 gün", "3 saat"; null once it waits for no one. */
-function remaining(item: Pick<ApprovalItem, 'state' | 'deadline_at'>, now: Date): string | null {
+function remaining(item: Pick<ApprovalItem, 'state' | 'deadline_at' | 'schedule'>, now: Date): string | null {
   if (!isWaiting(effectiveState(item, now))) return null;
-  const hint = deadlineHint(item.deadline_at, now);
+  const hint = deadlineHint(answerBy(item, now), now);
   return hint && !hint.passed ? hint.text.replace(/ kaldı$/, '') : null;
 }
 
@@ -157,7 +158,7 @@ export function ApprovalList() {
       header: 'Kalan',
       cell: (item) => {
         const left = remaining(item, now);
-        const hint = left ? deadlineHint(item.deadline_at, now) : null;
+        const hint = left ? deadlineHint(answerBy(item, now), now) : null;
         return left ? (
           <span className={`text-sm tabular-nums ${hint?.urgent ? 'text-destructive' : 'text-secondary-foreground'}`}>{left}</span>
         ) : (

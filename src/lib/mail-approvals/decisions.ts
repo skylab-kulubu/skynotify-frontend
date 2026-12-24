@@ -32,6 +32,7 @@ export type DecisionWords = Readonly<{
   refusal: boolean;
 }>;
 
+const RETURNS = "Hiçbir şey gönderilmez. İstek düzenlemenle isteyene döner; kabul ederse gönderilir.";
 const NOTE = { required: false, label: "İsteyene not (isteğe bağlı)" } as const;
 
 export const DECISIONS: Readonly<Record<Decision, DecisionWords>> = {
@@ -59,7 +60,7 @@ export const DECISIONS: Readonly<Record<Decision, DecisionWords>> = {
   return: {
     title: "İsteyene geri gönder",
     pending: "Geri gönderiliyor…",
-    explains: "Hiçbir şey gönderilmez. İstek düzenlemenle isteyene döner; kabul ederse gönderilir. Karar için 7 günü olur.",
+    explains: `${RETURNS} Karar için 7 günü olur.`,
     done: "İsteyene geri gönderildi: kabul ederse gönderilir.",
     path: "return",
     text: NOTE,
@@ -126,6 +127,22 @@ const LATER: Partial<Record<Decision, Pick<DecisionWords, "title" | "pending" | 
 /** A decision's words; `later` when its send waits for its time. */
 export function decisionWords(decision: Decision, { later }: { later: boolean }): DecisionWords {
   return later ? { ...DECISIONS[decision], ...LATER[decision] } : DECISIONS[decision];
+}
+
+/** How long a returned edit waits for its submitter. */
+const ANSWER_DAYS = 7;
+
+/**
+ * What returning an edit does to a request with a time of its own: the
+ * submitter accepts it before that time when it comes first, and not at all
+ * once it passed.
+ */
+export function returnExplains(schedule: MailApproval["schedule"], now: Date = new Date()): string {
+  const at = schedule ? Date.parse(schedule.scheduled_at) : Infinity;
+  if (at <= now.getTime()) return "Hiçbir şey gönderilmez. İstenen gidiş zamanı geçtiği için isteyen düzenlemeni kabul edemez; yeniden sunması gerekir.";
+  return schedule && at < now.getTime() + ANSWER_DAYS * 24 * 3600_000
+    ? `${RETURNS} Karar için gidiş saatine kadar süresi olur: ${scheduleWords(schedule.scheduled_at)}.`
+    : DECISIONS.return.explains;
 }
 
 /** What the page says once the decision went through: with the time, when the answer says the send waits for it. */
