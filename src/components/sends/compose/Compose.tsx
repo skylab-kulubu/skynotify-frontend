@@ -556,6 +556,8 @@ export function Compose({
     sending.reset();
     saved.restart();
     setLegacyForms(false);
+    // Each statement is about the send that has gone; the next one asks for its own.
+    setPurposeChoice((chosen) => ({ ...chosen, transactional: false, commercialAbsent: false, ownEvent: false }));
     setPeople([personEntry()]);
     setAttempts(0);
     setTried(-1);

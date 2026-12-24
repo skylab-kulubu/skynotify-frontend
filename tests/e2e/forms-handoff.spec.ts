@@ -229,6 +229,9 @@ test("the people of a legacy transfer get a mail about their application only", 
   await notify.getByLabel("1. kişinin e-posta adresi").fill("ada@ornek.com");
   await notify.getByRole("button", { name: "Devam", exact: true }).click();
   await toReview(notify);
+  await notify.getByRole("button", { name: "Başvuruyla ilgili bilgi", exact: true }).click();
+  await expect(notify.getByLabel(/^Bu posta alıcının kendi başvurusu ya da işlemi hakkında/)).not.toBeChecked();
+  await expect(go).toBeDisabled();
   await notify.getByRole("button", { name: "Duyuru", exact: true }).click();
   await expect(review).toContainText(/Amaç\s*Duyuru/);
 });
