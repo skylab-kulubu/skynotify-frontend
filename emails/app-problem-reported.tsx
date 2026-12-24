@@ -11,7 +11,7 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "skylab",
   trigger:
-    "core-backend, uygulamaya yeni sorun bildirimi gelince uygulamanın sahibi ekibin liderlerine; uygulama başına saatte en çok bir, arada gelenler bir sonrakinde toplanır (PROBLEM_REPORT_TEAM_NOTICES=on; docs/problem-reports.md#team-notices). Yalnız sayı gelir: bildirimin metni ve bildirenin adı gelmez. Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): POST /v1/notifications ile gider. PanelUrl paneldeki sorun bildirimleri sayfasıdır; kutu bağlantısı alan adını metinde açık istediği için o sayfa yayına girene kadar panelin ana sayfasını açar.",
+    "core-backend, uygulamaya yeni sorun bildirimi gelince uygulamanın sahibi ekibin liderlerine; uygulama başına saatte en çok bir, arada gelenler bir sonrakinde toplanır (PROBLEM_REPORT_TEAM_NOTICES=on; docs/problem-reports.md#team-notices). Yalnız sayı gelir: bildirimin metni ve bildirenin adı gelmez. Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): POST /v1/notifications ile gider. PanelUrl paneldeki sorun bildirimleri sayfasıdır; kutu bağlantısı aynı sayfayı açar, adresi burada yazılıdır.",
   // core-backend internal/mail/problem_report.go. Count: sayı, en az 1.
   variables: ["AppName", "Count", "PanelUrl"],
   requiredVariables: [
@@ -23,18 +23,18 @@ export const meta: TemplateMeta = {
     required: true,
     defaultChannels: ["email", "inbox"],
     lane: "system",
-    // The panel has no problem report page yet and core does not send before
-    // it has one (TeamNoticePanelPath): that path goes here with it.
+    // An inbox link names its host in the text, so this is not PanelUrl: the
+    // same page as core's TeamNoticePanelPath, the list of reports.
     inbox: {
       title: `${v("AppName")}: ${v("Count")} yeni sorun bildirimi`,
       summary: "",
-      link: "https://admin.yildizskylab.com/",
+      link: "https://admin.yildizskylab.com/problem-reports",
     },
   },
   sample: {
     AppName: "SkyApp",
     Count: 3,
-    PanelUrl: "https://admin.yildizskylab.com/",
+    PanelUrl: "https://admin.yildizskylab.com/problem-reports",
   },
 };
 
