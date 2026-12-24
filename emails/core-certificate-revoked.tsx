@@ -1,14 +1,7 @@
 import * as React from "react";
 import { Context, Cta, Paragraph, RowItem, Rows, RowsEnd, Shell, Strong, Title } from "./theme";
-import { cond, elseBranch, end, ifSet, short, v } from "./go";
+import { cond, elseBranch, end, ifFits, ifGiven, ifSet, ifTooLong, short, v } from "./go";
 import type { TemplateMeta } from "./types";
-
-/**
- * An inbox text fails on a variable that did not come, and may call no printf
- * to cut a long one (skynotify-backend docs/inbox.md). So `index` asks for the
- * Award first, and one over 60 bytes stands in the summary, not in the title.
- */
-const inboxAward = (fits: "le" | "gt", text: string) => `{{if index . \`AwardName\`}}{{if ${fits} (len .AwardName) 60}}${text}{{end}}{{end}}`;
 
 export const meta: TemplateMeta = {
   key: "core.certificate-revoked",
@@ -31,8 +24,8 @@ export const meta: TemplateMeta = {
     defaultChannels: ["email", "inbox"],
     lane: "system",
     inbox: {
-      title: `${v("EventName")}${inboxAward("le", `: ${v("AwardName")}`)} sertifikan iptal edildi`,
-      summary: inboxAward("gt", v("AwardName")),
+      title: `${v("EventName")}${ifGiven("AwardName")}${ifFits("AwardName")}: ${v("AwardName")}${end}${end} sertifikan iptal edildi`,
+      summary: ifGiven("AwardName") + ifTooLong("AwardName") + v("AwardName") + end + end,
       link: `https://yildizskylab.com/sertifika/${v("Serial")}`,
     },
   },

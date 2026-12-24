@@ -29,7 +29,7 @@ const TASK = ["TeamName", "TeamId", "TaskTitle", "TeamTaskId", "DueAt"];
 const POLL = ["TeamName", "TeamId", "PollTitle", "PollId", "ClosesAt"];
 
 const MAILS: Record<string, { subject: string; says: RegExp; page: string; variables: string[]; ids?: Record<string, string> }> = {
-  "team.task.due_soon": {
+  "team.task.due-soon": {
     subject: "Web Geliştirme: görevin son tarihi yaklaşıyor",
     says: /Etkinlik sayfası taslağı görevinin son tarihi yaklaşıyor\. Ekip Web Geliştirme Son tarih 10\.01\.2027 23:59 → Görevi Aç/,
     page: `${TEAM}/tasks/t-1`,
@@ -57,7 +57,7 @@ const MAILS: Record<string, { subject: string; says: RegExp; page: string; varia
     variables: ["TeamName", "TeamId", "Change", "MeetingTitle", "MeetingId", "OldStartsAt", "StartsAt", "OldVenue", "Venue", "Online"],
     ids: { MeetingId: "m-1" },
   },
-  "team.meeting.minutes_published": {
+  "team.meeting.minutes-published": {
     subject: "Web Geliştirme: toplantı tutanağı yayımlandı",
     says: /Toplantı Haftalık toplantı Tarih 05\.01\.2027 18:00 → Tutanağı Aç/,
     page: `${TEAM}/meetings/m-1/minutes`,
@@ -84,7 +84,7 @@ const MAILS: Record<string, { subject: string; says: RegExp; page: string; varia
     page: TEAM,
     variables: ["TeamName", "TeamId"],
   },
-  "team.leader.weekly_digest": {
+  "team.leader.weekly-digest": {
     subject: "Web Geliştirme: haftalık özet",
     says: /Hafta 04\.01\.2027 – 10\.01\.2027 Toplantı 2 Devam oranı %82 Eksik teslim 3 Dikkat isteyen üye 1 Uyarılar/,
     page: TEAM,
@@ -144,8 +144,8 @@ describe("the team work mails", () => {
   });
 
   it("the digest tells no rate from a rate of none", async () => {
-    assert.match((await received("team.leader.weekly_digest", { AttendanceRate: "0" })).shown, /Devam oranı %0/);
-    assert.doesNotMatch((await received("team.leader.weekly_digest", { AttendanceRate: "" })).shown, /Devam oranı %/);
+    assert.match((await received("team.leader.weekly-digest", { AttendanceRate: "0" })).shown, /Devam oranı %0/);
+    assert.doesNotMatch((await received("team.leader.weekly-digest", { AttendanceRate: "" })).shown, /Devam oranı %/);
   });
 
   it("the digest words every alert, one it does not know too, and has no list without one", async () => {
@@ -158,9 +158,9 @@ describe("the team work mails", () => {
       no_status: "Ekip durumu uzun süredir yazılmadı",
       later_rule: "Ayrıntısı ekibin sayfasında",
     };
-    const { shown } = await received("team.leader.weekly_digest", { Alerts: Object.keys(words).map((Code) => ({ Code })) });
+    const { shown } = await received("team.leader.weekly-digest", { Alerts: Object.keys(words).map((Code) => ({ Code })) });
     assert.ok(shown.includes(`Uyarılar ${Object.values(words).join(" ")} `), shown);
-    assert.doesNotMatch((await received("team.leader.weekly_digest", { Alerts: [] })).shown, /Uyarılar/);
+    assert.doesNotMatch((await received("team.leader.weekly-digest", { Alerts: [] })).shown, /Uyarılar/);
   });
 
   it("the status reminder says when none was written yet", async () => {

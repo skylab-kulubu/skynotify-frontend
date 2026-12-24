@@ -4,7 +4,7 @@ import { cond, elseBranch, elseIfEq, end, ifEq, ifSet, rangeOver, v } from "./go
 import type { TemplateMeta } from "./types";
 
 export const meta: TemplateMeta = {
-  key: "team.leader.weekly_digest",
+  key: "team.leader.weekly-digest",
   name: "Ekip · Liderin Haftalık Özeti",
   subject: `${v("TeamName")}: haftalık özet`,
   system: true,

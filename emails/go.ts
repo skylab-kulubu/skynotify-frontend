@@ -7,11 +7,24 @@
  */
 export const v = (name: string) => `{{.${name}}}`;
 
-/** `{{.Name}}` cut at 60 characters with a `…`: an inbox title over 200 leaves the person without the item. */
+/** `{{.Name}}` cut at 60 characters with a `…`, for a subject. An inbox text may not call printf: ifFits and ifTooLong. */
 export const short = (name: string) => {
   const cut = `printf \`%.60s\` .${name}`;
   return `{{${cut}}}{{if ne (${cut}) .${name}}}…{{end}}`;
 };
+
+/**
+ * `{{if le (len .Name) 60}}`: true for a text short enough for an inbox title,
+ * in bytes. An inbox title over 200 characters leaves the person without the
+ * item, and an inbox text may call no function that cuts one, so a longer text
+ * goes to the summary (ifTooLong).
+ */
+export const ifFits = (name: string) => `{{if le (len .${name}) 60}}`;
+
+export const ifTooLong = (name: string) => `{{if gt (len .${name}) 60}}`;
+
+/** `{{if index . `Name`}}`: ifSet for a variable that may not come at all, which `.Name` would fail an inbox text on. */
+export const ifGiven = (name: string) => `{{if index . \`${name}\`}}`;
 
 export const ifSet = (name: string) => `{{if .${name}}}`;
 

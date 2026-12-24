@@ -4,7 +4,7 @@ import { v } from "./go";
 import type { TemplateMeta } from "./types";
 
 export const meta: TemplateMeta = {
-  key: "team.task.due_soon",
+  key: "team.task.due-soon",
   name: "Ekip · Son Tarih Yaklaşıyor",
   subject: `${v("TeamName")}: görevin son tarihi yaklaşıyor`,
   system: true,

@@ -3405,7 +3405,7 @@
       "{{if .UnsubscribeUrl}}"
     ]
   },
-  "team.task.due_soon": {
+  "team.task.due-soon": {
     "subject": "{{.TeamName}}: görevin son tarihi yaklaşıyor",
     "system": true,
     "contentSensitive": false,
@@ -3616,7 +3616,7 @@
       "{{if eq .Change `moved` `restored`}}"
     ]
   },
-  "team.meeting.minutes_published": {
+  "team.meeting.minutes-published": {
     "subject": "{{.TeamName}}: toplantı tutanağı yayımlandı",
     "system": true,
     "contentSensitive": false,
@@ -3776,7 +3776,7 @@
       "{{if .UnsubscribeUrl}}"
     ]
   },
-  "team.leader.weekly_digest": {
+  "team.leader.weekly-digest": {
     "subject": "{{.TeamName}}: haftalık özet",
     "system": true,
     "contentSensitive": false,
