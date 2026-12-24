@@ -102,7 +102,7 @@ test("the kind, the template and the days narrow the table, the summary and the 
   await expect(page).toHaveURL(`/reports?kind=all&template=${ids.invite}`);
   await page.goBack();
   await expect(rows(page)).toHaveCount(1);
-  await page.getByRole("button", { name: "Temizle" }).click();
+  await page.getByRole("button", { name: "Temizle", exact: true }).click();
   await expect(page).toHaveURL("/reports?kind=all");
   await expect(rows(page)).toHaveCount(3);
 });

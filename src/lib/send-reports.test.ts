@@ -119,7 +119,7 @@ describe("the summary", () => {
 
   it("weighs a send by its people", () => {
     const small = send({ recipients: 10, delivered: 0, unsubscribed: 0, tracking: { retained: false, tracked_recipients: 20, unique_likely_human_opens: 20, unique_clickers: 2 } });
-    assert.deepEqual(figures([send(), small]), { delivered: "%90 (190 / 210)", opened: "%55 (110 / 200)", clicked: "%10 (20 / 200)", unsubscribed: "3" });
+    assert.deepEqual(figures([send(), small]), { delivered: "%90 (190 / 210)", opened: "%55 (110 / 200)", clicked: "%10 (20 / 200)", unsubscribed: "3 (210 kişi)" });
   });
 
   it("leaves a send whose figure is not known out of it, and says how many", () => {
@@ -130,20 +130,22 @@ describe("the summary", () => {
       unsubscribed: "3 (1 gönderimde bilinmiyor)",
     });
     assert.deepEqual(figures([send({ delivered: null, tracking: null, unsubscribed: null })]), {
-      delivered: "bilinmiyor",
-      opened: "bilinmiyor",
-      clicked: "bilinmiyor",
-      unsubscribed: "bilinmiyor",
+      delivered: "bilinmiyor (1 gönderim)",
+      opened: "bilinmiyor (1 gönderim)",
+      clicked: "bilinmiyor (1 gönderim)",
+      unsubscribed: "bilinmiyor (1 gönderim)",
     });
   });
 
   it("does not count the sends still going, nor unsubscribes of mails without the link", () => {
     assert.equal(figures([send({ status: "sending", delivered: 0 })]).delivered, "—");
-    assert.equal(figures([send(), send({ purpose: "islem", unsubscribed: null })]).unsubscribed, "3");
+    assert.equal(figures([send(), send({ purpose: "islem", unsubscribed: null })]).unsubscribed, "3 (200 kişi)");
   });
 
-  it("draws the rates oldest first", () => {
-    const [delivered] = reportTotals([send({ delivered: 200 }), send({ delivered: 100 })]);
-    assert.deepEqual(delivered.trend, [50, 100]);
+  it("draws the opens and clicks oldest first, and no line with a send missing", () => {
+    const opened = (opens: number) => send({ tracking: { retained: false, tracked_recipients: 100, unique_likely_human_opens: opens, unique_clickers: 1 } });
+    const trends = (sends: readonly SendReport[]) => reportTotals(sends).map(({ trend }) => trend);
+    assert.deepEqual(trends([opened(60), opened(40)]), [undefined, [40, 60], [1, 1], undefined]);
+    assert.deepEqual(trends([opened(60), opened(40), send({ tracking: null })]), [undefined, undefined, undefined, undefined]);
   });
 });

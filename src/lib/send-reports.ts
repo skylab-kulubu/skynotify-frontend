@@ -209,7 +209,7 @@ export type ReportTotal = Readonly<{
   label: string;
   value: string;
   note?: string;
-  /** Its share send by send, oldest first, in percent. */
+  /** Its share send by send, oldest first, in percent; none while some of them are not known. */
   trend?: readonly number[];
 }>;
 
@@ -224,19 +224,20 @@ function gather(sends: readonly SendReport[], read: (send: SendReport) => Part |
 /** The most sends a small line can draw apart. */
 const TREND_SENDS = 24;
 
-function total(key: ReportTotal["key"], label: string, { parts, missing }: ReturnType<typeof gather>, asCount = false): ReportTotal {
+function total(key: ReportTotal["key"], label: string, { parts, missing }: ReturnType<typeof gather>): ReportTotal {
   const part = parts.reduce((sum, one) => sum + one.part, 0);
   const whole = parts.reduce((sum, one) => sum + one.whole, 0);
   // Some of the sends are not in the figure: that is what the reader must know about it.
-  const left = missing > 0 ? `${formatCount(missing)} gönderimde ${UNKNOWN}` : undefined;
-  if (parts.length === 0) return { key, label, value: missing > 0 ? UNKNOWN : NONE };
-  if (asCount) return { key, label, value: formatCount(part), note: left };
+  if (parts.length === 0) return missing > 0 ? { key, label, value: UNKNOWN, note: `${formatCount(missing)} gönderim` } : { key, label, value: NONE };
+  const left = missing > 0 ? `${formatCount(missing)} gönderimde ${UNKNOWN}` : null;
+  if (key === "unsubscribed") return { key, label, value: formatCount(part), note: left ?? `${formatCount(whole)} kişi` };
   return {
     key,
     label,
     value: shareOf(part, whole) ?? NONE,
     note: left ?? `${formatCount(part)} / ${formatCount(whole)}`,
-    trend: parts.slice(0, TREND_SENDS).reverse().map((one) => (one.part / one.whole) * 100),
+    // Delivery moves by a point or two: a line fitted to its own range would make a cliff of that.
+    trend: left || key === "delivered" ? undefined : parts.slice(0, TREND_SENDS).reverse().map((one) => (one.part / one.whole) * 100),
   };
 }
 
@@ -262,7 +263,6 @@ export function reportTotals(reports: readonly SendReport[]): ReportTotal[] {
         sends.filter((send) => send.unsubscribed !== null || send.purpose !== "islem"),
         (send) => (send.unsubscribed === null ? null : { part: send.unsubscribed, whole: send.recipients }),
       ),
-      true,
     ),
   ];
 }

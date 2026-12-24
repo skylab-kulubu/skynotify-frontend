@@ -17,9 +17,9 @@ import {
 import { audienceLabel, formatSendTime, templateLabel } from '@/lib/sends';
 
 const FIGURES: ReadonlyArray<Readonly<{ id: string; label: string; width: string; sortable?: true; read: (send: SendReport) => ReportFigure }>> = [
-  { id: 'delivered', label: 'Teslim', width: '6.5rem', read: deliveredFigure },
-  { id: 'open_rate', label: 'Açılma', width: '6.5rem', sortable: true, read: openedFigure },
-  { id: 'clicked', label: 'Tıklama', width: '6.5rem', read: clickedFigure },
+  { id: 'delivered', label: 'Teslim', width: '6rem', read: deliveredFigure },
+  { id: 'open_rate', label: 'Açılma', width: '6rem', sortable: true, read: openedFigure },
+  { id: 'clicked', label: 'Tıklama', width: '6rem', read: clickedFigure },
   { id: 'unsubscribed', label: 'Çıkış', width: '5rem', read: unsubscribedFigure },
   { id: 'undelivered', label: 'Kalıcı ret', width: '5rem', read: undeliveredFigure },
 ];
@@ -55,14 +55,14 @@ export const REPORT_COLUMNS: DataListColumn<SendReport>[] = [
     header: 'Gönderim',
     cell: (send) => (
       <span className="flex min-w-0 flex-col leading-tight">
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-medium text-foreground">{templateLabel(send)}</span>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="max-w-full truncate text-sm font-medium text-foreground">{templateLabel(send)}</span>
           {/* Why its figures are not final. */}
           {send.status === 'sent' || send.status === 'failed' ? null : <SendStatusBadge send={send} />}
         </span>
         <span className="text-2xs truncate text-subtle-foreground">
+          <span className="tabular-nums xl:hidden">{formatSendTime(send.created_at)} · </span>
           {audienceLabel(send.audience).name}
-          <span className="xl:hidden"> · {formatSendTime(send.created_at)}</span>
         </span>
         <FiguresLine send={send} />
       </span>
