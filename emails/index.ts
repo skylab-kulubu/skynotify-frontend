@@ -68,6 +68,9 @@ import ClubManagementTerm, { meta as clubManagementTerm } from "./club-managemen
 import ClubTeamInvitation, { meta as clubTeamInvitation } from "./club-team-invitation";
 import ClubAccessRequest, { meta as clubAccessRequest } from "./club-access-request";
 import ClubAccessReview, { meta as clubAccessReview } from "./club-access-review";
+import ClubMembershipRecorded, { meta as clubMembershipRecorded } from "./club-membership-recorded";
+import ClubMembershipInvite, { meta as clubMembershipInvite } from "./club-membership-invite";
+import ClubMembershipCancelled, { meta as clubMembershipCancelled } from "./club-membership-cancelled";
 import ClubNews, { meta as clubNews } from "./club-news";
 
 import NewsReviewRequested, { meta as newsReviewRequested } from "./news-review-requested";
@@ -176,6 +179,9 @@ export const templates: EmailTemplate[] = [
   { meta: clubTeamInvitation, Component: ClubTeamInvitation },
   { meta: clubAccessRequest, Component: ClubAccessRequest },
   { meta: clubAccessReview, Component: ClubAccessReview },
+  { meta: clubMembershipRecorded, Component: ClubMembershipRecorded },
+  { meta: clubMembershipInvite, Component: ClubMembershipInvite },
+  { meta: clubMembershipCancelled, Component: ClubMembershipCancelled },
   { meta: clubNews, Component: ClubNews },
 
   { meta: newsReviewRequested, Component: NewsReviewRequested },
