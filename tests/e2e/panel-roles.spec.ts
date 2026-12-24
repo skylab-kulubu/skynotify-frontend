@@ -19,13 +19,14 @@ const SECTIONS = {
   Onaylar: "/mail-approvals",
   "Onaya sunduklarım": "/mail-approvals",
   "Kişi geçmişi": "/people",
+  Raporlar: "/reports",
   Şablonlar: "/templates",
   Listeler: "/mailing-lists",
   "Engellenen adresler": "/suppressions",
 } as const;
 type Section = keyof typeof SECTIONS;
 
-const ALL: readonly Section[] = ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi", "Şablonlar", "Listeler", "Engellenen adresler"];
+const ALL: readonly Section[] = ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi", "Raporlar", "Şablonlar", "Listeler", "Engellenen adresler"];
 
 type Person = Readonly<{ profile: Profile; compose?: string; menu: readonly Section[] }>;
 

@@ -1,0 +1,91 @@
+// Raporlar's table: the send, its five figures and its date. Below `lg` the
+// figures go under the send's name, each with its label, so a phone compares
+// them too; the date has a column of its own from `xl`.
+
+import type { DataListColumn } from '@skylab-kulubu/skylcn-ui';
+import { SendStatusBadge } from '@/components/sends/StatusBadge';
+import {
+  clickedFigure,
+  deliveredFigure,
+  NONE,
+  openedFigure,
+  undeliveredFigure,
+  unsubscribedFigure,
+  type ReportFigure,
+  type SendReport,
+} from '@/lib/send-reports';
+import { audienceLabel, formatSendTime, templateLabel } from '@/lib/sends';
+
+const FIGURES: ReadonlyArray<Readonly<{ id: string; label: string; width: string; sortable?: true; read: (send: SendReport) => ReportFigure }>> = [
+  { id: 'delivered', label: 'Teslim', width: '6.5rem', read: deliveredFigure },
+  { id: 'open_rate', label: 'Açılma', width: '6.5rem', sortable: true, read: openedFigure },
+  { id: 'clicked', label: 'Tıklama', width: '6.5rem', read: clickedFigure },
+  { id: 'unsubscribed', label: 'Çıkış', width: '5rem', read: unsubscribedFigure },
+  { id: 'undelivered', label: 'Kalıcı ret', width: '5rem', read: undeliveredFigure },
+];
+
+function FigureCell({ value, note, unknown }: ReportFigure) {
+  return (
+    <span className="flex flex-col items-end leading-tight tabular-nums">
+      <span className={unknown ? 'text-2xs text-subtle-foreground' : 'text-sm text-secondary-foreground'}>{value}</span>
+      {note ? <span className="text-2xs text-subtle-foreground">{note}</span> : null}
+    </span>
+  );
+}
+
+/** "Teslim %96 · Açılma %40": what the columns say, for a screen without room for them. */
+function FiguresLine({ send }: { send: SendReport }) {
+  const figures = FIGURES.map(({ label, read }) => ({ label, ...read(send) })).filter(({ value }) => value !== NONE);
+  if (figures.length === 0) return null;
+  return (
+    <span className="text-2xs mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-subtle-foreground tabular-nums lg:hidden">
+      {figures.map(({ label, value, unknown }) => (
+        <span key={label}>
+          {label} <span className={unknown ? undefined : 'font-medium text-secondary-foreground'}>{value}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export const REPORT_COLUMNS: DataListColumn<SendReport>[] = [
+  {
+    id: 'send',
+    width: 'minmax(0,1fr)',
+    header: 'Gönderim',
+    cell: (send) => (
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-sm font-medium text-foreground">{templateLabel(send)}</span>
+          {/* Why its figures are not final. */}
+          {send.status === 'sent' || send.status === 'failed' ? null : <SendStatusBadge send={send} />}
+        </span>
+        <span className="text-2xs truncate text-subtle-foreground">
+          {audienceLabel(send.audience).name}
+          <span className="xl:hidden"> · {formatSendTime(send.created_at)}</span>
+        </span>
+        <FiguresLine send={send} />
+      </span>
+    ),
+  },
+  ...FIGURES.map(
+    ({ id, label, width, sortable, read }): DataListColumn<SendReport> => ({
+      id,
+      width,
+      from: 'lg',
+      align: 'end',
+      header: label,
+      sortable,
+      cell: (send) => <FigureCell {...read(send)} />,
+    }),
+  ),
+  {
+    id: 'created_at',
+    width: '9rem',
+    from: 'xl',
+    align: 'end',
+    header: 'Tarih',
+    sortable: true,
+    cell: (send) => <span className="text-xs text-muted-foreground tabular-nums">{formatSendTime(send.created_at)}</span>,
+  },
+];

@@ -16,6 +16,7 @@ import { HomeScreen } from '@/components/home/HomeScreen';
 import { ApprovalDetail } from '@/components/mail-approvals/ApprovalDetail';
 import { ApprovalList } from '@/components/mail-approvals/ApprovalList';
 import { PersonHistory } from '@/components/people/PersonHistory';
+import { SendReports } from '@/components/reports/SendReports';
 import { RecipientMail } from '@/components/recipient/RecipientMail';
 import { SendDetail } from '@/components/sends/SendDetail';
 import { SendList } from '@/components/sends/SendList';
@@ -49,6 +50,7 @@ const PAGES: readonly Page[] = [
   { path: '/mail-approvals/show/:id', title: 'Onay isteği', draw: (id) => <ApprovalDetail id={id} /> },
   { path: '/mail-approvals/edit/:id', title: 'İsteği yeniden sun', draw: (id) => <ResubmitForm id={id} /> },
   { path: '/people', title: sectionLabel('/people'), draw: () => <PersonHistory /> },
+  { path: '/reports', title: sectionLabel('/reports'), draw: () => <SendReports /> },
   { path: '/templates', title: sectionLabel('/templates'), draw: () => <TemplatesPage /> },
   { path: '/templates/create', title: 'Yeni şablon', draw: () => <TemplateCreate /> },
   { path: '/templates/show/:id', title: 'Şablon', draw: (id) => <TemplateShow id={id} /> },

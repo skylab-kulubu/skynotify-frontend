@@ -410,20 +410,22 @@ function sortFromParams(params: URLSearchParams): SendSort {
   return { field, direction };
 }
 
+/** The address's `from` and `to`; a range typed backwards reads the right way round. */
+export function readCalendarDays(params: URLSearchParams): { from: string; to: string } {
+  const from = dayFromParams(params.get("from"));
+  const to = dayFromParams(params.get("to"));
+  return from && to && from > to ? { from: to, to: from } : { from, to };
+}
+
 /** The view an address asks for; a status, kind, day or order the API would refuse means the default. */
 export function readSendListView(params: URLSearchParams): SendListView {
   const kind = params.get("kind")?.trim().toLowerCase();
-  let from = dayFromParams(params.get("from"));
-  let to = dayFromParams(params.get("to"));
-  // A range typed backwards reads the right way round.
-  if (from && to && from > to) [from, to] = [to, from];
   return {
     kind: kind === "system" ? "system" : "manual",
     type: kind === "bulk" || kind === "single" ? kind : "all",
     status: asSendStatus(params.get("status")) ?? "all",
     q: searchFromParams(params.get("q")),
-    from,
-    to,
+    ...readCalendarDays(params),
     mine: params.get("mine")?.trim() === "1",
     sort: sortFromParams(params),
     page: pageFromSearch(params.get("page")),
@@ -726,6 +728,12 @@ function calendarDay(date: string): Date | null {
 export function dayLabel(date: string): string {
   const day = calendarDay(date);
   return day ? DAY_LABEL.format(day) : date;
+}
+
+/** "Tarih: 1 Kas – 30 Kas", "Tarih: 1 Kas sonrası", "Tarih: 30 Kas öncesi". */
+export function rangeLabel(from: string, to: string): string {
+  if (from && to) return from === to ? `Tarih: ${dayLabel(from)}` : `Tarih: ${dayLabel(from)} – ${dayLabel(to)}`;
+  return from ? `Tarih: ${dayLabel(from)} sonrası` : `Tarih: ${dayLabel(to)} öncesi`;
 }
 
 // ---------------------------------------------------------------------------

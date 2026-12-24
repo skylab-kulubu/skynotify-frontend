@@ -16,7 +16,7 @@ import { TEAMS } from "./ekran/veri";
 const menu = (page: Page) => page.getByRole("complementary", { name: "Gezinme" });
 /** The top bar's way to the send form: the only link of that name outside the menu and the page. */
 const compose = (page: Page, name = "Yeni gönderim") => page.getByRole("link", { name, exact: true }).and(page.locator(":not(main *)"));
-const ALL = ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi", "Şablonlar", "Listeler", "Engellenen adresler"];
+const ALL = ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi", "Raporlar", "Şablonlar", "Listeler", "Engellenen adresler"];
 const DENIED = "Bu sayfayı görme yetkin yok";
 
 /** The menu's sections by name, in order: its links within Notify (not the credit), the badge's count left out. */
@@ -131,7 +131,7 @@ test("a team leader lands on Onaya sunduklarım, reads Şablonlar, and composes 
   await expect(page).toHaveURL("/templates");
   await expect(page.getByText(DENIED)).toHaveCount(0);
 
-  for (const path of ["/mail-tasks", "/people", "/mailing-lists", "/suppressions"]) {
+  for (const path of ["/mail-tasks", "/people", "/reports", "/mailing-lists", "/suppressions"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: DENIED })).toBeVisible();
   }
