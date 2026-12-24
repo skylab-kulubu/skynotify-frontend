@@ -221,8 +221,10 @@ export function scheduleNotice(send: Pick<Send, "schedule" | "cancelled_at" | "a
   }
 }
 
-/** `revision`: the one the change was made from; the API refuses it (SCHEDULE_CHANGED) when the send was changed since. */
-/** `refresh_source`: a News send takes its record as the site has it now. */
+/**
+ * `revision`: the one the change was made from; the API refuses it (SCHEDULE_CHANGED) when the send was changed since.
+ * `refresh_source`: a News send takes its record as the site has it now.
+ */
 export type ScheduleChange = Readonly<{ scheduled_at?: string; body_variables?: Record<string, unknown>; refresh_source?: boolean; revision?: number }>;
 
 export const SCHEDULE_CHANGED = "schedule.changed";

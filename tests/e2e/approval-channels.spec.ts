@@ -139,7 +139,7 @@ test("a request with a time is approved for that time, and its approver changes 
   await change.getByRole("button", { name: "Kaydet", exact: true }).click();
   await expect(page.getByText(/Gidiş zamanı değişti: .*18:30/)).toBeVisible();
   await expect(decision(page)).toContainText("18:30");
-  expect(lastBody(skynotify)).toEqual(["PATCH schedule", { scheduled_at: skynotify.approval(id).schedule!.scheduled_at }]);
+  expect(lastBody(skynotify)).toEqual(["PATCH schedule", { scheduled_at: expect.stringMatching(/T18:30:00\+03:00$/) }]);
 
   await button(page, "Gönderimi iptal et…").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Gönderimi iptal et", exact: true }).click();
@@ -168,7 +168,7 @@ test("a time that passed is not offered: the approver picks another or sends at 
   expect(lastBody(skynotify)).toEqual(["POST approve", { send_now: true }]);
 });
 
-test("the submitter cancels their approved request and submits it again; the cancel that came too late says so", async ({ page, skynotify, signIn }) => {
+test("the submitter cancels their approved request and can submit it again; the cancel that came too late says so", async ({ page, skynotify, signIn }) => {
   await signIn("member");
   const { id } = seed(skynotify, { ...approved, schedule: { in: DAY } });
   await open(page, id);
@@ -182,7 +182,9 @@ test("the submitter cancels their approved request and submits it again; the can
   await button(page, "Gönderimi iptal et…").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Gönderimi iptal et", exact: true }).click();
   await expect(decision(page)).toContainText("Gönderim iptal edildi");
-  await expect(decision(page).getByRole("link", { name: "Düzenleyip yeniden sun" })).toBeVisible();
+  await button(page, "Düzenleyip yeniden sun").click();
+  await expect(page.getByRole("heading", { name: "İsteği yeniden sun" })).toBeVisible();
+  await expect(page.getByText("Onaylanan gönderim iptal edildi. Yeniden sunarsan yeniden onaylanması gerekir.")).toBeVisible();
 });
 
 test("who reads the sends sees where it stands and changes nothing; another member does not open it", async ({ page, skynotify, signIn }) => {
@@ -204,7 +206,7 @@ test("one given up says why, and one refused shows no time to act on", async ({ 
   const { id } = seed(skynotify, { ...approved, schedule: { in: -HOUR, state: "fire_failed", error: "template_republished" } });
   await open(page, id);
   await expect(decision(page)).toContainText("Gönderim başlatılamadı");
-  await expect(decision(page).getByRole("link", { name: "Düzenleyip yeniden sun" })).toBeVisible();
+  await expect(button(page, "Düzenleyip yeniden sun")).toBeVisible();
 
   const { id: rejected } = seed(skynotify, { state: "rejected", decided: { kind: "rejected", actor: APPROVER, note: "Tarih yanlış." }, schedule: { in: DAY } });
   await open(page, rejected);
