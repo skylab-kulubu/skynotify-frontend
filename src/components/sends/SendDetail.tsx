@@ -2,8 +2,8 @@
 
 // One send, on one page. The header says what went out, its status, to whom
 // and when, and holds the actions: the first recipient's mail, the failures'
-// retry, a scheduled send's change, pause, resume and cancel; what does not fit
-// goes under "⋯". On the
+// retry, a News send to who missed it, a scheduled send's change, pause,
+// resume and cancel; what does not fit goes under "⋯". On the
 // left the recipients, each row a link to that person's mail (Posta takibi).
 // On the right Teslim, then Ayrıntılar, Geçmiş and İçeriği açanlar. The old
 // tab addresses (`?tab=takip|icerik|gecmis`) open the same page at that part;
@@ -20,11 +20,11 @@ import { isBrokenLink } from '@/lib/api/errors';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { listHref } from '@/lib/mailing-lists';
 import { useFlashNotice, type NoticeData } from '@/lib/notice';
+import { sendAudienceLabel } from '@/lib/news-source';
 import { mailRecipientLabel } from '@/lib/people';
 import { changesSchedule } from '@/lib/send-controls';
 import { editableUntil, goesAt, lateNote, neverWentOut, sendWaits } from '@/lib/send-schedule';
 import {
-  audienceLabel,
   contentOpens,
   fetchRecipientPage,
   fetchSend,
@@ -47,13 +47,19 @@ import { SendStatusBadge } from './StatusBadge';
 import { SentContentDialog } from './SentContentDialog';
 import { SendControlBadge, SendControlNotice, useSendControls } from './SendControls';
 import { useRetryFailed } from './RetryFailed';
+import { useResendMissing } from './ResendMissing';
 import { ScheduleEdit } from './ScheduleEdit';
 import { NeverTrackedBlock, TrackingBlock } from '@/components/send/tracking/TrackingBlock';
 import { DeliveryBlock, SendAsideRest } from './SendAside';
 import { SendRecipients } from './SendRecipients';
 import { mailButtonNames, SECTION_ID } from './send-detail';
 
+/** A page of its own for each send: one may lead to another (an extra send), and nothing of the first stays. */
 export function SendDetail({ id }: { id: string }) {
+  return <SendPage key={id} id={id} />;
+}
+
+function SendPage({ id }: { id: string }) {
   const api = useApi();
   const send = useApiLoad((client, signal) => fetchSend(client, id, signal), id);
   // Read again without a press: a failure leaves the page, and what is being written on it, as it is.
@@ -128,6 +134,7 @@ function SendView({
   const [mailOpen, setMailOpen] = useState(false);
   const [mailProblem, setMailProblem] = useState<string | null>(null);
   const retry = useRetryFailed(send, onChanged, onNotice);
+  const resend = useResendMissing(send, onRefresh);
   const controls = useSendControls(send, onChanged, onRefresh);
   useRefreshOnceDue(goesAt(send), onRefresh);
   // A scheduled send changes until 2 minutes before it goes: the page says so when that passes while it is open.
@@ -147,6 +154,7 @@ function SendView({
       : []),
     // While a pause, a resume or a cancel runs, the retry waits for its answer too.
     ...(retry.action ? [{ ...retry.action, disabled: controls.busy }] : []),
+    ...(resend.action ? [{ ...resend.action, disabled: controls.busy }] : []),
     ...(changes ? [{ key: 'edit', label: 'Düzenle', icon: Pencil, disabled: late || editing || controls.busy, onSelect: () => setEditing(true) }] : []),
     ...controls.actions,
   ];
@@ -234,6 +242,7 @@ function SendView({
       </div>
 
       {retry.dialog}
+      {resend.dialog}
       {controls.dialog}
       {mailOpen ? (
         <FirstMailDialog
@@ -312,7 +321,7 @@ function useSectionFromTab() {
 /** "GECEKODU üyeleri · 24 Kas 14:02": who it went to (a list linked for one who reads lists, a person's address) and when. */
 function SendLine({ send }: { send: Send }) {
   const { can } = useConsole().access;
-  const audience = audienceLabel(send.audience);
+  const audience = sendAudienceLabel(send);
   return (
     <p className="min-w-0 text-xs break-words text-muted-foreground">
       {audience.listId && can['list.read'] ? (

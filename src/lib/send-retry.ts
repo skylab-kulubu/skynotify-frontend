@@ -75,6 +75,12 @@ const LEFT_ORDER: readonly RetryLeftReason[] = [
   "exhausted",
 ];
 
+/** Why a send's failed recipients did not get the mail, counted: "2 geçici hata · 1 kalıcı ret"; empty when none failed. */
+export function failuresText(failures: FailureCounts): string {
+  const transient = failures.transient > 0 ? [`${formatCount(failures.transient)} geçici hata`] : [];
+  return [...transient, leftText(failures)].filter(Boolean).join(" · ");
+}
+
 /** Whether the viewer may retry this send's failures at all, whatever it holds. */
 export function mayRetry(send: Pick<Send, "sent_by">, viewer: RetryViewer): boolean {
   if (viewer.can["send.retry_any"]) return true;

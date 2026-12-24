@@ -11,6 +11,7 @@ import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
 import { accessOf } from "./roles";
 import {
   FAILURE_CLASS_LABEL,
+  failuresText,
   leftText,
   mayRetry,
   offersUncertain,
@@ -56,6 +57,13 @@ function send(overrides: Partial<Send> = {}): Send {
     ...overrides,
   };
 }
+
+describe("a send's failures by class", () => {
+  it("counts every class that occurs, the one a retry takes back first", () => {
+    assert.equal(failuresText({ ...NONE, uncertain: 1, permanent: 2, transient: 3, preference: 4, cancelled: 5 }), "3 geçici hata · 2 kalıcı ret · 4 almak istemiyor · 5 iptal · 1 gitmiş olabilir");
+    assert.equal(failuresText(NONE), "");
+  });
+});
 
 const label = (value: Send, viewer: RetryViewer) => retryButton(value, viewer)?.label ?? null;
 
