@@ -68,6 +68,17 @@ function seed(skynotify: MockSkyNotify) {
   skynotify.addTemplate({ name: "Serbest Gönderim", key: "free.basic", subject: "{{.Subject}}", mainMode: "html", html: "<p>…</p>", htmlContent: "<p>{{.Body}}</p>", plainText: "{{.Body}}" });
 }
 
+/** Its only field is its subject, so the way to Gözden geçir is short. */
+function seedSubjectOnly(skynotify: MockSkyNotify) {
+  skynotify.addTemplate({ name: "Serbest Gönderim", key: "free.basic", subject: "{{.Subject}}", mainMode: "html", html: "<p>Merhaba.</p>", htmlContent: "<p>Merhaba.</p>", plainText: "Merhaba." });
+}
+
+async function toReview(notify: Page) {
+  await notify.getByLabel("Konu").fill("Atölye saati");
+  await notify.getByRole("button", { name: "Devam", exact: true }).click();
+  return notify.getByRole("region", { name: "Gözden geçir" });
+}
+
 test("a prepared Forms source comes in once, as a card of the form's respondents", async ({ context, skynotify, signIn }) => {
   await signIn("sender");
   seed(skynotify);
@@ -139,6 +150,77 @@ test("the legacy transfer brings the people themselves into Kişiler", async ({ 
   await expect(notify.getByLabel("1. kişinin e-posta adresi")).toHaveValue("ali@ornek.com");
   await expect(notify.getByLabel("2. kişinin e-posta adresi")).toHaveValue("ece@ornek.com");
   await saidBack(forms, ["skyforms:mail:ready", "skyforms:mail:accepted"]);
+});
+
+// The backend asks nothing of a list's guests here (no list_consent_available): a Forms source's respondents are asked for their consent all the same.
+test("a duyuru to a Forms source says who it skips; one about the application skips no one", async ({ context, skynotify, signIn }) => {
+  await signIn("sender");
+  seedSubjectOnly(skynotify);
+  skynotify.openTracking({ purposes: true });
+  await mockEverywhere(context, skynotify);
+  const now = Date.now();
+  await context.route(`${E2E_API_URL}/form_mail_sources/${SOURCE_ID}`, (route) =>
+    route.fulfill({
+      json: {
+        id: SOURCE_ID,
+        form_id: FORM_ID,
+        form_title: "Bahar kayıt formu",
+        owner_sub: VIEWER.sub,
+        recipient_count: 12,
+        unnamed_count: 0,
+        response_count: 12,
+        skipped_count: 0,
+        duplicate_count: 0,
+        prepared_at: new Date(now - 60_000).toISOString(),
+        expires_at: new Date(now + 3600_000).toISOString(),
+      },
+    }),
+  );
+  const { notify } = await formsPage(
+    context,
+    (binding) => ({ type: "skyforms:mail:source", ...binding, sourceId: SOURCE_ID, preparedByUserId: VIEWER.sub }),
+    now + 4 * 60_000,
+  );
+
+  const review = await toReview(notify);
+  await expect(review).toContainText(/Amaç\s*Duyuru/);
+  const skipped = notify.getByText("Kulüp üyesi olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır. Posta başvuruyla ilgiliyse “Başvuruyla ilgili bilgi”yi seçin.");
+  await expect(skipped).toBeVisible();
+  await notify.getByRole("button", { name: "Başvuruyla ilgili bilgi", exact: true }).click();
+  await expect(skipped).toHaveCount(0);
+});
+
+test("the people of a legacy transfer get a mail about their application only", async ({ context, skynotify, signIn }) => {
+  await signIn("sender");
+  seedSubjectOnly(skynotify);
+  skynotify.openTracking({ purposes: true });
+  await mockEverywhere(context, skynotify);
+  const { notify } = await formsPage(
+    context,
+    (binding) => ({
+      type: "skyforms:mail:recipients",
+      ...binding,
+      preparedByUserId: VIEWER.sub,
+      formTitle: "Atölye formu",
+      recipients: [{ name: "Ali Can", email: "ali@ornek.com" }],
+      responseCount: 1,
+      skippedCount: 0,
+      duplicateCount: 0,
+    }),
+    Date.now() + 4 * 60_000,
+  );
+
+  const review = await toReview(notify);
+  await expect(review).toContainText(/Amaç\s*Başvuruyla ilgili bilgi/);
+  await expect(notify.getByRole("button", { name: "Duyuru", exact: true })).toHaveCount(0);
+  const go = notify.getByRole("button", { name: "Gönder…", exact: true });
+  await expect(go).toBeDisabled();
+  await notify.getByLabel(/^Bu posta alıcının kendi başvurusu ya da işlemi hakkında/).check();
+  await go.click();
+  await notify.getByRole("dialog").getByRole("button", { name: "Gönder", exact: true }).click();
+  await expect.poll(() => skynotify.sendRequests().map((request) => request.body)).toMatchObject([
+    { recipient_email: "ali@ornek.com", purpose: "islem", transactional_statement: true },
+  ]);
 });
 
 test("a source the API does not vouch for sends the sender back to Forms", async ({ context, skynotify, signIn }) => {

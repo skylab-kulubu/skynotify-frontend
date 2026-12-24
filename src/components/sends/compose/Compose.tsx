@@ -70,6 +70,7 @@ import {
   categoryText,
   sourceOf,
   teamNames,
+  type PurposeAudience,
   type PurposeChoice,
 } from '@/lib/send-form/purpose';
 import {
@@ -266,13 +267,15 @@ export function Compose({
   // With an older backend, or SKYNOTIFY_MAIL_PURPOSE off, the form says and sends nothing of it.
   // Team mail's purpose is the server's, always shown fixed; only its statement is the sender's.
   const purposeShown = trackingMode.purpose && !team;
-  const purpose = purposeShown ? purposeFields(purposeChoice, audience, list, trackingMode.listConsent) : null;
+  // Team mail is asked nothing below; the people of a legacy Forms transfer get no duyuru.
+  const purposeAudience: PurposeAudience = audience === 'team' ? 'list' : legacyForms && audience === 'people' ? 'formPeople' : audience;
+  const purpose = purposeShown ? purposeFields(purposeChoice, purposeAudience, list, trackingMode.listConsent) : null;
   const purposeBlock = team
     ? purposeChoice.commercialAbsent
       ? null
       : 'Tanıtım beyanını işaretle.'
     : purposeShown
-      ? purposeProblem(purposeChoice, audience, list)
+      ? purposeProblem(purposeChoice, purposeAudience, list)
       : null;
   // The send is kept as a draft while it is written, but for a request sent in again and people from Forms: each has a record of its own.
   const keepsDrafts = useDraftsKept() && !teamSeat && !resubmit && !legacyForms;
@@ -400,7 +403,7 @@ export function Compose({
   // "Diğer seçenekler" starts closed, and opens itself for a problem inside it: a refused category, a team asked for and not picked.
   // A request filled in again with the own event statement ticked opens it too: that statement lifts the guests' consent.
   const [moreOpen, setMoreOpen] = useState(() => purposeChoice.ownEvent);
-  const teamMissing = purposeShown && purposeOf(purposeChoice, audience) === 'duyuru' && purposeChoice.team && sourceOf(purposeChoice, list) === CLUB;
+  const teamMissing = purposeShown && purposeOf(purposeChoice, purposeAudience) === 'duyuru' && purposeChoice.team && sourceOf(purposeChoice, list) === CLUB;
   const moreProblem = categoryProblem !== null || teamMissing;
   useEffect(() => {
     if (moreProblem) setMoreOpen(true);
@@ -632,14 +635,14 @@ export function Compose({
         bulkLaneNote({ mode: trackingMode, audience, purpose: purpose?.purpose ?? null, direct }),
       ].filter((note) => note !== null)
     : [];
-  const guestsNote = purpose && audience !== 'team' ? guestsSkippedNote(purpose, audience, list, trackingMode.listConsent) : null;
+  const guestsNote = purpose ? guestsSkippedNote(purpose, purposeAudience, list, trackingMode.listConsent) : null;
   // What is rarely changed waits under "Diğer seçenekler": the category and the own event statement, and tracking.
-  const categoryOffered = purposeShown && purposeOf(purposeChoice, audience) === 'duyuru';
+  const categoryOffered = purposeShown && purposeOf(purposeChoice, purposeAudience) === 'duyuru';
   const moreOffered = categoryOffered || trackingShown;
   const purposeProps = {
     choice: purposeChoice,
     onChoice: setPurposeChoice,
-    audience: audience === 'team' ? ('list' as const) : audience,
+    audience: purposeAudience,
     list,
     lists,
     categoryProblem,

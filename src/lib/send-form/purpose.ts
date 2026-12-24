@@ -7,6 +7,8 @@
  *  - A list or a Keycloak group gets a duyuru only: no choice, "Duyuru".
  *  - People one by one and a Forms source's respondents may get "Başvuruyla
  *    ilgili bilgi" (`islem`), with its statement ticked; no category then.
+ *  - The people of a legacy Forms transfer get that only: a duyuru needs to
+ *    know that they answered a form, and their addresses alone do not say it.
  *  - A duyuru has a category, the club's or a team's (a Keycloak group the
  *    panel reads), and a kind; and the statement that it has no commercial
  *    content, which it does not go without.
@@ -71,7 +73,8 @@ export type StoredPurpose = Readonly<{
   own_event_statement?: boolean | null;
 }>;
 
-export type PurposeAudience = "list" | "people" | "form";
+/** `formPeople`: the people a legacy Forms transfer brought, sent to one by one. */
+export type PurposeAudience = "list" | "people" | "form" | "formPeople";
 
 export const PURPOSE_LABEL: Readonly<Record<Purpose, string>> = { duyuru: "Duyuru", islem: "Başvuruyla ilgili bilgi" };
 export const KIND_LABEL: Readonly<Record<CategoryKind, string>> = { duyuru: "Duyuru", haber: "Haber" };
@@ -98,6 +101,8 @@ export const COMMERCIAL_STATEMENT = "Postanın asıl amacı tanıtım değildir.
 
 /** Guests with no account and no valid announcement consent are skipped: what the dispatcher writes `suppressed: no_announcement_consent`, in words. */
 export const GUESTS_SKIPPED = "Hesabı olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır.";
+/** The same of a Forms source's respondents: there everyone who is no club member needs the consent, with an account or without. */
+export const NON_MEMBERS_SKIPPED = "Kulüp üyesi olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır.";
 
 /** The API's refusals of a send's purpose or category (skynotify-backend #99); api/errors.ts words each. */
 export const PURPOSE_REFUSALS: ReadonlySet<string> = new Set([
@@ -132,25 +137,28 @@ export function ownEventOffered(audience: PurposeAudience, listConsent: boolean)
 }
 
 /**
- * What the form and the confirmation say of the guests a duyuru skips, while
- * the backend holds them to their announcement consent; null when none is
- * skipped: an islem, a Keycloak group (its members have accounts) or a list's
- * mail about its own event. Those who choose the purpose are told how to send
- * one about an application.
+ * What the form says of those a duyuru skips for want of an announcement
+ * consent: a Forms source's respondents who are no members, always; anyone
+ * else without an account, while the backend asks it of them. Null when none
+ * is skipped: an islem, a Keycloak group (its members have accounts) or a
+ * list's mail about its own event. Those who choose the purpose are told how
+ * to send one about an application.
  */
 export function guestsSkippedNote(fields: StoredPurpose, audience: PurposeAudience, list: Pick<ListRow, "external"> | null, listConsent: boolean): string | null {
-  if (!listConsent || fields.purpose !== "duyuru" || fields.own_event_statement === true) return null;
+  if (fields.purpose !== "duyuru" || fields.own_event_statement === true) return null;
+  if (audience !== "form" && !listConsent) return null;
   if (audience === "list") return list && !list.external ? GUESTS_SKIPPED : null;
-  return `${GUESTS_SKIPPED} Posta başvuruyla ilgiliyse “${PURPOSE_LABEL.islem}”yi seçin.`;
+  return `${audience === "form" ? NON_MEMBERS_SKIPPED : GUESTS_SKIPPED} Posta başvuruyla ilgiliyse “${PURPOSE_LABEL.islem}”yi seçin.`;
 }
 
-/** Whether the sender chooses the purpose: to people and to a Forms source's respondents; a list or a group gets a duyuru. */
+/** Whether the sender chooses the purpose: to people and to a Forms source's respondents; a list or a group gets a duyuru, a legacy Forms transfer's people an islem. */
 export function purposeChoosable(audience: PurposeAudience): boolean {
   return audience === "people" || audience === "form";
 }
 
 /** The purpose the send goes with. */
 export function purposeOf(choice: PurposeChoice, audience: PurposeAudience): Purpose {
+  if (audience === "formPeople") return "islem";
   return purposeChoosable(audience) ? choice.purpose : "duyuru";
 }
 
