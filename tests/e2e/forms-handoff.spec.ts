@@ -221,6 +221,54 @@ test("the people of a legacy transfer get a mail about their application only", 
   await expect.poll(() => skynotify.sendRequests().map((request) => request.body)).toMatchObject([
     { recipient_email: "ali@ornek.com", purpose: "islem", transactional_statement: true },
   ]);
+
+  // Started over, the form is nobody's transfer: people written by hand may get a duyuru.
+  await notify.getByRole("main").getByRole("button", { name: "Yeni gönderim", exact: true }).click();
+  await expect(notify.getByText(/^Eski aktarım:/)).toHaveCount(0);
+  await notify.getByLabel("1. kişinin adı soyadı").fill("Ada Yıldız");
+  await notify.getByLabel("1. kişinin e-posta adresi").fill("ada@ornek.com");
+  await notify.getByRole("button", { name: "Devam", exact: true }).click();
+  await toReview(notify);
+  await notify.getByRole("button", { name: "Duyuru", exact: true }).click();
+  await expect(review).toContainText(/Amaç\s*Duyuru/);
+});
+
+// A send that names no purpose is a duyuru to the backend: the transfer's names its own though the mode was never read.
+test("a legacy transfer is sent as about the application when the mode cannot be read", async ({ context, skynotify, signIn }) => {
+  await signIn("sender");
+  seedSubjectOnly(skynotify);
+  skynotify.openTracking({ purposes: true });
+  await mockEverywhere(context, skynotify);
+  let refused = 0;
+  await context.route(/\/mail_tasks\/(tracking-mode|summary)(\?|$)/, (route) => {
+    refused += 1;
+    return route.fulfill({ status: 500, json: {} });
+  });
+  const { notify } = await formsPage(
+    context,
+    (binding) => ({
+      type: "skyforms:mail:recipients",
+      ...binding,
+      preparedByUserId: VIEWER.sub,
+      formTitle: "Atölye formu",
+      recipients: [{ name: "Ali Can", email: "ali@ornek.com" }],
+      responseCount: 1,
+      skippedCount: 0,
+      duplicateCount: 0,
+    }),
+    Date.now() + 4 * 60_000,
+  );
+
+  await expect(await toReview(notify)).toContainText(/Amaç\s*Başvuruyla ilgili bilgi/);
+  expect(refused).toBeGreaterThan(0);
+  const go = notify.getByRole("button", { name: "Gönder…", exact: true });
+  await expect(go).toBeDisabled();
+  await notify.getByLabel(/^Bu posta alıcının kendi başvurusu ya da işlemi hakkında/).check();
+  await go.click();
+  await notify.getByRole("dialog").getByRole("button", { name: "Gönder", exact: true }).click();
+  await expect.poll(() => skynotify.sendRequests().map((request) => request.body)).toMatchObject([
+    { recipient_email: "ali@ornek.com", purpose: "islem", transactional_statement: true },
+  ]);
 });
 
 test("a source the API does not vouch for sends the sender back to Forms", async ({ context, skynotify, signIn }) => {
