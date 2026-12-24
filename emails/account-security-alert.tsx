@@ -16,6 +16,9 @@ const SECURITY_PAGE = "https://my.yildizskylab.com/security";
  */
 const byAdministrator = ifEq("EventTitle", "Bir yönetici hesabını değiştirdi");
 
+/** Hesap Merkezi cannot remove a linked sign-in account: the club does. */
+const signInAccountLinked = ifEq("EventTitle", "Giriş hesabı bağlandı");
+
 export const meta: TemplateMeta = {
   key: "account.security-alert",
   name: "Hesap Güvenlik Bildirimi",
@@ -26,11 +29,12 @@ export const meta: TemplateMeta = {
   contentSensitive: true,
   brand: "account",
   trigger:
-    "core-backend, hesabın parolası, geçiş anahtarı, doğrulama uygulaması ya da e-posta adresi değişince ve bir yönetici hesapta değişiklik yapınca, hesabın sahibine; değişikliği kendisi yapsa da gider. Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): POST /v1/notifications ile gönderilince kutuya da düşer. Kapatılan hesaba /single ile yalnız e-posta gider.",
+    "core-backend, hesabın parolası, geçiş anahtarı, doğrulama uygulaması, bağlı giriş hesabı ya da e-posta adresi değişince ve bir yönetici hesapta değişiklik yapınca, hesabın sahibine; değişikliği kendisi yapsa da gider. Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): POST /v1/notifications ile gönderilince kutuya da düşer. Kapatılan hesaba /single ile yalnız e-posta gider.",
   // EventTitle bu listeden biridir, kelimesi kelimesine; kutudaki başlık da odur:
   //   Yeni parola belirlendi (ilk parola da olabilir)
   //   Geçiş anahtarı eklendi / Geçiş anahtarı kaldırıldı
   //   Doğrulama uygulaması eklendi / Doğrulama uygulaması kaldırıldı
+  //   Giriş hesabı bağlandı / Giriş hesabı kaldırıldı
   //   Kişisel e-postan eklendi / Kişisel e-postan değişti / Kişisel e-postan kaldırıldı
   //   Birincil e-postan değişti
   //   Bir yönetici hesabını değiştirdi
@@ -108,6 +112,7 @@ export default function AccountSecurityAlert() {
         {elseBranch}
         Bu değişiklikten haberin yoksa hesabını güvene al: parolanı değiştir, tanımadığın geçiş anahtarını (passkey) ve
         cihazı kaldır. Giremiyorsan info@yildizskylab.com adresine yaz.
+        {`${signInAccountLinked} Bağlanan hesabı kaldırmamız için de bu adrese yaz.${end}`}
         {end}
       </Note>
 
