@@ -33,6 +33,10 @@ describe("a refused approval action", () => {
       text: "İstek bu işlem hazırlanırken değişti. İstek yeniden yüklendi; son hâline bakıp tekrar dene.",
       reload: true,
     });
+    assert.deepEqual(approvalRefusal(refusal(409, "mail_approval.changed", { revision: 3 }), "approve"), {
+      text: "İstek sen açtıktan sonra değişti; kararın uygulanmadı. Şimdi son hâlini görüyorsun, ona bakıp karar ver.",
+      reload: true,
+    });
   });
 
   it("says an expired request is final, and what state a request moved to", () => {

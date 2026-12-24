@@ -92,6 +92,7 @@ import { DeliveryFields } from './DeliveryFields';
 import { EditComparison } from './EditComparison';
 import { ScheduledApprovalActions } from './ScheduledApproval';
 import { InboxCard, SendPlan, planFacts } from './SendPlan';
+import { WithdrawRequest } from './WithdrawRequest';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { Facts } from '@/components/common/Facts';
 import { NavButton } from '@/components/common/NavButton';
@@ -124,8 +125,8 @@ export function ApprovalDetail({ id }: { id: string }) {
   return <ApprovalView approval={approval.data} reload={approval.reload} notice={notice} setNotice={setNotice} />;
 }
 
-/** `delivery`: where it goes and what the inbox says; null where only the fields are edited. */
-type Editing = Readonly<{ initial: FieldInput; current: FieldInput; inexact: string[]; delivery: DeliveryInput | null }>;
+/** `delivery`: where it goes and what the inbox says; null where only the fields are edited. `revision`: the request's when the edit began. */
+type Editing = Readonly<{ revision: number | undefined; initial: FieldInput; current: FieldInput; inexact: string[]; delivery: DeliveryInput | null }>;
 
 function ApprovalView({
   approval,
@@ -196,8 +197,10 @@ function ApprovalView({
   );
 
   const [started, setEditing] = useState<Editing | null>(null);
-  // An edit shows only while the request can still be edited: one that moved on under it (reloaded after a refusal) drops it.
-  const editing = started && actions.actions.includes('edit') ? started : null;
+  // An edit shows only while the request can still be edited, and is what it was made from: one that moved on under it (reloaded after a refusal) drops it.
+  const canEdit = actions.actions.includes('edit');
+  const outdated = started !== null && canEdit && started.revision !== approval.revision;
+  const editing = started && canEdit && !outdated ? started : null;
   const [tried, setTried] = useState(false);
   const [decision, setDecision] = useState<Decision | null>(null);
   const [busy, setBusy] = useState(false);
@@ -223,13 +226,14 @@ function ApprovalView({
   function startEditing() {
     const { input, inexact } = inputFromVariables(fields, approval.body_variables);
     const offered = goesToInbox(approval) || (editsChannels.status === 'success' && editsChannels.data);
-    setEditing({ initial: input, current: input, inexact, delivery: offered ? deliveryInput(approval) : null });
+    setEditing({ revision: approval.revision, initial: input, current: input, inexact, delivery: offered ? deliveryInput(approval) : null });
     setTried(false);
     setNotice(null);
   }
 
   function ask(next: Decision) {
     setNotice(null);
+    if (outdated) setEditing(null);
     if (DECISIONS[next].withEdit) {
       setTried(true);
       if (!edit?.ok || unchanged) return;
@@ -240,7 +244,7 @@ function ApprovalView({
   /** What is wrong with the time picked, when the server says so: the confirmation stays open with it. */
   async function decide(chosen: Decision, text: string, goes: GoesAt | null): Promise<string | null> {
     setBusy(true);
-    const body = decisionBody(chosen, text, edit?.ok ? edit.body : null, goes);
+    const body = decisionBody(chosen, text, edit?.ok ? edit.body : null, { goes, revision: approval.revision });
     try {
       const answer = await api.post<MailApproval>(`/mail_approvals/${encodeURIComponent(approval.id)}/${DECISIONS[chosen].path}`, body);
       approvalsChanged();
@@ -300,6 +304,7 @@ function ApprovalView({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
       <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
       <section aria-label="Karar" className="space-y-4 rounded-lg border border-border bg-card p-4">
+        {outdated ? <Notice tone="warning">Düzenlemen isteğin eski hâli içindi; uygulanmadı.</Notice> : null}
         {editing ? (
           <EditPanel
             fields={fields}
@@ -593,6 +598,7 @@ function DecisionPanel({
           <Button variant="destructive" onClick={() => onDecide('reject')} disabled={busy}>
             Reddet…
           </Button>
+          {can('withdraw') ? <WithdrawRequest approval={approval} disabled={busy} onNotice={onNotice} reload={reload} /> : null}
         </div>
       </>
     );
@@ -667,7 +673,9 @@ function DecisionPanel({
   if (can('resubmit')) {
     return (
       <>
-        <Lead title={actions.state === 'rejected' ? 'İsteğin reddedildi' : 'Onaycının düzenlemesini kabul etmedin'}>
+        <Lead
+          title={actions.state === 'rejected' ? 'İsteğin reddedildi' : actions.state === 'withdrawn' ? 'İsteğini geri çektin' : 'Onaycının düzenlemesini kabul etmedin'}
+        >
           {decision?.kind === 'rejected' ? (
             <p className="text-secondary-foreground">
               {eventActorName(decision)}: “{decision.note}”
@@ -706,6 +714,11 @@ function DecisionPanel({
             <DeadlineLine approval={approval} />
           </Lead>
           <SendPlan approval={approval} now={now} />
+          {can('withdraw') ? (
+            <div>
+              <WithdrawRequest approval={approval} disabled={busy} onNotice={onNotice} reload={reload} />
+            </div>
+          ) : null}
         </>
       );
     case 'returned':
@@ -746,7 +759,13 @@ function DecisionPanel({
           <p>Gönderilmedi; isteyen düzenleyip yeniden sunabilir.</p>
         </Lead>
       );
-    default:
+    case 'withdrawn':
+      return (
+        <Lead title="İsteyen isteği geri çekti">
+          <p>Gönderilmedi; isteyen düzenleyip yeniden sunabilir.</p>
+        </Lead>
+      );
+    case 'expired':
       return (
         <Lead title="Süresi doldu">
           <p>7 gün içinde karar verilmedi; gönderilmedi.</p>

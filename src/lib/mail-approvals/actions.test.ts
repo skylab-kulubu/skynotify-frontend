@@ -108,6 +108,23 @@ describe("what the submitter can do", () => {
   });
 });
 
+describe("a request whose backend gives its revision", () => {
+  const given = (state: ApprovalState, of: Parameters<typeof request>[1] = {}) => ({ ...request(state, of), revision: 1 });
+
+  it("is taken back by its submitter while it is pending, and submitted again", () => {
+    assert.deepEqual(viewerActions(given("pending"), submitter, NOW).actions, ["withdraw"]);
+    assert.deepEqual(viewerActions(given("returned"), submitter, NOW).actions, ["accept", "decline"]);
+    assert.deepEqual(viewerActions(given("withdrawn"), submitter, NOW).actions, ["resubmit"]);
+    assert.deepEqual(viewerActions(given("pending", { submitter: APPROVER }), approver, NOW).actions, ["approve", "edit", "reject", "withdraw"]);
+  });
+
+  it("is not taken back by an approver or anyone else, and not decided once it was", () => {
+    assert.deepEqual(viewerActions(given("pending"), approver, NOW).actions, ["approve", "edit", "reject"]);
+    assert.deepEqual(viewerActions(given("pending"), bystander, NOW).actions, []);
+    assert.deepEqual(viewerActions(given("withdrawn"), approver, NOW).actions, []);
+  });
+});
+
 describe("what anyone else can do", () => {
   it("is nothing: a request is its submitter's and the approvers'", () => {
     for (const state of ["pending", "returned", "approved", "rejected", "declined", "expired"] as const) {

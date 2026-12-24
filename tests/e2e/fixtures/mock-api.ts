@@ -405,13 +405,13 @@ const ERASED_NOTE = "[silindi]";
 
 const PLAUSIBLE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export type ApprovalState = "pending" | "returned" | "approved" | "rejected" | "declined" | "expired";
+export type ApprovalState = "pending" | "returned" | "approved" | "rejected" | "declined" | "expired" | "withdrawn";
 
 type ApprovalChange = { field: "variable" | "template" | "audience" | "channels" | "inbox" | "schedule"; name: string | null; before: unknown; after: unknown };
 
 export type ApprovalEventRecord = {
   seq: number;
-  kind: "submitted" | "resubmitted" | "edited" | "returned" | "accepted" | "declined" | "approved" | "rejected" | "expired" | "dropped" | "schedule_failed" | "cancelled" | "sent";
+  kind: "submitted" | "resubmitted" | "edited" | "returned" | "accepted" | "declined" | "approved" | "rejected" | "expired" | "withdrawn" | "dropped" | "schedule_failed" | "cancelled" | "sent";
   actor: { sub: string; name: string } | null;
   note: string | null;
   changes: ApprovalChange[];
@@ -608,6 +608,7 @@ export class MockSkyNotify {
   private readonly approvals = new Map<string, ApprovalRecord>();
   private readonly approvalRefusals = new Map<string, Answer>();
   private approvalChannels: { inbox: boolean } | null = null;
+  private approvalRevisions = false;
   private notificationProblem: string | null = null;
   private senderPaused = false;
   /** What the summary's `engine` says; null for a version that does not tell the engine's state. */
@@ -1283,13 +1284,30 @@ export class MockSkyNotify {
     this.approvalChannels = { inbox };
   }
 
+  /**
+   * SkyNotify says a request's `revision`, refuses a decision made on an older
+   * one and lets its submitter take a pending request back; before that it
+   * does none of it.
+   */
+  openApprovalRevisions() {
+    this.approvalRevisions = true;
+  }
+
+  /** Someone else rejected the request and its submitter submitted it again, as `more`, while a page had it open. */
+  rejectAndResubmit(id: string, by: Person, more: Partial<Pick<ApprovalRecord, "body_variables" | "schedule">>) {
+    const record = this.approval(id);
+    this.record(record, "rejected", by, { note: "Düzelt." });
+    Object.assign(record, more);
+    this.record(record, "resubmitted", record.submitter as Person);
+  }
+
   approval(id: string): ApprovalRecord {
     const record = this.approvals.get(id);
     if (!record) throw new Error(`no approval ${id}`);
     return record;
   }
 
-  /** The next `action` (submit, resubmit, approve, return, reject, accept, decline, cancel, schedule) gets this answer instead. */
+  /** The next `action` (submit, resubmit, approve, return, reject, accept, decline, cancel, schedule, withdraw) gets this answer instead. */
   refuseApproval(action: string, answer: Answer) {
     this.approvalRefusals.set(action, answer);
   }
@@ -2544,6 +2562,7 @@ export class MockSkyNotify {
     const nobody = { mail_list_id: null, name: null, source: null, recipient_full_name: null, recipient_email: null };
     const item = {
       id: record.id,
+      ...(this.approvalRevisions ? { revision: record.history.length } : {}),
       state: this.stateOf(record),
       submitter: { sub: record.submitter.sub, name: record.submitter.name, email: record.submitter.email },
       template: {
@@ -2732,7 +2751,7 @@ export class MockSkyNotify {
 
     if (path === "/mail_approvals" && method === "GET") {
       const state = query.get("state");
-      if (state && !["pending", "returned", "approved", "rejected", "declined", "expired"].includes(state)) {
+      if (state && !["pending", "returned", "approved", "rejected", "declined", "expired", ...(this.approvalRevisions ? ["withdrawn"] : [])].includes(state)) {
         return refuse(400, "validation.error", { errors: [{ field: "state", code: "oneof" }] });
       }
       const own = !readsAll || query.get("mine") === "true";
@@ -2749,8 +2768,8 @@ export class MockSkyNotify {
       return this.page(listed, query);
     }
 
-    const match = /^\/mail_approvals\/([^/]+)(?:\/(approve|return|reject|accept|decline|resubmit|cancel|schedule))?$/.exec(path);
-    if (!match || (!this.approvalChannels && (match[2] === "cancel" || match[2] === "schedule"))) return refuse(404, "server.not_found");
+    const match = /^\/mail_approvals\/([^/]+)(?:\/(approve|return|reject|accept|decline|resubmit|cancel|schedule|withdraw))?$/.exec(path);
+    if (!match || (!this.approvalChannels && (match[2] === "cancel" || match[2] === "schedule")) || (!this.approvalRevisions && match[2] === "withdraw")) return refuse(404, "server.not_found");
     const [, id, action] = match;
     const record = this.approvals.get(id);
     if (!record || (!readsAll && record.submitter.sub !== caller.sub)) return refuse(404, "server.not_found");
@@ -2769,16 +2788,19 @@ export class MockSkyNotify {
 
     const state = this.stateOf(record);
     const over = state === "approved" && (record.schedule?.state === "cancelled" || record.schedule?.state === "fire_failed");
-    const allowed = approverAction ? ["pending"] : action === "resubmit" ? ["rejected", "declined", ...(over ? ["approved"] : [])] : ["returned"];
+    const allowed = approverAction || action === "withdraw" ? ["pending"] : action === "resubmit" ? ["rejected", "declined", "withdrawn", ...(over ? ["approved"] : [])] : ["returned"];
     if (state === "expired" && record.state !== "expired" && action !== "resubmit") {
       record.state = "expired";
       this.record(record, "expired", null);
       return refuse(409, "mail_approval.expired", { deadline_at: record.deadline_at });
     }
+    const revision = record.history.length;
+    const changed = this.approvalRevisions && approverAction && fields.revision !== undefined && fields.revision !== revision;
     if (action === "approve" && state === "approved" && fields.body_variables === undefined) {
       return { status: 200, body: this.approvalView(record, true) };
     }
     if (!allowed.includes(state)) return refuse(409, "mail_approval.state_conflict", { state, allowed });
+    if (changed) return refuse(409, "mail_approval.changed", { revision });
     const row = this.row(record.templateId);
     const republished = row.published_version_id !== record.versionId;
     if ((action === "approve" || action === "accept") && republished) {
@@ -2852,6 +2874,11 @@ export class MockSkyNotify {
         record.state = "approved";
         this.record(record, "accepted", caller, { task_id: record.task_ids[0] });
         return resolved();
+      }
+      case "withdraw": {
+        record.state = "withdrawn";
+        this.record(record, "withdrawn", caller);
+        return { status: 200, body: this.approvalView(record, true) };
       }
       case "decline": {
         record.state = "declined";
