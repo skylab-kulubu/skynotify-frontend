@@ -113,6 +113,7 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
     "mail_approval.template_republished",
     "Bu istek sunulduktan sonra şablonun yeni bir sürümü yayımlandı; sunulan posta gönderilemez.",
   ],
+  ["mail_approval.schedule_passed", "İstenen gidiş zamanı geçti."],
   ["mail_approval.not_submitter", "Bu işlemi yalnız isteği sunan yapabilir."],
   ["mail_approval.no_edit", "Düzenleme sunulan değerlerle aynı."],
   // A send's purpose and category (skynotify-backend #99).
@@ -179,6 +180,18 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["mail_task_draft.incomplete", "Şablon ya da kitle seçilmemiş."],
   ["mail_task_draft.template_unavailable", "Şablon arşivlenmiş ya da artık yok."],
   ["mail_task_draft.audience_unavailable", "Liste arşivlenmiş ya da listede, grupta kimse yok."],
+  // The in-app inbox among a send's channels; mail-approvals/refusals.ts says which part of the text was refused.
+  ["send.inbox_not_enabled", "Uygulama içi kutuya gönderim şu an kapalı."],
+  ["send.inbox_needs_accounts", "Uygulama içi kutuya yalnız kulüp grubu ve ekip gönderimleri yazılır."],
+  ["send.inbox_not_supported", "Bu gönderim uygulama içi kutuya yazılamaz."],
+  ["send.inbox_promotional", "Tanıtım içeren gönderim uygulama içi kutuya yazılmaz."],
+  ["send.inbox_invalid", "Kutu metni kabul edilmedi."],
+  ["send.inbox_unused", "Kutu metni yalnız uygulama içi kutu seçiliyken gönderilir."],
+  ["send.inbox_no_recipients", "Uygulama içi kutuya yazılabilecek kimse yok."],
+  ["send.channels_invalid", "Gönderim kanalı geçersiz."],
+  ["news_send.already_scheduled", "Bu haber bu kitleye zaten zamanlanmış."],
+  ["news_send.kind_changed", "Kaydın türü değişmiş; gönderimi iptal edip yeniden zamanla."],
+  ["schedule.field_not_allowed", "Bu gönderimin içeriği buradan değiştirilemez."],
   // A scheduled send; send-schedule.ts adds the time or the reason the API names.
   ["schedule.too_soon", "Seçilen saat çok yakın; en az 10 dakika sonrası seçilebilir."],
   ["schedule.too_far", "Seçilen gün çok uzak; en geç 30 gün sonrası seçilebilir."],

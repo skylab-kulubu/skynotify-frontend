@@ -20,13 +20,25 @@ import { failuresText, uncertainCount } from '@/lib/send-retry';
 import { neverWentOut } from '@/lib/send-schedule';
 import { contentNote, formatCount, formatSendTime, returnedText, sendFigures, sendHref, templateLabel, type Send } from '@/lib/sends';
 import { sendTracked } from '@/lib/tracking-report';
+import { channelsText, goesByMail } from '@/lib/send-channels';
 import { ContentViewsSection } from './ContentViews';
+import { InboxDelivery } from './InboxDelivery';
 import { NewsSends } from './NewsSends';
 import { SendHistory } from './SendHistory';
 import { SECTION_ID } from './send-detail';
 
-/** Teslim: reached, waiting and not reached along one thin bar with its legend, then what the bar does not say. */
+/** Teslim, the mail's, and the inbox's under it; a send to the inbox alone has no mail to tell of. */
 export function DeliveryBlock({ send }: { send: Send }) {
+  return (
+    <>
+      {goesByMail(send) ? <MailDelivery send={send} /> : null}
+      <InboxDelivery send={send} />
+    </>
+  );
+}
+
+/** Teslim: reached, waiting and not reached along one thin bar with its legend, then what the bar does not say. */
+function MailDelivery({ send }: { send: Send }) {
   const figures = sendFigures(send.recipient_counts);
   const counts = send.recipient_counts;
   const waiting = counts.pending + counts.processing;
@@ -82,6 +94,7 @@ function FactsBlock({ send, events }: { send: Send; events: Query<SendEvent[]> }
   );
   const source = send.source ?? null;
   const title = source ? newsTitle(send) : null;
+  const channels = channelsText(send.channels);
   const items: Fact[] = [
     {
       label: 'Şablon',
@@ -147,6 +160,7 @@ function FactsBlock({ send, events }: { send: Send; events: Query<SendEvent[]> }
       : []),
     ...(by ? [{ label: 'Gönderen', value: by }] : []),
     { label: 'Oluşturuldu', value: formatSendTime(send.created_at) },
+    ...(channels ? [{ label: 'Kanal', value: channels }] : []),
     ...(send.schedule ? [{ label: 'Gidiş', value: `${formatSendTime(send.schedule.scheduled_at)} (İstanbul)` }] : []),
     { label: 'Takip', value: sendTracked(send) ? 'Açık' : 'Kapalı' },
     ...(purpose ? [{ label: 'Amaç', value: purpose }] : []),

@@ -104,13 +104,14 @@ const HAPPENED: Partial<Record<SendEventKind, string>> = {
 
 /**
  * The event's line: who (null when Notify did it by itself) and what. An
- * approval event reads as the request's history does on its own page.
+ * approval event reads as the request's history does on its own page;
+ * `waited`: the approval was for a time of its own (waitedAfterApproval).
  */
-export function eventLine(event: SendEvent): { who: string | null; what: string } {
+export function eventLine(event: SendEvent, { waited = false }: { waited?: boolean } = {}): { who: string | null; what: string } {
   if (event.kind.startsWith("approval_")) {
     const kind = event.kind.slice("approval_".length) as ApprovalEventKind;
-    const label = approvalEventLabel({ kind });
-    return event.actor ? { who: actorName(event.actor), what: label.toLocaleLowerCase("tr-TR") } : { who: null, what: label };
+    const label = approvalEventLabel({ kind }, { waits: waited });
+    return event.actor && kind !== "dropped" ? { who: actorName(event.actor), what: label.toLocaleLowerCase("tr-TR") } : { who: null, what: label };
   }
   if (event.kind === "paused" && event.reason === "failure_rate") {
     return { who: null, what: "Hatalar çoğaldı, kendiliğinden duraklatıldı" };
@@ -122,6 +123,11 @@ export function eventLine(event: SendEvent): { who: string | null; what: string 
   const byWhom = DONE_BY[event.kind];
   if (event.actor && byWhom) return { who: actorName(event.actor), what: byWhom };
   return { who: null, what: HAPPENED[event.kind] ?? event.kind };
+}
+
+/** Whether the send's approval did not send it: it went out, was given up or cancelled at a step of its own. */
+export function waitedAfterApproval(events: readonly Pick<SendEvent, "kind">[]): boolean {
+  return events.some(({ kind }) => kind === "approval_sent" || kind === "approval_schedule_failed" || kind === "approval_cancelled");
 }
 
 /** The numbers an event tells, as short parts: "12 alıcı", "10 gönderildi · 2 atlandı". */
@@ -187,6 +193,7 @@ export function eventTone(event: Pick<SendEvent, "kind" | "counts">): EventTone 
   switch (event.kind) {
     case "paused":
     case "approval_returned":
+    case "approval_dropped":
       return "warning";
     case "cancelled":
     case "bounced":
@@ -194,6 +201,8 @@ export function eventTone(event: Pick<SendEvent, "kind" | "counts">): EventTone 
     case "approval_rejected":
     case "approval_declined":
     case "approval_expired":
+    case "approval_schedule_failed":
+    case "approval_cancelled":
       return "danger";
     case "finished":
       return event.counts?.failed ? "warning" : "success";

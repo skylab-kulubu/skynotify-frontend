@@ -49,6 +49,7 @@ import { SendControlBadge, SendControlNotice, useSendControls } from './SendCont
 import { useRetryFailed } from './RetryFailed';
 import { useResendMissing } from './ResendMissing';
 import { ScheduleEdit } from './ScheduleEdit';
+import { SourceChanged } from './SourceChanged';
 import { NeverTrackedBlock, TrackingBlock } from '@/components/send/tracking/TrackingBlock';
 import { DeliveryBlock, SendAsideRest } from './SendAside';
 import { SendRecipients } from './SendRecipients';
@@ -192,6 +193,7 @@ function SendView({
 
       {notice ? <OutcomeNotice notice={notice} onDismiss={onDismiss} /> : null}
       <SendControlNotice send={send} />
+      <SourceChanged send={send} onNotice={onNotice} onChanged={onChanged} />
       {late ? <p className="text-xs text-muted-foreground">{lateNote(send)}</p> : null}
 
       {/* On a phone: Teslim and the opens, the recipients, then the rest of the column. */}

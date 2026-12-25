@@ -23,6 +23,7 @@ import { formatClubTime } from "./format";
 import { pageRange } from "./list-view";
 import type { NewsSource } from "./news-source";
 import { mailRecipientLabel, recipientLabel } from "./people";
+import type { InboxCounts, InboxMessage, SendChannels } from "./send-channels";
 import type { FailureCounts } from "./send-retry";
 import type { SendSchedule } from "./send-schedule";
 
@@ -125,6 +126,26 @@ export type Send = Readonly<{
   retryable_uncertain?: number;
   /** How many times its failures were retried by hand. */
   retry_rounds?: number;
+  /** Where it goes: by e-mail, to the in-app inbox, or both; absent from a backend before the channels, which sends mail. */
+  channels?: SendChannels;
+  /** What its inbox items say; null for none and once its content is emptied. On the send's own page only. */
+  inbox?: InboxMessage | null;
+  /** The inbox items written, and who got none; null without the inbox and until a scheduled send goes. On the send's own page only. */
+  inbox_counts?: InboxCounts | null;
+  /** The News record the send was made of; null for any other. */
+  source?: SendSource | null;
+}>;
+
+/** A send's News record. What the site says of it now (`current_*`, `changed`) comes on the send's own page only. */
+export type SendSource = Readonly<{
+  kind: "news";
+  slug: string;
+  /** The record's version the mail was made of. */
+  version: number;
+  current_version?: number | null;
+  current_state?: "published" | "not_published" | "unavailable" | null;
+  /** The record has another version now; a scheduled send still goes as it was scheduled. */
+  changed?: boolean;
 }>;
 
 /**
@@ -833,8 +854,9 @@ const NO_RECIPIENTS_YET: Readonly<Record<Exclude<SendSchedule["state"], "fired">
  * rows; the API calls such a send sending for its first minute and failed
  * after — its template would not render, or its audience had no one in it.
  */
-export function noRecipientsNote(send: Pick<Send, "created_at" | "schedule">, now: Date = new Date()): string {
+export function noRecipientsNote(send: Pick<Send, "created_at" | "schedule" | "channels">, now: Date = new Date()): string {
   if (send.schedule && send.schedule.state !== "fired") return NO_RECIPIENTS_YET[send.schedule.state];
+  if (send.channels && !send.channels.includes("email")) return "Bu gönderimde e-posta yok; uygulama içi kutuya yazıldı.";
   const age = now.getTime() - new Date(send.schedule?.fired_at ?? send.created_at).getTime();
   return age < QUEUE_GRACE_MS
     ? "Alıcılar sıraya alınıyor. Birkaç saniye sonra sayfayı yenile."

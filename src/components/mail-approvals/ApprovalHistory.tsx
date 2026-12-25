@@ -2,7 +2,8 @@
 
 import { formatClubTime } from '@/lib/format';
 import { decidedOwnRequest, eventActorName, eventLabel, type ApprovalChange, type MailApproval } from '@/lib/mail-approvals/approvals';
-import { valueText } from '@/lib/mail-approvals/edit';
+import { channelsIn, inboxIn, valueText } from '@/lib/mail-approvals/edit';
+import { deliveryChanges, type DeliveryChange } from '@/lib/mail-approvals/plan';
 import type { VariableField } from '@/lib/send-form/fields';
 import { namedTeams, teamIdsIn, type TeamNames } from '@/lib/send-form/teams';
 import { SendsLink } from './ApprovalParts';
@@ -13,6 +14,14 @@ function short(text: string | null): string {
   return text.length > 140 ? `${text.slice(0, 140)}…` : text;
 }
 
+const timeText = (value: unknown) => (typeof value === 'string' && value !== '' ? formatClubTime(value) : 'onaylanınca');
+
+/** A change of where it goes or what the inbox says, each part that differs on its own line. */
+function deliveryLines({ field, before, after }: ApprovalChange): DeliveryChange[] {
+  if (field === 'channels') return deliveryChanges({ channels: channelsIn(before), inbox: null }, { channels: channelsIn(after), inbox: null });
+  return deliveryChanges({ channels: [], inbox: inboxIn(before) }, { channels: [], inbox: inboxIn(after) });
+}
+
 function ChangeLine({ change, fields, teamName }: { change: ApprovalChange; fields: readonly VariableField[]; teamName: TeamNames }) {
   if (change.field === 'template') return <li>Şablonun güncel sürümüne geçti.</li>;
   if (change.field === 'audience') {
@@ -20,6 +29,20 @@ function ChangeLine({ change, fields, teamName }: { change: ApprovalChange; fiel
     const after = new Set(teamIdsIn(change.after).map((id) => id.toLowerCase()));
     const out = teamIdsIn(change.before).filter((id) => !after.has(id.toLowerCase()));
     return <li>{out.length > 0 ? `Gönderimden çıkarılan ekipler: ${namedTeams(out, teamName)}.` : 'Alıcılar değişti.'}</li>;
+  }
+  if (change.field === 'schedule') {
+    return (
+      <li>
+        <span className="text-secondary-foreground">Gidiş zamanı</span>: {timeText(change.before)} → {timeText(change.after)}
+      </li>
+    );
+  }
+  if (change.field === 'channels' || change.field === 'inbox') {
+    return deliveryLines(change).map(({ key, label, before, after }) => (
+      <li key={key} className="break-words">
+        <span className="text-secondary-foreground">{label}</span>: “{short(before)}” → “{short(after)}”
+      </li>
+    ));
   }
   const field = fields.find((candidate) => candidate.name === change.name);
   const kind = field?.kind ?? 'text';
@@ -54,21 +77,27 @@ export function ApprovalHistory({
     <ol className="space-y-3 border-l border-border pl-4">
       {events.map((event) => {
         const own = decidedOwnRequest(event, approval.submitter);
+        // An approval for a time of its own opened no send: it goes at that time.
+        const label = eventLabel(event, { waits: Boolean(approval.schedule) && !event.task_id });
+        // An approval that fell, or a send that did not start, is no one's act: its note is the reason.
+        const happened = event.kind === 'dropped' || event.kind === 'schedule_failed';
         return (
           <li key={event.seq} className="relative space-y-1 text-sm">
             <span className="absolute top-1.5 -left-[1.3rem] size-2 rounded-full bg-faint-foreground" aria-hidden />
             <p className="text-secondary-foreground">
-              {event.actor ? (
+              {event.actor && !happened ? (
                 <>
-                  <span className="font-medium">{eventActorName(event)}</span> {eventLabel(event).toLocaleLowerCase('tr-TR')}
+                  <span className="font-medium">{eventActorName(event)}</span> {label.toLocaleLowerCase('tr-TR')}
                 </>
               ) : (
-                eventLabel(event)
+                label
               )}
               {own ? <span className="text-2xs ml-2 rounded border border-border px-1.5 py-0.5 text-muted-foreground">kendi isteği</span> : null}
             </p>
             <p className="text-2xs text-subtle-foreground tabular-nums">{formatClubTime(event.at)}</p>
-            {event.note ? (
+            {event.note && happened ? (
+              <p className="text-xs break-words text-secondary-foreground">{event.note}</p>
+            ) : event.note ? (
               <p className="text-xs break-words whitespace-pre-line text-secondary-foreground">
                 {event.kind === 'rejected' ? 'Gerekçe: ' : 'Not: '}“{event.note}”
               </p>
