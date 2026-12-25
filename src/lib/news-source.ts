@@ -29,6 +29,8 @@ export type NewsSource = Readonly<{
   current_version?: number | null;
   /** What the CMS says of the record now: only on a send's own page. `unavailable`: it did not answer. */
   current_state?: "published" | "not_published" | "unavailable" | null;
+  /** The record has another version now; a scheduled send still goes as it was scheduled. Only on a send's own page. */
+  changed?: boolean;
   audience_type: "members" | "teams";
   /** The teams' Keycloak group paths; empty for members. */
   teams: readonly string[];

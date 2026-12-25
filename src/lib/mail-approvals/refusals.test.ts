@@ -286,3 +286,21 @@ describe("a refused Team request", () => {
     assert.equal(approvalRefusal(tooMany, "submit").text, "Bir istekte en çok 50 ekip olur.");
   });
 });
+
+describe("a refusal over the time or the channels", () => {
+  it("reads the request again once it no longer waits, and says what is wrong with a time", () => {
+    const moved = approvalRefusal(refusal(409, "mail_approval.state_conflict", { state: "approved" }), "cancel");
+    assert.equal(moved.reload, true);
+    assert.match(moved.text, /artık gidiş saatini beklemiyor/);
+    assert.equal(approvalRefusal(refusal(409, "mail_approval.schedule_passed"), "approve").reload, true);
+    assert.match(approvalRefusal(refusal(409, "mail_approval.schedule_passed"), "accept").text, /Kabul etme ve yeniden sun/);
+    assert.equal(approvalRefusal(refusal(400, "schedule.too_soon"), "reschedule").reload, false);
+  });
+
+  it("names the part of the inbox text and what is wrong with it", () => {
+    const text = (params: Record<string, unknown>) => approvalRefusal(refusal(400, "send.inbox_invalid", params), "approveEdited").text;
+    assert.equal(text({ part: "title", reason: "too_long" }), "Kutu başlığı en çok 200 karakter olur.");
+    assert.equal(text({ part: "summary", reason: "contact" }), "Kutu özeti e-posta adresi ya da telefon numarası içeremez.");
+    assert.equal(text({ part: "link", reason: "?" }), "Kutu bağlantısı kabul edilmedi.");
+  });
+});

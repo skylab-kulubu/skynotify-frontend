@@ -26,7 +26,7 @@ import {
 import { Button, StateCard, Timeline, type TimelineItem } from '@skylab-kulubu/skylcn-ui';
 import type { Query } from '@/lib/api/react';
 import { approvalHref } from '@/lib/mail-approvals/approvals';
-import { eventCounts, eventLine, eventScheduleNote, eventTime, eventTone, type SendEvent, type SendEventKind } from '@/lib/send-events';
+import { eventCounts, eventLine, eventScheduleNote, eventTime, eventTone, waitedAfterApproval, type SendEvent, type SendEventKind } from '@/lib/send-events';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 const ICON: Partial<Record<SendEventKind, LucideIcon>> = {
@@ -55,7 +55,9 @@ function EventDetail({ event, approval }: { event: SendEvent; approval: string |
     <span className="flex flex-col gap-0.5">
       {schedule ? <span className="tabular-nums">{schedule}</span> : null}
       {counts.length > 0 ? <span className="tabular-nums">{counts.join(' · ')}</span> : null}
-      {note ? (
+      {note && (event.kind === 'approval_dropped' || event.kind === 'approval_schedule_failed') ? (
+        <span className="break-words text-secondary-foreground">{note}</span>
+      ) : note ? (
         <span className="break-words whitespace-pre-line text-secondary-foreground">
           {event.kind === 'approval_rejected' ? 'Gerekçe: ' : 'Not: '}“{note}”
         </span>
@@ -71,11 +73,12 @@ function EventDetail({ event, approval }: { event: SendEvent; approval: string |
 
 function timelineItems(events: readonly SendEvent[]): TimelineItem[] {
   const first = events.findIndex((event) => event.approval_id);
-  return events.map((event, index) => timelineItem(event, index, index === first ? event.approval_id ?? null : null));
+  const waited = waitedAfterApproval(events);
+  return events.map((event, index) => timelineItem(event, index, index === first ? event.approval_id ?? null : null, waited));
 }
 
-function timelineItem(event: SendEvent, index: number, approval: string | null): TimelineItem {
-  const { who, what } = eventLine(event);
+function timelineItem(event: SendEvent, index: number, approval: string | null, waited: boolean): TimelineItem {
+  const { who, what } = eventLine(event, { waited });
   return {
     id: `${index}:${event.kind}`,
     title: who ? (
