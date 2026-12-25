@@ -3994,6 +3994,58 @@
       "{{if and .Theme (eq .Theme `artlab`)}}"
     ]
   },
+  "competition.result-published": {
+    "subject": "{{printf `%.60s` .CompetitionName}}{{if ne (printf `%.60s` .CompetitionName) .CompetitionName}}…{{end}}: sonuç açıklandı",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "CompetitionId",
+      "CompetitionName",
+      "EventId",
+      "EventName",
+      "ResultUrl",
+      "OwnerTeam",
+      "Theme",
+      "EventBannerUrl"
+    ],
+    "requiredVariables": [
+      "CompetitionName"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "CompetitionId",
+      "CompetitionName",
+      "EventBannerUrl",
+      "EventId",
+      "EventName",
+      "OwnerTeam",
+      "ResultUrl",
+      "Theme"
+    ],
+    "referenced": [
+      "CompetitionName",
+      "EventBannerUrl",
+      "EventName",
+      "OwnerTeam",
+      "ResultUrl",
+      "Theme",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.CompetitionName}}",
+      "{{.EventBannerUrl}}",
+      "{{.EventName}}",
+      "{{.OwnerTeam}}",
+      "{{.ResultUrl}}",
+      "{{.UnsubscribeUrl}}",
+      "{{end -}}",
+      "{{if .EventBannerUrl}}",
+      "{{if .OwnerTeam}}",
+      "{{if .ResultUrl}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if and .Theme (eq .Theme `artlab`)}}"
+    ]
+  },
   "skymail.club-address-added": {
     "subject": "Kulüp adresin hesabına eklendi",
     "system": true,

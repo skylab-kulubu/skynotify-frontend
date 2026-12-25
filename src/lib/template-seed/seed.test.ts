@@ -710,10 +710,10 @@ describe("the Template seed's Notification types", () => {
     }
   });
 
-  it("register the approval, problem report, app role, competition entry, award certificate and revoked certificate mails as required, system lane types by e-mail and the inbox", () => {
+  it("register the approval, problem report, app role, competition, award certificate and revoked certificate mails as required, system lane types by e-mail and the inbox", () => {
     const keys = [
       "mail.approval-requested", "mail.approval-resolved", "app.problem-reported", "club.app-role",
-      "competition.entry-added", "competition.entry-removed", "core.certificate-revoked",
+      "competition.entry-added", "competition.entry-removed", "competition.result-published", "core.certificate-revoked",
       "core.award-certificate",
     ];
     for (const key of keys) {

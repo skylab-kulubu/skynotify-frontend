@@ -5,6 +5,7 @@ import { approvalRequest, composePrefill } from "../mail-approvals/edit";
 import {
   COMMERCIAL_STATEMENT,
   GUESTS_SKIPPED,
+  NON_MEMBERS_SKIPPED,
   OWN_EVENT_STATEMENT,
   PURPOSE_REFUSALS,
   PURPOSE_START,
@@ -19,6 +20,7 @@ import {
   ownEventOffered,
   parseCategory,
   purposeAvailable,
+  purposeChoosable,
   purposeChoiceOf,
   purposeFields,
   purposeOf,
@@ -98,8 +100,24 @@ describe("a send's purpose", () => {
     assert.equal(GUESTS_SKIPPED, "Hesabı olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır.");
     const withHint = `${GUESTS_SKIPPED} Posta başvuruyla ilgiliyse “Başvuruyla ilgili bilgi”yi seçin.`;
     assert.equal(guestsSkippedNote(duyuru, "people", null, true), withHint);
-    assert.equal(guestsSkippedNote(duyuru, "form", null, true), withHint);
     assert.equal(guestsSkippedNote(duyuru, "list", internal, true), GUESTS_SKIPPED);
+  });
+
+  it("says a duyuru skips a Forms source's respondents who are no members, whatever the backend asks of guests", () => {
+    assert.equal(NON_MEMBERS_SKIPPED, "Ekiplerde ya da yönetimde olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır.");
+    for (const listConsent of [true, false]) {
+      assert.equal(
+        guestsSkippedNote({ purpose: "duyuru" }, "form", null, listConsent),
+        `${NON_MEMBERS_SKIPPED} Posta başvuruyla ilgiliyse “Başvuruyla ilgili bilgi”yi seçin.`,
+      );
+      assert.equal(guestsSkippedNote({ purpose: "islem" }, "form", null, listConsent), null);
+    }
+  });
+
+  it("sends the people of a legacy Forms transfer an islem only", () => {
+    assert.equal(purposeChoosable("formPeople"), false);
+    assert.equal(purposeProblem(ticked, "formPeople", null), "Beyanı işaretle.");
+    assert.deepEqual(purposeFields({ ...ticked, transactional: true }, "formPeople", null, true), { purpose: "islem", transactional_statement: true });
   });
 
   it("says nothing of guests when none is skipped", () => {

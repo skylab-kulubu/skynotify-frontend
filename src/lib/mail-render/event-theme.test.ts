@@ -34,6 +34,7 @@ const THEMED = [
   "core.certificate-revoked",
   "competition.entry-added",
   "competition.entry-removed",
+  "competition.result-published",
 ];
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -14,7 +14,7 @@ import type { Profile } from "./fixtures/session";
 import { mockSuppressions, seedEkran, TEAMS, type Ekran } from "./ekran/veri";
 
 const PHONE = { width: 320, height: 720 };
-const ALL = ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi", "Şablonlar", "Listeler", "Engellenen adresler"];
+const ALL = ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi", "Raporlar", "Şablonlar", "Listeler", "Engellenen adresler"];
 const DENIED = "Bu sayfayı görme yetkin yok";
 
 const openMenu = (page: Page) => page.getByRole("button", { name: "Menüyü aç" });
