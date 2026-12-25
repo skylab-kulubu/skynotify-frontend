@@ -87,6 +87,8 @@ export type NewsSendSource = Readonly<{ ref: string; slug: string; version: numb
 export type NewsSendCounts = Readonly<{
   members: number;
   followers: number;
+  /** This year's members with no account yet, mailed at the address they gave: in total, not in members. Absent from an older backend. */
+  without_account?: number;
   total: number;
   already_received: number;
   skipped: Readonly<{
@@ -98,7 +100,7 @@ export type NewsSendCounts = Readonly<{
     opted_out: number;
     duplicate_email: number;
     no_unsubscribe_url: number;
-    /** Members of the year with no account yet; absent from a backend before `year_members`. */
+    /** Members of the year with no account yet that an older backend leaves out (`without_account`). */
     no_account?: number;
   }>;
   /** The year whose members were counted; only with `year_members`. */
@@ -301,7 +303,13 @@ export function countParts(count: NewsSendCount, audience: NewsAudienceType | nu
   return [...always, ...others.filter((part) => part.value > 0)];
 }
 
-/** Who paid but has no account to write to; null for none. */
+/** Everyone counted, with this year's members who have no account yet told apart; null for none of them. The panel says it the same. */
+export function withoutAccountText({ counts }: Pick<NewsSendCount, "counts">): string | null {
+  const without = counts.without_account ?? 0;
+  return without > 0 ? `${formatCount(counts.total)} kişi: ${formatCount(counts.total - without)} hesabı olan, ${formatCount(without)} hesabını açmamış üye` : null;
+}
+
+/** Who paid but an older backend does not write to, having no account; null for none. */
 export function noAccountNote({ counts }: Pick<NewsSendCount, "counts">): string | null {
   const missing = counts.skipped.no_account ?? 0;
   return missing > 0 ? `${formatCount(missing)} üye hesabını açmadığı için almayacak.` : null;
