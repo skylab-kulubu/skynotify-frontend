@@ -33,8 +33,11 @@ WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 # The server needs node alone: npm, corepack and yarn (and the packages npm
 # bundles) leave the runtime image.
+# The base image still has BusyBox 1.38.0-r9; the apk upgrade takes its security
+# fix (CVE-2026-124747, 1.38.0-r12 and later). Drop it once the base image has it.
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
     /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \
+ && apk upgrade --no-cache busybox busybox-binsh ssl_client \
  && addgroup -S nextjs && adduser -S -G nextjs nextjs
 COPY --from=builder --chown=nextjs:nextjs /app/public ./public
 COPY --from=builder --chown=nextjs:nextjs /app/.next/standalone ./
