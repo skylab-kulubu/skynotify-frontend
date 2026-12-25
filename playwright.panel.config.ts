@@ -49,6 +49,7 @@ export default defineConfig<{ place: "site" | "panel" }>({
     "send-form.spec.ts",
     "send-history.spec.ts",
     "send-list.spec.ts",
+    "send-reports.spec.ts",
     "sender-paused.spec.ts",
     "sent-content.spec.ts",
     "soft-bounces.spec.ts",

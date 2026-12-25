@@ -148,7 +148,8 @@ import type { Page, Route } from "@playwright/test";
 import { referencedVariables } from "../../../src/lib/mail-render/go-template";
 import { fillSampleValues } from "../../../src/lib/mail-render/preview";
 import { accessOf } from "../../../src/lib/roles";
-import type { SendEngineState } from "../../../src/lib/sends";
+import type { SendReport } from "../../../src/lib/send-reports";
+import type { Send, SendEngineState } from "../../../src/lib/sends";
 import { isVariableName } from "../../../src/lib/template-editor/required-variables";
 import type { VariableLabel } from "../../../src/lib/variable-labels";
 import { E2E_API_URL } from "./env";
@@ -282,6 +283,8 @@ type SendRecord = {
   counts?: Record<string, number | null>;
   /** Its opens and clicks, when a test tracked it (`trackSend`). */
   tracking?: TrackingFixture;
+  /** What Raporlar says of it (`setReport`). */
+  report?: Partial<SendReport>;
   /** It keeps no record of its recipient (erase_after_send, `keepNoRecord`): never tracked. */
   eraseAfterSend?: boolean;
   /** Who opened its masked content, newest first (`recordContentViews`). */
@@ -932,6 +935,11 @@ export class MockSkyNotify {
     this.sends.get(id)!.counts = counts;
   }
 
+  /** What Raporlar says of a send in place of what its rows give; a count set to null is one SkyNotify does not know. */
+  setReport(id: string, report: Partial<SendReport>) {
+    this.sends.get(id)!.report = report;
+  }
+
   /** The send asked for tracking and got it; its read routes answer `fixture`. */
   trackSend(id: string, fixture: TrackingFixture) {
     this.sends.get(id)!.tracking = fixture;
@@ -1580,9 +1588,9 @@ export class MockSkyNotify {
     if (method === "POST" && path === "/mail_tasks/single") {
       return can("skynotify:mails:send", "skynotify:mails:write") ? this.openSingleSend(asFields(body)) : refuse(403, "server.forbidden");
     }
-    // The same sends as a file: the same filters, no paging and no order.
-    if (method === "GET" && (path === "/mail_tasks" || path === "/mail_tasks.csv")) {
-      if (path.endsWith(".csv") && !can("skynotify:mails:read")) return refuse(403, "server.forbidden");
+    // The same sends as a file: the same filters, no paging and no order. And with what came of each: Raporlar, at most 100 a page.
+    if (method === "GET" && (path === "/mail_tasks" || path === "/mail_tasks.csv" || path === "/mail_tasks/report")) {
+      if (path !== "/mail_tasks" && !can("skynotify:mails:read")) return refuse(403, "server.forbidden");
       // kind takes one value or several, comma separated (skynotify-backend feat/kind-coklu); q matches the template and the list;
       // from/to are calendar days in Europe/Istanbul; sent_by a subject; _sort created_at or open_rate, _order asc or desc (B1).
       const kinds = (query.get("kind") ?? "").split(",").map((kind) => kind.trim()).filter(Boolean);
@@ -1606,7 +1614,7 @@ export class MockSkyNotify {
       const sentBy = query.get("sent_by");
       const search = query.get("q")?.trim().toLocaleLowerCase("tr-TR") ?? "";
       const rate = (send: SendRecord): number | null => {
-        const report = send.tracking?.summary.report as { unique_likely_human_opens?: number; tracked_recipients?: number } | null | undefined;
+        const report = (send.report?.tracking ?? send.tracking?.summary.report) as { unique_likely_human_opens?: number; tracked_recipients?: number } | null | undefined;
         return report?.tracked_recipients ? (report.unique_likely_human_opens ?? 0) / report.tracked_recipients : null;
       };
       const sends = [...this.sends.keys()]
@@ -1616,6 +1624,7 @@ export class MockSkyNotify {
         .filter((send) => from === null || Date.parse(send.created_at) >= from)
         .filter((send) => to === null || Date.parse(send.created_at) <= to)
         .filter((send) => sentBy === null || send.sent_by === sentBy)
+        .filter((send) => !query.get("template_id") || send.template.id === query.get("template_id"))
         // status: the send's own (sent, sending, failed), as readSend works it out.
         .filter((send) => !query.get("status") || (this.readSend(send.id, false).body as { status?: string }).status === query.get("status"))
         .filter(
@@ -1637,6 +1646,10 @@ export class MockSkyNotify {
       });
       if (path.endsWith(".csv")) {
         return csvFile("gonderimler", [["Tarih", "Şablon", "Alıcı"], ...sends.map((send) => [send.created_at, send.template.name, String(send.recipients.length)])]);
+      }
+      if (path === "/mail_tasks/report") {
+        if (Number(query.get("_end") ?? 10) - Number(query.get("_start") ?? 0) > 100) return refuse(400, "validation.error");
+        return this.page(sends.map((send) => this.reportOf(send)), query);
       }
       return this.page(sends.map((send) => this.readSend(send.id, false).body), query);
     }
@@ -2393,6 +2406,35 @@ export class MockSkyNotify {
         tracking: send.tracking !== undefined,
         ...this.skipReason(send),
       },
+    };
+  }
+
+  /** A send with what came of it (`GET /mail_tasks/report`): counts from its rows, unless `setReport` says otherwise. */
+  private reportOf(send: SendRecord): SendReport {
+    const { id, created_at, status, template_id, template_name, template_key, audience } = this.readSend(send.id, false).body as Send;
+    const count = (wanted: QueueStatus) => send.recipients.filter((recipient) => recipient.status === wanted).length;
+    const kind = sendKind(send);
+    return {
+      id,
+      created_at,
+      status,
+      kind,
+      template_id,
+      template_name,
+      template_key,
+      audience,
+      purpose: kind === "bulk" ? "duyuru" : "islem",
+      recipients: send.recipients.length,
+      sent: count("sent"),
+      pending: count("pending"),
+      cancelled_at: send.cancelled_at ?? null,
+      tracking_requested: send.report?.tracking != null,
+      delivered: count("sent"),
+      undelivered: 0,
+      refused: 0,
+      tracking: null,
+      unsubscribed: kind === "bulk" ? 0 : null,
+      ...send.report,
     };
   }
 
