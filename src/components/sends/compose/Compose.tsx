@@ -70,6 +70,7 @@ import {
   categoryText,
   sourceOf,
   teamNames,
+  type PurposeAudience,
   type PurposeChoice,
 } from '@/lib/send-form/purpose';
 import {
@@ -162,7 +163,7 @@ export function Compose({
   mode = NEW,
   prefill = null,
   intro,
-  legacyForms = false,
+  legacyForms: fromLegacyForms = false,
   teams = NO_TEAMS,
   teamSeat = false,
   onTeamsRefused,
@@ -234,6 +235,8 @@ export function Compose({
   const [testing, setTesting] = useState<Testing | null>(null);
   const [testTo, setTestTo] = useState(user.email ?? '');
   const submitting = useSubmitting();
+  /** Until the form starts over: what is written then is no transfer's. */
+  const [legacyForms, setLegacyForms] = useState(fromLegacyForms);
   const rootRef = useRef<HTMLDivElement>(null);
   const resubmit = mode.kind === 'resubmit' ? mode.approval : null;
   // Haber on Kime: a new send only, to who may prepare a News send; Devam opens its own form.
@@ -265,14 +268,19 @@ export function Compose({
   const countsOpensOnly = template !== null && opensOnly(template, audience, { always: trackingMode.always });
   // With an older backend, or SKYNOTIFY_MAIL_PURPOSE off, the form says and sends nothing of it.
   // Team mail's purpose is the server's, always shown fixed; only its statement is the sender's.
-  const purposeShown = trackingMode.purpose && !team;
-  const purpose = purposeShown ? purposeFields(purposeChoice, audience, list, trackingMode.listConsent) : null;
+  // The people of a legacy Forms transfer get no duyuru, and a send that names no purpose is one: theirs is
+  // always named, the mode known or not. A backend that takes no purpose ignores it.
+  const legacyPeople = legacyForms && audience === 'people';
+  const purposeShown = (trackingMode.purpose || legacyPeople) && !team;
+  // Team mail is asked nothing below.
+  const purposeAudience: PurposeAudience = audience === 'team' ? 'list' : legacyPeople ? 'formPeople' : audience;
+  const purpose = purposeShown ? purposeFields(purposeChoice, purposeAudience, list, trackingMode.listConsent) : null;
   const purposeBlock = team
     ? purposeChoice.commercialAbsent
       ? null
       : 'Tanıtım beyanını işaretle.'
     : purposeShown
-      ? purposeProblem(purposeChoice, audience, list)
+      ? purposeProblem(purposeChoice, purposeAudience, list)
       : null;
   // The send is kept as a draft while it is written, but for a request sent in again and people from Forms: each has a record of its own.
   const keepsDrafts = useDraftsKept() && !teamSeat && !resubmit && !legacyForms;
@@ -400,7 +408,7 @@ export function Compose({
   // "Diğer seçenekler" starts closed, and opens itself for a problem inside it: a refused category, a team asked for and not picked.
   // A request filled in again with the own event statement ticked opens it too: that statement lifts the guests' consent.
   const [moreOpen, setMoreOpen] = useState(() => purposeChoice.ownEvent);
-  const teamMissing = purposeShown && purposeOf(purposeChoice, audience) === 'duyuru' && purposeChoice.team && sourceOf(purposeChoice, list) === CLUB;
+  const teamMissing = purposeShown && purposeOf(purposeChoice, purposeAudience) === 'duyuru' && purposeChoice.team && sourceOf(purposeChoice, list) === CLUB;
   const moreProblem = categoryProblem !== null || teamMissing;
   useEffect(() => {
     if (moreProblem) setMoreOpen(true);
@@ -547,6 +555,9 @@ export function Compose({
     }
     sending.reset();
     saved.restart();
+    setLegacyForms(false);
+    // Each statement is about the send that has gone; the next one asks for its own.
+    setPurposeChoice((chosen) => ({ ...chosen, transactional: false, commercialAbsent: false, ownEvent: false }));
     setPeople([personEntry()]);
     setAttempts(0);
     setTried(-1);
@@ -632,14 +643,14 @@ export function Compose({
         bulkLaneNote({ mode: trackingMode, audience, purpose: purpose?.purpose ?? null, direct }),
       ].filter((note) => note !== null)
     : [];
-  const guestsNote = purpose && audience !== 'team' ? guestsSkippedNote(purpose, audience, list, trackingMode.listConsent) : null;
+  const guestsNote = purpose ? guestsSkippedNote(purpose, purposeAudience, list, trackingMode.listConsent) : null;
   // What is rarely changed waits under "Diğer seçenekler": the category and the own event statement, and tracking.
-  const categoryOffered = purposeShown && purposeOf(purposeChoice, audience) === 'duyuru';
+  const categoryOffered = purposeShown && purposeOf(purposeChoice, purposeAudience) === 'duyuru';
   const moreOffered = categoryOffered || trackingShown;
   const purposeProps = {
     choice: purposeChoice,
     onChoice: setPurposeChoice,
-    audience: audience === 'team' ? ('list' as const) : audience,
+    audience: purposeAudience,
     list,
     lists,
     categoryProblem,
@@ -677,7 +688,7 @@ export function Compose({
     <div ref={rootRef} className="space-y-6">
       <PageHeader title={resubmit ? 'İsteği yeniden sun' : teamSeat ? TEAM_SEAT_SEND_LABEL : SEND_FORM_TITLE} actions={keepsDrafts ? <DraftsLink /> : undefined} />
 
-      {intro}
+      {fromLegacyForms && !legacyForms ? null : intro}
 
       <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
         <Stepper steps={SEND_STEPS} current={step} className="max-w-xl min-w-0 flex-1 basis-80" />
