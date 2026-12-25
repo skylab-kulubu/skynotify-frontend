@@ -1,6 +1,6 @@
 /**
- * "Haberden gönder": a published News record of inscribed mailed to every member
- * or to some teams, through skynotify-backend's /news_sends routes (tickets 06
+ * "Haberden gönder": a published News record of inscribed mailed to everyone
+ * registered, to the members of the membership year or to some teams, through skynotify-backend's /news_sends routes (tickets 06
  * and 07).
  *
  * The panel, the site and SkyNotify's own "Yeni gönderim" open the same form:
@@ -13,10 +13,11 @@
  */
 import type { Can } from "./access";
 import type { ApiClient } from "./api/client";
-import type { ApiError } from "./api/errors";
+import { asApiError, type ApiError } from "./api/errors";
 import { checkedDelivery, type DeliveryInput, type DeliveryProblems } from "./mail-approvals/plan";
 import type { ListRow } from "./mailing-lists";
 import { inboxProblem, type InboxCounts } from "./send-channels";
+import type { NewsAudienceType, NewsYear } from "./news-audience";
 import { MAIL_ALONE, deliveryFields, type DeliveryFields } from "./send-form/delivery";
 import { scheduleRefusal, unanswered } from "./send-schedule";
 import { SEND_LIST_PATH, formatCount } from "./sends";
@@ -27,12 +28,12 @@ export const NEWS_SUBJECT_MAX = 200;
 export const NEWS_PREHEADER_MAX = 300;
 export const NEWS_TEAMS_MAX = 32;
 
-export type NewsAudienceType = "members" | "teams";
 export type NewsFormat = "full" | "summary";
 
 export type NewsDraft = Readonly<{
   slug: string;
-  audience: Readonly<{ type: NewsAudienceType; teams: readonly string[] }>;
+  /** `type` is null until the sender picks one: a mail to the wrong people cannot be taken back. `year` is the one `year_members` was picked for. */
+  audience: Readonly<{ type: NewsAudienceType | null; teams: readonly string[]; year?: NewsYear }>;
   format: NewsFormat;
   /** Empty: the record's title (a duyuru's after "Duyuru: "). */
   subject: string;
@@ -46,13 +47,16 @@ export type NewsDraft = Readonly<{
 }>;
 
 export function emptyNewsDraft(slug: string): NewsDraft {
-  return { slug, audience: { type: "members", teams: [] }, format: "full", subject: "", preheader: "", statement: false, tracking: false, delivery: MAIL_ALONE };
+  return { slug, audience: { type: null, teams: [] }, format: "full", subject: "", preheader: "", statement: false, tracking: false, delivery: MAIL_ALONE };
 }
+
+/** `requests.NewsSendAudience`. */
+type NewsAudience = Readonly<{ type: NewsAudienceType; teams: string[]; season_id?: string }>;
 
 /** `requests.SendNews`, but for where it goes (delivery.ts deliveryFields): the preview and the test are the mail alone. */
 export type NewsSendRequest = Readonly<{
   slug: string;
-  audience: Readonly<{ type: NewsAudienceType; teams: string[] }>;
+  audience: NewsAudience;
   format: NewsFormat;
   subject: string;
   preheader: string;
@@ -94,7 +98,11 @@ export type NewsSendCounts = Readonly<{
     opted_out: number;
     duplicate_email: number;
     no_unsubscribe_url: number;
+    /** Members of the year with no account yet; absent from a backend before `year_members`. */
+    no_account?: number;
   }>;
+  /** The year whose members were counted; only with `year_members`. */
+  year?: NewsYear | null;
 }>;
 
 /** `handlers.NewsSendCount`. */
@@ -130,14 +138,26 @@ export function newsAccess(can: Can): { prepare: boolean; send: boolean } {
   return { prepare: can["news.prepare"], send: can["news.send"] };
 }
 
-function audienceOf(draft: NewsDraft): NewsSendRequest["audience"] {
-  return draft.audience.type === "members" ? { type: "members", teams: [] } : { type: "teams", teams: [...draft.audience.teams] };
+/** Null until one is picked whole: `year_members` with its year. */
+function audienceOf({ audience: { type, teams, year } }: Pick<NewsDraft, "audience">): NewsAudience | null {
+  if (type === "teams") return { type, teams: [...teams] };
+  if (type === "year_members") return year ? { type, teams: [], season_id: year.season_id } : null;
+  return type && { type, teams: [] };
 }
 
+/** Whether the audience is picked: teams need one of them. */
+export const audiencePicked = (draft: Pick<NewsDraft, "audience">) => {
+  const audience = audienceOf(draft);
+  return audience !== null && (audience.type !== "teams" || audience.teams.length > 0);
+};
+
+/** Never of a draft with no audience: nobody is written to that the sender did not pick. */
 export function newsSendRequest(draft: NewsDraft): NewsSendRequest {
+  const audience = audienceOf(draft);
+  if (!audience) throw new Error("Kitle seçilmedi.");
   return {
     slug: draft.slug.trim(),
-    audience: audienceOf(draft),
+    audience,
     format: draft.format,
     subject: draft.subject.trim(),
     preheader: draft.preheader.trim(),
@@ -146,9 +166,13 @@ export function newsSendRequest(draft: NewsDraft): NewsSendRequest {
   };
 }
 
-export function newsCountRequest(draft: NewsDraft): Pick<NewsSendRequest, "slug" | "audience"> & Partial<Pick<DeliveryFields, "channels">> {
+type NewsCountRequest = Pick<NewsSendRequest, "slug" | "audience"> & Partial<Pick<DeliveryFields, "channels">>;
+
+/** Null while no audience is picked: there is nobody to count. */
+export function newsCountRequest(draft: NewsDraft): NewsCountRequest | null {
+  const audience = audienceOf(draft);
   const { channels } = deliveryFields(draft.delivery);
-  return { slug: draft.slug.trim(), audience: audienceOf(draft), ...(channels ? { channels } : {}) };
+  return audiencePicked(draft) && audience ? { slug: draft.slug.trim(), audience, ...(channels ? { channels } : {}) } : null;
 }
 
 export function fetchNewsAvailability(api: ApiClient, signal?: AbortSignal): Promise<NewsAvailability> {
@@ -156,12 +180,35 @@ export function fetchNewsAvailability(api: ApiClient, signal?: AbortSignal): Pro
 }
 
 export function previewNewsMail(api: ApiClient, draft: NewsDraft, signal?: AbortSignal): Promise<RenderedNewsMail> {
-  return api.post<RenderedNewsMail>("/news_sends/preview", newsSendRequest(draft), { signal });
+  // The record is shown before the audience is picked: the mail then says why everyone registered gets it.
+  const shown = audienceOf(draft) ? draft : { ...draft, audience: { type: "members" as const, teams: [] } };
+  return api.post<RenderedNewsMail>("/news_sends/preview", newsSendRequest(shown), { signal });
 }
 
-export function fetchNewsCount(api: ApiClient, draft: NewsDraft, signal?: AbortSignal): Promise<NewsSendCount> {
-  return api.post<NewsSendCount>("/news_sends/count", newsCountRequest(draft), { signal });
+export async function fetchNewsCount(api: ApiClient, draft: NewsDraft, signal?: AbortSignal): Promise<NewsSendCount | null> {
+  const request = newsCountRequest(draft);
+  return request && api.post<NewsSendCount>("/news_sends/count", request, { signal });
 }
+
+/**
+ * The membership year whose members the record may go to: the one core counts
+ * now. Null when there is none to offer: no year is open, or SkyNotify does
+ * not know the audience. Throws when it could not be read, to be asked again.
+ */
+export async function fetchNewsYear(api: ApiClient, slug: string, signal?: AbortSignal): Promise<NewsYear | null> {
+  try {
+    const { counts } = await api.post<NewsSendCount>("/news_sends/count", { slug: slug.trim(), audience: { type: "year_members", teams: [] } }, { signal });
+    return counts.year?.season_id && counts.year.label ? counts.year : null;
+  } catch (error) {
+    const { status, code } = asApiError(error);
+    const unread = status === 0 || status === 429 || (status >= 500 && code !== "news_send.not_enabled");
+    if (signal?.aborted || unread) throw error;
+    return null;
+  }
+}
+
+/** Whether the year picked is over, or not the open one any more: another audience is to be picked. */
+export const yearGone = ({ code }: Pick<ApiError, "code">) => code === "news_send.year_changed" || code === "news_send.year_not_set";
 
 export function testNewsMail(api: ApiClient, draft: NewsDraft): Promise<{ id: string }> {
   return api.post<{ id: string }>("/news_sends/test", newsSendRequest(draft));
@@ -234,10 +281,10 @@ export type CountPart = Readonly<{ key: string; label: string; value: number }>;
  * The live count's breakdown: who it reaches (members, followers) and who it
  * leaves out. The ticket's five are always shown; the rest only when not 0.
  */
-export function countParts(count: NewsSendCount): CountPart[] {
+export function countParts(count: NewsSendCount, audience: NewsAudienceType | null = null): CountPart[] {
   const { counts } = count;
   const always: CountPart[] = [
-    { key: "members", label: "Üyeler", value: counts.members },
+    { key: "members", label: audience === "members" ? "Kayıtlı kişiler" : "Üyeler", value: counts.members },
     { key: "followers", label: "Takipçiler", value: counts.followers },
     { key: "opted_out", label: "Tercihi kapalı", value: counts.skipped.opted_out },
     { key: "not_visible", label: "Görünürlük dışı", value: counts.skipped.not_visible },
@@ -247,10 +294,17 @@ export function countParts(count: NewsSendCount): CountPart[] {
     { key: "unverified", label: "Doğrulanmamış", value: counts.skipped.unverified },
     { key: "disabled", label: "Devre dışı", value: counts.skipped.disabled },
     { key: "no_email", label: "Adresi yok", value: counts.skipped.no_email },
-    { key: "not_member", label: "Üye değil", value: counts.skipped.not_member },
+    // Of teams: who follows one without being in any.
+    { key: "not_member", label: audience === "teams" ? "Ekipte değil" : "Üye değil", value: counts.skipped.not_member },
     { key: "duplicate_email", label: "Aynı adres", value: counts.skipped.duplicate_email },
   ];
   return [...always, ...others.filter((part) => part.value > 0)];
+}
+
+/** Who paid but has no account to write to; null for none. */
+export function noAccountNote({ counts }: Pick<NewsSendCount, "counts">): string | null {
+  const missing = counts.skipped.no_account ?? 0;
+  return missing > 0 ? `${formatCount(missing)} üye hesabını açmadığı için almayacak.` : null;
 }
 
 /**
@@ -271,6 +325,8 @@ export function newsDeliveryProblems(delivery: DeliveryInput): DeliveryProblems 
   return checked.ok ? null : checked.problems;
 }
 
+export const PICK_AUDIENCE = "Kitle seç.";
+
 /** What stops "Şimdi gönder", in the order the form reads; empty when nothing does. */
 export function sendProblems(draft: NewsDraft, count: NewsSendCount | null, { schedules = false }: { schedules?: boolean } = {}): string[] {
   const problems: string[] = [];
@@ -278,13 +334,14 @@ export function sendProblems(draft: NewsDraft, count: NewsSendCount | null, { sc
   if (draft.audience.type === "teams") {
     if (draft.audience.teams.length === 0) problems.push("Ekiplere gönderimde en az bir ekip seç.");
     else if (draft.audience.teams.length > NEWS_TEAMS_MAX) problems.push(`Bir gönderimde en çok ${NEWS_TEAMS_MAX} ekip seçilebilir.`);
-  }
+  } else if (!audiencePicked(draft)) problems.push(PICK_AUDIENCE);
   problems.push(...Object.values(newsDeliveryProblems(draft.delivery) ?? {}));
   if (email && draft.subject.trim().length > NEWS_SUBJECT_MAX) problems.push(`Konu en çok ${NEWS_SUBJECT_MAX} karakter olabilir.`);
   if (email && draft.preheader.trim().length > NEWS_PREHEADER_MAX) problems.push(`Önizleme metni en çok ${NEWS_PREHEADER_MAX} karakter olabilir.`);
   if (!draft.statement) problems.push(`Beyan kutusunu işaretle: “${COMMERCIAL_STATEMENT}”`);
-  if (!count) problems.push("Alıcı sayısı henüz gelmedi.");
-  else if (count.already_sent_task_id) problems.push(`Bu haber bu kitleye zaten gönderildi${schedules ? " ya da zamanlandı" : ""}.`);
+  if (!count) {
+    if (audiencePicked(draft)) problems.push("Alıcı sayısı henüz gelmedi.");
+  } else if (count.already_sent_task_id) problems.push(`Bu haber bu kitleye zaten gönderildi${schedules ? " ya da zamanlandı" : ""}.`);
   else if (!(email && mailReach(count) > 0) && !(inbox && count.inbox !== 0)) problems.push("Bu kitlede gönderilecek kimse yok.");
   return problems;
 }

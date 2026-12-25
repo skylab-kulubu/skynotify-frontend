@@ -26,7 +26,7 @@ import {
   type ApprovalItem,
 } from '@/lib/mail-approvals/approvals';
 import {
-  audienceLabel,
+  sendAudienceLabel,
   fetchSendPage,
   formatCount,
   readSendListView,
@@ -202,7 +202,7 @@ function SendRow({ send, icon, lead }: { send: Send; icon: ReactNode; lead: stri
       title={name}
       subtitle={
         <span className="tabular-nums">
-          {audienceLabel(send.audience).name} · <RelativeTime date={send.created_at} tooltip={false} />
+          {sendAudienceLabel(send).name} · <RelativeTime date={send.created_at} tooltip={false} />
         </span>
       }
       trailing={

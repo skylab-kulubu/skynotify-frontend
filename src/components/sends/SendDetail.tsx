@@ -20,12 +20,12 @@ import { isBrokenLink } from '@/lib/api/errors';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { listHref } from '@/lib/mailing-lists';
 import { useFlashNotice, type NoticeData } from '@/lib/notice';
-import { sendAudienceLabel } from '@/lib/news-source';
 import { mailRecipientLabel } from '@/lib/people';
 import { editLabel } from '@/lib/schedule-edit';
 import { changesSchedule } from '@/lib/send-controls';
 import { editableUntil, goesAt, lateNote, neverWentOut, sendWaits } from '@/lib/send-schedule';
 import {
+  sendAudienceLabel,
   contentOpens,
   fetchRecipientPage,
   fetchSend,

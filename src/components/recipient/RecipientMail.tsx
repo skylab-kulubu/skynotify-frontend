@@ -53,7 +53,7 @@ import {
   type MailStep,
   type RecipientMail as Mail,
 } from '@/lib/recipient-mail';
-import { audienceLabel, fetchSend, formatSendTime, templateLabel, type Send } from '@/lib/sends';
+import { sendAudienceLabel, fetchSend, formatSendTime, templateLabel, type Send } from '@/lib/sends';
 import { fetchTrackingSummary, neverTrackedText, skipReasonLabel, TRACKING_EXPIRED_TEXT } from '@/lib/tracking-report';
 
 type Loaded = Readonly<{ send: Send; mail: Mail; sendLinks: readonly LinkFacts[] | null }>;
@@ -193,7 +193,7 @@ function MailView({ send, mail, sendLinks }: Loaded) {
               {templateLabel(send)}
             </Link>
             {' · '}
-            {audienceLabel(send.audience).name} · <span className="tabular-nums">{formatSendTime(send.created_at)}</span>
+            {sendAudienceLabel(send).name} · <span className="tabular-nums">{formatSendTime(send.created_at)}</span>
           </p>
         }
         actions={
