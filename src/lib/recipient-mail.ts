@@ -31,7 +31,7 @@ export type RecipientMailEvent = Readonly<{
   recipient_matched?: boolean | null;
   /** suppressed: the failure's codes, "5.1.1". */
   reason_code?: string | null;
-  /** skipped: the row's failure class (suppressed, preference, reserved, cancelled). */
+  /** skipped: the row's failure class (suppressed, preference, same_person, reserved, cancelled). */
   reason?: string | null;
   /** open and click: the client class the request looked like. */
   source_class?: string | null;
