@@ -7,7 +7,7 @@ import { Badge, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
 import { ChannelIcons } from '@/components/sends/ChannelIcons';
 import { SendStatusBadge } from '@/components/sends/StatusBadge';
 import { sendWaits } from '@/lib/send-schedule';
-import { audienceLabel, formatCount, formatSendTime, peopleLabel, sendFigures, templateLabel, type AudienceLabel, type Send } from '@/lib/sends';
+import { sendAudienceLabel, formatCount, formatSendTime, peopleLabel, sendFigures, templateLabel, type AudienceLabel, type Send } from '@/lib/sends';
 
 /** "12 / 12", and under it "3 ulaşmadı" in red, or "4 sırada" while some wait. */
 export function Delivery({ send }: { send: Pick<Send, 'recipient_counts'> }) {
@@ -35,8 +35,8 @@ export function Delivery({ send }: { send: Pick<Send, 'recipient_counts'> }) {
  * With `listHref` a list's name is a link to its page: 24 px high and wide,
  * above the row's own link, so the rest of the cell still opens the send.
  */
-export function AudienceCell({ send, listHref }: { send: Pick<Send, 'audience' | 'recipient_counts'>; listHref?: (id: string) => string }) {
-  const audience = audienceLabel(send.audience);
+export function AudienceCell({ send, listHref }: { send: Pick<Send, 'audience' | 'source' | 'recipient_counts'>; listHref?: (id: string) => string }) {
+  const audience = sendAudienceLabel(send);
   const sub = (audience.kind === 'person' || audience.kind === 'form') && audience.detail ? audience.detail : peopleLabel(send.recipient_counts);
   const name =
     listHref && audience.listId ? (
@@ -90,8 +90,8 @@ export const SEND_COLUMNS: DataListColumn<Send>[] = [
         </span>
         <span className="text-2xs truncate font-mono text-subtle-foreground max-md:hidden">{send.template_key ?? ''}</span>
         <span className="text-2xs truncate text-subtle-foreground md:hidden">
-          {audienceLabel(send.audience).name}
-          {AUDIENCE_TAG[audienceLabel(send.audience).kind] ?? ''} · {goesAt(send) ?? formatSendTime(send.created_at)}
+          {sendAudienceLabel(send).name}
+          {AUDIENCE_TAG[sendAudienceLabel(send).kind] ?? ''} · {goesAt(send) ?? formatSendTime(send.created_at)}
         </span>
       </span>
     ),

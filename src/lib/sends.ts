@@ -21,6 +21,7 @@ import { ApiError } from "./api/errors";
 import type { CsvSource } from "./csv-download";
 import { formatClubTime } from "./format";
 import { pageRange } from "./list-view";
+import { newsAudienceName } from "./news-audience";
 import type { NewsSource } from "./news-source";
 import { mailRecipientLabel, recipientLabel } from "./people";
 import type { InboxCounts, InboxMessage, SendChannels } from "./send-channels";
@@ -132,20 +133,6 @@ export type Send = Readonly<{
   inbox?: InboxMessage | null;
   /** The inbox items written, and who got none; null without the inbox and until a scheduled send goes. On the send's own page only. */
   inbox_counts?: InboxCounts | null;
-  /** The News record the send was made of; null for any other. */
-  source?: SendSource | null;
-}>;
-
-/** A send's News record. What the site says of it now (`current_*`, `changed`) comes on the send's own page only. */
-export type SendSource = Readonly<{
-  kind: "news";
-  slug: string;
-  /** The record's version the mail was made of. */
-  version: number;
-  current_version?: number | null;
-  current_state?: "published" | "not_published" | "unavailable" | null;
-  /** The record has another version now; a scheduled send still goes as it was scheduled. */
-  changed?: boolean;
 }>;
 
 /**
@@ -773,7 +760,7 @@ export function rangeLabel(from: string, to: string): string {
 export type AudienceLabel = Readonly<{
   /**
    * An internal mailing list, a Keycloak group (shown as Harici), the one
-   * recipient of a single send, the people of a Mail onayı request, or
+   * recipient of a single send, the people of a Mail onayı request or of a News send, or
    * the Teams of a Team mail request (`name` the first, `more` the rest).
    */
   kind: "list" | "group" | "person" | "people" | "form" | "team";
@@ -813,6 +800,12 @@ export function audienceLabel(audience: SendAudience): AudienceLabel {
   }
   const kind = audience.source === "keycloak" ? "group" : "list";
   return { kind, name: audience.name?.trim() || UNNAMED[kind], detail: null, listId: audience.mail_list_id };
+}
+
+/** Who a send went to: a News send's audience by its own name, not the first of its people the API gives. */
+export function sendAudienceLabel({ audience, source }: Pick<Send, "audience" | "source">): AudienceLabel {
+  const news = source ? newsAudienceName(source) : null;
+  return news ? { kind: "people", name: news, detail: null, listId: null } : audienceLabel(audience);
 }
 
 export function templateLabel(send: { template_name: string | null }): string {

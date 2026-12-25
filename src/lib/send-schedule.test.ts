@@ -130,6 +130,7 @@ describe("a scheduled send's page", () => {
     const notice = scheduleNotice(send({ state: "fire_failed", error: "audience_empty" }));
     assert.equal(notice?.tone, "danger");
     assert.match(notice?.text ?? "", /kimse yok \(hesap kapalı, e-posta yok ya da doğrulanmamış\)\. Kimseye posta gitmedi/);
+    assert.equal(scheduleReason("membership_year_over"), "Seçilen üyelik yılı artık geçerli değil. Haberi yeniden gönder ve kitleyi yeniden seç.");
     assert.equal(scheduleReason("yeni_neden"), "Nedeni bilinmiyor.");
   });
 

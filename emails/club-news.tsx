@@ -60,7 +60,7 @@ export const meta: TemplateMeta = {
     CtaLabel: "Başvur",
     ReadMoreUrl: "https://yildizskylab.com/",
     KindLabel: "Duyuru",
-    AudienceReason: "SKY LAB üyesi olduğun için",
+    AudienceReason: "SKY LAB hesabın olduğu için",
     CategoryLabel: "Kulüp geneli · Duyurular",
   },
 };
