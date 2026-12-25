@@ -9,7 +9,7 @@
  */
 import type { ApiClient } from "../api/client";
 import { formatCount } from "../sends";
-import type { PurposeFields } from "./purpose";
+import { carriedPurpose, type PurposeFields } from "./purpose";
 import type { SendPlan } from "./send";
 
 /** `handlers.SkipCount`. */
@@ -21,6 +21,8 @@ export type SkipCount = Readonly<{
   no_consent: number;
   /** What core did not answer about, so is not counted: preference, consent. */
   unknown: readonly string[];
+  /** In no other count here; absent for anything but a group, and from an older backend. */
+  group_skipped?: GroupSkipped;
 }>;
 
 /** `requests.SkipCount`: the send as it would go. */
@@ -31,18 +33,11 @@ export type SkipCountRequest = {
   body_variables: Record<string, string>;
 } & Partial<PurposeFields>;
 
-function purposeOf(fields: Partial<PurposeFields>): Partial<PurposeFields> {
-  const { purpose, category, transactional_statement, commercial_content_absent, own_event_statement } = fields;
-  return Object.fromEntries(
-    Object.entries({ purpose, category, transactional_statement, commercial_content_absent, own_event_statement }).filter(([, value]) => value !== undefined),
-  );
-}
-
 /** What to count for a send: its list, or its people when `people` (the viewer sends to them at once); null for anything else. */
 export function skipCountRequest(plan: SendPlan, { people }: { people: boolean }): SkipCountRequest | null {
   if (plan.kind === "list") {
     const { template_id, mail_list_id, body_variables } = plan.request;
-    return { template_id, mail_list_id, body_variables, ...purposeOf(plan.request) };
+    return { template_id, mail_list_id, body_variables, ...carriedPurpose(plan.request) };
   }
   if (plan.kind === "people" && people && plan.requests.length > 0) {
     const [first] = plan.requests;
@@ -50,7 +45,7 @@ export function skipCountRequest(plan: SendPlan, { people }: { people: boolean }
       template_id: first.template_id,
       recipients: plan.requests.map((request) => ({ email: request.recipient_email, full_name: request.recipient_full_name })),
       body_variables: first.body_variables,
-      ...purposeOf(first),
+      ...carriedPurpose(first),
     };
   }
   return null;
@@ -61,7 +56,19 @@ export function fetchSkipCount(api: ApiClient, request: SkipCountRequest, signal
 }
 
 /** Gözden geçir's line: how many, and why in a few words. */
-export type SkipLine = Readonly<{ count: string; reasons: string | null }>;
+export type SkipLine = Readonly<{ count: string; reasons: string | null; /** The group's members left out, said under its name; absent when none are. */ members?: string }>;
+
+/** `handlers.GroupSkipped`: a Keycloak group's members a send leaves out. */
+export type GroupSkipped = Readonly<{ disabled: number; no_email: number; unverified: number }>;
+
+/** How many of the group's members are left out and why; null when none are, or the backend does not say. */
+export function membersLeftOut(skipped: GroupSkipped | undefined): string | null {
+  if (!skipped) return null;
+  const { disabled, no_email, unverified } = skipped;
+  const parts: Array<[number, string]> = [[disabled, "hesabı kapalı"], [no_email, "e-postası yok"], [unverified, "e-postası doğrulanmamış"]];
+  const reasons = parts.filter(([n]) => n > 0).map(([n, text]) => `${formatCount(n)} ${text}`);
+  return reasons.length > 0 ? `${formatCount(disabled + no_email + unverified)} üye atlanacak: ${reasons.join(", ")}` : null;
+}
 
 export function skipLine(count: SkipCount): SkipLine {
   const of = (name: string) => count.classes[name] ?? 0;
@@ -79,7 +86,9 @@ export function skipLine(count: SkipCount): SkipLine {
       : count.unknown.includes("consent") ? "rıza okunamadı" : "tercih okunamadı";
     reasons.push(unknown);
   }
+  const members = membersLeftOut(count.group_skipped);
   return {
+    ...(members ? { members } : {}),
     count: count.not_sent === 0 && count.unknown.length === 0 ? "Yok" : `${formatCount(count.not_sent)} kişi`,
     reasons: reasons.length > 0 ? reasons.join(", ") : null,
   };

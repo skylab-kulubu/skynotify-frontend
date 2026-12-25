@@ -5,7 +5,8 @@
  * in the one recipients table, filtered here for a small send and by the
  * API for a big one; to whoever reads sends, without another role (B8); a
  * year-old send's kept totals; the 90 days after which the people are gone;
- * and no block at all for a send that was not tracked. Every person here is
+ * no block at all for a send that was not tracked, and the reason alone for one
+ * that never is. Every person here is
  * made up.
  */
 import type { Page } from "@playwright/test";
@@ -97,14 +98,16 @@ const block = (page: Page) => page.getByRole("region", { name: "Açılma ve tık
 const recipients = (page: Page) => page.getByRole("table", { name: "Alıcılar" });
 const pill = (page: Page, name: RegExp) => page.getByRole("group", { name: "Gösterilen alıcılar" }).getByRole("button", { name });
 
-test("a tracking reader sees the counts, the mail's buttons by name, the series as a table and every recipient's opens and clicks", async ({ page, skynotify, signIn }) => {
+test("a tracking reader sees the counts, the mail's buttons by name, the series as a table and every recipient's opens and clicks", async ({ page, skynotify, signIn, place }) => {
   await signIn("trackingReader");
   const id = trackedSend(skynotify);
   await page.goto(`/mail-tasks/show/${id}`);
 
-  // The trail ends in the send's name, not in the page kind.
-  await expect(page.getByRole("navigation", { name: "Sayfa yolu" })).toContainText("Ekim bülteni");
-  await expect(page.getByRole("navigation", { name: "Sayfa yolu" })).not.toContainText("Detay");
+  // The trail ends in the send's name, not in the page kind; the panel draws its own.
+  if (place === "site") {
+    await expect(page.getByRole("navigation", { name: "Sayfa yolu" })).toContainText("Ekim bülteni");
+    await expect(page.getByRole("navigation", { name: "Sayfa yolu" })).not.toContainText("Detay");
+  }
 
   // The right column: the counts, how many were tracked, the caveat in one line.
   await expect(block(page)).toContainText(/Açan\s*1\s*%33/);
@@ -237,6 +240,39 @@ test("a send that was not tracked has no block and asks for nothing of it", asyn
   await expect(page.getByRole("region", { name: "Alıcılar" })).toBeVisible();
   await expect(block(page)).toHaveCount(0);
   expect(skynotify.requests.filter((request) => request.path.includes("/tracking"))).toHaveLength(0);
+});
+
+/** core's mail to someone whose account was deleted: it keeps no record of them. */
+function erasedSend(skynotify: MockSkyNotify) {
+  const { id: templateId } = skynotify.addTemplate({ name: "Hesabın silindi", key: "account.erased", system: true, subject: "Hesabın silindi", mainMode: "html", html: "<p>…</p>", htmlContent: "<p>Hesabın silindi.</p>", plainText: "Hesabın silindi." });
+  const id = skynotify.addSend({ templateId, recipients: [{ full_name: "Deneme Bir", email: "deneme.bir@example.test" }] });
+  skynotify.keepNoRecord(id);
+  return id;
+}
+const NEVER_TRACKED = "Takip edilmiyor: alıcı bilgisi posta gidince siliniyor.";
+
+test("a send that keeps no record of its recipient says why it is not tracked, with no counts, on a phone too", async ({ page, skynotify, signIn }) => {
+  await signIn("trackingReader");
+  const id = erasedSend(skynotify);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/mail-tasks/show/${id}`);
+
+  await expect(block(page)).toContainText(NEVER_TRACKED);
+  await expect(block(page)).not.toContainText(/Açan|kişi takip edildi|\d/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  // Its one recipient's mail says the same.
+  await page.goto(`/mail-tasks/show/${id}/recipients/${id}-0`);
+  await expect(page.getByRole("complementary", { name: "Postanın ayrıntıları" })).toContainText(NEVER_TRACKED);
+  expect(skynotify.requests.filter((request) => request.path.includes("/tracking"))).toHaveLength(0);
+});
+
+test("a backend that does not say why a send is not tracked gets no block", async ({ page, skynotify, signIn }) => {
+  await signIn("trackingReader");
+  const id = erasedSend(skynotify);
+  skynotify.omitSkipReason();
+  await page.goto(`/mail-tasks/show/${id}`);
+  await expect(page.getByRole("region", { name: "Teslim" })).toBeVisible();
+  await expect(block(page)).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------

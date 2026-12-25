@@ -12,8 +12,9 @@ import { useState, type ReactNode } from 'react';
 import { Button, StateCard, UnavailableScene } from '@skylab-kulubu/skylcn-ui';
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import { ConsoleShell } from '@/components/layout/ConsoleShell';
-import type { ConsoleUser, RefreshRoles } from '@/components/layout/ConsoleContext';
-import { ApiProvider, useApiLoad } from '@/lib/api/react';
+import type { ConsoleUser } from '@/components/layout/ConsoleContext';
+import { SessionApiProvider, type RefreshRoles } from '@/components/layout/SessionConsole';
+import { useApiLoad } from '@/lib/api/react';
 import type { PublicConfig } from '@/lib/runtime-config';
 import { signOutOfKeycloak } from '@/lib/auth/actions';
 import { fetchTeamAudiences, teamsOf } from '@/lib/send-form/teams';
@@ -37,9 +38,9 @@ export const TEAM_SEAT_UNKNOWN =
 
 export function TeamSeatGate(props: Props) {
   return (
-    <ApiProvider baseUrl={props.config.apiUrl}>
+    <SessionApiProvider baseUrl={props.config.apiUrl}>
       <Seat {...props} />
-    </ApiProvider>
+    </SessionApiProvider>
   );
 }
 

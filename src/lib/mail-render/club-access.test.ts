@@ -2,18 +2,18 @@
  * The mails about who gets into a team and who stays: club.team-invitation,
  * club.access-request and club.access-review. core-backend sends every
  * variable below on every mail, empty (or 0, or an empty list) when it does
- * not apply; Notice says which mail it is. Counts are JSON numbers, YtuLogin the
+ * not apply, but WaitingCount only on a mail about several requests; Notice says which mail it is. Counts are JSON numbers, YtuLogin the
  * text yes or no, Items a list; dates are "dd.MM.yyyy" in Istanbul.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { findTemplate } from "../../../emails";
-import { findActions } from "./go-template";
 import { fillSampleValues, referencedVariables, renderComponent, type SampleValues } from ".";
+import { expandRanges, words } from "./testing";
 
 const CORE_SENDS: Record<string, string[]> = {
   "club.team-invitation": ["InviterName", "TeamName", "ExpiresAt", "InvitationsUrl", "DeclineUrl", "YtuLogin", "NoticeUrl"],
-  "club.access-request": ["Notice", "RequesterName", "TeamName", "RequestsUrl", "ExpiresAt"],
+  "club.access-request": ["Notice", "WaitingCount", "RequesterName", "TeamName", "RequestsUrl", "ExpiresAt"],
   "club.access-review": ["Notice", "PendingCount", "TeamCount", "ClosesAt", "ReviewUrl", "KeptCount", "RemovedCount", "NotAppliedCount", "Items"],
 };
 
@@ -26,35 +26,6 @@ async function rendered(key: string) {
   assert.ok(result.ok, `${key} does not render`);
   return { meta: template.meta, html: result.html, plainText: result.plainText };
 }
-
-/** The body with each `{{range .List}}…{{end}}` written out per element, as Go would; fillSampleValues leaves a range as written. */
-function expandRanges(body: string, vars: SampleValues, as: "html" | "text"): string {
-  const actions = findActions(body).map(({ start, end }) => ({ start, end, code: body.slice(start, end).replace(/^\{\{-?\s*|\s*-?\}\}$/g, "") }));
-  const open = actions.findIndex(({ code }) => /^range\s/.test(code));
-  if (open < 0) return body;
-  let depth = 0;
-  const close = actions.findIndex(({ code }, at) => {
-    if (at < open) return false;
-    if (/^(if|range|with)\s/.test(code)) depth += 1;
-    if (code === "end") depth -= 1;
-    return depth === 0;
-  });
-  const inside = body.slice(actions[open].end, actions[close].start);
-  const list = vars[/^range\s+\.(\w+)$/.exec(actions[open].code)![1]] as SampleValues[];
-  const written = list.map((element) => fillSampleValues(inside, element, { as })).join("");
-  return body.slice(0, actions[open].start) + written + expandRanges(body.slice(actions[close].end), vars, as);
-}
-
-const words = (html: string) =>
-  html
-    .replace(/<style[\s\S]*?<\/style>/g, " ")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&#x27;|&apos;|&#39;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
-    .replace(/ ([,.;:)])/g, "$1");
 
 /** The mail as a person reads it with exactly these values. */
 async function received(key: string, vars: SampleValues) {
@@ -261,6 +232,17 @@ describe("the access request mail", () => {
   }
 
   for (const Notice of ["new", "reminder"]) {
+    it(`${Notice}: several requests are a count and the first last day, without a name`, async () => {
+      const mail = await received("club.access-request", { ...request, Notice, WaitingCount: 3 });
+      assert.equal(mail.subject, "Yanıt bekleyen 3 katılma talebi");
+      says(
+        mail,
+        ["3 Katılma Talebi Yanıt Bekliyor", "İlk son gün 05.01.2027; yanıtlanmayan talebin süresi dolar.", "Talepleri Panelde Aç"],
+        ["Ada Lovelace", request.TeamName, "Taleplerimi"],
+      );
+      assert.ok(mail.rawHtml.includes(`href="${request.RequestsUrl}"`));
+    });
+
     it(`${Notice}: someone core cannot name is "Bir kişi"`, async () => {
       says(await send({ Notice, RequesterName: "" }), ["Bir kişi, WEBLAB · Web Geliştirme ekibine katılmak istiyor"], ["Talep eden"]);
     });

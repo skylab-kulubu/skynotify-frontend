@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ApiError } from "./api/errors";
 import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
+import { accessOf } from "./roles";
 import {
   FAILURE_CLASS_LABEL,
   leftText,
@@ -22,15 +23,16 @@ import {
   rowRetryBadges,
   uncertainCount,
   type FailureCounts,
+  type RetryViewer,
 } from "./send-retry";
 import type { Send } from "./sends";
 
 const SENDER = "31ef736f-72da-4a40-8791-d523199cf9f0";
-const WRITER = ["skynotify:access", "skynotify:mails:read", "skynotify:mails:write"];
-const APPROVER = ["skynotify:access", "skynotify:mails:read", "skynotify:mails:approve"];
+const WRITER = accessOf(["skynotify:access", "skynotify:mails:read", "skynotify:mails:write"]).can;
+const APPROVER = accessOf(["skynotify:access", "skynotify:mails:read", "skynotify:mails:approve"]).can;
 /** YK: a direct sender (mails:write and mails:send). */
-const ANNOUNCER = ["skynotify:access", "skynotify:mails:read", "skynotify:mails:write", "skynotify:mails:send"];
-const WATCHER = ["skynotify:access", "skynotify:mails:read"];
+const ANNOUNCER = accessOf(["skynotify:access", "skynotify:mails:read", "skynotify:mails:write", "skynotify:mails:send"]).can;
+const WATCHER = accessOf(["skynotify:access", "skynotify:mails:read"]).can;
 
 const NONE: FailureCounts = { transient: 0, permanent: 0, suppressed: 0, preference: 0, reserved: 0, render: 0, cancelled: 0, uncertain: 0 };
 
@@ -55,38 +57,38 @@ function send(overrides: Partial<Send> = {}): Send {
   };
 }
 
-const label = (value: Send, viewer: { roles: readonly string[]; sub: string | null }) => retryButton(value, viewer)?.label ?? null;
+const label = (value: Send, viewer: RetryViewer) => retryButton(value, viewer)?.label ?? null;
 
 describe("who sees Başarısızları yeniden dene", () => {
   it("the sender with mails:write, on their own send", () => {
-    assert.equal(label(send(), { roles: WRITER, sub: SENDER }), "Başarısızları yeniden dene (2)");
-    assert.equal(label(send(), { roles: WRITER, sub: "someone-else" }), null);
-    assert.equal(label(send(), { roles: WRITER, sub: null }), null);
+    assert.equal(label(send(), { can: WRITER, sub: SENDER }), "Başarısızları yeniden dene (2)");
+    assert.equal(label(send(), { can: WRITER, sub: "someone-else" }), null);
+    assert.equal(label(send(), { can: WRITER, sub: null }), null);
   });
 
   it("who oversees every send, on any send; a direct sender too", () => {
-    assert.equal(label(send(), { roles: APPROVER, sub: "someone-else" }), "Başarısızları yeniden dene (2)");
-    assert.equal(label(send(), { roles: ANNOUNCER, sub: "someone-else" }), "Başarısızları yeniden dene (2)");
+    assert.equal(label(send(), { can: APPROVER, sub: "someone-else" }), "Başarısızları yeniden dene (2)");
+    assert.equal(label(send(), { can: ANNOUNCER, sub: "someone-else" }), "Başarısızları yeniden dene (2)");
   });
 
   it("no one who only reads the sends, nor anyone without access", () => {
-    assert.equal(label(send(), { roles: WATCHER, sub: SENDER }), null);
-    assert.equal(mayRetry(send(), { roles: ["skynotify:mails:approve"], sub: SENDER }), false);
+    assert.equal(label(send(), { can: WATCHER, sub: SENDER }), null);
+    assert.equal(mayRetry(send(), { can: accessOf(["skynotify:mails:approve"]).can, sub: SENDER }), false);
   });
 
   it("only while something would go back: not at 0, nor from a backend before the retry", () => {
-    assert.equal(label(send({ retryable: 0 }), { roles: APPROVER, sub: SENDER }), null);
-    assert.equal(label(send({ retryable: undefined }), { roles: APPROVER, sub: SENDER }), null);
+    assert.equal(label(send({ retryable: 0 }), { can: APPROVER, sub: SENDER }), null);
+    assert.equal(label(send({ retryable: undefined }), { can: APPROVER, sub: SENDER }), null);
   });
 
   it("with only uncertain rows left, to who oversees every send alone, when the backend says how many would go back", () => {
     const onlyUncertain = send({ retryable: 0, retryable_uncertain: 1 });
-    assert.deepEqual(retryButton(onlyUncertain, { roles: APPROVER, sub: "x" }), { label: "Gitmiş olabilecekleri yeniden dene (1)", onlyUncertain: true });
-    assert.equal(label(onlyUncertain, { roles: WRITER, sub: SENDER }), null);
-    assert.equal(label(onlyUncertain, { roles: ANNOUNCER, sub: SENDER }), null);
-    assert.equal(label(send({ retryable: 0, retryable_uncertain: 0 }), { roles: APPROVER, sub: SENDER }), null);
+    assert.deepEqual(retryButton(onlyUncertain, { can: APPROVER, sub: "x" }), { label: "Gitmiş olabilecekleri yeniden dene (1)", onlyUncertain: true });
+    assert.equal(label(onlyUncertain, { can: WRITER, sub: SENDER }), null);
+    assert.equal(label(onlyUncertain, { can: ANNOUNCER, sub: SENDER }), null);
+    assert.equal(label(send({ retryable: 0, retryable_uncertain: 0 }), { can: APPROVER, sub: SENDER }), null);
     // A backend before #166: as before.
-    assert.equal(label(send({ retryable: 0, retryable_uncertain: undefined }), { roles: APPROVER, sub: SENDER }), null);
+    assert.equal(label(send({ retryable: 0, retryable_uncertain: undefined }), { can: APPROVER, sub: SENDER }), null);
   });
 });
 

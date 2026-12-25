@@ -29,6 +29,14 @@ export const meta: TemplateMeta = {
       summary: `${v("ChangeSummary")} ${ifSet("NewStartsAt")}${v("NewStartsAt")} · ${end}${v("NewVenue")}`,
       link: `/events/${v("EventId")}`,
     },
+    sample: {
+      EventId: "3f2a9c10-7b41-4a5e-9d38-5c0e8f6b2d17",
+      EventName: "GECEKODU 2026",
+      ChangeSummary: "Etkinliğin saati ve yeri değişti.",
+      NewStartsAt: "13.04.2026 10:00",
+      NewEndsAt: "13.04.2026 18:00",
+      NewVenue: "YTÜ Davutpaşa Kampüsü, Kongre Merkezi",
+    },
   },
   sample: {
     EventName: "GECEKODU 2026",

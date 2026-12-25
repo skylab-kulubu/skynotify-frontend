@@ -6,14 +6,16 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { ApiError } from "./api/errors";
 import { json, scriptedClient, TEST_BASE_URL } from "./api/testing";
-import { bulkHeldText, cancelConfirmText, controlNotice, controlSend, sendControls } from "./send-controls";
+import { accessOf } from "./roles";
+import { bulkHeldText, cancelConfirmText, changesSchedule, controlNotice, controlRefusal, controlSend, sendControls } from "./send-controls";
 import { recipientSummary, type Send, type SendSummary } from "./sends";
 
 const SENDER = "31ef736f-72da-4a40-8791-d523199cf9f0";
-const WRITER = ["skynotify:access", "skynotify:mails:read", "skynotify:mails:write"];
+const WRITER = accessOf(["skynotify:access", "skynotify:mails:read", "skynotify:mails:write"]).can;
 /** YK: a direct sender (mails:write and mails:send). */
-const ANNOUNCER = ["skynotify:access", "skynotify:mails:read", "skynotify:mails:write", "skynotify:mails:send"];
+const ANNOUNCER = accessOf(["skynotify:access", "skynotify:mails:read", "skynotify:mails:write", "skynotify:mails:send"]).can;
 
 function send(overrides: Partial<Send> = {}): Send {
   return {
@@ -37,26 +39,77 @@ function send(overrides: Partial<Send> = {}): Send {
 
 describe("which controls a send shows", () => {
   it("pause and cancel while it is going out, to its sender with mails:write", () => {
-    assert.deepEqual(sendControls(send(), { roles: WRITER, sub: SENDER }), ["pause", "cancel"]);
+    assert.deepEqual(sendControls(send(), { can: WRITER, sub: SENDER }), ["pause", "cancel"]);
   });
 
   it("resume and cancel once paused", () => {
-    assert.deepEqual(sendControls(send({ paused_at: "2026-10-27T10:05:00Z", paused_reason: "operator" }), { roles: WRITER, sub: SENDER }), ["resume", "cancel"]);
+    assert.deepEqual(sendControls(send({ paused_at: "2026-10-27T10:05:00Z", paused_reason: "operator" }), { can: WRITER, sub: SENDER }), ["resume", "cancel"]);
   });
 
   it("none to another list sender; all to who sends to everyone", () => {
-    assert.deepEqual(sendControls(send(), { roles: WRITER, sub: "other" }), []);
-    assert.deepEqual(sendControls(send(), { roles: ANNOUNCER, sub: "other" }), ["pause", "cancel"]);
+    assert.deepEqual(sendControls(send(), { can: WRITER, sub: "other" }), []);
+    assert.deepEqual(sendControls(send(), { can: ANNOUNCER, sub: "other" }), ["pause", "cancel"]);
   });
 
   it("none for a single mail, a cancelled send or one with nothing left to send", () => {
     const single = send({ audience: { ...send().audience, kind: "single" } });
-    assert.deepEqual(sendControls(single, { roles: ANNOUNCER, sub: SENDER }), []);
-    assert.deepEqual(sendControls(send({ cancelled_at: "2026-10-27T10:06:00Z" }), { roles: ANNOUNCER, sub: SENDER }), []);
+    assert.deepEqual(sendControls(single, { can: ANNOUNCER, sub: SENDER }), []);
+    assert.deepEqual(sendControls(send({ cancelled_at: "2026-10-27T10:06:00Z" }), { can: ANNOUNCER, sub: SENDER }), []);
     const done = send({ status: "sent", recipient_counts: { pending: 0, processing: 0, sent: 182, failed: 0 } });
-    assert.deepEqual(sendControls(done, { roles: ANNOUNCER, sub: SENDER }), []);
+    assert.deepEqual(sendControls(done, { can: ANNOUNCER, sub: SENDER }), []);
     // A paused send whose rows are all handled may still be resumed (nothing to cancel).
-    assert.deepEqual(sendControls({ ...done, paused_at: "x", paused_reason: "operator" }, { roles: ANNOUNCER, sub: SENDER }), ["resume"]);
+    assert.deepEqual(sendControls({ ...done, paused_at: "x", paused_reason: "operator" }, { can: ANNOUNCER, sub: SENDER }), ["resume"]);
+  });
+});
+
+describe("a scheduled send", () => {
+  const waiting = (state: "scheduled" | "firing" | "fired" | "fire_failed" | "cancelled", rest: Partial<Send> = {}) =>
+    send({ status: "scheduled", recipient_counts: { pending: 0, processing: 0, sent: 0, failed: 0 }, schedule: { scheduled_at: "2026-12-24T07:00:00Z", state }, ...rest });
+
+  it("is cancelled and changed until it goes, a single mail too; never paused", () => {
+    const single = waiting("scheduled", { audience: { ...send().audience, kind: "single" } });
+    for (const task of [waiting("scheduled"), single]) {
+      assert.deepEqual(sendControls(task, { can: WRITER, sub: SENDER }), ["cancel"]);
+      assert.equal(changesSchedule(task, { can: WRITER, sub: SENDER }), true);
+    }
+    const before = Date.parse("2026-12-24T06:59:00Z");
+    assert.match(cancelConfirmText(waiting("scheduled"), before), /Kimseye posta gitmeyecek/);
+  });
+
+  it("may have started once its time came: the question says who is still left out", () => {
+    const single = waiting("scheduled", { audience: { ...send().audience, kind: "single" } });
+    const due = Date.parse("2026-12-24T07:00:00Z");
+    assert.match(cancelConfirmText(waiting("scheduled"), due), /yalnız kalan alıcılar iptal edilir/);
+    assert.match(cancelConfirmText(single, due), /posta gitmiş olabilir/);
+    // Tried again later: until then nobody has it.
+    const again = waiting("scheduled", { schedule: { scheduled_at: "2026-12-24T07:00:00Z", state: "scheduled", next_attempt_at: "2026-12-24T07:05:00Z" } });
+    assert.match(cancelConfirmText(again, due), /Kimseye posta gitmeyecek/);
+  });
+
+  it("says a single mail that went cannot be cancelled, not that it was sent at once", () => {
+    const refused = new ApiError(409, "mail_task.not_bulk");
+    assert.equal(controlRefusal(waiting("scheduled"), refused), "Posta gitti; artık iptal edilemez.");
+    assert.match(controlRefusal(send(), refused), /hemen gider/);
+    assert.equal(controlRefusal(waiting("scheduled"), new ApiError(409, "schedule.firing")), "Şu an gönderiliyor. Biraz sonra yeniden dene.");
+  });
+
+  it("is its sender's, or a direct sender's", () => {
+    assert.deepEqual(sendControls(waiting("scheduled"), { can: WRITER, sub: "other" }), []);
+    assert.equal(changesSchedule(waiting("scheduled"), { can: WRITER, sub: "other" }), false);
+    assert.deepEqual(sendControls(waiting("scheduled"), { can: ANNOUNCER, sub: "other" }), ["cancel"]);
+  });
+
+  it("has nothing to press while it is queued, or once it was given up or cancelled", () => {
+    for (const state of ["firing", "fire_failed", "cancelled"] as const) {
+      assert.deepEqual(sendControls(waiting(state), { can: ANNOUNCER, sub: SENDER }), []);
+      assert.equal(changesSchedule(waiting(state), { can: ANNOUNCER, sub: SENDER }), false);
+    }
+  });
+
+  it("is any other send once it went", () => {
+    const went = send({ schedule: { scheduled_at: "2026-12-24T07:00:00Z", state: "fired" } });
+    assert.deepEqual(sendControls(went, { can: WRITER, sub: SENDER }), ["pause", "cancel"]);
+    assert.equal(changesSchedule(went, { can: WRITER, sub: SENDER }), false);
   });
 });
 

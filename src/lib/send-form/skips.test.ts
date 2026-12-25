@@ -67,6 +67,14 @@ describe("skipLine", () => {
     assert.deepEqual(line, { count: "5 kişi", reasons: "1 engellenen adres, 2 almak istemiyor, 1 rıza yok, 1 örnek adres" });
   });
 
+  it("says how many of a group's members are left out, and nothing when none are or the backend does not say", () => {
+    const members = (disabled: number, no_email: number, unverified: number) => skipLine(count({ group_skipped: { disabled, no_email, unverified } }));
+    assert.deepEqual(members(1, 0, 2), { count: "Yok", reasons: null, members: "3 üye atlanacak: 1 hesabı kapalı, 2 e-postası doğrulanmamış" });
+    assert.equal(members(0, 1, 0).members, "1 üye atlanacak: 1 e-postası yok");
+    assert.equal(members(0, 0, 0).members, undefined);
+    assert.equal(skipLine(count()).members, undefined);
+  });
+
   it("says what core did not answer about", () => {
     assert.deepEqual(skipLine(count({ unknown: ["preference"] })), { count: "0 kişi", reasons: "tercih okunamadı" });
     assert.deepEqual(skipLine(count({ unknown: ["consent", "preference"] })).reasons, "tercih ve rıza okunamadı");

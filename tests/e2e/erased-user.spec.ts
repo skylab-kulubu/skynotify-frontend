@@ -56,6 +56,7 @@ test("an approved request names its erased submitter, approver and person Silinm
   page,
   skynotify,
   signIn,
+  linkTo,
 }) => {
   await signIn("approver");
   const { id: templateId } = reminder(skynotify);
@@ -91,8 +92,8 @@ test("an approved request names its erased submitter, approver and person Silinm
   const everyone = people(page).getByRole("listitem");
   await expect(everyone).toHaveCount(3);
   await expect(everyone.nth(1)).toHaveText(/^2\.\s*Silinmiş kullanıcı\s*Gönderimi gör$/);
-  await expect(people(page).getByRole("link", { name: "Silinmiş kullanıcı: gönderimi gör" })).toHaveAttribute("href", `/mail-tasks/show/${sends[1]}`);
-  await expect(people(page).getByRole("link", { name: "Ece Ak: gönderimi gör" })).toHaveAttribute("href", `/mail-tasks/show/${sends[2]}`);
+  await expect(people(page).getByRole("link", { name: "Silinmiş kullanıcı: gönderimi gör" })).toHaveAttribute("href", linkTo(`/mail-tasks/show/${sends[1]}`));
+  await expect(people(page).getByRole("link", { name: "Ece Ak: gönderimi gör" })).toHaveAttribute("href", linkTo(`/mail-tasks/show/${sends[2]}`));
 
   // The one subject stands for everyone erased: the approver did not decide their own request.
   await expect(history(page)).toContainText("Silinmiş kullanıcı onaya sundu");

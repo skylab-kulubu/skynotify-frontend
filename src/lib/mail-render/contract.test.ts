@@ -38,6 +38,7 @@ const CONTRACTS: Record<string, string[]> = {
   "keycloak.generic": [],
   "core.welcome": [],
   "core.certificate": ["VerifyURL"],
+  "core.award-certificate": ["VerifyURL"],
   "core.certificate-revoked": ["EventName", "Serial"],
   "core.certificate-auto-finalized": ["EventId"],
   "core.event-cancelled": ["EventName"],
@@ -55,10 +56,32 @@ const CONTRACTS: Record<string, string[]> = {
   "club.access-request": ["Notice", "TeamName"],
   "club.access-review": ["Notice", "PendingCount", "ClosesAt"],
   "club.news": ["ReadMoreUrl", "UnsubscribeUrl"],
+  // core-backend internal/newsnotice; a notice of one News reads without any.
+  "news.review-requested": ["Items"],
+  "news.approval-requested": ["Items"],
+  "news.reminder": [],
+  "news.decided": [],
+  "news.dropped": [],
+  "news.published": [],
+  "news.restricted-digest": ["Items"],
+  "news.sync-failing": ["Items"],
+  "news.sync-drift": ["Items"],
+  "news.mail-failed": ["Items"],
   // The task and its page in the panel.
   "team.task.assigned": ["TaskTitle", "TeamId", "TeamTaskId"],
   "team.task.returned": ["TaskTitle", "TeamId", "TeamTaskId"],
   "team.task.reviewed": ["TaskTitle", "TeamId", "TeamTaskId"],
+  // core sends none of these yet: what each trigger says always comes.
+  "team.task.due-soon": ["TaskTitle", "DueAt", "TeamId", "TeamTaskId"],
+  "team.task.changed": ["TaskTitle", "DueAt", "TeamId", "TeamTaskId"],
+  "team.meeting.reminder": ["MeetingTitle", "StartsAt", "TeamId", "MeetingId"],
+  "team.meeting.changed": ["Change", "MeetingTitle", "StartsAt", "TeamId", "MeetingId"],
+  "team.meeting.minutes-published": ["MeetingTitle", "TeamId", "MeetingId"],
+  "team.poll.opened": ["PollTitle", "ClosesAt", "TeamId", "PollId"],
+  "team.poll.closing": ["PollTitle", "ClosesAt", "TeamId", "PollId"],
+  "team.notice.posted": ["TeamId"],
+  "team.leader.weekly-digest": ["MeetingCount", "MissingCount", "TeamId"],
+  "team.status.reminder": ["TeamId"],
   "competition.entry-added": ["EventName"],
   "competition.entry-removed": ["EventName"],
   // skymail-backend internal/notices: ClubAddress on every notice (ticket 35).
@@ -83,6 +106,8 @@ const CONTRACTS: Record<string, string[]> = {
   "skymail.team-digest": ["OpenCount", "TeamUrl"],
   // skymail-backend internal/mailboxsize (ticket 20).
   "skymail.mailbox-size": ["Percent", "UsedGb"],
+  // skynotify-backend internal/handlers/schedule_runner.go tell: all six on every mail.
+  "mail.schedule-failed": ["TemplateName", "ReasonText", "SendUrl"],
 };
 
 describe("the contract Required variables declared in emails/", () => {

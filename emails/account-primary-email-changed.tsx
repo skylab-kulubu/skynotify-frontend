@@ -21,9 +21,16 @@ export const meta: TemplateMeta = {
   sensitiveVariables: ["SecureAccountUrl"],
   // The mail says what happened without any of them.
   requiredVariables: [],
-  notification: { category: null, required: true, defaultChannels: ["email"], lane: "system" },
+  notification: {
+    category: null,
+    required: true,
+    defaultChannels: ["email"],
+    lane: "system",
+    // core never sends SecureAccountUrl.
+    sample: { OldEmail: "elif.kaya@std.yildiz.edu.tr", OccurredAt: "22.09.2026 16:20" },
+  },
   sample: {
-    OldEmail: "yusuf@std.yildiz.edu.tr",
+    OldEmail: "elif.kaya@std.yildiz.edu.tr",
     OccurredAt: "22.09.2026 16:20",
     SecureAccountUrl: SECURITY_PAGE,
   },

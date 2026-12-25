@@ -57,7 +57,25 @@
  *  - `GET /mail_tasks/summary` (mails:read; `days` 1..90, `recent` 1..20)
  *    counts the queue and the sends, zero-fills the days up to the mock's
  *    today and gives the latest sends; `sender_paused` is what a test set
- *    with `pauseSender` (MAIL_SENDER=paused, skynotify-backend ticket 28).
+ *    with `pauseSender` (MAIL_SENDER=paused, skynotify-backend ticket 28);
+ *  - Zamanla (skynotify-backend docs/zamanlanmis-gonderim.md) once a test
+ *    opened it (`openSchedules`): `POST /mail_tasks/scheduled/list` and
+ *    `/scheduled/single`, `PATCH /mail_tasks/:id/schedule`, the cancel of a
+ *    scheduled send and `status=scheduled|fire_failed|cancelled`. Before that they are
+ *    the 404s and 400s of a server that cannot schedule. Nothing here fires a
+ *    schedule;
+ *  - Test postası (skynotify-backend docs/test-postasi.md) once a test opened
+ *    it (`openTestMails`): `POST /mail_tasks/test` takes 1..5 addresses, sends
+ *    20 an hour, tells what became of each by its place and names what the
+ *    mail lacks (`missing`). Before that it is the 405 of a server without it
+ *    (`GET /mail_tasks/:id` matches its path). `GET /mail_test_sends`
+ *    (audit:read) answers what `recordTestMails` gave.
+ *
+ *  - Drafts of a send (skynotify-backend docs/gonderim-taslagi.md) once a test
+ *    opened them (`openDrafts`): `/mail_task_drafts`, each its owner's alone,
+ *    a write over the revision read (409 .changed), one send whatever is asked
+ *    again under the same `Idempotency-Key`. Before that they are the 404s of
+ *    a server without them.
  *
  * Mail onayı's routes (ticket 20), as skynotify-backend answers them (ticket
  * 19, and ticket 21 for people: internal/handlers/mail_approval*.go):
@@ -105,7 +123,11 @@
  * `trackSend`: the send reads `tracking: true`; `GET …/tracking` needs
  * mails:read and answers the report; `GET …/tracking/recipients` needs
  * mails:read or being the send's sender (403 otherwise; B8), answers 410 mail.tracking_expired once the report is retained, and filters
- * and pages the rows as the server does.
+ * and pages the rows as the server does. `openTracking` turns tracking on (tracking_available,
+ * tracking_always, purpose_available in the summary and in `GET /mail_tasks/tracking-mode`): a
+ * created send then answers whether it is tracked. Before it both are an older backend's.
+ * Every send carries `tracking_skip_reason`, null but for one that keeps no record of its
+ * recipient (`keepNoRecord`).
  *
  * Account erasure (skynotify-backend #34, ticket 27): `erase` does to the
  * mock's records what the Erasure command does to what the screens read.
@@ -125,10 +147,12 @@
 import type { Page, Route } from "@playwright/test";
 import { referencedVariables } from "../../../src/lib/mail-render/go-template";
 import { fillSampleValues } from "../../../src/lib/mail-render/preview";
+import { accessOf } from "../../../src/lib/roles";
+import type { SendEngineState } from "../../../src/lib/sends";
 import { isVariableName } from "../../../src/lib/template-editor/required-variables";
 import type { VariableLabel } from "../../../src/lib/variable-labels";
 import { E2E_API_URL } from "./env";
-import { ROLES, VIEWER, accessToken, keycloakAccessToken, personOf, type Person, type Profile } from "./session";
+import { APPROVER, MEMBER, ROLES, VIEWER, accessToken, keycloakAccessToken, personOf, type Person, type Profile } from "./session";
 
 type Mode = "jsx" | "visual" | "html";
 
@@ -202,6 +226,17 @@ export type Recorded = {
   authorized: boolean;
   /** The URL of the frame that sent it. */
   frameUrl: string;
+  /** Its `Idempotency-Key`, when it carried one. */
+  key?: string;
+};
+
+/** A draft of a send (`/mail_task_drafts`). */
+export type DraftFixture = Record<string, unknown> & {
+  id: string;
+  owner: string;
+  revision: number;
+  updated_at: string;
+  sent: { key: string; tasks: { id: string }[] } | null;
 };
 
 /** A mailing list: an internal one, or a Keycloak group whose members are its recipients. */
@@ -243,14 +278,35 @@ type SendRecord = {
   cleared: boolean;
   /** An older release masked its content (before B8): it stays masked. */
   masked: boolean;
+  /** What a test says its counts are beyond its rows' status (`setCounts`). */
+  counts?: Record<string, number | null>;
   /** Its opens and clicks, when a test tracked it (`trackSend`). */
   tracking?: TrackingFixture;
+  /** It keeps no record of its recipient (erase_after_send, `keepNoRecord`): never tracked. */
+  eraseAfterSend?: boolean;
   /** Who opened its masked content, newest first (`recordContentViews`). */
   contentViews?: ContentViewFixture[];
   /** Its history (`setEvents`): the events, or the answer the route gives instead. */
   events?: unknown[] | Answer;
   /** A Forms form's respondents it went to (`addSend({ form })`): its audience is the form's. */
   form?: FormAudienceFixture;
+  /** When it goes, for a scheduled send, and `waiting`, the one person it is for: `recipients` stays empty until it goes. */
+  schedule?: ScheduleFixture;
+  waiting?: { full_name: string; email: string };
+  cancelled_at?: string;
+};
+
+/** A scheduled send's `schedule`, as `GET /mail_tasks/:id` gives it. */
+export type ScheduleFixture = {
+  scheduled_at: string;
+  state: "scheduled" | "firing" | "fired" | "fire_failed" | "cancelled";
+  fired_at: string | null;
+  attempts: number;
+  error: string | null;
+  next_attempt_at: string | null;
+  template_version_id: string | null;
+  /** Counts its edits. */
+  revision: number;
 };
 
 /** A send's Forms audience, as `audience` gives it for `kind: "form"`. */
@@ -263,6 +319,30 @@ export type ContentViewFixture = {
   actor: { sub: string | null; name: string | null };
   masked_by: "none" | "variables" | "patterns";
   masked_variables: string[];
+  created_at: string;
+};
+
+/** One download of a CSV file, as `GET /csv_downloads` gives it. */
+export type CsvDownloadFixture = {
+  id: number;
+  actor: { sub: string | null; name: string | null };
+  kind: "recipients" | "sends" | "suppressions";
+  task_id: string | null;
+  row_count: number;
+  filters: Record<string, unknown>;
+  created_at: string;
+};
+
+/** One test mail, as `GET /mail_test_sends` gives it. */
+export type TestMailFixture = {
+  id: number;
+  actor: { sub: string | null; name: string | null };
+  kind: "send" | "news";
+  template_id: string;
+  template_name: string | null;
+  template_version_seq: number | null;
+  recipients: number;
+  queued: number;
   created_at: string;
 };
 
@@ -352,6 +432,8 @@ export type ApprovalRecord = {
   /** Once approved: a list's one send, or each person's, in their order. */
   task_ids: string[];
   history: ApprovalEventRecord[];
+  /** A group's members the send would leave out; not said when absent. */
+  groupSkipped?: { disabled: number; no_email: number; unverified: number };
 };
 
 const PEOPLE_LIMIT = 100;
@@ -373,7 +455,15 @@ const CONTENT_FIELDS = ["name", "subject", "main_mode", "jsx_source", "visual_so
 const hasCode = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "").trim() !== "";
 
 /** What an API route answers: a status, a JSON body if any, and headers such as X-Total-Count. */
-export type Answer = { status: number; body?: unknown; headers?: Record<string, string> };
+/** `csv`: the answer is a file with this text, not JSON. */
+export type Answer = { status: number; body?: unknown; headers?: Record<string, string>; csv?: string };
+
+/** A CSV file as skynotify-backend writes it (internal/csvfile): a byte order mark, semicolons, Turkish headers; its name has the day and the hour. */
+const csvFile = (name: string, rows: string[][]): Answer => ({
+  status: 200,
+  csv: `\uFEFF${rows.map((cells) => cells.join(";")).join("\r\n")}\r\n`,
+  headers: { "Content-Disposition": `attachment; filename="${name}-20261223-1504.csv"`, "Cache-Control": "no-store" },
+});
 
 /** Whether any of `texts` holds the API's `q` (any case, as skynotify_search_fold compares them); every row without one. */
 const matches = (query: URLSearchParams, ...texts: (string | null | undefined)[]): boolean => {
@@ -406,6 +496,68 @@ function asJsonb(value: unknown): unknown {
 const sourceOf = (content: Content, mode: Mode) =>
   mode === "jsx" ? content.jsx_source : mode === "html" ? content.html_source : content.visual_source;
 
+export type InboxFixture = { title: string; summary: string; link: string };
+
+type TypeState = {
+  category: string | null;
+  required: boolean;
+  default_channels: string[];
+  lane: "system" | "bulk";
+  inbox: InboxFixture | null;
+  sample_variables: Record<string, unknown> | null;
+};
+
+type TypeRevisionFixture = {
+  revision: number;
+  author: { kind: "seed" | "operator"; sub: string | null; name: string | null };
+  created_at: string;
+  snapshot: TypeState;
+};
+
+/** A Notification type and its revisions, newest first. */
+type TypeFixture = { key: string; state: TypeState; revisions: TypeRevisionFixture[] };
+
+/** An inbox text rendered as far as the tests need it: `{{.Name}}` alone, the title's and the link's rules. */
+function renderInbox(text: InboxFixture, variables: Record<string, unknown>) {
+  const errors: { field: string; code: string; name?: string }[] = [];
+  const rendered = { title: "", summary: "", link: "" };
+  for (const field of ["title", "summary", "link"] as const) {
+    if (field === "link" && !/^$|^\/(?!\/)|^https:\/\/(?:[a-z0-9-]+\.)*yildizskylab\.com(?:[/?#]|$)/.test(text.link)) {
+      errors.push({ field, code: "link_not_allowed" });
+      continue;
+    }
+    const missing = referencedVariables(text[field]).find((name) => !(name in variables));
+    if (missing) {
+      errors.push({ field, code: "unknown_variable", name: missing });
+      continue;
+    }
+    const shown = text[field].replace(/{{\s*\.([A-Za-z_]\w*)\s*}}/g, (_, name: string) => String(variables[name])).trim();
+    if (shown.includes("{{")) errors.push({ field, code: "syntax" });
+    else if (field === "title" && shown === "") errors.push({ field, code: "empty" });
+    else if (field !== "link" && [...shown].length > (field === "title" ? 200 : 1000)) errors.push({ field, code: "too_long" });
+    else rendered[field] = shown;
+  }
+  return { rendered, errors };
+}
+
+/** The summary's `engine`, as internal/handlers/send_summary.go gives it. */
+export type SendEngineFixture = Required<SendEngineState> & {
+  last_24_hours: { throttles: number; failure_pauses: number; retry_requests: number; uncertain: number; schedules_fired: number; schedule_failures: number };
+};
+
+const IDLE_LANE = { pending: 0, processing: 0, oldest_pending_seconds: null };
+
+/** Nothing waits and nothing went out, under the limits the relay is kept to. */
+const IDLE_ENGINE: SendEngineFixture = {
+  lanes: { bulk: IDLE_LANE, system: IDLE_LANE },
+  budget: { minute: { used: 0, limit: 25, bulk_used: 0, bulk_limit: 17 }, day: { used: 0, limit: 9000, bulk_used: 0, bulk_limit: 6300 } },
+  paused_sends: { operator: 0, failure_rate: 0 },
+  uncertain_recipients: 0,
+  retryable_recipients: 0,
+  schedules: { waiting: 0, next_7_days: 0, next_at: null },
+  last_24_hours: { throttles: 0, failure_pauses: 0, retry_requests: 0, uncertain: 0, schedules_fired: 0, schedule_failures: 0 },
+};
+
 export class MockSkyNotify {
   readonly requests: Recorded[] = [];
   private readonly rows = new Map<string, Row>();
@@ -413,13 +565,33 @@ export class MockSkyNotify {
   private readonly versions = new Map<string, Version>();
   private readonly lists = new Map<string, ListFixture>();
   private readonly sends = new Map<string, SendRecord>();
+  /** The database's time while SkyNotify can schedule; null for a version that cannot. */
+  private schedulesAt: number | null = null;
+  private skipReasons = true;
+  private trackingMode: { tracking_available: true; tracking_always: boolean; purpose_available: boolean } | null = null;
+  private scheduleRefusal: Answer | null = null;
+  private lost: { method: string; path: string; instead: Answer | null }[] = [];
+  /** The backend gives a send's variables as base64 text, not as an object. */
+  variablesAsText = false;
   private readonly singleRefusals = new Map<string, Answer>();
   private listRefusal: Answer | null = null;
   private readonly approvals = new Map<string, ApprovalRecord>();
   private readonly approvalRefusals = new Map<string, Answer>();
   private notificationProblem: string | null = null;
   private senderPaused = false;
+  /** What the summary's `engine` says; null for a version that does not tell the engine's state. */
+  private engine: SendEngineFixture | null = null;
+  private bulkHeldUntil: string | null = null;
+  private csv: "open" | "busy" | "absent" = "open";
   private readonly recipientDetails = new Map<string, Record<string, unknown>>();
+  private csvDownloads: CsvDownloadFixture[] | null = null;
+  /** The tests left this hour once `openTestMails` ran; null for a version that sends none. */
+  private testsLeft: number | null = null;
+  private testSkips: Readonly<Record<string, string>> = {};
+  private testRefusal: Answer | null = null;
+  private testMails: TestMailFixture[] | null = null;
+  /** The drafts of the sends once `openDrafts` ran; null for a version that keeps none. */
+  private sendDrafts: Map<string, DraftFixture> | null = null;
   private teamAudiences: unknown[] | null = null;
   private newsAvailability: Record<string, unknown> | null = null;
   /** Engellenen adresler (skynotify-backend registerSuppressionRoutes): what the suppression routes answer. */
@@ -445,6 +617,101 @@ export class MockSkyNotify {
 
   /** The Notification types `GET /notification_types` lists (iletişim-servisi 10, dilim 2); none by default. */
   notificationTypes: unknown[] = [];
+
+  /** The types an operator may change (skynotify-backend #249), by key; those in `notificationTypes` are a server's from before it. */
+  private readonly editableTypes = new Map<string, TypeFixture>();
+
+  /** A Notification type as the Template seed wrote it, at its first revision. */
+  addNotificationType(input: { key: string } & Partial<TypeState>): void {
+    const { key, ...state } = input;
+    const type: TypeFixture = {
+      key,
+      state: { category: null, required: false, default_channels: ["email", "inbox"], lane: "system", inbox: null, sample_variables: null, ...state },
+      revisions: [],
+    };
+    this.editableTypes.set(key, type);
+    this.writeType(type, type.state, { kind: "seed", sub: null, name: null });
+  }
+
+  /** Another operator changes a type meanwhile: its next revision. */
+  changeNotificationType(key: string, change: Partial<TypeState>, author = { sub: "0b7d5a5e-3f0c-4d7e-8a41-6b1f7b1f2c11", name: "Zeynep Arslan" }): void {
+    const type = this.editableTypes.get(key);
+    if (!type) throw new Error(`no notification type ${key}`);
+    this.writeType(type, { ...type.state, ...change }, { kind: "operator", ...author });
+  }
+
+  private writeType(type: TypeFixture, state: TypeState, author: TypeRevisionFixture["author"]) {
+    type.state = structuredClone(state);
+    type.revisions.unshift({ revision: type.revisions.length + 1, author, created_at: this.now(), snapshot: structuredClone(state) });
+  }
+
+  private servedType(type: TypeFixture) {
+    const [last] = type.revisions;
+    const changed = last.author.kind === "operator";
+    return {
+      key: type.key,
+      ...type.state,
+      archived_at: null,
+      revision: last.revision,
+      operator_changed_at: changed ? last.created_at : null,
+      operator_changed_by_name: changed ? last.author.name : null,
+    };
+  }
+
+  /** GET, PATCH, the revisions, a restore and the inbox preview of one type (skynotify-backend notification_type_edit.go). */
+  private notificationTypeRoute(method: string, path: string, body: unknown, query: URLSearchParams, person: Person, can: (...roles: string[]) => boolean): Answer {
+    const [, rawKey, rest = ""] = /^\/notification_types\/([^/]+)(?:\/(.+))?$/.exec(path) ?? [];
+    const key = decodeURIComponent(rawKey ?? "");
+    const restoring = /^revisions\/(\d+)\/restore$/.exec(rest);
+    const roles = method === "PATCH" || restoring ? ["skynotify:templates:write"] : ["skynotify:templates:read", "skynotify:mails:read"];
+    if (!can(...roles)) return refuse(403, "server.forbidden");
+    const type = this.editableTypes.get(key);
+    if (!type) {
+      // A server from before the change has the type and nothing under it.
+      const old = this.notificationTypes.find((candidate) => asFields(candidate).key === key);
+      return old && method === "GET" && rest === "" ? { status: 200, body: old } : refuse(404, "server.not_found");
+    }
+    const fields = asFields(body);
+    if (method === "GET" && rest === "") return { status: 200, body: this.servedType(type) };
+    if (method === "GET" && rest === "revisions") {
+      const rows = type.revisions.map((revision, at) => ({ ...revision, current: at === 0 }));
+      return {
+        status: 200,
+        body: rows.slice(Number(query.get("_start") ?? 0), Number(query.get("_end") ?? 20)),
+        headers: { "X-Total-Count": String(rows.length), "Access-Control-Expose-Headers": "X-Total-Count" },
+      };
+    }
+    if (method === "POST" && rest === "inbox/preview") {
+      const text = (fields.inbox as InboxFixture | undefined) ?? type.state.inbox;
+      if (!text) return refuse(400, "notification_type.inbox_variant_required");
+      const { rendered, errors } = renderInbox(text, (fields.variables as Record<string, unknown> | undefined) ?? type.state.sample_variables ?? {});
+      return errors.length > 0 ? refuse(422, "notification_type.inbox_variant_invalid", { errors }) : { status: 200, body: rendered };
+    }
+    const change = method === "PATCH" && rest === "";
+    if (!change && !(method === "POST" && restoring)) return refuse(404, "server.not_found");
+
+    if (fields.revision !== type.revisions[0].revision) return refuse(409, "notification_type.revision_conflict", { revision: type.revisions[0].revision });
+    const from = restoring ? type.revisions.find(({ revision }) => revision === Number(restoring[1]))?.snapshot : undefined;
+    if (restoring && !from) return refuse(404, "server.not_found");
+    const channels = from?.default_channels ?? (fields.default_channels as string[] | undefined) ?? type.state.default_channels;
+    const inbox = from ? (from.inbox ?? type.state.inbox) : ((fields.inbox as InboxFixture | undefined) ?? type.state.inbox);
+    const had = type.state.default_channels.includes("email");
+    if (type.state.required && had && !channels.includes("email")) return refuse(422, "notification_type.required_email_locked");
+    if (channels.includes("inbox") && !inbox) return refuse(400, "notification_type.inbox_variant_required");
+    const sample = type.state.sample_variables;
+    if (inbox && sample) {
+      const { errors } = renderInbox(inbox, sample);
+      const unknown = errors.find(({ code }) => code === "unknown_variable");
+      if (unknown) return refuse(422, "notification_type.unknown_variable", { name: unknown.name, field: unknown.field });
+      if (errors.length > 0) return refuse(422, "notification_type.inbox_variant_invalid", { errors });
+    }
+    if (!had && channels.includes("email") && ![...this.rows.values()].some((row) => row.key === key && !row.archived_at)) {
+      return refuse(422, "notification_type.email_template_missing");
+    }
+    const next = { ...type.state, default_channels: channels, inbox };
+    if (JSON.stringify(next) !== JSON.stringify(type.state)) this.writeType(type, next, { kind: "operator", sub: person.sub, name: person.name });
+    return { status: 200, body: { ...this.servedType(type), warnings: fields.inbox && !sample ? ["no_sample"] : [] } };
+  }
 
   /** A template with one published version. */
   addTemplate(input: {
@@ -598,14 +865,233 @@ export class MockSkyNotify {
     this.senderPaused = paused;
   }
 
+  /** SkyNotify tells the sender engine's state in the summary; what is not given is zero. `bulkHeldUntil`: the relay throttled the account until then. */
+  tellEngine({ bulkHeldUntil = null, ...state }: Partial<SendEngineFixture> & { bulkHeldUntil?: string | null } = {}) {
+    this.engine = { ...IDLE_ENGINE, ...state };
+    this.bulkHeldUntil = bulkHeldUntil;
+  }
+
+  /** What the CSV routes do: answer, say another download runs (429), or are not there (a backend before them). */
+  setCsv(state: "open" | "busy" | "absent") {
+    this.csv = state;
+  }
+
+  /** SkyNotify can schedule a send; `now` is the database's time, which the limits are measured from. */
+  openSchedules(now: string) {
+    this.schedulesAt = Date.parse(now);
+  }
+
+  /** SkyNotify is rolled back to a version that cannot schedule: its scheduling endpoints are gone. */
+  closeSchedules() {
+    this.schedulesAt = null;
+  }
+
+  /** The next request to schedule a send gets this answer instead. */
+  refuseSchedule(answer: Answer) {
+    this.scheduleRefusal = answer;
+  }
+
+  /** A send scheduled already: to a list, or to one person; `schedule` sets more of it (its state, an error). */
+  addScheduled(input: {
+    templateId: string;
+    listId?: string;
+    recipient?: { full_name: string; email: string };
+    at: string;
+    variables?: Record<string, unknown>;
+    sentBy?: string;
+    schedule?: Partial<ScheduleFixture>;
+  }): string {
+    const list = input.listId ? this.lists.get(input.listId) ?? null : null;
+    const answer = this.openScheduled(this.row(input.templateId), list, input.recipient, { body_variables: input.variables ?? {} }, input.at, input.sentBy);
+    const { id } = answer.body as { id: string };
+    this.setSchedule(id, input.schedule ?? {});
+    return id;
+  }
+
+  /** What became of a scheduled send meanwhile. */
+  setSchedule(id: string, changes: Partial<ScheduleFixture>) {
+    Object.assign(this.sends.get(id)!.schedule!, changes);
+  }
+
+  /** Someone else edits a scheduled send meanwhile. */
+  editElsewhere(id: string, { variables, at }: { variables?: Record<string, unknown>; at?: string }) {
+    const send = this.sends.get(id)!;
+    Object.assign(send.body_variables, variables);
+    this.setSchedule(id, { revision: send.schedule!.revision + 1, ...(at ? { scheduled_at: at } : {}) });
+  }
+
+  /** A scheduled send goes: its recipients are queued. */
+  fire(id: string) {
+    const send = this.sends.get(id)!;
+    send.recipients = (send.waiting ? [send.waiting] : send.list?.recipients ?? []).map(({ full_name, email }) => ({ full_name, email, status: "pending" }));
+    this.setSchedule(id, { state: "fired", fired_at: this.now(), attempts: 1 });
+  }
+
+  /** The send's counts beyond its rows' status: what came back (`undelivered`, null when not known), what was refused. */
+  setCounts(id: string, counts: Record<string, number | null>) {
+    this.sends.get(id)!.counts = counts;
+  }
+
   /** The send asked for tracking and got it; its read routes answer `fixture`. */
   trackSend(id: string, fixture: TrackingFixture) {
     this.sends.get(id)!.tracking = fixture;
   }
 
+  /** The send keeps no record of its recipient (a service's erase_after_send): once sent its row names no one, and it is never tracked. */
+  keepNoRecord(id: string) {
+    const send = this.sends.get(id)!;
+    send.eraseAfterSend = true;
+    send.recipients = send.recipients.map((row) => (row.status === "pending" ? row : { ...row, full_name: ERASED_NAME, email: "" }));
+  }
+
+  /** An older backend: its sends do not carry `tracking_skip_reason`. */
+  omitSkipReason() {
+    this.skipReasons = false;
+  }
+
+  private skipReason(send: SendRecord) {
+    return this.skipReasons ? { tracking_skip_reason: send.eraseAfterSend ? "erase_after_send" : null } : {};
+  }
+
+  /** SKYNOTIFY_TRACKING=on; `always` is SKYNOTIFY_TRACKING_OPERATOR, `purposes` SKYNOTIFY_MAIL_PURPOSE. */
+  openTracking({ always = false, purposes = false }: { always?: boolean; purposes?: boolean } = {}) {
+    this.trackingMode = { tracking_available: true, tracking_always: always, purpose_available: purposes };
+  }
+
   /** Who opened the send's content, newest first; its row ids are `${sendId}-${index}`. */
   recordContentViews(id: string, views: ContentViewFixture[]) {
     this.sends.get(id)!.contentViews = views;
+  }
+
+  /** Who downloaded a CSV file, newest first; until it is called the backend has no such route (404). */
+  recordCsvDownloads(downloads: CsvDownloadFixture[]) {
+    this.csvDownloads = downloads;
+  }
+
+  /** The backend sends test mails, `left` more this hour; `skips` names the addresses it leaves out, with the reason. */
+  openTestMails({ left = 20, skips = {} }: { left?: number; skips?: Readonly<Record<string, string>> } = {}) {
+    this.testsLeft = left;
+    this.testSkips = skips;
+  }
+
+  /** The backend keeps drafts of the sends. */
+  openDrafts() {
+    this.sendDrafts ??= new Map();
+  }
+
+  /** A draft that says `text` anywhere is refused as too large. */
+  draftTooLarge: string | null = null;
+
+  /** The drafts there are, not yet sent. */
+  drafted(): DraftFixture[] {
+    return [...(this.sendDrafts?.values() ?? [])].filter((draft) => draft.sent === null);
+  }
+
+  /** A draft as its owner's other tab writes it: a new one, or over what is there. */
+  writeDraft(content: Record<string, unknown>, id: string = this.nextId("7d2f4a00"), owner: string = VIEWER.sub): string {
+    this.openDrafts();
+    const before = this.sendDrafts!.get(id);
+    const blank = { template_id: null, mail_list_id: null, recipients: [], body_variables: {}, tracking: false, scheduled_at: null, channels: null, inbox: null };
+    this.sendDrafts!.set(id, { ...blank, ...before, ...content, id, owner, revision: (before?.revision ?? 0) + 1, updated_at: this.now(), sent: null });
+    return id;
+  }
+
+  /** Another tab deletes it. */
+  dropDraft(id: string) {
+    this.sendDrafts!.delete(id);
+  }
+
+  /** Another tab sends it. */
+  sendDraftElsewhere(id: string): string {
+    const draft = this.sendDrafts!.get(id)!;
+    const [task] = this.openDraftSends(draft) as { id: string }[];
+    draft.sent = { key: "elsewhere", tasks: [task] };
+    return task.id;
+  }
+
+  private servedDraft(draft: DraftFixture, whole: boolean) {
+    const { recipients, body_variables } = draft;
+    const row = Object.fromEntries(Object.entries(draft).filter(([name]) => !["owner", "sent", "recipients", "body_variables"].includes(name)));
+    const subject = asFields(body_variables).Subject;
+    const list = typeof draft.mail_list_id === "string" ? this.lists.get(draft.mail_list_id) : undefined;
+    return {
+      ...row,
+      template_name: typeof draft.template_id === "string" ? (this.rows.get(draft.template_id)?.name ?? null) : null,
+      subject: typeof subject === "string" && subject.trim() !== "" ? subject.trim() : null,
+      mail_list_name: list?.source === "internal" ? list.name : null,
+      recipient_count: (recipients as unknown[]).length,
+      ...(whole ? { recipients, body_variables } : {}),
+    };
+  }
+
+  /** The draft's sends, all or none: one to its list, or one a person. */
+  private openDraftSends(draft: DraftFixture): Answer | { id: string }[] {
+    const at = typeof draft.scheduled_at === "string" ? draft.scheduled_at : null;
+    const wrong = at && this.scheduleTimeRefusal(at);
+    if (wrong) return wrong;
+    const template = this.sendableTemplate(draft.template_id);
+    if (!template) return refuse(422, "mail_task_draft.template_unavailable");
+    const people = draft.recipients as { email: string; full_name: string }[];
+    const list = typeof draft.mail_list_id === "string" ? this.lists.get(draft.mail_list_id) : null;
+    if (list === undefined || (list !== null && (list.archived_at !== null || list.recipients.length === 0))) return refuse(422, "mail_task_draft.audience_unavailable");
+    if (list === null && people.length === 0) return refuse(422, "mail_task_draft.incomplete");
+    const body = { body_variables: draft.body_variables, tracking: draft.tracking };
+    const to = list ? [undefined] : people;
+    return to.map((person) =>
+      at
+        ? (this.openScheduled(template, list, person, body, new Date(at).toISOString()).body as { id: string })
+        : (this.open(template, list, person ? [person] : list!.recipients, body).body as { id: string }),
+    );
+  }
+
+  /** `/mail_task_drafts`, as internal/handlers/send_draft.go answers it. */
+  private draftRoute(method: string, path: string, body: Record<string, unknown>, key: string | undefined, viewer: Viewer): Answer {
+    const drafts = this.sendDrafts;
+    if (!drafts) return refuse(404, "server.not_found");
+    if (!viewer.can("skynotify:mails:write", "skynotify:mails:send", "skynotify:templates:read")) return refuse(403, "server.forbidden");
+    if (path === "/mail_task_drafts") {
+      const mine = this.drafted().filter((draft) => draft.owner === viewer.sub);
+      return { status: 200, body: mine.sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map((draft) => this.servedDraft(draft, false)) };
+    }
+    const [, id, sending] = /^\/mail_task_drafts\/([^/]+)(\/send)?$/.exec(path) ?? [];
+    if (!id || !UUID.test(id)) return refuse(400, "request.id_invalid", { field: "id" });
+    // Before the draft is looked at, as the server does.
+    if (method === "PUT" && this.draftTooLarge && JSON.stringify(body).includes(this.draftTooLarge)) return refuse(413, "mail_task_draft.too_large");
+    const found = drafts.get(id);
+    const draft = found?.owner === viewer.sub ? found : undefined;
+    const sent = draft?.sent ?? null;
+    if (method === "POST" && sending) {
+      if (!key) return refuse(400, "request.idempotency_key_required");
+      if (!draft) return refuse(404, "server.not_found");
+      if (sent) return sent.key === key ? { status: 201, body: { tasks: sent.tasks } } : refuse(409, "mail_task_draft.sent", { task_ids: sent.tasks.map((task) => task.id) });
+      if (body.revision !== draft.revision) return refuse(409, "mail_task_draft.changed", { revision: draft.revision });
+      const tasks = this.openDraftSends(draft);
+      if (!Array.isArray(tasks)) return tasks;
+      draft.sent = { key, tasks };
+      return { status: 201, body: { tasks } };
+    }
+    if (sent) return refuse(409, "mail_task_draft.sent", { task_ids: sent.tasks.map((task) => task.id) });
+    if (method === "PUT") {
+      const { revision, ...content } = body;
+      if (!draft && (found || revision !== 0)) return refuse(404, "server.not_found");
+      if (draft && draft.revision !== revision) return refuse(409, "mail_task_draft.changed", { revision: draft.revision });
+      this.writeDraft(content, id, viewer.sub);
+      return { status: draft ? 200 : 201, body: this.servedDraft(drafts.get(id)!, true) };
+    }
+    if (!draft) return refuse(404, "server.not_found");
+    if (method === "GET") return { status: 200, body: this.servedDraft(draft, true) };
+    drafts.delete(id);
+    return { status: 204 };
+  }
+
+  /** The next test mail gets this answer. */
+  refuseTestMail(answer: Answer) {
+    this.testRefusal = answer;
+  }
+
+  /** Who sent a test mail, newest first; until it is called the backend has no such route (404). */
+  recordTestMails(records: TestMailFixture[]) {
+    this.testMails = records;
   }
 
   /** The send's history, as `GET /mail_tasks/:id/events` gives it, or the answer the route gives instead (a 403). */
@@ -656,6 +1142,16 @@ export class MockSkyNotify {
     return this.requests.filter((request) => /^\/mail_tasks\/[^/]+\/content-views$/.test(request.path));
   }
 
+  /** The requests for who downloaded a CSV file. */
+  csvDownloadRequests(): Recorded[] {
+    return this.requests.filter((request) => request.path === "/csv_downloads");
+  }
+
+  /** The requests for who sent a test mail. */
+  testMailRecordRequests(): Recorded[] {
+    return this.requests.filter((request) => request.path === "/mail_test_sends");
+  }
+
   /** The requests for a send's recipients one by one. */
   trackingRecipientRequests(): Recorded[] {
     return this.requests.filter((request) => /^\/mail_tasks\/[^/]+\/tracking\/recipients$/.test(request.path));
@@ -690,6 +1186,7 @@ export class MockSkyNotify {
     deadlineIn?: number;
     /** What happened after the submission, in order: an approver's edit and its return, say. */
     decided?: Decided | Decided[];
+    groupSkipped?: ApprovalRecord["groupSkipped"];
   }): string {
     const id = this.nextId("5d1e7c2a");
     const submitted = Date.now() - (input.submittedAgo ?? 23 * 3600_000);
@@ -709,6 +1206,7 @@ export class MockSkyNotify {
       updated_at: at,
       task_ids: [],
       history: [],
+      groupSkipped: input.groupSkipped,
     };
     this.record(record, "submitted", input.submitter, { at });
     const decided = input.decided === undefined ? [] : Array.isArray(input.decided) ? input.decided : [input.decided];
@@ -812,6 +1310,11 @@ export class MockSkyNotify {
     return { reached, release };
   }
 
+  /** The server acts on the next such request, but its answer does not arrive: the connection drops, or a proxy answers `instead`. */
+  loseAnswer(method: string, path: string, instead: Answer | null = null) {
+    this.lost.push({ method, path, instead });
+  }
+
   async attach(page: Page) {
     await page.route(`${E2E_API_URL}/**`, (route) => this.handle(route));
   }
@@ -909,13 +1412,19 @@ export class MockSkyNotify {
       held.reach();
       if (held.stage === "request") await held.gate;
     }
-    const answer = this.respond({ method, path, search: url.search, body, authorization: request.headers().authorization, frameUrl });
+    const answer = this.respond({ method, path, search: url.search, body, authorization: request.headers().authorization, frameUrl, key: request.headers()["idempotency-key"] });
     if (held?.stage === "answer") await held.gate;
+    const lost = this.lost.findIndex((entry) => entry.method === method && entry.path === path);
+    if (lost >= 0) {
+      const [{ instead }] = this.lost.splice(lost, 1);
+      if (instead === null) return route.abort("connectionreset");
+      return route.fulfill({ status: instead.status, contentType: "application/json", body: JSON.stringify(instead.body) });
+    }
     await route.fulfill({
       status: answer.status,
-      contentType: "application/json",
+      contentType: answer.csv === undefined ? "application/json" : "text/csv; charset=utf-8",
       headers: answer.headers,
-      body: answer.body === undefined ? "" : JSON.stringify(answer.body),
+      body: answer.csv ?? (answer.body === undefined ? "" : JSON.stringify(answer.body)),
     });
   }
 
@@ -931,6 +1440,7 @@ export class MockSkyNotify {
     body: unknown;
     authorization?: string;
     frameUrl?: string;
+    key?: string;
   }): Answer {
     const { method, path, body } = request;
     const profile = (Object.keys(ROLES) as Profile[]).find(
@@ -938,10 +1448,14 @@ export class MockSkyNotify {
         request.authorization === `Bearer ${accessToken(candidate)}` || request.authorization === `Bearer ${keycloakAccessToken(candidate)}`,
     );
     const authorized = profile !== undefined;
-    this.requests.push({ method, path, body, authorized, frameUrl: request.frameUrl ?? "" });
+    this.requests.push({ method, path, body, authorized, frameUrl: request.frameUrl ?? "", key: request.key });
     if (!profile) return refuse(401, "server.unauthorized");
     const can = (...roles: string[]) => roles.some((role) => (ROLES[profile] as readonly string[]).includes(role));
     const query = new URLSearchParams(request.search ?? "");
+
+    if (path === "/mail_task_drafts" || path.startsWith("/mail_task_drafts/")) {
+      return this.draftRoute(method, path, asFields(body), request.key, { sub: personOf(profile).sub, can });
+    }
 
     if (path === "/mail_approvals" || path.startsWith("/mail_approvals/")) {
       return this.approvalRoute(method, path, body, query, personOf(profile), can);
@@ -949,6 +1463,13 @@ export class MockSkyNotify {
 
     if (method === "GET" && path === "/news_sends/availability" && this.newsAvailability) {
       return { status: 200, body: this.newsAvailability };
+    }
+
+    // What the panel's module asks in place of the token's roles (skynotify-backend #239); Notify's own site never does.
+    if (method === "GET" && path === "/me/access") {
+      const teams = this.teamAudiences ?? [];
+      const access = accessOf(ROLES[profile], { teamSeat: teams.length > 0 });
+      return { status: 200, body: { ...access, team_seat: access.entry === "team_seat" ? { teams } : null } };
     }
 
     // Ekip postası (skynotify-backend #128): off unless a test turns it on (setTeamAudiences), as SKYNOTIFY_TEAM_SEND is.
@@ -963,6 +1484,9 @@ export class MockSkyNotify {
     const historyMatch = /^\/templates\/([^/]+)\/versions$/.exec(path);
     const draftsMatch = /^\/templates\/([^/]+)\/drafts$/.exec(path);
 
+    if (path.endsWith(".csv") && this.csv === "absent") return refuse(404, "server.not_found");
+    if (path.endsWith(".csv") && this.csv === "busy") return { ...refuse(429, "csv.download_limit"), headers: { "Retry-After": "10" } };
+
     if (method === "GET" && path === "/templates") return this.templateList(query);
     // A template by its key (skynotify-backend main.go): templates:read or mails:read, and free.basic for a Leader
     // without access (the team seat, freeTemplateOrTemplatesRead): what their send form fills in.
@@ -975,8 +1499,10 @@ export class MockSkyNotify {
       return row ? { status: 200, body: this.served(row) } : refuse(404, "server.not_found");
     }
     if (method === "GET" && path === "/notification_types") {
-      return can("skynotify:templates:read") ? { status: 200, body: this.notificationTypes } : refuse(403, "server.forbidden");
+      const types = [...this.notificationTypes, ...[...this.editableTypes.values()].map((type) => this.servedType(type))];
+      return can("skynotify:templates:read", "skynotify:mails:read") ? { status: 200, body: types } : refuse(403, "server.forbidden");
     }
+    if (path.startsWith("/notification_types/")) return this.notificationTypeRoute(method, path, body, query, personOf(profile), can);
     if (method === "GET" && path === "/mailing_lists") return this.listPage(query);
     const listRestoreMatch = /^\/mailing_lists\/([^/]+)\/restore$/.exec(path);
     if (method === "POST" && listRestoreMatch) {
@@ -1033,20 +1559,38 @@ export class MockSkyNotify {
         return { status: 201, body: recipient };
       }
     }
+    const viewer: Viewer = { sub: personOf(profile).sub, can };
+    if (method === "POST" && (path === "/mail_tasks" || path === "/mail_tasks/single") && this.schedulesAt !== null && "scheduled_at" in asFields(body)) {
+      return refuse(422, "schedule.wrong_endpoint", { endpoint: path === "/mail_tasks" ? "/mail_tasks/scheduled/list" : "/mail_tasks/scheduled/single" });
+    }
+    if (method === "POST" && (path === "/mail_tasks/scheduled/list" || path === "/mail_tasks/scheduled/single")) {
+      return this.scheduleSend(path.endsWith("/list"), asFields(body), viewer);
+    }
+    const scheduleMatch = /^\/mail_tasks\/([^/]+)\/(schedule|cancel)$/.exec(path);
+    if (scheduleMatch && this.sends.get(scheduleMatch[1])?.schedule && this.schedulesAt !== null) {
+      if (method === "PATCH" && scheduleMatch[2] === "schedule") return this.editSchedule(scheduleMatch[1], asFields(body), viewer);
+      if (method === "POST" && scheduleMatch[2] === "cancel") return this.cancelSchedule(scheduleMatch[1], viewer);
+    }
+    if (method === "POST" && path === "/mail_tasks/test") {
+      return this.testsLeft === null ? refuse(405, "server.method_not_allowed") : this.sendTestMail(asFields(body), can);
+    }
     if (method === "POST" && path === "/mail_tasks") {
       return can("skynotify:mails:write") ? this.openListSend(asFields(body)) : refuse(403, "server.forbidden");
     }
     if (method === "POST" && path === "/mail_tasks/single") {
       return can("skynotify:mails:send", "skynotify:mails:write") ? this.openSingleSend(asFields(body)) : refuse(403, "server.forbidden");
     }
-    const viewer: Viewer = { sub: personOf(profile).sub, can };
-    if (method === "GET" && path === "/mail_tasks") {
+    // The same sends as a file: the same filters, no paging and no order.
+    if (method === "GET" && (path === "/mail_tasks" || path === "/mail_tasks.csv")) {
+      if (path.endsWith(".csv") && !can("skynotify:mails:read")) return refuse(403, "server.forbidden");
       // kind takes one value or several, comma separated (skynotify-backend feat/kind-coklu); q matches the template and the list;
       // from/to are calendar days in Europe/Istanbul; sent_by a subject; _sort created_at or open_rate, _order asc or desc (B1).
       const kinds = (query.get("kind") ?? "").split(",").map((kind) => kind.trim()).filter(Boolean);
       if (kinds.some((kind) => !["bulk", "single", "system"].includes(kind))) {
         return refuse(400, "validation.error", { kind: "must be one of bulk, single, system" });
       }
+      const statuses = ["failed", "sending", "sent", ...(this.schedulesAt === null ? [] : ["scheduled", "fire_failed", "cancelled"])];
+      if (query.get("status") && !statuses.includes(query.get("status")!)) return refuse(400, "validation.error", { status: `must be one of ${statuses.join(", ")}` });
       const sort = query.get("_sort") ?? "created_at";
       const order = query.get("_order") ?? "desc";
       if (!["created_at", "open_rate"].includes(sort) || !["asc", "desc"].includes(order)) return refuse(400, "validation.error");
@@ -1091,12 +1635,16 @@ export class MockSkyNotify {
         }
         return (Date.parse(a.created_at) - Date.parse(b.created_at)) * (sort === "open_rate" ? -1 : direction);
       });
+      if (path.endsWith(".csv")) {
+        return csvFile("gonderimler", [["Tarih", "Şablon", "Alıcı"], ...sends.map((send) => [send.created_at, send.template.name, String(send.recipients.length)])]);
+      }
       return this.page(sends.map((send) => this.readSend(send.id, false).body), query);
     }
+    if (method === "GET" && path === "/mail_tasks/tracking-mode" && this.trackingMode) return { status: 200, body: this.trackingMode };
     if (method === "GET" && path === "/mail_tasks/summary") {
       return can("skynotify:mails:read") ? this.sendSummary(query) : refuse(403, "server.forbidden");
     }
-    if (path === "/suppressions" || path.startsWith("/suppressions/")) {
+    if (path === "/suppressions" || path === "/suppressions.csv" || path.startsWith("/suppressions/")) {
       const answer = this.suppressionRoute(method, path, body, query, profile, can);
       if (answer) return answer;
     }
@@ -1133,6 +1681,22 @@ export class MockSkyNotify {
       const end = Number(query.get("_end") ?? 10);
       return { status: 200, body: views.slice(start, end), headers: { "X-Total-Count": String(views.length) } };
     }
+    // Who downloaded a CSV file: skynotify:audit:read alone, newest first, paged.
+    if (method === "GET" && path === "/csv_downloads") {
+      if (!this.csvDownloads) return refuse(404, "server.not_found");
+      if (!can("skynotify:audit:read")) return refuse(403, "server.forbidden");
+      const start = Number(query.get("_start") ?? 0);
+      const end = Number(query.get("_end") ?? 10);
+      return { status: 200, body: this.csvDownloads.slice(start, end), headers: { "X-Total-Count": String(this.csvDownloads.length) } };
+    }
+    // Who sent a test mail: skynotify:audit:read alone, newest first, paged.
+    if (method === "GET" && path === "/mail_test_sends") {
+      if (!this.testMails) return refuse(404, "server.not_found");
+      if (!can("skynotify:audit:read")) return refuse(403, "server.forbidden");
+      const start = Number(query.get("_start") ?? 0);
+      const end = Number(query.get("_end") ?? 10);
+      return { status: 200, body: this.testMails.slice(start, end), headers: { "X-Total-Count": String(this.testMails.length) } };
+    }
     // A send's history (skynotify-backend B3): mails:read, oldest first.
     const eventsMatch = /^\/mail_tasks\/([^/]+)\/events$/.exec(path);
     if (method === "GET" && eventsMatch) {
@@ -1144,6 +1708,13 @@ export class MockSkyNotify {
     }
     const trackingMatch = /^\/mail_tasks\/([^/]+)\/tracking(\/recipients)?$/.exec(path);
     if (method === "GET" && trackingMatch) return this.trackingRead(trackingMatch[1], Boolean(trackingMatch[2]), query, viewer);
+    const recipientsCsvMatch = /^\/mail_tasks\/([^/]+)\/recipients\.csv$/.exec(path);
+    if (method === "GET" && recipientsCsvMatch) {
+      if (!can("skynotify:mails:read")) return refuse(403, "server.forbidden");
+      const send = this.sends.get(recipientsCsvMatch[1]);
+      if (!send) return refuse(404, "server.not_found");
+      return csvFile("gonderim-alicilari", [["Ad", "E-posta", "Teslim"], ...send.recipients.map((recipient) => [recipient.full_name, recipient.email, recipient.status])]);
+    }
     const sendMatch = /^\/mail_tasks\/([^/]+)(\/queue)?$/.exec(path);
     if (method === "GET" && sendMatch) return this.readSend(sendMatch[1], Boolean(sendMatch[2]));
 
@@ -1325,7 +1896,8 @@ export class MockSkyNotify {
       cleared: false,
       masked: false,
     });
-    return { status: 201, body: { id } };
+    const mode = this.trackingMode;
+    return { status: 201, body: { id, ...(mode ? { tracking: mode.tracking_always || body.tracking === true } : {}) } };
   }
 
   private openListSend(body: Record<string, unknown>): Answer {
@@ -1357,6 +1929,134 @@ export class MockSkyNotify {
     return this.open(template, null, [{ full_name: name, email }], body);
   }
 
+  /** `POST /mail_tasks/test`, as internal/handlers/test_mail.go answers it: it opens no send. */
+  private sendTestMail(body: Record<string, unknown>, can: Viewer["can"]): Answer {
+    if (!can("skynotify:mails:send", "skynotify:mails:write")) return refuse(403, "server.forbidden");
+    if (this.testRefusal) {
+      const refused = this.testRefusal;
+      this.testRefusal = null;
+      return refused;
+    }
+    const to = Array.isArray(body.recipients) ? body.recipients.map(String) : [];
+    if (to.length < 1 || to.length > 5) return refuse(400, "validation.error", { errors: [{ field: "recipients", code: to.length < 1 ? "min_length" : "max_length" }] });
+    const wrong = to.findIndex((address) => !PLAUSIBLE_EMAIL.test(address));
+    if (wrong >= 0) return refuse(400, "validation.error", { errors: [{ field: `recipients[${wrong}]`, code: "invalid_email" }] });
+    const template = this.sendableTemplate(body.template_id);
+    if (!template) return refuse(404, "server.not_found");
+    if (this.testsLeft === 0) return refuse(429, "mail_test.rate_limited", { retry_after_seconds: 1200 });
+    this.testsLeft = this.testsLeft! - 1;
+    const recipients = to.map((address) => ({ queued: !(address in this.testSkips), skip_reason: this.testSkips[address] ?? null }));
+    const values = asFields(body.body_variables);
+    const required = new Set([...template.contract_required_variables.map(({ name }) => name), ...template.operator_required_variables]);
+    const missing = referencedVariables(`${template.subject}\n${template.html_content}`).filter(
+      (name) => !MAILER_FILLS.includes(name) && ((values[name] ?? null) === null || (required.has(name) && String(values[name]).trim() === "")),
+    );
+    return { status: 201, body: { queued: recipients.filter(({ queued }) => queued).length, remaining: this.testsLeft, recipients, missing } };
+  }
+
+  /** `POST /mail_tasks/scheduled/list` and `/scheduled/single`, as internal/handlers/schedule.go answers them. */
+  private scheduleSend(toList: boolean, body: Record<string, unknown>, viewer: Viewer): Answer {
+    if (this.schedulesAt === null) return refuse(404, "server.not_found");
+    if (this.scheduleRefusal) {
+      const refused = this.scheduleRefusal;
+      this.scheduleRefusal = null;
+      return refused;
+    }
+    if (!viewer.can("skynotify:mails:write")) return refuse(403, "schedule.not_allowed");
+    const email = typeof body.recipient_email === "string" ? body.recipient_email : "";
+    if (!toList && !PLAUSIBLE_EMAIL.test(email)) {
+      return refuse(400, "validation.error", { errors: [{ field: "recipient_email", code: "invalid_email" }] });
+    }
+    const wrong = this.scheduleTimeRefusal(body.scheduled_at);
+    if (wrong) return wrong;
+    const template = this.sendableTemplate(body.template_id);
+    const list = toList && typeof body.mail_list_id === "string" ? this.lists.get(body.mail_list_id) : null;
+    if (!template || list === undefined || (toList && (list === null || list.archived_at !== null))) return refuse(404, "server.not_found");
+    const name = typeof body.recipient_full_name === "string" ? body.recipient_full_name : "";
+    const at = new Date(String(body.scheduled_at)).toISOString();
+    return this.openScheduled(template, list, toList ? undefined : { full_name: name, email }, body, at, viewer.sub);
+  }
+
+  private scheduleTimeRefusal(at: unknown): Answer | null {
+    // RFC 3339 with its offset, as the server reads it.
+    if (typeof at !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(at)) return refuse(400, "validation.error");
+    const earliest = this.schedulesAt! + 10 * 60_000;
+    const latest = this.schedulesAt! + 30 * 86_400_000;
+    if (Date.parse(at) < earliest) return refuse(400, "schedule.too_soon", { earliest: new Date(earliest).toISOString() });
+    if (Date.parse(at) > latest) return refuse(400, "schedule.too_far", { latest: new Date(latest).toISOString() });
+    return null;
+  }
+
+  private openScheduled(
+    template: Row,
+    list: ListFixture | null,
+    waiting: { full_name: string; email: string } | undefined,
+    body: Record<string, unknown>,
+    at: string,
+    sentBy: string = VIEWER.sub,
+  ): Answer {
+    const answer = this.open(template, list, [], body, { sentBy });
+    const send = this.sends.get((answer.body as { id: string }).id)!;
+    send.waiting = waiting;
+    send.schedule = { scheduled_at: at, state: "scheduled", fired_at: null, attempts: 0, error: null, next_attempt_at: null, template_version_id: template.published_version_id, revision: 1 };
+    send.events = [this.scheduleEvent("scheduled", sentBy, { scheduled_at: at })];
+    return { status: 201, body: { id: send.id, status: "scheduled", scheduled_at: at } };
+  }
+
+  private scheduleEvent(kind: string, sub: string, more: Record<string, unknown> = {}) {
+    const name = [VIEWER, MEMBER, APPROVER].find((person) => person.sub === sub)?.name ?? null;
+    return { kind, at: this.now(), actor: { kind: "person", sub, name, deleted: false }, ...more };
+  }
+
+  /** Whether the viewer may change the scheduled send now; the refusal if not. */
+  private scheduleRefused(send: SendRecord, viewer: Viewer): Answer | null {
+    if (!viewer.can("skynotify:mails:write") || (!viewer.can("skynotify:mails:send") && send.sent_by !== viewer.sub)) return refuse(403, "server.forbidden");
+    if (send.schedule!.state === "firing") return refuse(409, "schedule.firing");
+    return send.schedule!.state === "scheduled" ? null : refuse(409, "schedule.not_scheduled");
+  }
+
+  private editSchedule(id: string, body: Record<string, unknown>, viewer: Viewer): Answer {
+    const send = this.sends.get(id)!;
+    const refused = this.scheduleRefused(send, viewer);
+    if (refused) return refused;
+    // From the time it was scheduled for, also while it is tried again after it.
+    if (Date.parse(send.schedule!.scheduled_at) - this.schedulesAt! <= 2 * 60_000) return refuse(409, "schedule.firing_soon");
+    if (body.revision !== undefined && body.revision !== send.schedule!.revision) return refuse(409, "schedule.changed", { revision: send.schedule!.revision });
+    if (body.scheduled_at !== undefined) {
+      const wrong = this.scheduleTimeRefusal(body.scheduled_at);
+      if (wrong) return wrong;
+      Object.assign(send.schedule!, { scheduled_at: new Date(String(body.scheduled_at)).toISOString(), error: null, next_attempt_at: null });
+    }
+    if (body.body_variables !== undefined) {
+      const missing = Object.keys(send.body_variables).filter((name) => !(name in asFields(body.body_variables)));
+      if (missing.length > 0) return refuse(400, "schedule.variables_missing", { missing });
+      send.body_variables = asFields(body.body_variables);
+    }
+    send.schedule!.revision += 1;
+    (send.events as unknown[]).push(this.scheduleEvent("rescheduled", viewer.sub, { scheduled_at: send.schedule!.scheduled_at }));
+    return this.readSend(id, false);
+  }
+
+  /** A scheduled send's values as an object, none of a sensitive one; a backend before that gave them as base64 text. */
+  private shownVariables(send: SendRecord, scheduled: boolean): unknown {
+    if (!scheduled || this.sensitive(send)) return null;
+    return this.variablesAsText ? Buffer.from(JSON.stringify(send.body_variables)).toString("base64") : send.body_variables;
+  }
+
+  private cancelSchedule(id: string, viewer: Viewer): Answer {
+    const send = this.sends.get(id)!;
+    // Once it went it is any other send: a single mail has no cancel.
+    if (send.schedule!.state === "fired" && send.list === null) return refuse(409, "mail_task.not_bulk");
+    const refused = send.schedule!.state === "cancelled" ? null : this.scheduleRefused(send, viewer);
+    if (refused) return refused;
+    if (send.schedule!.state !== "cancelled") {
+      send.schedule!.state = "cancelled";
+      send.cancelled_at = this.now();
+      (send.events as unknown[]).push(this.scheduleEvent("cancelled", viewer.sub));
+    }
+    return this.readSend(id, false);
+  }
+
   /** `GET /mail_tasks/summary`, as internal/handlers/send_summary.go answers it. */
   private sendSummary(query: URLSearchParams): Answer {
     const bounded = (name: string, fallback: number, upper: number) => {
@@ -1376,8 +2076,8 @@ export class MockSkyNotify {
     const sends = all.filter((send) => kinds.length === 0 || kinds.includes(sendKind(send)));
     const rows = all.flatMap((send) => send.recipients);
     const rowsIn = (status: QueueStatus) => rows.filter((row) => row.status === status).length;
-    const views = sends.map((send) => this.readSend(send.id, false).body as { status: "failed" | "sending" | "sent" });
-    const sendsIn = (status: "failed" | "sending" | "sent") => views.filter((view) => view.status === status).length;
+    const views = sends.map((send) => this.readSend(send.id, false).body as { status: string });
+    const sendsIn = (status: string) => views.filter((view) => view.status === status).length;
     const dayOf = (at: number) => new Date(at).toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
     const today = Date.parse(`${dayOf(this.clock)}T00:00:00Z`);
     const daily = Array.from({ length: days }, (_, index) => {
@@ -1393,11 +2093,26 @@ export class MockSkyNotify {
         time_zone: "Europe/Istanbul",
         queue_counts: { pending: rowsIn("pending"), processing: 0, sent: rowsIn("sent"), failed: rowsIn("failed") },
         sender_paused: this.senderPaused,
-        send_counts: { failed: sendsIn("failed"), sending: sendsIn("sending"), sent: sendsIn("sent") },
+        ...this.trackingMode,
+        send_counts: {
+          failed: sendsIn("failed"),
+          sending: sendsIn("sending"),
+          sent: sendsIn("sent"),
+          ...(this.schedulesAt === null ? {} : { scheduled: sendsIn("scheduled"), fire_failed: sendsIn("fire_failed"), cancelled: sendsIn("cancelled") }),
+        },
+        ...(this.engine ? { engine: this.engine, bulk_held_until: this.bulkHeldUntil } : this.schedulesAt === null ? {} : { engine: { schedules: this.schedulesWaiting(all) } }),
         daily_sent: daily,
         recent_sends: sends.map((send) => send.id).reverse().slice(0, recent).map((id) => this.readSend(id, false).body),
       },
     };
+  }
+
+  private schedulesWaiting(sends: readonly SendRecord[]) {
+    const times = sends
+      .filter((send) => send.schedule?.state === "scheduled")
+      .map((send) => send.schedule!.next_attempt_at ?? send.schedule!.scheduled_at)
+      .sort();
+    return { waiting: times.length, next_7_days: times.filter((at) => Date.parse(at) <= this.schedulesAt! + 7 * 86_400_000).length, next_at: times[0] ?? null };
   }
 
   /** Whether the send is sensitive, as skynotify-backend decides it: its template says, or else a single mail is. */
@@ -1432,11 +2147,12 @@ export class MockSkyNotify {
     const search = (query.get("q") ?? "").trim().toLowerCase();
     // Counted in bytes, as the API counts it.
     const tooLong = Buffer.byteLength((query.get("q") ?? "").trim()) > 254;
-    if (method === "GET" && path === "/suppressions") {
+    if (method === "GET" && (path === "/suppressions" || path === "/suppressions.csv")) {
       if (!can(MANAGE, REACTIVATE, READ)) return refuse(403, "server.forbidden");
       if (tooLong) return refuse(400, "suppression.query_too_long");
       const reason = query.get("reason");
       const rows = this.suppressionRows.filter((row) => (!reason || row.reason === reason) && (!search || row.address.includes(search)));
+      if (path.endsWith(".csv")) return csvFile("engellenen-adresler", [["E-posta", "Neden"], ...rows.map((row) => [row.address, row.reason])]);
       return this.page(rows, query);
     }
     if (method === "GET" && path === "/suppressions/bounces") {
@@ -1632,9 +2348,10 @@ export class MockSkyNotify {
       return { status: 200, body: rows, headers: { "X-Total-Count": String(rows.length) } };
     }
     const content = this.contentAccess(send);
-    const single = send.list === null ? send.recipients[0] : null;
+    const single = send.list === null ? send.recipients[0] ?? send.waiting : null;
     const count = (status: QueueStatus) => send.recipients.filter((recipient) => recipient.status === status).length;
-    const counts = { pending: count("pending"), processing: 0, sent: count("sent"), failed: count("failed") };
+    const counts = { pending: count("pending"), processing: 0, sent: count("sent"), failed: count("failed"), ...send.counts };
+    const schedule = this.schedulesAt === null ? null : send.schedule ?? null;
     return {
       status: 200,
       body: {
@@ -1656,14 +2373,25 @@ export class MockSkyNotify {
               recipient_full_name: single?.full_name ?? null,
               recipient_email: single?.email ?? null,
             },
-        status: counts.failed > 0 ? "failed" : counts.pending > 0 || counts.sent === 0 ? "sending" : "sent",
+        // To a version that cannot schedule, a scheduled send is one without recipients: failed.
+        status:
+          send.schedule && !schedule ? "failed"
+          : schedule?.state === "cancelled" ? "cancelled"
+          : schedule?.state === "fire_failed" ? "fire_failed"
+          : schedule && schedule.state !== "fired" ? "scheduled"
+          : counts.failed > 0 ? "failed"
+          : counts.pending > 0 || counts.sent === 0 ? "sending"
+          : "sent",
         recipient_counts: counts,
         kind: sendKind(send),
-        body_variables: null,
+        body_variables: this.shownVariables(send, schedule !== null),
+        ...(this.schedulesAt === null ? {} : { schedule }),
+        ...(send.cancelled_at ? { cancelled_at: send.cancelled_at } : {}),
         content_access: content.access,
         content_sensitive: this.sensitive(send),
         content_expires_at: content.expires_at,
         tracking: send.tracking !== undefined,
+        ...this.skipReason(send),
       },
     };
   }
@@ -1680,6 +2408,7 @@ export class MockSkyNotify {
         body: {
           tracking_available: true,
           tracking_requested: tracking !== undefined,
+          ...this.skipReason(send),
           retained: tracking?.summary.retained ?? false,
           withheld: false,
           recipients_readable: true,
@@ -1781,10 +2510,13 @@ export class MockSkyNotify {
     const version = this.version(record.versionId);
     const renderedFor = record.recipients[0] ?? { full_name: record.submitter.name, email: record.submitter.email ?? "" };
     const values = { ...record.body_variables, FullName: renderedFor.full_name, Email: renderedFor.email };
+    const subject = fillSampleValues(version.subject, values, { as: "text" });
     return {
       recipient_count: list ? list.recipients.length : record.recipients.length,
+      ...(record.groupSkipped ? { group_skipped: record.groupSkipped } : {}),
       preview: {
-        subject: fillSampleValues(version.subject, values, { as: "text" }),
+        subject,
+        subject_empty: subject.trim() === "",
         html: fillSampleValues(version.html_content, values),
         plain_text: fillSampleValues(version.plain_text_content, values, { as: "text" }),
         rendered_for: renderedFor,

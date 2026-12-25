@@ -7,12 +7,11 @@
  * `/mail-tasks/create?source=news&slug=<slug>`. The backend reads the record,
  * renders the club.news template, asks core who it reaches and queues it; the
  * form only says which record, to whom, how, and shows what would go out.
- * Only a direct sender (access.ts isDirectSender: mails:write and mails:send,
- * ADMIN and YK) sends at once; skynotify:mails:write may prepare one
- * (preview, test mail, count). Mail onayı for news sends comes
+ * Only a direct sender (`news.send`: ADMIN and YK) sends at once;
+ * `news.prepare` may prepare one (preview, test mail, count). Mail onayı for news sends comes
  * with a later backend version.
  */
-import { ROLE, hasRole, isDirectSender } from "./access";
+import type { Can } from "./access";
 import type { ApiClient } from "./api/client";
 import type { ListRow } from "./mailing-lists";
 import { SEND_LIST_PATH } from "./sends";
@@ -58,7 +57,13 @@ export type NewsSendRequest = Readonly<{
 export type NewsAvailability = Readonly<{ available: boolean; read_more: "home" | "pages" }>;
 
 /** `mailer.Rendered`: the mail as the send would queue it, for the caller as its reader. */
-export type RenderedNewsMail = Readonly<{ subject: string; plain_text: string; html: string }>;
+export type RenderedNewsMail = Readonly<{
+  subject: string;
+  /** The subject came out empty; absent from a backend that does not say. */
+  subject_empty?: boolean;
+  plain_text: string;
+  html: string;
+}>;
 
 export type NewsSendSource = Readonly<{ ref: string; slug: string; version: number; kind: "haber" | "duyuru" }>;
 
@@ -106,8 +111,8 @@ export function readNewsSendQuery(params: URLSearchParams): { slug: string } | {
   return { slug };
 }
 
-export function newsAccess(roles: readonly string[]): { prepare: boolean; send: boolean } {
-  return { prepare: hasRole(roles, ROLE.mailsWrite), send: isDirectSender(roles) };
+export function newsAccess(can: Can): { prepare: boolean; send: boolean } {
+  return { prepare: can["news.prepare"], send: can["news.send"] };
 }
 
 function audienceOf(draft: NewsDraft): NewsSendRequest["audience"] {

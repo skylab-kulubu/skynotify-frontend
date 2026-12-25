@@ -31,7 +31,6 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { useCan, useConsole } from '@/components/layout/ConsoleContext';
 import { RecipientStatusBadge } from '@/components/sends/StatusBadge';
 import { SentContentDialog } from '@/components/sends/SentContentDialog';
-import { ROLE } from '@/lib/access';
 import type { ApiError } from '@/lib/api/errors';
 import { useApiLoad } from '@/lib/api/react';
 import { formatClubTime } from '@/lib/format';
@@ -46,6 +45,7 @@ import {
   fetchRecipientMail,
   hasButtonClicks,
   mailFailure,
+  mailReturned,
   mailShownStatus,
   mailSteps,
   opensText,
@@ -54,7 +54,7 @@ import {
   type RecipientMail as Mail,
 } from '@/lib/recipient-mail';
 import { audienceLabel, fetchSend, formatSendTime, templateLabel, type Send } from '@/lib/sends';
-import { fetchTrackingSummary, skipReasonLabel, TRACKING_EXPIRED_TEXT } from '@/lib/tracking-report';
+import { fetchTrackingSummary, neverTrackedText, skipReasonLabel, TRACKING_EXPIRED_TEXT } from '@/lib/tracking-report';
 
 type Loaded = Readonly<{ send: Send; mail: Mail; sendLinks: readonly LinkFacts[] | null }>;
 
@@ -145,7 +145,7 @@ function timelineItems(steps: readonly MailStep[]): TimelineItem[] {
 function MailView({ send, mail, sendLinks }: Loaded) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  const readsSends = useCan(ROLE.mailsRead);
+  const readsSends = useCan('send.read');
   const viewer = useConsole().user.sub ?? null;
   const { name, address } = mailRecipientLabel(mail.recipient_full_name, mail.recipient_email);
   const nameOf = clickNamer(mail, sendLinks);
@@ -178,7 +178,7 @@ function MailView({ send, mail, sendLinks }: Loaded) {
         badge={
           <span className="flex items-center gap-1.5">
             <RecipientStatusBadge status={mailShownStatus(mail)} />
-            {mail.undelivered ? (
+            {mailReturned(mail) ? (
               // A phone keeps the name its row: the bounce is the first thing the events and the delivery facts say.
               <Badge tone="danger" size="md" className="hidden rounded-full sm:inline-flex">
                 Geri döndü
@@ -218,7 +218,7 @@ function MailView({ send, mail, sendLinks }: Loaded) {
             <Facts items={deliveryFacts(mail).map((fact) => ({ label: fact.label, value: factValue(fact.label, fact.value) }))} />
           </Section>
           <Section title="Takip" level={3}>
-            <TrackingFacts mail={mail} buttons={buttons} />
+            <TrackingFacts send={send} mail={mail} buttons={buttons} />
           </Section>
           <Section title="İçerik" level={3}>
             <p className="text-xs text-secondary-foreground">{contentText(mail)}</p>
@@ -244,11 +244,11 @@ function factValue(label: string, value: string): ReactNode {
   return value;
 }
 
-function TrackingFacts({ mail, buttons }: { mail: Mail; buttons: readonly string[] }) {
+function TrackingFacts({ send, mail, buttons }: { send: Send; mail: Mail; buttons: readonly string[] }) {
   if (!mail.tracked) {
     return (
       <p className="text-xs text-secondary-foreground">
-        {mail.tracking_skip_reason ? `Takip edilmedi: ${skipReasonLabel(mail.tracking_skip_reason)}` : 'Bu gönderimde takip kapalı.'}
+        {neverTrackedText(send) ?? (mail.tracking_skip_reason ? `Takip edilmedi: ${skipReasonLabel(mail.tracking_skip_reason)}` : 'Bu gönderimde takip kapalı.')}
       </p>
     );
   }

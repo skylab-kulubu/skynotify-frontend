@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { CLUB_TIME_ZONE, formatClubTime } from "./format";
+import { CLUB_TIME_ZONE, formatClubHour, formatClubTime } from "./format";
 
 describe("a time the club reads", () => {
   // 21:10 UTC is ten past midnight the next day in Istanbul (UTC+3).
@@ -23,5 +23,16 @@ describe("a time the club reads", () => {
     assert.equal(formatClubTime(null), "—");
     assert.equal(formatClubTime(""), "—");
     assert.equal(formatClubTime("yok"), "—");
+  });
+});
+
+describe("formatClubHour", () => {
+  it("is the club's clock today, with the day for any other", () => {
+    const now = new Date("2026-12-23T11:40:00Z");
+    assert.equal(formatClubHour("2026-12-23T11:32:00Z", now), "14:32");
+    // Past midnight in Istanbul, not yet in UTC.
+    assert.equal(formatClubHour("2026-12-22T21:10:00Z", now), "00:10");
+    assert.equal(formatClubHour("2026-12-22T11:32:00Z", now), "22 Ara 2026 14:32");
+    assert.equal(formatClubHour("yok", now), "—");
   });
 });

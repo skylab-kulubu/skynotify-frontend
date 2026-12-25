@@ -12,10 +12,10 @@ describe("a preview with sample values", () => {
   it("puts each sample value where its field is", () => {
     assert.equal(
       fillSampleValues('<p>Merhaba {{.FirstName}}, <a href="{{.Link}}">bağlantı</a></p>', {
-        FirstName: "Yusuf",
+        FirstName: "Elif",
         Link: "https://skyl.app/e/1",
       }),
-      '<p>Merhaba Yusuf, <a href="https://skyl.app/e/1">bağlantı</a></p>',
+      '<p>Merhaba Elif, <a href="https://skyl.app/e/1">bağlantı</a></p>',
     );
   });
 
@@ -147,6 +147,21 @@ describe("a preview with sample values", () => {
   });
 
   // forms.form-copy and forms.pending-reminder count the rows their range lists.
+  it("reads a list of one, and a value cut at so many characters", () => {
+    const one = "{{if eq (len .Items) 1}}tek{{else}}çok{{end}}";
+    assert.equal(fillSampleValues(one, { Items: [{}] }) + fillSampleValues(one, { Items: [{}, {}] }), "tekçok");
+    const cut = "{{printf `%.4s` .Title}}{{if ne (printf `%.4s` .Title) .Title}}…{{end}}";
+    assert.equal(fillSampleValues(cut, { Title: "Şule" }), "Şule");
+    assert.equal(fillSampleValues(cut, { Title: "Ş&ğ<Ali>" }), "Ş&amp;ğ&lt;…");
+  });
+
+  // core.certificate-revoked's inbox text: a variable that may not come, and one too long for the title.
+  it("asks whether a value came, and how many bytes it has", () => {
+    const body = "{{if index . `Award`}}{{if le (len .Award) 6}}{{.Award}}{{end}}{{if gt (len .Award) 6}}uzun{{end}}{{else}}yok{{end}}";
+    const read = (sample: Record<string, unknown>) => fillSampleValues(body, sample, { as: "text" });
+    assert.deepEqual([{}, { Award: "" }, { Award: "Ödül" }, { Award: "Ödüllü" }].map(read), ["yok", "yok", "Ödül", "uzun"]);
+  });
+
   it("prints how many elements a list sample has, and leaves any other len as written", () => {
     assert.equal(
       fillSampleValues("<td>{{len .answers}} soru · {{ len $.forms }} form</td>", { answers: [{}, {}, {}], forms: [] }),

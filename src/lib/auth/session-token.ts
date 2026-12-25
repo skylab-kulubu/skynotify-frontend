@@ -210,7 +210,7 @@ export type RefreshOptions = {
   store?: RefreshStore;
   /**
    * Refresh even while the access token has time left: the panel asks for
-   * this when a page says the viewer lacks a role (RoleGate), so a role
+   * this when a page says the viewer lacks a role (PermissionGate), so a role
    * granted minutes ago shows without waiting for the token to run out.
    */
   force?: boolean;

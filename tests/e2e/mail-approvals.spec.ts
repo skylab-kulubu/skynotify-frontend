@@ -278,7 +278,7 @@ test("more than 100 people are pointed to a mailing list", async ({ page, skynot
   expect(skynotify.approvalRequests()).toEqual([]);
 });
 
-test("an approver reads every person of a request, approves it once, and finds each person's send", async ({ page, skynotify, signIn }) => {
+test("an approver reads every person of a request, approves it once, and finds each person's send", async ({ page, skynotify, signIn, linkTo }) => {
   await signIn("approver");
   const free = freeBasic(skynotify);
   const everyone = [...PARTICIPANTS, { full_name: "", email: "ece@ornek.com" }];
@@ -314,9 +314,9 @@ test("an approver reads every person of a request, approves it once, and finds e
   const links = people(page).getByRole("link");
   await expect(links).toHaveCount(4);
   for (const [index, send] of sends.entries()) {
-    await expect(links.nth(index)).toHaveAttribute("href", `/mail-tasks/show/${send}`);
+    await expect(links.nth(index)).toHaveAttribute("href", linkTo(`/mail-tasks/show/${send}`));
   }
-  await expect(people(page).getByRole("link", { name: "ece@ornek.com: gönderimi gör" })).toHaveAttribute("href", `/mail-tasks/show/${sends[3]}`);
+  await expect(people(page).getByRole("link", { name: "ece@ornek.com: gönderimi gör" })).toHaveAttribute("href", linkTo(`/mail-tasks/show/${sends[3]}`));
   await expect(page.getByRole("list").filter({ hasText: "onayladı; gönderildi" }).getByRole("link", { name: "Gönderimleri gör" })).toHaveAttribute(
     "href",
     "#recipients",
@@ -408,7 +408,7 @@ test("a request to one person reads as one, and approving it opens one send", as
 // A team leader composes and submits for approval but does not read the
 // send list: their menu is their own requests, where the home screen leads
 // them, and the templates they read; a new send is in the top bar.
-test("one who may compose but not read the sends lands on their own requests, with a new send at hand", async ({ page, skynotify, signIn }) => {
+test("one who may compose but not read the sends lands on their own requests, with a new send at hand", async ({ page, skynotify, signIn, place }) => {
   await signIn("member");
   submitted(skynotify);
 
@@ -416,7 +416,8 @@ test("one who may compose but not read the sends lands on their own requests, wi
   await expect(page).toHaveURL("/mail-approvals");
   await expect(page.getByText("Bu sayfayı görme yetkin yok")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Yeni gönderim" })).toBeVisible();
-  await expect(menu(page).getByRole("link", { name: "Yeni gönderim" })).toHaveCount(0);
+  // On the site the top bar's button; the panel's top bar is its own, so the module has it first in its menu
+  await expect(menu(page).getByRole("link", { name: "Yeni gönderim" })).toHaveCount(place === "panel" ? 1 : 0);
   await expect(menu(page).getByRole("link", { name: "Onaya sunduklarım" })).toHaveAttribute("aria-current", "page");
   await expect(menu(page).getByRole("link", { name: "Şablonlar" })).toBeVisible();
   for (const name of ["Özet", "Gönderimler"]) await expect(menu(page).getByRole("link", { name })).toHaveCount(0);
@@ -426,7 +427,8 @@ test("one who may compose but not read the sends lands on their own requests, wi
   await expect(page).toHaveURL("/mail-tasks/create");
 });
 
-test("on the icon rail Onaylar still says how many requests wait", async ({ page, skynotify, signIn }) => {
+test("on the icon rail Onaylar still says how many requests wait", async ({ page, skynotify, signIn, place }) => {
+  test.skip(place === "panel", "the sidebar is the panel's");
   await signIn("approver");
   submitted(skynotify);
 
@@ -441,7 +443,8 @@ test("an approver finds a pending request in the menu and the list, and approves
   const { id } = submitted(skynotify);
 
   await page.goto("/");
-  await menu(page).getByRole("link", { name: "Onaylar (1 bekleyen)" }).click();
+  await expect(menu(page).getByRole("link", { name: /^Onaylar/ })).toContainText("1");
+  await menu(page).getByRole("link", { name: /^Onaylar/ }).click();
   await expect(page.getByRole("heading", { name: "Onaylar" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Kararını bekleyen/ })).toHaveAttribute("aria-pressed", "true");
   const row = page.getByRole("row").filter({ hasText: "Serbest Gönderim" });

@@ -106,13 +106,14 @@ test("Gözden geçir says how many the send would not reach and why; a count tha
   await page.route(`${E2E_API_URL}/mail_tasks/skip-count`, (route) => {
     asked.push(route.request().postDataJSON());
     return route.fulfill({
-      json: { recipients: 3, not_sent: 3, classes: { suppressed: 1, preference: 2, reserved: 0, render: 0 }, no_consent: 1, unknown: [] },
+      json: { recipients: 3, not_sent: 3, classes: { suppressed: 1, preference: 2, reserved: 0, render: 0 }, no_consent: 1, unknown: [], group_skipped: { disabled: 1, no_email: 0, unverified: 2 } },
     });
   });
 
   await page.goto("/mail-tasks/create");
   await toReview(page);
   await expect(review(page)).toContainText(/Gitmeyecek\s*3 kişi \(1 engellenen adres, 1 almak istemiyor, 1 rıza yok\)/);
+  await expect(review(page)).toContainText("3 üye atlanacak: 1 hesabı kapalı, 2 e-postası doğrulanmamış");
   expect(asked).toHaveLength(1);
   expect(asked[0]).toMatchObject({ template_id: free.id, mail_list_id: list, body_variables: { Subject: "Atölye salonu değişti" } });
   expect(asked[0]).not.toHaveProperty("tracking");
@@ -125,4 +126,5 @@ test("Gözden geçir says how many the send would not reach and why; a count tha
   await toReview(page);
   await expect(review(page)).toContainText("Kasım atölyesi katılımcıları");
   await expect(review(page)).not.toContainText("Gitmeyecek");
+  await expect(review(page)).not.toContainText("atlanacak");
 });

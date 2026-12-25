@@ -5,7 +5,7 @@ import { Archive, BellRing, History, Lock, MoreHorizontal, PenLine, RotateCcw } 
 import { Badge, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, IconButton, MenuItem, MenuLinkItem } from '@skylab-kulubu/skylcn-ui';
 import { ToneBadge } from '@/components/common/ToneBadge';
 import { formatClubTime } from '@/lib/format';
-import { notificationTypeLine, type NotificationTypeSummary } from '@/lib/notification-types';
+import { notificationTypeHref, notificationTypeLine, type NotificationTypeSummary } from '@/lib/notification-types';
 import {
   SYSTEM_TEMPLATE_NOTE,
   mainSourceLabel,
@@ -67,17 +67,19 @@ function draftLine(drafts: NonNullable<TemplateRow['drafts']>): string {
 
 /**
  * The row's ⋯: Düzenle and Arşivle for a writer, Geri al on an archived one,
- * Sürüm geçmişi for everyone. A System template has no Arşivle; the item
+ * Sürüm geçmişi and the template's Notification type for everyone. A System template has no Arşivle; the item
  * says why instead.
  */
 export function TemplateRowMenu({
   row,
+  notification,
   actions,
   onArchive,
   onRestore,
   restoring,
 }: {
   row: TemplateRow;
+  notification?: NotificationTypeSummary;
   actions: TemplateActions;
   onArchive: () => void;
   onRestore: () => void;
@@ -98,6 +100,11 @@ export function TemplateRowMenu({
         <MenuLinkItem icon={History} render={<Link href={templateHref.history(row.id)} />}>
           Sürüm geçmişi
         </MenuLinkItem>
+        {notification ? (
+          <MenuLinkItem icon={BellRing} render={<Link href={notificationTypeHref.show(notification.key)} />}>
+            Bildirim türü
+          </MenuLinkItem>
+        ) : null}
         {actions.archive ? (
           <MenuItem icon={Archive} destructive onClick={onArchive}>
             Arşivle

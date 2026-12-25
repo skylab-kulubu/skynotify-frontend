@@ -24,14 +24,18 @@ import {
   KIND_TABS,
   peopleLabel,
   statusFilters,
-  fetchSenderPaused,
+  fetchSmallSummary,
+  canSchedule,
   formatSendTime,
   noRecipientsNote,
   readRecipientView,
   readSendTab,
   recipientNotReached,
   recipientShownStatus,
+  returnedCount,
   sendFigures,
+  sendsCsv,
+  recipientsCsv,
   readSendListView,
   RECIPIENT_PAGE_SIZE,
   recipientStatus,
@@ -103,22 +107,22 @@ describe("a paused sender", () => {
   it("is asked of the smallest summary by a screen that shows none", async () => {
     const { api, calls } = scriptedClient(json(200, summary({ sender_paused: true })), json(200, summary()));
 
-    assert.equal(await fetchSenderPaused(api), true);
-    assert.equal(await fetchSenderPaused(api), false);
+    assert.equal(senderPaused(await fetchSmallSummary(api)), true);
+    assert.equal(senderPaused(await fetchSmallSummary(api)), false);
     assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks/summary?days=1&recent=1`);
   });
 
   it("is not paused when the fetched summary has no field", async () => {
     const { api } = scriptedClient(json(200, withoutPausedField()));
 
-    assert.equal(await fetchSenderPaused(api), false);
+    assert.equal(senderPaused(await fetchSmallSummary(api)), false);
   });
 
   // The screen shows nothing then; its own request reports the problem.
   it("passes a refused summary on as the API's error", async () => {
     const { api } = scriptedClient(json(403, { code: "server.forbidden", message: "Forbidden" }));
 
-    const error = await fetchSenderPaused(api).catch((reason: unknown) => reason);
+    const error = await fetchSmallSummary(api).catch((reason: unknown) => reason);
 
     assert.ok(error instanceof ApiError);
     assert.equal(error.status, 403);
@@ -148,6 +152,22 @@ describe("the send list's address", () => {
         ["failed", "Sorunlu"],
       ],
     );
+  });
+
+  it("adds Zamanlandı where SkyNotify can schedule, Başlatılamadı while there is one, and either for a link that asks", () => {
+    const values = (...args: Parameters<typeof statusFilters>) => statusFilters(...args).map((filter) => filter.value);
+    assert.deepEqual(values("all", { schedules: true }), ["all", "scheduled", "sending", "failed"]);
+    assert.deepEqual(values("all", { schedules: true, fireFailed: true }), ["all", "scheduled", "sending", "failed", "fire_failed"]);
+    assert.deepEqual(values("fire_failed"), ["all", "sending", "failed", "fire_failed"]);
+    assert.equal(readSendListView(params("status=scheduled")).status, "scheduled");
+    assert.equal(canSchedule(summary()), false);
+    assert.equal(canSchedule(summary({ engine: { schedules: { waiting: 0, next_7_days: 0, next_at: null } } })), true);
+  });
+
+  it("reads İptal edildi from a link that asks for it, and offers it there alone", () => {
+    assert.equal(readSendListView(params("status=cancelled")).status, "cancelled");
+    assert.deepEqual(statusFilters("cancelled").at(-1), { value: "cancelled", label: "İptal edildi" });
+    assert.equal(statusFilters("all", { schedules: true, fireFailed: true }).some((filter) => filter.value === "cancelled"), false);
   });
 
   it("keeps Gönderildi for an old link that asks for it", () => {
@@ -320,6 +340,17 @@ describe("a page of sends", () => {
     assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks?kind=bulk%2Csingle&_order=asc&_start=0&_end=${SEND_PAGE_SIZE}`);
   });
 
+  it("asks for the same sends as a file: every filter, no page and no order", () => {
+    const view = listView({ type: "single", status: "failed", q: " bülten ", from: "2026-11-01", to: "2026-11-30", mine: true, sort: { field: "open_rate", direction: "asc" }, page: 3 });
+    assert.deepEqual(sendsCsv(view, "viewer-sub"), {
+      path: "/mail_tasks.csv",
+      query: { kind: "single", status: "failed", q: "bülten", from: "2026-11-01", to: "2026-11-30", sent_by: "viewer-sub" },
+      name: "gonderimler.csv",
+    });
+    assert.deepEqual(sendsCsv(listView(), null).query, { kind: "bulk,single" });
+    assert.equal(recipientsCsv(SEND_ID).path, `/mail_tasks/${SEND_ID}/recipients.csv`);
+  });
+
   it("counts the other tab with one row", async () => {
     const { api, calls } = scriptedClient(json(200, [], { "X-Total-Count": "1204" }));
 
@@ -396,6 +427,26 @@ describe("a send's figures", () => {
       reachedHint: "3 sırada · 1 engellenen adrese gitti",
       notReachedHint: "4 geri döndü · 3 engellenen adres · 1 iptal edildi",
     });
+  });
+
+  it("counts a refused mail once: it is in failed already, and never came back", () => {
+    const figures = sendFigures({ pending: 0, processing: 0, sent: 90, failed: 10, undelivered: 7, refused: 4 });
+    assert.equal(figures.reached, 87);
+    assert.equal(figures.notReached, 13);
+    assert.equal(figures.notReachedHint, "3 geri döndü · 4 gönderilirken reddedildi");
+  });
+
+  it("says the returned mail is not known, never zero of it, and still how many were refused", () => {
+    const counts = { pending: 0, processing: 0, sent: 90, failed: 10 };
+    const unknown = sendFigures({ ...counts, undelivered: null, refused: 4 });
+    assert.equal(returnedCount({ ...counts, undelivered: null, refused: 4 }), null);
+    assert.equal(unknown.reached, 90);
+    assert.equal(unknown.notReached, 10);
+    assert.equal(unknown.notReachedHint, "geri dönen bilinmiyor · 4 gönderilirken reddedildi");
+    assert.equal(sendFigures({ ...counts, undelivered: null, refused: null }).notReachedHint, "geri dönen bilinmiyor");
+    assert.equal(sendFigures({ ...counts, undelivered: 0, refused: 0 }).notReachedHint, undefined);
+    // Nothing went out yet: nothing can come back.
+    assert.equal(sendFigures({ pending: 5, processing: 0, sent: 0, failed: 0, undelivered: null, refused: null }).notReachedHint, undefined);
   });
 
   it("shows a returned mail as not reached", () => {
@@ -544,9 +595,19 @@ describe("a send's recipients", () => {
 
   // mail_task_status: no queue rows is sending for a minute, then failed.
   it("explain a send that queued no one", () => {
-    const created = "2026-09-23T06:00:00Z";
+    const created = { created_at: "2026-09-23T06:00:00Z" };
     assert.match(noRecipientsNote(created, new Date("2026-09-23T06:00:30Z")), /sıraya alınıyor/);
     assert.match(noRecipientsNote(created, new Date("2026-09-23T06:05:00Z")), /Kimseye posta gitmedi/);
+  });
+
+  it("explain a scheduled send that has queued no one yet, or never did", () => {
+    const at = (state: "scheduled" | "firing" | "fired" | "fire_failed" | "cancelled") =>
+      noRecipientsNote({ created_at: "2026-09-20T06:00:00Z", schedule: { scheduled_at: "2026-09-23T06:00:00Z", state, fired_at: "2026-09-23T06:00:05Z" } }, new Date("2026-09-23T06:00:30Z"));
+    assert.match(at("scheduled"), /gidiş saatinde/);
+    assert.match(at("fire_failed"), /başlatılamadı/);
+    assert.match(at("cancelled"), /iptal edildi/);
+    // Once it went, its minute starts when it went.
+    assert.match(at("fired"), /sıraya alınıyor/);
   });
 });
 

@@ -9,7 +9,7 @@
  * the recipient. The mock API answers as skynotify-backend does.
  */
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, mailIn, test } from "./fixtures";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { VIEWER } from "./fixtures/session";
 
@@ -30,7 +30,7 @@ function newsletter(skynotify: MockSkyNotify) {
     subject: "{{.Heading}}",
     mainMode: "html",
     html: "<p>…</p>",
-    htmlContent: `<!DOCTYPE html><html><head><style>p{color:#222}</style></head><body><p>Merhaba {{.FullName}}, {{.Heading}}</p><img alt="logo" src="https://${PIXEL_HOST}/p.gif?to={{.Email}}"></body></html>`,
+    htmlContent: `<!DOCTYPE html><html><head><style>p{color:#222}</style></head><body><p>Merhaba {{.FullName}}, {{.Heading}}</p><img alt="logo" src="https://${PIXEL_HOST}/p.gif?to={{.Email}}"><script>document.body.dataset.ran = "1"</script></body></html>`,
     plainText: "Merhaba {{.FullName}}, {{.Heading}}",
   });
 }
@@ -61,7 +61,7 @@ function watchPixel(page: Page) {
   return seen;
 }
 
-test("the sender opens a recipient's mail as sent, with remote images held back until asked for", async ({ page, skynotify, signIn }) => {
+test("the sender opens a recipient's mail as sent, with remote images held back until asked for", async ({ page, skynotify, signIn, place }) => {
   await signIn("sender");
   const pixel = watchPixel(page);
   const { id: templateId } = newsletter(skynotify);
@@ -77,17 +77,19 @@ test("the sender opens a recipient's mail as sent, with remote images held back 
   await expect(dialog.getByText("Ekim buluşması", { exact: true })).toBeVisible();
 
   const frame = dialog.locator("iframe");
-  await expect(frame).toHaveAttribute("sandbox", "");
-  const srcdoc = await frame.getAttribute("srcdoc");
-  expect(srcdoc).toMatch(/^<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:;/);
-  await expect(frame.contentFrame().getByText("Merhaba Ali Can, Ekim buluşması")).toBeVisible();
+  // In the panel the frame is the module's own page (module/public/mail-frame.html), with the mail in a frame like the site's
+  await expect(place === "site" ? frame : frame.contentFrame().locator("iframe")).toHaveAttribute("sandbox", "");
+  if (place === "site") await expect(frame).toHaveAttribute("srcdoc", /^<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:;/);
+  await expect(mailIn(frame).getByText("Merhaba Ali Can, Ekim buluşması")).toBeVisible();
+  // Nothing written in the mail runs
+  await expect(mailIn(frame).locator("body")).not.toHaveAttribute("data-ran");
   await expect(dialog.getByText(/Resimler ve dış içerik engellendi/)).toBeVisible();
   // The frame tries the image and its policy stops it in the browser: nothing goes out.
   await expect.poll(() => pixel.blocked).toBeGreaterThan(0);
   expect(pixel.sent).toBe(0);
 
   await dialog.getByRole("button", { name: "Resimleri göster" }).click();
-  await expect(frame).toHaveAttribute("srcdoc", /img-src data: https:/);
+  if (place === "site") await expect(frame).toHaveAttribute("srcdoc", /img-src data: https:/);
   await expect.poll(() => pixel.sent).toBeGreaterThan(0);
   await expect(dialog.getByRole("button", { name: "Resimleri gizle" })).toBeVisible();
 
@@ -125,7 +127,7 @@ test("someone who only reads sends opens a mail with a one-time link as sent, an
   await openMail(page, "Ali Can");
   const dialog = page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" });
   await expect(dialog.getByText("SKY LAB parola sıfırlama isteği", { exact: true })).toBeVisible();
-  await expect(dialog.locator("iframe").contentFrame().getByText(/reset\?key=deneme/)).toBeVisible();
+  await expect(mailIn(dialog.locator("iframe")).getByText(/reset\?key=deneme/)).toBeVisible();
   await dialog.getByRole("button", { name: "Düz metin" }).click();
   await expect(dialog.locator("pre")).toHaveText("Merhaba Ali, https://sso.example.test/reset?key=deneme");
   await expect(dialog.getByText(/gizlendi|maske/i)).toHaveCount(0);
@@ -192,7 +194,7 @@ test("someone who only reads sends opens another's single mail and a list send, 
   const { welcome, listSend, old } = sends(skynotify);
   await page.goto(`/mail-tasks/show/${welcome}`);
   await openMail(page, "Ali Can");
-  await expect(page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" }).locator("iframe").contentFrame().getByText("Hoş geldin Ali Can")).toBeVisible();
+  await expect(mailIn(page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" }).locator("iframe")).getByText("Hoş geldin Ali Can")).toBeVisible();
 
   await page.goto(`/mail-tasks/show/${listSend}`);
   await openMail(page, "Ece Ak");
@@ -204,7 +206,7 @@ test("someone who only reads sends opens another's single mail and a list send, 
   await expect(page.getByText(/göremezsin/)).toHaveCount(0);
 });
 
-test("a mail that starts with a byte-order mark is held back all the same", async ({ page, skynotify, signIn }) => {
+test("a mail that starts with a byte-order mark is held back all the same", async ({ page, skynotify, signIn, place }) => {
   await signIn("sender");
   const pixel = watchPixel(page);
   const { id: templateId } = skynotify.addTemplate({
@@ -220,8 +222,8 @@ test("a mail that starts with a byte-order mark is held back all the same", asyn
   await page.goto(`/mail-tasks/show/${sendId}`);
   await openMail(page, "Ali Can");
   const frame = page.getByRole("dialog", { name: "Gönderilen posta · Ali Can" }).locator("iframe");
-  await expect(frame).toHaveAttribute("srcdoc", /^<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:;[^"]*"><meta name="referrer" content="no-referrer">\uFEFF<!DOCTYPE html>/);
-  await expect(frame.contentFrame().getByText("Merhaba Ali Can")).toBeVisible();
+  if (place === "site") await expect(frame).toHaveAttribute("srcdoc", /^<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:;[^"]*"><meta name="referrer" content="no-referrer">\uFEFF<!DOCTYPE html>/);
+  await expect(mailIn(frame).getByText("Merhaba Ali Can")).toBeVisible();
   await expect.poll(() => pixel.blocked).toBeGreaterThan(0);
   expect(pixel.sent).toBe(0);
 });

@@ -1,4 +1,4 @@
-import { relative, sep } from 'node:path';
+import { isAbsolute, relative, sep } from 'node:path';
 import type { Rspack } from '@rsbuild/core';
 import { FROM_PANEL } from './panel.ts';
 
@@ -31,6 +31,8 @@ export function packageOf(file: string): { name: string; dir: string } | null {
 export class OwnCopyPlugin {
   /** Every package that is bundled, with its folder, for their licences. */
   readonly packages = new Map<string, string>();
+  /** The module's own files in the build: its screens, their parts and what they read. */
+  readonly sources = new Set<string>();
   /** What the build was refused for. */
   readonly refused: string[] = [];
 
@@ -39,8 +41,12 @@ export class OwnCopyPlugin {
       compilation.hooks.finishModules.tap(NAME, (modules) => {
         for (const module of modules) {
           const file = (module as { resource?: string }).resource?.split('?')[0];
-          const owner = file ? packageOf(file) : null;
-          if (!file || !owner) continue;
+          if (!file) continue;
+          const owner = packageOf(file);
+          if (!owner) {
+            if (isAbsolute(file)) this.sources.add(file);
+            continue;
+          }
           this.packages.set(owner.name, owner.dir);
           if (!REFUSED.has(owner.name) || NEXT_SHIM.test(file)) continue;
           const by = compilation.moduleGraph.getIssuer(module) as { resource?: string } | null;

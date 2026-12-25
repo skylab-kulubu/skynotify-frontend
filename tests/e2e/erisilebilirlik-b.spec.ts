@@ -7,9 +7,9 @@
  * and Kişi geçmişi searches with Enter. Its axe checks are in
  * accessibility.spec.ts (block B).
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import type { Profile } from "./fixtures/session";
 import { mockSuppressions, seedEkran, type Ekran } from "./ekran/veri";
 
