@@ -239,6 +239,7 @@ describe("the live count", () => {
     const { skipped } = count().counts;
     assert.equal(noAccountNote(count({ skipped: { ...skipped, no_account: 5 } })), "5 üye hesabını açmadığı için almayacak.");
     assert.equal(noAccountNote(count({ skipped: { ...skipped, no_account: 0 } })), null);
+    assert.equal(noAccountNote(count({ without_account: 0, skipped: { ...skipped, no_account: 5 } })), null);
     assert.equal(noAccountNote(count()), null);
   });
 });

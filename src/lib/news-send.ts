@@ -100,7 +100,7 @@ export type NewsSendCounts = Readonly<{
     opted_out: number;
     duplicate_email: number;
     no_unsubscribe_url: number;
-    /** Members of the year with no account yet that an older backend leaves out (`without_account`). */
+    /** Members of the year with no account yet an older backend leaves out; of one with `without_account`, those whose address is no longer kept. */
     no_account?: number;
   }>;
   /** The year whose members were counted; only with `year_members`. */
@@ -309,9 +309,13 @@ export function withoutAccountText({ counts }: Pick<NewsSendCount, "counts">): s
   return without > 0 ? `${formatCount(counts.total)} kişi: ${formatCount(counts.total - without)} hesabı olan, ${formatCount(without)} hesabını açmamış üye` : null;
 }
 
-/** Who paid but an older backend does not write to, having no account; null for none. */
+/**
+ * Who paid but an older backend does not write to, having no account; null for
+ * none. A backend that writes to them (`without_account`) skips one only for
+ * another reason.
+ */
 export function noAccountNote({ counts }: Pick<NewsSendCount, "counts">): string | null {
-  const missing = counts.skipped.no_account ?? 0;
+  const missing = counts.without_account === undefined ? counts.skipped.no_account ?? 0 : 0;
   return missing > 0 ? `${formatCount(missing)} üye hesabını açmadığı için almayacak.` : null;
 }
 
