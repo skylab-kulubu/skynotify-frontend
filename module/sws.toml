@@ -18,6 +18,19 @@ source = "/**"
 X-Content-Type-Options = "nosniff"
 Cross-Origin-Resource-Policy = "same-origin"
 
+# A mail's preview runs in it (public/mail-frame.html): never with the panel's origin, not even opened by itself
+[[advanced.headers]]
+source = "/_mf/notify/@VERSION@/mail-frame.html"
+[advanced.headers.headers]
+Content-Security-Policy = "sandbox allow-scripts"
+
+# A template is rendered in it, where it has no origin: its scripts are another origin's to it
+[[advanced.headers]]
+source = "/_mf/notify/@VERSION@/render-sandbox/**"
+[advanced.headers.headers]
+Content-Security-Policy = "sandbox allow-scripts"
+Cross-Origin-Resource-Policy = "cross-origin"
+
 # This build's own folder (the Dockerfile writes its version here) never changes. A version this
 # image does not have, asked for during a deploy, must stay a 404 nobody keeps.
 [[advanced.headers]]

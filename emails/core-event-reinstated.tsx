@@ -30,7 +30,7 @@ export const meta: TemplateMeta = {
     EventId: "6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19",
     EventName: "GECEKODU 2026",
     EventStart: "14.03.2026 19:00",
-    FirstName: "Yusuf",
+    FirstName: "Elif",
     // The club's own look; "artlab" previews the ARTLAB theme.
     Theme: "",
     EventBannerUrl: "",

@@ -171,9 +171,16 @@ describe("the day's summary (event.attendance-day-summary)", () => {
     assert.match(text(plainText), /\{\{range \.DaySessions\}\}\s*\{\{\.Time\}\} · \{\{\.Title\}\}\s*\{\{if \.Attended\}\}Katıldın\{\{else\}\}Katılmadın\{\{end\}\}\s*\{\{end\}\}/);
     assert.ok(text(html).includes("{{range .DaySessions}}"), "HTML ranges over DaySessions");
     const body = text(plainText);
-    assert.match(body, /bugün \{\{\.EventName\}\} etkinliğinde \{\{\.DayTotal\}\} oturumdan \{\{\.DayAttended\}\} tanesine katıldın\./);
+    assert.match(body, /\{\{\.EventName\}\} etkinliğinde günün \{\{\.DayTotal\}\} oturumundan \{\{\.DayAttended\}\} tanesine katıldın\./);
     assert.match(body, /\{\{if \.HasRule\}\}\s*Toplam: \{\{\.CountedTotal\}\} oturumdan \{\{\.Attended\}\} tanesine katıldın; sertifika için \{\{\.MinRequired\}\} gerekiyor\./);
     assert.match(body, /\{\{if \.CertificateNote\}\}\s*\{\{\.CertificateNote\}\}\s*\{\{end\}\}/);
+  });
+
+  it("names the day by its date: it may come later than the day itself", async () => {
+    const { meta, html, plainText } = await rendered("event.attendance-day-summary");
+    assert.equal(meta.notification?.inbox?.summary, "{{.DayLabel}}: {{.DayTotal}} oturumdan {{.DayAttended}} tanesine katıldın.");
+    assert.ok(text(html).includes("{{.DayLabel}}"));
+    for (const body of [html, plainText, JSON.stringify(meta.notification)]) assert.doesNotMatch(body, /bugün/i);
   });
 
   it("says nothing about a certificate when the event has no rule", async () => {
@@ -185,7 +192,7 @@ describe("the day's summary (event.attendance-day-summary)", () => {
 
   it("prints core's last-day note as it comes", async () => {
     const { meta, html } = await rendered("event.attendance-day-summary");
-    const note = "Sertifikan katılım kapanınca (yaklaşık 1 saat sonra) gelecek.";
+    const note = "Sertifikan katılım kapanınca gelecek.";
     const body = text(fillSampleValues(html, { ...meta.sample, IsLastDay: true, Eligible: true, CertificateNote: note }));
     assert.ok(body.includes(note));
   });

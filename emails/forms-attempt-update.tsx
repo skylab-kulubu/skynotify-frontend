@@ -27,7 +27,20 @@ export const meta: TemplateMeta = {
   // core sends this to a member with POST /v1/notifications (ADR-0075 karar
   // 5), which refuses a type SkyNotify has no record of. By e-mail only for
   // now: an inbox text is its own change.
-  notification: { category: null, required: true, defaultChannels: ["email"], lane: "system" },
+  notification: {
+    category: null,
+    required: true,
+    defaultChannels: ["email"],
+    lane: "system",
+    // Without what comes only when set.
+    sample: {
+      formTitle: "SKY LAB Yazılım Ekibi Teknik Görevi",
+      formId: "8c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+      kind: "extended",
+      firstName: "Ayşe",
+      recipientName: "Ayşe Yılmaz",
+    },
+  },
   sample: {
     formTitle: "SKY LAB Yazılım Ekibi Teknik Görevi",
     formId: "8c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",

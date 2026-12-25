@@ -6,7 +6,7 @@
 // to type one in. Every step reads skynotify-backend: the preview is the
 // server's own rendering of club.news, the count is core's, a test mail goes
 // to the viewer's own address only, and the send is queued by the server. Only
-// a direct sender (mails:write and mails:send: ADMIN, YK) sends; a Mail onayı
+// a direct sender (ADMIN, YK) sends; a Mail onayı
 // path for news sends comes with a later backend version.
 //
 // In the send form's language: one step at a time (Haber, Kitle, Biçim ve
@@ -22,12 +22,11 @@ import { Facts } from '@/components/common/Facts';
 import { FormActions } from '@/components/common/FormActions';
 import { FormField } from '@/components/common/FormField';
 import { NavButton } from '@/components/common/NavButton';
-import { useConsole } from '@/components/layout/ConsoleContext';
+import { useCan, useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { MailFrame, SchemeToggle } from '@/components/mail-preview/MailPreview';
+import { MailFrame, SchemeToggle, SubjectText } from '@/components/mail-preview/MailPreview';
 import type { MailScheme } from '@/components/mail-preview/preview-document';
 import { WithPreview } from '@/components/sends/compose/PreviewPane';
-import { ROLE, hasRole } from '@/lib/access';
 import { apiErrorMessage, asApiError } from '@/lib/api/errors';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import {
@@ -56,6 +55,7 @@ import { COMMERCIAL_STATEMENT } from '@/lib/send-form/purpose';
 import { fetchSendableLists } from '@/lib/send-form/send';
 import { sendAccess } from '@/lib/send-form/access';
 import { formatCount, sendHref, SEND_LIST_PATH } from '@/lib/sends';
+import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 const TITLE = 'Haberden gönder';
@@ -90,13 +90,12 @@ function useSettled<T>(value: T, ms = 400): T {
 
 /** Where İptal leads: the send list for one who reads it, the home screen for anyone else. */
 function useCancelHref(): string {
-  const { roles } = useConsole();
-  return hasRole(roles, ROLE.mailsRead) ? SEND_LIST_PATH : '/';
+  return useCan('send.read') ? SEND_LIST_PATH : '/';
 }
 
 export function NewsSendForm({ slug, problem }: { slug: string; problem?: string }) {
-  const { roles } = useConsole();
-  const access = newsAccess(roles);
+  const { can } = useConsole().access;
+  const access = newsAccess(can);
   const availability = useApiLoad((api, signal) => fetchNewsAvailability(api, signal), 'news-availability');
 
   if (!access.prepare) {
@@ -176,7 +175,7 @@ function SlugPicker() {
 function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
   const api = useApi();
   const router = useRouter();
-  const { roles } = useConsole();
+  const { can } = useConsole().access;
   const cancel = useCancelHref();
   const [step, setStep] = useState<NewsStep>(NEWS_STEP);
   // Focus moves to a step's heading only once the sender has moved between steps.
@@ -193,7 +192,7 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
     (client, signal) => (teamsChosen ? fetchNewsCount(client, settled, signal) : Promise.resolve(null)),
     JSON.stringify({ slug: settled.slug, audience: settled.audience }),
   );
-  const listsAllowed = sendAccess(roles).list;
+  const listsAllowed = sendAccess(can).list;
   const lists = useApiLoad(
     (client, signal) => (draft.audience.type === 'teams' && listsAllowed ? fetchSendableLists(client, signal) : Promise.resolve([])),
     `news-teams:${draft.audience.type}:${listsAllowed}`,
@@ -204,6 +203,7 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
   const [testNote, setTestNote] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [sending, setSending] = useState(false);
   const [sendProblem, setSendProblem] = useState<ReactNode>(null);
+  const leaving = useAskBeforeLosing(draft, { sending });
 
   if (preview.status === 'error' && preview.error.status === 404) {
     return (
@@ -211,6 +211,7 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
         <Link href={newsSendHref('')} className="text-skylab-300 text-sm hover:underline">
           Başka bir haber aç
         </Link>
+        {leaving}
       </StateCard>
     );
   }
@@ -238,7 +239,7 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
     setTestNote(null);
     try {
       await testNewsMail(api, draft);
-      setTestNote({ tone: 'success', text: 'Deneme postası kendi adresine gönderildi. Konusu “[Deneme]” ile başlar.' });
+      setTestNote({ tone: 'success', text: 'Deneme postası sıraya alındı. Konusu “[Deneme]” ile başlar.' });
     } catch (error) {
       setTestNote({ tone: 'danger', text: apiErrorMessage(error) });
     } finally {
@@ -292,7 +293,7 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
   );
   const heading = <StepHeading step={step} focus={moved} />;
   // One who may compose came here from Kime's Haber: back there (Kime opens on Haber without a record); anyone else leaves.
-  const composes = hasRole(roles, ROLE.templatesRead);
+  const composes = can['approval.submit'];
   const subject = preview.status === 'success' ? preview.data.subject : null;
 
   const form =
@@ -391,7 +392,7 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
     ) : step === REVIEW_STEP ? (
       <section aria-label="Gözden geçir" className="min-w-0 space-y-5">
         {heading}
-        <Review draft={draft} subject={subject} count={currentCount} links={preview.status === 'success' ? mailLinks(preview.data.html) : []} />
+        <Review draft={draft} subject={subject} subjectEmpty={preview.status === 'success' && preview.data.subject_empty === true} count={currentCount} links={preview.status === 'success' ? mailLinks(preview.data.html) : []} />
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="outline" pending={testing} onClick={() => void sendTest()}>
@@ -446,6 +447,7 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
       <PageHeader title={TITLE} />
       <Stepper steps={STEPS} current={step} className="max-w-xl" />
       <WithPreview form={form} preview={<NewsPreview state={preview} showError={step !== NEWS_STEP} />} />
+      {leaving}
     </div>
   );
 }
@@ -471,7 +473,7 @@ function NewsPreview({ state, showError }: { state: ReturnType<typeof useApiLoad
       {state.status === 'success' ? (
         <p className="text-sm text-secondary-foreground">
           <span className="text-subtle-foreground">Konu: </span>
-          {state.data.subject}
+          <SubjectText subject={state.data.subject} empty={state.data.subject_empty} />
         </p>
       ) : null}
       <div className={width === 'mobile' ? 'mx-auto max-w-[375px]' : ''}>
@@ -515,7 +517,19 @@ function CountBreakdown({ count }: { count: NewsSendCount }) {
 }
 
 /** The send read back: to whom and how many, how, with what subject, and the links the mail carries. */
-function Review({ draft, subject, count, links }: { draft: NewsDraft; subject: string | null; count: NewsSendCount | null; links: string[] }) {
+function Review({
+  draft,
+  subject,
+  subjectEmpty,
+  count,
+  links,
+}: {
+  draft: NewsDraft;
+  subject: string | null;
+  subjectEmpty: boolean;
+  count: NewsSendCount | null;
+  links: string[];
+}) {
   return (
     <Facts
       className="text-sm"
@@ -535,7 +549,7 @@ function Review({ draft, subject, count, links }: { draft: NewsDraft; subject: s
             '—'
           ),
         },
-        { label: 'Konu', value: draft.subject.trim() || subject || 'Haberin başlığı' },
+        { label: 'Konu', value: subjectEmpty ? <SubjectText subject="" /> : draft.subject.trim() || subject || 'Haberin başlığı' },
         { label: 'Önizleme metni', value: draft.preheader.trim() || 'Haberin özeti' },
         { label: 'Biçim', value: draft.format === 'full' ? 'Tam metin' : 'Özet + bağlantı' },
         {

@@ -5,12 +5,12 @@
  * recipient; the page finds the recipient's name among the send's rows (`GET
  * /mail_tasks/{id}/queue`).
  *
- * Only `skynotify:audit:read` reads it (DK alone). The roles
- * that open the content do not: those audited do not read their own record.
+ * Only `send.read_content_views` reads it (DK alone). Reading the sends does
+ * not give it: those audited do not read their own record.
  */
 import type { ApiClient, ApiPage } from "./api/client";
 import { ApiError } from "./api/errors";
-import { hasRole, ROLE } from "./access";
+import type { Can } from "./access";
 import { pageRange } from "./list-view";
 import { ERASED_PERSON, isErasedSubject, mailRecipientLabel } from "./people";
 import type { RecipientRow, Send } from "./sends";
@@ -29,8 +29,8 @@ export type ContentView = Readonly<{
 }>;
 
 /** Whether the viewer reads who opened a sensitive send's content. */
-export function readsContentViews(roles: readonly string[]): boolean {
-  return hasRole(roles, ROLE.auditRead);
+export function readsContentViews(can: Can): boolean {
+  return can["send.read_content_views"];
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

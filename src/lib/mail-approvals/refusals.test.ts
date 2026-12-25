@@ -81,7 +81,7 @@ describe("a refused approval action", () => {
       approvalRefusal(refusal(409, "mail_approval.audience_unavailable"), "approve").text,
       "Liste arşivlenmiş ya da kulüp grubu artık yok; gönderilemez.",
     );
-    assert.equal(approvalRefusal(refusal(409, "mail_approval.audience_empty"), "accept").text, "Listede gönderilecek kimse yok; gönderilemez.");
+    assert.equal(approvalRefusal(refusal(409, "mail_approval.audience_empty"), "accept").text, "Listede ya da grupta posta gönderilebilecek kimse yok (hesap kapalı, e-posta yok ya da doğrulanmamış).");
     assert.equal(approvalRefusal(refusal(400, "validation.error"), "reject").text, "Ret gerekçesi boş olamaz.");
     assert.match(
       approvalRefusal(refusal(400, "validation.error", { errors: [{ field: "body", code: "invalid" }] }), "reject").text,

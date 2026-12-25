@@ -32,16 +32,38 @@ const APPROVAL_ITEM: Record<string, string[]> = {
   "mail.approval-resolved": ["RequestId", "TemplateName", "Decision"],
 };
 
+/** What a sender may leave out: core from before Award certificates' notices sends no AwardName. */
+const MAY_BE_MISSING: Record<string, string[]> = {
+  "core.certificate-revoked": ["AwardName"],
+};
+
 describe("the inbox texts", () => {
   for (const { type, when, variables, item } of cases) {
     it(`${type}: ${when}`, () => {
       const meta = findTemplate(type)?.meta ?? inboxTypes.find(({ key }) => key === type);
       const inbox = meta?.notification?.inbox;
       assert.ok(meta && inbox, `${type}: no inbox text`);
-      assert.deepEqual(Object.keys(variables).sort(), [...(APPROVAL_ITEM[type] ?? meta.variables)].sort(), "the case passes what the sender does");
+      const left = (MAY_BE_MISSING[type] ?? []).filter((name) => !(name in variables));
+      const sent = (APPROVAL_ITEM[type] ?? meta.variables).filter((name) => !left.includes(name));
+      assert.deepEqual(Object.keys(variables).sort(), [...sent].sort(), "the case passes what the sender does");
       const fill = (part: string) => fillSampleValues(part, variables, { as: "text" });
       assert.deepEqual({ title: fill(inbox.title), summary: fill(inbox.summary), link: fill(inbox.link) }, item);
       assert.ok(item.title.length <= 200 && !item.title.endsWith("."), item.title);
     });
   }
+
+  it("ask with index for what may be missing before they read it, and call only what SkyNotify lets them", () => {
+    for (const [type, names] of Object.entries(MAY_BE_MISSING)) {
+      const meta = findTemplate(type)?.meta;
+      assert.ok(meta?.notification?.inbox, type);
+      for (const name of names) {
+        assert.ok(meta.variables.includes(name) && !meta.requiredVariables?.some((required) => required.name === name), `${type}: ${name} may not be required`);
+        for (const part of Object.values(meta.notification.inbox)) {
+          const [first] = part.match(new RegExp(`\\{\\{[^}]*\\b${name}\\b[^}]*\\}\\}`)) ?? [];
+          assert.ok(first === undefined || first === `{{if index . \`${name}\`}}`, `${type}: ${first}`);
+          assert.doesNotMatch(part, /printf|safeHTML/);
+        }
+      }
+    }
+  });
 });

@@ -1,0 +1,14 @@
+/*
+ * The classes SkyNotify's screens use. scripts/own-styles.ts keeps them to the module and leaves out
+ * what the page has from the panel already: the reset, the tokens and the base styles, which come
+ * from the same skylcn-ui.
+ */
+@import 'tailwindcss' source(none);
+/*
+ * Every component, not only those the screens draw: skylcn-ui's popovers and dialogs open outside
+ * the module, the panel's next to its own, and a component whose classes were here in part would
+ * have them in another order than the panel gives them.
+ */
+@import '@skylab-kulubu/skylcn-ui/theme.css';
+@source '../../src';
+@source './';

@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { TEST_BASE_URL, json, scriptedClient, type RecordedCall } from "./api/testing";
+import { accessOf } from "./roles";
 import {
   LIST_PAGE_SIZE,
   RECIPIENT_PAGE_SIZE,
@@ -25,6 +26,7 @@ import {
   toListRow,
   validateListName,
   validateRecipient,
+  type ListRow,
   type MailingList,
   type Recipient,
 } from "./mailing-lists";
@@ -129,6 +131,7 @@ describe("what a row allows", () => {
   const READER = ["skynotify:access", "skynotify:lists:read"];
   const WRITER = [...READER, "skynotify:lists:write"];
   const SENDER = [...WRITER, "skynotify:mails:write", "skynotify:templates:read"];
+  const actionsOf = (row: ListRow, roles: readonly string[]) => listActions(row, accessOf(roles).can);
 
   const allowed = (actions: ReturnType<typeof listActions>) =>
     Object.entries(actions)
@@ -137,7 +140,7 @@ describe("what a row allows", () => {
       .sort();
 
   it("lets a writer open a current internal list and change it: rename, archive, recipients", () => {
-    assert.deepEqual(allowed(listActions(current, WRITER)), ["change", "open"]);
+    assert.deepEqual(allowed(actionsOf(current, WRITER)), ["change", "open"]);
   });
 
   // Creating a send is the send form's list send (send-form/access.ts): a
@@ -146,33 +149,33 @@ describe("what a row allows", () => {
   // a Keycloak group's members alike (handlers/mail.go CreateTask), never to
   // an archived list.
   it("lets someone who can pick a list start a send to a current list or group, sent at once or for approval", () => {
-    assert.deepEqual(allowed(listActions(current, SENDER)), ["change", "compose", "open"]);
-    assert.equal(listActions(keycloak, SENDER).compose, true);
-    assert.equal(listActions(archived, SENDER).compose, false);
-    assert.equal(listActions(current, WRITER).compose, false);
-    assert.equal(listActions(current, SENDER.filter((role) => role !== "skynotify:templates:read")).compose, false);
-    assert.equal(listActions(current, [...READER, "skynotify:templates:read"]).compose, true);
+    assert.deepEqual(allowed(actionsOf(current, SENDER)), ["change", "compose", "open"]);
+    assert.equal(actionsOf(keycloak, SENDER).compose, true);
+    assert.equal(actionsOf(archived, SENDER).compose, false);
+    assert.equal(actionsOf(current, WRITER).compose, false);
+    assert.equal(actionsOf(current, SENDER.filter((role) => role !== "skynotify:templates:read")).compose, false);
+    assert.equal(actionsOf(current, [...READER, "skynotify:templates:read"]).compose, true);
   });
 
   // An archived list opens read-only (lifecycle=all); nothing on it is written until it is restored.
   it("lets a writer only open and restore an archived list", () => {
-    assert.deepEqual(allowed(listActions(archived, WRITER)), ["open", "restore"]);
+    assert.deepEqual(allowed(actionsOf(archived, WRITER)), ["open", "restore"]);
   });
 
   // Keycloak owns the group; everyone, a reader too, is told it is read-only.
   // Sending to its members changes nothing about it.
   it("marks a Keycloak group read-only for everyone and lets no one change it", () => {
-    assert.deepEqual(allowed(listActions(keycloak, SENDER)), ["compose", "open", "readOnly"]);
-    assert.deepEqual(allowed(listActions(keycloak, READER)), ["open", "readOnly"]);
+    assert.deepEqual(allowed(actionsOf(keycloak, SENDER)), ["compose", "open", "readOnly"]);
+    assert.deepEqual(allowed(actionsOf(keycloak, READER)), ["open", "readOnly"]);
   });
 
   it("offers a reader nothing that writes", () => {
-    assert.deepEqual(allowed(listActions(current, READER)), ["open"]);
-    assert.deepEqual(allowed(listActions(archived, READER)), ["open"]);
+    assert.deepEqual(allowed(actionsOf(current, READER)), ["open"]);
+    assert.deepEqual(allowed(actionsOf(archived, READER)), ["open"]);
   });
 
   it("offers nothing that writes without skynotify:access, whatever else the token carries", () => {
-    assert.deepEqual(allowed(listActions(current, ["skynotify:lists:write", "skynotify:mails:write"])), ["open"]);
+    assert.deepEqual(allowed(actionsOf(current, ["skynotify:lists:write", "skynotify:mails:write"])), ["open"]);
   });
 });
 

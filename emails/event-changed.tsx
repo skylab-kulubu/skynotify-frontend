@@ -27,6 +27,15 @@ export const meta: TemplateMeta = {
       summary: v("ChangeSummary"),
       link: `/events/${v("EventId")}`,
     },
+    // TicketCode and TicketUrl come only while core has a ticket page.
+    sample: {
+      EventId: "6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19",
+      EventName: "GECEKODU 2026",
+      ChangedFields: "açıklaması ve bağlantıları",
+      ChangeSummary: "Etkinliğin açıklaması ve bağlantıları değişti.",
+      StartsAt: "12.04.2026 10:00",
+      Venue: "YTÜ Davutpaşa Kampüsü, D-Blok",
+    },
   },
   sample: {
     EventId: "6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19",

@@ -1,20 +1,17 @@
 'use client';
 
 /**
- * The HTTP client for React: one instance per page load, reading the token
- * from the Auth.js session on every request.
+ * The HTTP client for React: one instance per page load, given by what
+ * surrounds the screens (SessionConsole on Notify's own site, the module's
+ * console in the admin panel).
  */
-import { getSession } from 'next-auth/react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { createApiClient, type ApiClient, type RequestOptions } from './client';
+import type { ApiClient, RequestOptions } from './client';
 import { asApiError, type ApiError } from './errors';
 
 const ApiContext = createContext<ApiClient | null>(null);
 
-export function ApiProvider({ baseUrl, children }: { baseUrl: string; children: ReactNode }) {
-  // getSession() asks /api/auth/session, which is where Auth.js refreshes an
-  // expiring token — so every request carries a live one.
-  const [api] = useState(() => createApiClient({ baseUrl, getSession: () => getSession() }));
+export function ApiProvider({ api, children }: { api: ApiClient; children: ReactNode }) {
   return <ApiContext.Provider value={api}>{children}</ApiContext.Provider>;
 }
 

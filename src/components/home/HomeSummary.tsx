@@ -1,9 +1,10 @@
 'use client';
 
 // What Özet shows one who reads the sends: the sender's state when it asks
-// for attention, the figures, Dikkat isteyenler and the last sends. The
-// summary is one call; the sends with a problem in the last 30 days are one
-// more, read once for both their figure and their rows.
+// for attention, the figures, Dikkat isteyenler, the sender engine, the last
+// sends and, to the auditor, the CSV downloads and the test mails. The summary
+// is one call, the engine's state in it; the sends with a problem in the last
+// 30 days are one more, read once for both their figure and their rows.
 
 import Link from 'next/link';
 import { useMemo } from 'react';
@@ -25,12 +26,16 @@ import {
   readSendListView,
   SEND_LIST_PATH,
   sendHref,
+  sendListHref,
   senderPaused,
   templateLabel,
   type Send,
   type SendSummary,
 } from '@/lib/sends';
 import { Attention } from './Attention';
+import { CsvDownloadsSection } from './CsvDownloads';
+import { SendEngineSection } from './SendEngine';
+import { TestMailsSection } from './TestMails';
 import { failedListHref, homeFigures, SUMMARY_DAYS, summaryStart } from './figures';
 
 const RECENT = 8;
@@ -41,7 +46,7 @@ const RECENT_COLUMNS = SEND_COLUMNS.map((column) => ({ ...column, sortable: fals
 const BASE_VIEW = readSendListView(new URLSearchParams());
 
 export function HomeSummary() {
-  const { roles } = useConsole();
+  const { can } = useConsole().access;
   // The sends people make: the mail services send by themselves (codes, tickets) stay on the list's other tab.
   const state = useApiQuery<SendSummary>('/mail_tasks/summary', { days: SUMMARY_DAYS, recent: RECENT, kind: MANUAL_KINDS });
   const summary = state.data;
@@ -51,7 +56,13 @@ export function HomeSummary() {
     (api, signal) => (from ? fetchSendPage(api, { ...BASE_VIEW, status: 'failed', from }, null, signal) : Promise.resolve(null)),
     `home-failed:${from ?? ''}`,
   );
-  const canCompose = sendAccess(roles).people;
+  // The scheduled ones that could not go: asked only when the summary counts any (an older backend does not know the status).
+  const anyNotStarted = (summary?.send_counts.fire_failed ?? 0) > 0;
+  const notStarted = useApiLoad(
+    (api, signal) => (from && anyNotStarted ? fetchSendPage(api, { ...BASE_VIEW, status: 'fire_failed', from }, null, signal) : Promise.resolve(null)),
+    `home-fire-failed:${from ?? ''}:${anyNotStarted}`,
+  );
+  const canCompose = sendAccess(can).people;
 
   const failedCount = failed.status === 'success' && failed.data ? (failed.data.total ?? failed.data.items.length) : failed.status === 'error' ? 'error' : null;
   const figures = useMemo(() => (summary ? homeFigures(summary, failedCount) : null), [summary, failedCount]);
@@ -71,7 +82,13 @@ export function HomeSummary() {
       {summary && senderPaused(summary) ? <SenderPausedNotice /> : null}
       {summary && bulkHeldText(summary) ? <Notice tone="warning">{bulkHeldText(summary)}</Notice> : null}
       {figures ? <FigureStrip figures={figures} /> : <div className="shimmer-block h-[4.5rem] w-full rounded-lg" aria-hidden />}
-      <Attention failed={failed} failedHref={from ? failedListHref(from) : null} />
+      <Attention
+        failed={failed}
+        failedHref={from ? failedListHref(from) : null}
+        notStarted={notStarted}
+        notStartedHref={sendListHref({ status: 'fire_failed', from: from ?? '' })}
+      />
+      {summary ? <SendEngineSection summary={summary} /> : null}
       <Section
         title="Son gönderimler"
         action={
@@ -102,6 +119,8 @@ export function HomeSummary() {
           }}
         />
       </Section>
+      <CsvDownloadsSection />
+      <TestMailsSection />
     </>
   );
 }

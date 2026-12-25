@@ -119,7 +119,7 @@ export function PersonHistory() {
 
   // Back from a send (the back button only, by the flag in the address): the address this
   // person last searched in this tab, asked about once; then the flag goes.
-  const { user } = useConsole();
+  const { user, pageAddress } = useConsole();
   const sub = user.sub ?? null;
   const router = useRouter();
   const back = isReturn(useSearchParams());
@@ -137,8 +137,8 @@ export function PersonHistory() {
   /** Before a mail's page or a send opens: the entry left behind becomes the way back. */
   const leaveForMail = useCallback(() => {
     leaving.current = true;
-    window.history.replaceState(null, '', RETURN_HREF);
-  }, []);
+    window.history.replaceState(null, '', pageAddress(RETURN_HREF));
+  }, [pageAddress]);
 
   const state = useApiLoad(
     (api, signal) => (search ? fetchHistoryPage(api, search.email, search.page, signal) : Promise.resolve(null)),
@@ -281,6 +281,7 @@ function History({
   /** Before a mail's page or its send opens from a row. */
   onLeave: () => void;
 }) {
+  const { pageAddress } = useConsole();
   const items = data?.items ?? [];
   const total = data?.total ?? null;
   const lastPage = total !== null ? pageCount(total, HISTORY_PAGE_SIZE) : 1;
@@ -291,7 +292,7 @@ function History({
   // A row's own link (rowHref) opens in this tab: the entry left behind becomes the way back, as the send's button does.
   const leaveByRow = (event: MouseEvent<HTMLDivElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if ((event.target as Element).closest(`a[href^="${SEND_LIST_PATH}/show/"]`)) onLeave();
+    if ((event.target as Element).closest(`a[href^="${pageAddress(SEND_LIST_PATH)}/show/"]`)) onLeave();
   };
 
   return (

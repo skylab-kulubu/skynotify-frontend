@@ -12,19 +12,19 @@
 // declined one (`/mail-approvals/edit/:id`) or starts a new one from it
 // (`?from_approval=<id>`, after it expired).
 //
-// Who may open it: anyone with access (access.ts requiredRolesFor); a
-// template to send needs templates:read.
+// A send left unfinished is opened from its draft (`?draft=<id>`).
+//
+// Who may open it: anyone with access (access.ts requiredPermission); a
+// template to send needs approval.submit.
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getSession } from 'next-auth/react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, SearchX } from 'lucide-react';
 import { PrefillIntro } from '@/components/mail-approvals/PrefillIntro';
 import { Button, Notice, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
-import { RoleGate } from '@/components/layout/RoleGate';
-import { ROLE, hasAccess, hasRole } from '@/lib/access';
+import { PermissionGate } from '@/components/layout/PermissionGate';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { apiErrorMessage, isBrokenLink } from '@/lib/api/errors';
 import { approvalViewer, viewerActions } from '@/lib/mail-approvals/actions';
@@ -32,6 +32,7 @@ import { APPROVAL_LIST_PATH, APPROVAL_PEOPLE_LIMIT, APPROVAL_STATE_LABEL, approv
 import { composePrefill, resubmission } from '@/lib/mail-approvals/edit';
 import type { ListRow } from '@/lib/mailing-lists';
 import { sendAccess } from '@/lib/send-form/access';
+import { DRAFTS_PATH, draftHref, draftPrefill, fetchDraft } from '@/lib/send-form/drafts';
 import { fetchSendableLists, fetchSendableTemplates, freeTemplate } from '@/lib/send-form/send';
 import { fetchFreeTemplate, fetchTeamAudiences, teamsOf } from '@/lib/send-form/teams';
 import { TEAM_SEAT_SEND_LABEL } from '@/lib/chrome-breadcrumbs';
@@ -46,20 +47,21 @@ import { loadFailureArt } from '@/components/common/load-failure';
 
 /** A Leader without skynotify:access (ekip-postasi 06): their Teams and a free announcement only. */
 function useTeamSeat(): boolean {
-  const { roles, teamSeat } = useConsole();
-  return teamSeat !== null && !hasAccess(roles);
+  return useConsole().access.entry === 'team_seat';
 }
 
 export function SendForm() {
   const params = useSearchParams();
-  const from = params.get('from_approval');
-  const { user, roles } = useConsole();
+  const approval = params.get('from_approval');
+  const draft = params.get('draft');
+  const from: From | null = approval ? { kind: 'copy', id: approval } : draft ? { kind: 'draft', id: draft } : null;
+  const { user, access: { can }, setTabTitle } = useConsole();
   const seat = useTeamSeat();
   // The tab says what the team seat's form is; the page's metadata names the send form for everyone.
   useEffect(() => {
-    if (seat) document.title = `${TEAM_SEAT_SEND_LABEL} | SKY LAB Notify`;
-  }, [seat]);
-  if (seat) return <ComposeCatalog from={from ? { kind: 'copy', id: from } : null} />;
+    if (seat) setTabTitle(TEAM_SEAT_SEND_LABEL);
+  }, [seat, setTabTitle]);
+  if (seat) return <ComposeCatalog from={from} />;
   const handoff = params.has('forms_handoff') || params.get('source') === 'forms';
   // "Haberden gönder" (duyuru-haber 08): ?source=news&slug=<slug>. Without a record, Kime opens on Haber for
   // who may write a new send and prepare a News send while News sends are on (Notify yeni gönderim); anyone
@@ -67,15 +69,15 @@ export function SendForm() {
   const news = readNewsSendQuery(params);
   if (news) {
     if ('problem' in news) return <NewsSendForm slug="" problem={news.problem} />;
-    if (news.slug || !hasRole(roles, ROLE.templatesRead) || !newsAccess(roles).prepare) return <NewsSendForm slug={news.slug} />;
+    if (news.slug || !can['approval.submit'] || !newsAccess(can).prepare) return <NewsSendForm slug={news.slug} />;
     return <NewsStart />;
   }
   return (
-    <RoleGate role={ROLE.templatesRead}>
+    <PermissionGate permission="approval.submit">
       {handoff
         ? <FormsCompose key={`${params.toString()}:${user.sub}`} query={params.toString()} />
-        : <ComposeCatalog from={from ? { kind: 'copy', id: from } : null} />}
-    </RoleGate>
+        : <ComposeCatalog from={from} />}
+    </PermissionGate>
   );
 }
 
@@ -85,18 +87,17 @@ function NewsStart() {
   if (availability.status === 'loading') return <StateCard loading title="Haberden gönderim hazırlanıyor" />;
   if (availability.status === 'error' || !availability.data.available) return <NewsSendForm slug="" />;
   return (
-    <RoleGate role={ROLE.templatesRead}>
+    <PermissionGate permission="approval.submit">
       <ComposeCatalog from={null} startOnNews />
-    </RoleGate>
+    </PermissionGate>
   );
 }
 
 /** Recipients arrive only after login, from the exact Forms window that opened this one. */
 function FormsCompose({ query }: { query: string }) {
   const api = useApi();
-  const { config, user } = useConsole();
+  const { formsUrl, isStillSignedIn, user } = useConsole();
   const binding = useMemo(() => parseFormsHandoff(new URLSearchParams(query)), [query]);
-  const formsUrl = config.consoles.find((console) => console.id === 'forms')?.href;
   const origin = useMemo(() => {
     try { return formsUrl ? new URL(formsUrl).origin : null; } catch { return null; }
   }, [formsUrl]);
@@ -135,9 +136,9 @@ function FormsCompose({ query }: { query: string }) {
       const candidate = formsSourceHandoff(value, binding, user.sub!);
       if (!data && !candidate) return;
       consumed.current = true;
-      const session = await getSession().catch(() => null);
+      const same = await isStillSignedIn().catch(() => false);
       if (!active) return;
-      if (Date.now() >= binding.expires || session?.error || session?.subject !== user.sub) {
+      if (Date.now() >= binding.expires || !same) {
         fail('Oturum değişti veya aktarımın süresi doldu. Forms sayfasından yeniden başlat.');
         return;
       }
@@ -146,9 +147,9 @@ function FormsCompose({ query }: { query: string }) {
         try { verified = await fetchFormSource(api, candidate.sourceId, binding.formId, user.sub!, controller.signal); }
         catch (error) { if (active) fail(`Forms kaynağı doğrulanamadı. ${apiErrorMessage(error)} Forms'tan yeniden hazırla.`); return; }
         if (!active) return;
-        const current = await getSession().catch(() => null);
+        const still = await isStillSignedIn().catch(() => false);
         if (!active) return;
-        if (Date.now() >= binding.expires || current?.error || current?.subject !== user.sub) {
+        if (Date.now() >= binding.expires || !still) {
           fail('Oturum değişti veya aktarımın süresi doldu. Forms sayfasından yeniden başlat.');
           return;
         }
@@ -162,9 +163,9 @@ function FormsCompose({ query }: { query: string }) {
     const timer = window.setTimeout(() => fail('Aktarımın süresi doldu. Forms sayfasından yeniden başlat.'), binding.expires - Date.now());
     window.addEventListener('message', receive);
     window.addEventListener('pagehide', stop);
-    void getSession().then((session) => {
+    void isStillSignedIn().then((same) => {
       if (!active) return;
-      if (!opener || opener.closed || session?.error || session?.subject !== user.sub) {
+      if (!opener || opener.closed || !same) {
         fail('Forms sayfasındaki “Yanıtlayanlara mail gönder” düğmesinden, aynı hesapla yeniden başlat.');
         return;
       }
@@ -172,7 +173,7 @@ function FormsCompose({ query }: { query: string }) {
       opener.postMessage({ type: 'skyforms:mail:ready', ...binding, subject: user.sub }, origin);
     }).catch(() => fail('Oturum doğrulanamadı. Forms sayfasından yeniden başlat.'));
     return stop;
-  }, [api, binding, origin, user.sub]);
+  }, [api, binding, isStillSignedIn, origin, user.sub]);
 
   if (!binding || !origin || !user.sub || problem) {
     return <StateCard icon={AlertTriangle} tone="warning" title="Alıcılar aktarılamadı" description={problem ?? 'Aktarım adresi geçersiz veya süresi dolmuş. Forms sayfasından yeniden başlat.'} />;
@@ -186,32 +187,40 @@ export function ResubmitForm({ id }: { id: string }) {
   const seat = useTeamSeat();
   if (seat) return <ComposeCatalog from={{ kind: 'resubmit', id }} />;
   return (
-    <RoleGate role={ROLE.templatesRead}>
+    <PermissionGate permission="approval.submit">
       <ComposeCatalog from={{ kind: 'resubmit', id }} />
-    </RoleGate>
+    </PermissionGate>
   );
 }
 
-type From = Readonly<{ kind: 'copy' | 'resubmit'; id: string }>;
+type From = Readonly<{ kind: 'copy' | 'resubmit' | 'draft'; id: string }>;
 
-/** The templates and lists to pick from, and the request the form is filled from, loaded once. */
+/** The templates and lists to pick from, and the request or the draft the form is filled from, loaded once. */
 function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from: From | null; forms?: FormsRecipients; formSource?: PreparedFormSource; startOnNews?: boolean }) {
-  const { roles, user } = useConsole();
+  const router = useRouter();
+  const { access: { can }, user } = useConsole();
   const seat = useTeamSeat();
-  const access = sendAccess(roles);
+  const access = sendAccess(can);
+  // A draft that changed in another tab is read again.
+  const [round, setRound] = useState(0);
+  const onOpenDraft = (id: string) => {
+    router.replace(draftHref(id));
+    setRound((previous) => previous + 1);
+  };
   // The team seat sends free.basic only.
   const catalog = useApiLoad(
     async (api, signal) => {
-      const [templates, lists, approval] = await Promise.all([
+      const [templates, lists, approval, draft] = await Promise.all([
         seat
           ? fetchFreeTemplate(api, signal).then((free): MailTemplate[] => (free ? [free] : []))
           : fetchSendableTemplates(api, signal),
         access.list ? fetchSendableLists(api, signal) : Promise.resolve<ListRow[]>([]),
-        from ? fetchApproval(api, from.id, signal) : Promise.resolve(null),
+        from && from.kind !== 'draft' ? fetchApproval(api, from.id, signal) : Promise.resolve(null),
+        from?.kind === 'draft' ? fetchDraft(api, from.id, signal) : Promise.resolve(null),
       ]);
-      return { templates, lists, approval };
+      return { templates, lists, approval, draft };
     },
-    `${seat ? 'seat' : access.list ? 'templates+lists' : 'templates'}:${from?.kind ?? ''}:${from?.id ?? ''}`,
+    `${seat ? 'seat' : access.list ? 'templates+lists' : 'templates'}:${from?.kind ?? ''}:${from?.id ?? ''}:${round}`,
   );
   // The Teams the viewer leads (ekip-postasi 05), on their own: the form does not wait for them (core may be slow),
   // except where it has nothing without them — the team seat, and a Team request filled in again.
@@ -222,6 +231,15 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
     return <StateCard loading title="Şablonlar ve listeler yükleniyor" />;
   }
   if (catalog.status === 'error') {
+    if (from?.kind === 'draft' && (isBrokenLink(catalog.error) || catalog.error.status === 404)) {
+      return (
+        <StateCard icon={SearchX} title="Taslak bulunamadı" description="Gönderilmiş ya da silinmiş olabilir.">
+          <Link href={DRAFTS_PATH} className="text-skylab-300 text-sm hover:underline">
+            Taslaklara dön
+          </Link>
+        </StateCard>
+      );
+    }
     if (from && (isBrokenLink(catalog.error) || catalog.error.status === 404)) {
       return (
         <StateCard icon={SearchX} title="İstek bulunamadı" description={isBrokenLink(catalog.error) ? catalog.error.message : 'Bu adreste bir onay isteği yok ya da görme yetkin yok.'}>
@@ -240,7 +258,7 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
     );
   }
 
-  const { templates, lists, approval } = catalog.data;
+  const { templates, lists, approval, draft } = catalog.data;
   const teams = teamsAnswer ? teamsOf(teamsAnswer) : [];
   const teamsUnavailable = teamsAnswer?.status === 'unavailable' ? teamsAnswer.message : null;
   if (seat && teams.length === 0) {
@@ -258,6 +276,7 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
     );
   }
   const team = {
+    onOpenDraft,
     teams,
     teamSeat: seat,
     onTeamsRefused: () => void teamsLoad.reload(),
@@ -283,7 +302,22 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
       />
     );
   }
-  if (!from || !approval) return <Compose access={access} templates={templates} lists={lists} {...team} startOnNews={startOnNews} />;
+  if (draft) {
+    const prefill = draftPrefill(draft, { templates, lists, access });
+    return (
+      <Compose
+        key={`${draft.id}:${round}`}
+        access={access}
+        templates={templates}
+        lists={lists}
+        {...team}
+        prefill={prefill}
+        opened={draft}
+        intro={prefill.notes.length > 0 ? <Notice tone="warning">{prefill.notes.join(' ')}</Notice> : undefined}
+      />
+    );
+  }
+  if (!from || !approval || from.kind === 'draft') return <Compose access={access} templates={templates} lists={lists} {...team} startOnNews={startOnNews} />;
   if (from.kind === 'copy' && approval.audience.kind === 'form') {
     return <StateCard icon={AlertTriangle} tone="warning" title="Forms alıcılarını yeniden hazırla" description="Önceki isteğin kaynağı yeniden kullanılamaz. Formun yanıtlarından yeni bir gönderim hazırla.">
       <FormSourceCopy audience={approval.audience} />
@@ -291,7 +325,7 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
   }
 
   if (from.kind === 'resubmit') {
-    const { state, actions } = viewerActions(approval, approvalViewer(roles, user));
+    const { state, actions } = viewerActions(approval, approvalViewer(can, user));
     if (!actions.includes('resubmit')) {
       return (
         <StateCard

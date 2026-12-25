@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useConsole } from '@/components/layout/ConsoleContext';
 import type { Rendered, SourceInput } from '@/lib/mail-render';
 import { createRenderBridge, type RenderBridge } from './render-bridge';
 import { EDITABLE_MODES, type EditableMode, type Renders } from './editor-state';
@@ -11,13 +12,14 @@ const DEBOUNCE_MS = 400;
 
 /** The page's render bridge: sandbox frames for as long as the page is open, one loading from the start. */
 export function useRenderBridge(): RenderBridge | null {
+  const { renderSandboxUrl } = useConsole();
   const [bridge, setBridge] = useState<RenderBridge | null>(null);
   useEffect(() => {
-    const created = createRenderBridge({ createFrame: iframeSandbox() });
+    const created = createRenderBridge({ createFrame: iframeSandbox(renderSandboxUrl) });
     created.warm();
     setBridge(created);
     return () => created.dispose();
-  }, []);
+  }, [renderSandboxUrl]);
   return bridge;
 }
 

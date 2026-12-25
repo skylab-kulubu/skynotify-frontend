@@ -4,7 +4,7 @@ import { AccessDenied } from '@/components/auth/AccessDenied';
 import { AccessRecheck } from '@/components/auth/AccessRecheck';
 import { TeamSeatGate } from '@/components/auth/TeamSeatGate';
 import { ConsoleShell } from '@/components/layout/ConsoleShell';
-import { hasAccess } from '@/lib/access';
+import { hasAccess } from '@/lib/roles';
 import { refreshRoles } from '@/lib/auth/actions';
 import { publicConfig } from '@/lib/runtime-config';
 import { loadShell } from '@/lib/shell-apps-server';

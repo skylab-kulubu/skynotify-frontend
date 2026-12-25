@@ -28,8 +28,8 @@ import { knownPageCount } from '@/lib/list-view';
 import { formatSendTime, type Send } from '@/lib/sends';
 
 export function ContentViewsSection({ send }: { send: Send }) {
-  const { roles } = useConsole();
-  if (!readsContentViews(roles)) return null;
+  const { can } = useConsole().access;
+  if (!readsContentViews(can)) return null;
   return <ContentViewsLoader send={send} />;
 }
 

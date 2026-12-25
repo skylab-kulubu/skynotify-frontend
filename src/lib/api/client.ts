@@ -25,6 +25,8 @@ type QueryValue = string | number | boolean | null | undefined;
 export type RequestOptions = {
   /** Appended to the path; `undefined` and `null` values are left out. */
   query?: Record<string, QueryValue>;
+  /** Sent beside the client's own, such as `Idempotency-Key`. */
+  headers?: Readonly<Record<string, string>>;
   signal?: AbortSignal;
 };
 
@@ -36,6 +38,9 @@ type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
  * (a proxy that does not expose the header hides it from the browser).
  */
 export type ApiPage<T> = { items: T[]; total: number | null };
+
+/** A file the API gave whole, and the name it gave it (`Content-Disposition`); null when it named none. */
+export type ApiFile = Readonly<{ blob: Blob; name: string | null }>;
 
 /**
  * Every method resolves to the parsed JSON body, or to `undefined` when the
@@ -52,6 +57,8 @@ export type ApiClient = {
   put<T = void>(path: string, body?: unknown, options?: RequestOptions): Promise<T>;
   patch<T = void>(path: string, body?: unknown, options?: RequestOptions): Promise<T>;
   delete<T = void>(path: string, options?: RequestOptions): Promise<T>;
+  /** GETs a CSV file. One whose connection breaks halfway is an error, never a short file. */
+  download(path: string, options?: RequestOptions): Promise<ApiFile>;
   /**
    * Calls `listener` whenever a request finds the session over: the API
    * answered 401, or the session could not be refreshed. Returns the
@@ -68,6 +75,21 @@ function withQuery(url: string, query: RequestOptions["query"]): string {
   }
   const search = params.toString();
   return search ? `${url}?${search}` : url;
+}
+
+/** The file name in a `Content-Disposition`, `filename*` (UTF-8) before `filename`; null for none. */
+function fileName(header: string | null): string | null {
+  if (!header) return null;
+  const encoded = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header);
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1].trim());
+    } catch {
+      // Not written as RFC 5987 has it: the plain name says it.
+    }
+  }
+  const plain = /filename\s*=\s*(?:"([^"]*)"|([^;"]+))/i.exec(header);
+  return (plain?.[1] ?? plain?.[2])?.trim() || null;
 }
 
 function totalCount(header: string | null): number | null {
@@ -98,12 +120,14 @@ export function createApiClient({
     for (const listener of [...sessionEndedListeners]) listener();
   }
 
-  async function send<T>(
+  /** Sends a request and gives its answer as it came: a refusal too. */
+  async function exchange(
     method: Method,
     path: string,
     body: unknown,
-    options: RequestOptions = {},
-  ): Promise<{ data: T; headers: Headers; status: number }> {
+    options: RequestOptions,
+    accept: string,
+  ): Promise<Response> {
     const current = await sharedSession();
     // No session (signed out in another tab, or the session read failed), or
     // one the server could no longer refresh: every API route needs a bearer,
@@ -114,13 +138,12 @@ export function createApiClient({
       throw new ApiError(401, "session.ended");
     }
 
-    const headers = new Headers({ Accept: "application/json" });
+    const headers = new Headers({ ...options.headers, Accept: accept });
     headers.set("Authorization", `Bearer ${current.accessToken}`);
     if (body !== undefined) headers.set("Content-Type", "application/json");
 
-    let response: Response;
     try {
-      response = await fetch(withQuery(`${baseUrl}${path}`, options.query), {
+      return await fetch(withQuery(`${baseUrl}${path}`, options.query), {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -130,15 +153,26 @@ export function createApiClient({
       if (options.signal?.aborted) throw cause;
       throw networkError(cause);
     }
+  }
 
+  /** What a refusal says, as an error; the session's end is announced. */
+  function refusal(response: Response, text: string): ApiError {
+    if (response.status === 401) announceSessionEnded();
+    return apiErrorFromResponse(response.status, text);
+  }
+
+  async function send<T>(
+    method: Method,
+    path: string,
+    body: unknown,
+    options: RequestOptions = {},
+  ): Promise<{ data: T; headers: Headers; status: number }> {
+    const response = await exchange(method, path, body, options, "application/json");
     // A 204 cannot carry a body, and an archive or restore answers with one.
     // Reading the text first means an empty answer is a success, not a
     // JSON parse error reported to the operator as a failed action.
     const text = await response.text();
-    if (!response.ok) {
-      if (response.status === 401) announceSessionEnded();
-      throw apiErrorFromResponse(response.status, text);
-    }
+    if (!response.ok) throw refusal(response, text);
     const { headers: answered, status } = response;
     if (text === "") return { data: undefined as T, headers: answered, status };
     try {
@@ -172,6 +206,20 @@ export function createApiClient({
     put: (path, body, options) => request("PUT", path, body, options),
     patch: (path, body, options) => request("PATCH", path, body, options),
     delete: (path, options) => request("DELETE", path, undefined, options),
+    async download(path, options = {}) {
+      // A refusal comes as JSON.
+      const response = await exchange("GET", path, undefined, options, "text/csv, application/json;q=0.9");
+      if (!response.ok) throw refusal(response, await response.text());
+      let blob: Blob;
+      try {
+        // Read to its end before any of it is kept: the API cuts the connection when a later page cannot be read.
+        blob = await response.blob();
+      } catch (cause) {
+        if (options.signal?.aborted) throw cause;
+        throw new ApiError(0, "download.interrupted");
+      }
+      return { blob, name: fileName(response.headers.get("Content-Disposition")) };
+    },
     onSessionEnded(listener) {
       sessionEndedListeners.add(listener);
       return () => {

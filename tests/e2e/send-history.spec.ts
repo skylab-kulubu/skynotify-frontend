@@ -27,7 +27,7 @@ function listSend(skynotify: MockSkyNotify): string {
 
 const history = (page: Page) => page.getByRole("region", { name: "Geçmiş" });
 
-test("Geçmiş tells what happened, oldest first: who, when, why and the numbers", async ({ page, skynotify, signIn }) => {
+test("Geçmiş tells what happened, oldest first: who, when, why and the numbers", async ({ page, skynotify, signIn, linkTo }) => {
   await signIn("watcher");
   const id = listSend(skynotify);
   skynotify.setEvents(id, [
@@ -51,7 +51,7 @@ test("Geçmiş tells what happened, oldest first: who, when, why and the numbers
   await expect(items).toHaveCount(9);
   await expect(items.nth(0)).toContainText("Silinmiş kullanıcı onaya sundu");
   await expect(items.nth(0)).toContainText("Not: “Cuma çıkmalı”");
-  await expect(items.nth(0).getByRole("link", { name: "Onay isteği" })).toHaveAttribute("href", "/mail-approvals/show/a1000000-0000-4000-8000-000000000001");
+  await expect(items.nth(0).getByRole("link", { name: "Onay isteği" })).toHaveAttribute("href", linkTo("/mail-approvals/show/a1000000-0000-4000-8000-000000000001"));
   await expect(items.nth(1)).toContainText("Ayşe Yılmaz onayladı; gönderildi");
   await expect(items.nth(2)).toContainText("Ayşe Yılmaz oluşturdu");
   await expect(items.nth(2)).toContainText("25 Kas 2026 12:40");

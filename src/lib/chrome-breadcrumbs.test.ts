@@ -74,6 +74,19 @@ describe("the trail in the shell header", () => {
     ]);
   });
 
+  it("leads to a Notification type through the types, named by its key until its page gives a heading", () => {
+    assert.deepEqual(trail("/templates/types"), [
+      ["Şablonlar", "/templates"],
+      ["Bildirim türleri", "/templates/types"],
+    ]);
+    assert.deepEqual(trail("/templates/types/event.ticket-created"), [
+      ["Şablonlar", "/templates"],
+      ["Bildirim türleri", "/templates/types"],
+      ["event.ticket-created", "/templates/types/event.ticket-created"],
+    ]);
+    assert.equal(shellCrumbs("/templates/types/event.ticket-created", { recordTitle: "Biletin hazır" }).at(-1)?.label, "Biletin hazır");
+  });
+
   it("ends a record's trail in the heading its page shows, once it shows one", () => {
     const named = (path: string, recordTitle: string) => shellCrumbs(path, { recordTitle }).map((c) => [c.label, c.href]);
     assert.deepEqual(named(`/mail-tasks/show/${ID}`, "Kasım bülteni"), [
@@ -108,6 +121,10 @@ describe("the trail in the shell header", () => {
       ["Gönderimler", "/mail-tasks"],
       ["Yeni gönderim", "/mail-tasks/create"],
     ]);
+    assert.deepEqual(trail("/mail-tasks/drafts"), [
+      ["Gönderimler", "/mail-tasks"],
+      ["Taslaklar", "/mail-tasks/drafts"],
+    ]);
     assert.deepEqual(
       shellCrumbs("/mail-tasks/create", { teamSeat: true }).map((c) => [c.label, c.href]),
       [["Ekibime gönder", "/mail-tasks/create"]],
@@ -123,6 +140,7 @@ describe("the trail in the shell header", () => {
   it("names the mail approvals Onaya sunduklarım to one who only submits, and leaves Gönderimler off the send form", () => {
     const own = (path: string) => shellCrumbs(path, { ownRequests: true }).map((c) => [c.label, c.href]);
     assert.deepEqual(own("/mail-tasks/create"), [["Yeni gönderim", "/mail-tasks/create"]]);
+    assert.deepEqual(own("/mail-tasks/drafts"), [["Taslaklar", "/mail-tasks/drafts"]]);
     assert.deepEqual(own(`/mail-approvals/show/${ID}`), [
       ["Onaya sunduklarım", "/mail-approvals"],
       ["Detay", `/mail-approvals/show/${ID}`],

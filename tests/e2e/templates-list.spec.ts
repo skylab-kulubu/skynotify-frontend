@@ -6,10 +6,10 @@
  * Geri al, a reader's only Sürüm geçmişi. axe checks the page here (the
  * shared accessibility file is ticket 16's).
  */
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { OTHER_OPERATOR } from "./fixtures/mock-api";
 import { expect, test } from "./fixtures";
+import AxeBuilder from "./fixtures/axe";
 import type { MockSkyNotify } from "./fixtures/mock-api";
 import { VIEWER } from "./fixtures/session";
 
@@ -34,7 +34,6 @@ function seed(skynotify: MockSkyNotify) {
 }
 
 async function axe(page: Page) {
-  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(result.violations, JSON.stringify(result.violations, null, 2)).toEqual([]);
 }
@@ -42,7 +41,7 @@ async function axe(page: Page) {
 const rowOf = (page: Page, name: string) => page.getByRole("row").filter({ hasText: name });
 const menuOf = (page: Page, name: string) => page.getByRole("button", { name: `“${name}” şablonunun işlemleri` });
 
-test("a writer reads the table, opens a template's editor from its row, archives from ⋯ and brings it back", async ({ page, skynotify, signIn }) => {
+test("a writer reads the table, opens a template's editor from its row, archives from ⋯ and brings it back", async ({ page, skynotify, signIn, linkTo }) => {
   await signIn("writer");
   const { bulletin, code } = seed(skynotify);
   await page.goto("/templates");
@@ -71,7 +70,7 @@ test("a writer reads the table, opens a template's editor from its row, archives
 
   // Under Arşivli its row leads to the read-only page, and ⋯ brings it back.
   await page.getByRole("group", { name: "Gösterilen şablonlar" }).getByRole("button", { name: "Arşivli" }).click();
-  await expect(page.getByRole("link", { name: "Eylül bülteni" })).toHaveAttribute("href", `/templates/show/${bulletin}`);
+  await expect(page.getByRole("link", { name: "Eylül bülteni" })).toHaveAttribute("href", linkTo(`/templates/show/${bulletin}`));
   await menuOf(page, "Eylül bülteni").click();
   await expect(page.getByRole("menuitem")).toHaveText(["Sürüm geçmişi", "Geri al"]);
   await page.getByRole("menuitem", { name: "Geri al" }).click();

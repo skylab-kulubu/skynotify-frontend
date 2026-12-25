@@ -56,6 +56,11 @@ export const meta: TemplateMeta = {
       summary: v("TemplateName"),
       link: `https://notify.yildizskylab.com/mail-approvals/show/${v("RequestId")}`,
     },
+    sample: {
+      RequestId: "6f3d2c61-0b8e-4f57-a1c9-2d7e5b90c384",
+      TemplateName: "GECEKODU Duyurusu",
+      Decision: "returned",
+    },
   },
   sample: {
     TemplateName: "GECEKODU Duyurusu",
@@ -63,7 +68,7 @@ export const meta: TemplateMeta = {
     AudienceKind: "mailing_list",
     RecipientCount: "312",
     Decision: "returned",
-    DecidedBy: "Fatih Naz",
+    DecidedBy: "Elif Kaya",
     DecisionNote: "Tarih satırını düzelttim, bir de başlığı kısalttım. Sana uyuyorsa onayla.",
     RequestUrl: "https://notify.yildizskylab.com/mail-approvals/show/6f3d2c61",
     DeadlineAt: "26 Eyl 2026 18:00",

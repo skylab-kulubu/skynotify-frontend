@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { TEST_BASE_URL, json, scriptedClient, type RecordedCall } from "./api/testing";
+import { accessOf } from "./roles";
 import {
   contentSensitiveLabel,
   contentVisibility,
@@ -31,6 +32,7 @@ import {
   toTemplateRow,
   type AuthoringMode,
   type MailTemplate,
+  type TemplateRow,
   type TemplateVersionSummary,
 } from "./templates";
 import { ERASED_SUBJECT } from "./people";
@@ -277,6 +279,7 @@ describe("the unpublished-draft indicator", () => {
 describe("what a row allows", () => {
   const READER = ["skynotify:access", "skynotify:templates:read"];
   const WRITER = [...READER, "skynotify:templates:write"];
+  const actionsOf = (row: TemplateRow, roles: readonly string[]) => templateActions(row, accessOf(roles).can);
 
   const current = toTemplateRow(template(), VIEWER);
   const system = toTemplateRow(systemTemplate(), VIEWER);
@@ -289,7 +292,7 @@ describe("what a row allows", () => {
       .sort();
 
   it("lets a writer open a template in the editor, and archive it", () => {
-    const actions = templateActions(current, WRITER);
+    const actions = actionsOf(current, WRITER);
 
     assert.equal(actions.href, `/templates/edit/${ID.newsletter}`);
     assert.deepEqual(allowed(actions), ["archive"]);
@@ -298,37 +301,37 @@ describe("what a row allows", () => {
   // The API refuses it (409 template.system_protected); the row does not
   // offer what would be refused, and says why.
   it("never offers to archive a System template, and says why to every viewer", () => {
-    assert.deepEqual(allowed(templateActions(system, WRITER)), ["systemNote"]);
-    assert.equal(templateActions(system, WRITER).href, `/templates/edit/${ID.welcome}`);
-    assert.deepEqual(allowed(templateActions(system, READER)), ["systemNote"]);
+    assert.deepEqual(allowed(actionsOf(system, WRITER)), ["systemNote"]);
+    assert.equal(actionsOf(system, WRITER).href, `/templates/edit/${ID.welcome}`);
+    assert.deepEqual(allowed(actionsOf(system, READER)), ["systemNote"]);
   });
 
   // An archived template opens read-only (lifecycle=all), for a writer too: nothing on it is written until it is restored.
   it("lets a writer only read and restore an archived template", () => {
-    const actions = templateActions(archived, WRITER);
+    const actions = actionsOf(archived, WRITER);
 
     assert.equal(actions.href, `/templates/show/${archived.id}`);
     assert.deepEqual(allowed(actions), ["restore"]);
-    assert.equal(templateActions(archived, READER).href, `/templates/show/${archived.id}`);
-    assert.deepEqual(allowed(templateActions(archived, READER)), []);
+    assert.equal(actionsOf(archived, READER).href, `/templates/show/${archived.id}`);
+    assert.deepEqual(allowed(actionsOf(archived, READER)), []);
   });
 
   it("restores an archived System template like any other", () => {
     const archivedSystem = toTemplateRow(systemTemplate({ archived_at: "2026-09-20T08:30:00Z" }), VIEWER);
 
-    assert.deepEqual(allowed(templateActions(archivedSystem, WRITER)), ["restore"]);
+    assert.deepEqual(allowed(actionsOf(archivedSystem, WRITER)), ["restore"]);
   });
 
   it("opens a template read-only for a reader and offers nothing that writes", () => {
-    const actions = templateActions(current, READER);
+    const actions = actionsOf(current, READER);
 
     assert.equal(actions.href, `/templates/show/${ID.newsletter}`);
     assert.deepEqual(allowed(actions), []);
-    assert.deepEqual(allowed(templateActions(archived, READER)), []);
+    assert.deepEqual(allowed(actionsOf(archived, READER)), []);
   });
 
   it("offers nothing that writes without skynotify:access, whatever else the token carries", () => {
-    const actions = templateActions(current, ["skynotify:templates:read", "skynotify:templates:write"]);
+    const actions = actionsOf(current, ["skynotify:templates:read", "skynotify:templates:write"]);
 
     assert.deepEqual(allowed(actions), []);
     assert.equal(actions.href, `/templates/show/${ID.newsletter}`);

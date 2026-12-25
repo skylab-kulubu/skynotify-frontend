@@ -8,6 +8,8 @@
 import Link from 'next/link';
 import {
   Ban,
+  CalendarClock,
+  CalendarX,
   CheckCircle2,
   FileCheck2,
   History,
@@ -24,7 +26,7 @@ import {
 import { Button, StateCard, Timeline, type TimelineItem } from '@skylab-kulubu/skylcn-ui';
 import type { Query } from '@/lib/api/react';
 import { approvalHref } from '@/lib/mail-approvals/approvals';
-import { eventCounts, eventLine, eventTime, eventTone, type SendEvent, type SendEventKind } from '@/lib/send-events';
+import { eventCounts, eventLine, eventScheduleNote, eventTime, eventTone, type SendEvent, type SendEventKind } from '@/lib/send-events';
 import { loadFailureArt } from '@/components/common/load-failure';
 
 const ICON: Partial<Record<SendEventKind, LucideIcon>> = {
@@ -37,15 +39,21 @@ const ICON: Partial<Record<SendEventKind, LucideIcon>> = {
   finished: CheckCircle2,
   bounced: MailX,
   retry_requested: RotateCcw,
+  scheduled: CalendarClock,
+  rescheduled: CalendarClock,
+  schedule_failed: CalendarX,
+  fired: ListPlus,
 };
 
 /** The numbers, a note, and on the request's first step a link to it. */
 function EventDetail({ event, approval }: { event: SendEvent; approval: string | null }) {
   const counts = eventCounts(event);
   const note = event.note?.trim();
-  if (counts.length === 0 && !note && !approval) return null;
+  const schedule = eventScheduleNote(event);
+  if (counts.length === 0 && !note && !approval && !schedule) return null;
   return (
     <span className="flex flex-col gap-0.5">
+      {schedule ? <span className="tabular-nums">{schedule}</span> : null}
       {counts.length > 0 ? <span className="tabular-nums">{counts.join(' · ')}</span> : null}
       {note ? (
         <span className="break-words whitespace-pre-line text-secondary-foreground">

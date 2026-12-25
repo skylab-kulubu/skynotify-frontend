@@ -31,7 +31,6 @@ import {
 } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { ROLE, hasRole } from '@/lib/access';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { knownPageCount } from '@/lib/list-view';
 import { flashNotice, useFlashNotice } from '@/lib/notice';
@@ -90,10 +89,10 @@ function History({ template }: { template: MailTemplate }) {
   const api = useApi();
   const router = useRouter();
   const pathname = usePathname() || templateHref.history(template.id);
-  const { roles, user } = useConsole();
+  const { access: { can }, user } = useConsole();
   const viewerSub = user.sub ?? null;
   // An archived template is read only: restoring a version is a write, refused until the template is restored.
-  const canWrite = hasRole(roles, ROLE.templatesWrite) && template.archived_at === null;
+  const canWrite = can['template.write'] && template.archived_at === null;
   const view = readHistoryView(useSearchParams());
   const [notice, setNotice] = useFlashNotice(templateHref.history(template.id));
 
