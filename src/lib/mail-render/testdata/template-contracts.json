@@ -2696,6 +2696,109 @@
       "{{range .Items}}"
     ]
   },
+  "club.membership-recorded": {
+    "subject": "{{.YearLabel}} SKY LAB üyeliğin işlendi",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "YearLabel",
+      "Amount",
+      "ReceivedOn",
+      "EndedOn"
+    ],
+    "requiredVariables": [
+      "YearLabel"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Amount",
+      "EndedOn",
+      "ReceivedOn",
+      "YearLabel"
+    ],
+    "referenced": [
+      "Amount",
+      "EndedOn",
+      "ReceivedOn",
+      "UnsubscribeUrl",
+      "YearLabel"
+    ],
+    "actions": [
+      "{{.Amount}}",
+      "{{.EndedOn}}",
+      "{{.ReceivedOn}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.YearLabel}}",
+      "{{if .EndedOn}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "club.membership-invite": {
+    "subject": "{{.YearLabel}} SKY LAB üyeliğin işlendi, hesabını aç",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "YearLabel",
+      "Amount",
+      "ReceivedOn",
+      "EndedOn",
+      "RegisterURL"
+    ],
+    "requiredVariables": [
+      "YearLabel",
+      "RegisterURL"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Amount",
+      "EndedOn",
+      "ReceivedOn",
+      "RegisterURL",
+      "YearLabel"
+    ],
+    "referenced": [
+      "Amount",
+      "EndedOn",
+      "ReceivedOn",
+      "RegisterURL",
+      "UnsubscribeUrl",
+      "YearLabel"
+    ],
+    "actions": [
+      "{{.Amount}}",
+      "{{.EndedOn}}",
+      "{{.ReceivedOn}}",
+      "{{.RegisterURL}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.YearLabel}}",
+      "{{if .EndedOn}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "club.membership-cancelled": {
+    "subject": "{{.YearLabel}} SKY LAB üyelik kaydın iptal edildi",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "YearLabel"
+    ],
+    "requiredVariables": [
+      "YearLabel"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "YearLabel"
+    ],
+    "referenced": [
+      "UnsubscribeUrl",
+      "YearLabel"
+    ],
+    "actions": [
+      "{{.UnsubscribeUrl}}",
+      "{{.YearLabel}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
   "club.news": {
     "subject": "{{.Subject}}",
     "system": true,
