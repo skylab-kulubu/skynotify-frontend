@@ -332,7 +332,7 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
           icon={AlertTriangle}
           tone="warning"
           title="Bu istek yeniden sunulamaz"
-          description={`Yalnız isteği sunan, reddedilen ya da düzenlemesi kabul edilmeyen bir isteği yeniden sunabilir. Bu istek: ${APPROVAL_STATE_LABEL[state]}.`}
+          description={`Yalnız isteği sunan, reddedilen, geri çekilen ya da düzenlemesi kabul edilmeyen bir isteği yeniden sunabilir. Bu istek: ${APPROVAL_STATE_LABEL[state]}.`}
         >
           <Link href={approvalHref(approval.id)} className="text-skylab-300 text-sm hover:underline">
             İsteğe dön

@@ -32,6 +32,20 @@ describe("what a decision posts", () => {
   });
 });
 
+describe("the revision a decision was made on", () => {
+  it("goes with every decision, whatever else it says", () => {
+    assert.deepEqual(decisionBody("approve", "", null, { revision: 3 }), { revision: 3 });
+    assert.deepEqual(decisionBody("approve", "", null, { goes: { kind: "requested" }, revision: 3 }), { revision: 3 });
+    assert.deepEqual(decisionBody("return", "", { body_variables: EDIT }, { revision: 3 }), { body_variables: EDIT, revision: 3 });
+    assert.deepEqual(decisionBody("reject", "Tarih yanlış.", null, { revision: 3 }), { reason: "Tarih yanlış.", revision: 3 });
+  });
+
+  it("goes with the submitter's answer to a returned edit", () => {
+    assert.deepEqual(decisionBody("accept", "", null, { revision: 3 }), { revision: 3 });
+    assert.deepEqual(decisionBody("decline", "Tarih yanlış.", null, { revision: 3 }), { note: "Tarih yanlış.", revision: 3 });
+  });
+});
+
 describe("how a decision is asked for", () => {
   it("asks a rejection for a reason, the submitter's acceptance for nothing, and the rest for an optional note", () => {
     assert.deepEqual(DECISIONS.reject.text, { required: true, label: "Ret gerekçesi", placeholder: "İsteyen bunu görecek." });
@@ -58,17 +72,17 @@ describe("how a decision is asked for", () => {
 
 describe("a decision on a request with a time of its own", () => {
   it("sends nothing about the time asked for, and says another or now", () => {
-    assert.equal(decisionBody("approve", "", null, { kind: "requested" }), undefined);
-    assert.deepEqual(decisionBody("approve", "Uygun.", null, { kind: "now" }), { send_now: true, note: "Uygun." });
-    assert.deepEqual(decisionBody("approveEdited", "", { channels: ["email"] }, { kind: "other", at: "2026-12-28T15:00:00Z" }), {
+    assert.equal(decisionBody("approve", "", null, { goes: { kind: "requested" } }), undefined);
+    assert.deepEqual(decisionBody("approve", "Uygun.", null, { goes: { kind: "now" } }), { send_now: true, note: "Uygun." });
+    assert.deepEqual(decisionBody("approveEdited", "", { channels: ["email"] }, { goes: { kind: "other", at: "2026-12-28T15:00:00Z" } }), {
       channels: ["email"],
       scheduled_at: "2026-12-28T15:00:00Z",
     });
   });
 
   it("gives a time to approvals only", () => {
-    assert.deepEqual(decisionBody("return", "", { channels: ["email"] }, { kind: "now" }), { channels: ["email"] });
-    assert.deepEqual(decisionBody("reject", "Tarih yanlış.", null, { kind: "now" }), { reason: "Tarih yanlış." });
+    assert.deepEqual(decisionBody("return", "", { channels: ["email"] }, { goes: { kind: "now" } }), { channels: ["email"] });
+    assert.deepEqual(decisionBody("reject", "Tarih yanlış.", null, { goes: { kind: "now" } }), { reason: "Tarih yanlış." });
   });
 
   it("returned, is answered before its time when that comes before the seven days", () => {

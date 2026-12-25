@@ -36,7 +36,8 @@ import type { StoredPurpose } from "../send-form/purpose";
 
 export const APPROVAL_PAGE_SIZE = 25;
 
-export type ApprovalState = "pending" | "returned" | "approved" | "rejected" | "declined" | "expired";
+/** `withdrawn`: its submitter took it back before a decision, and may submit it again. */
+export type ApprovalState = "pending" | "returned" | "approved" | "rejected" | "declined" | "expired" | "withdrawn";
 
 export type ApprovalEventKind =
   | "submitted"
@@ -48,6 +49,8 @@ export type ApprovalEventKind =
   | "approved"
   | "rejected"
   | "expired"
+  /** The submitter took it back before a decision. */
+  | "withdrawn"
   /** Its approval no longer holds: it was changed while it waited for its time, and waits for an approval again. */
   | "dropped"
   /** Its time came and it did not go out; the note says why, in words. */
@@ -129,6 +132,12 @@ export type ApprovalSchedule = Readonly<{
 /** A request as the list shows it (`handlers.MailApprovalItem`). */
 export type ApprovalItem = Readonly<{
   id: string;
+  /**
+   * Goes up with everything that happens to it. A decision names the one its
+   * approver read, and is refused when it changed since. Absent from a
+   * backend that does not compare it, which cannot withdraw a request either.
+   */
+  revision?: number;
   state: ApprovalState;
   submitter: ApprovalSubmitter;
   template: ApprovalTemplate;
@@ -318,6 +327,7 @@ export const APPROVAL_FILTER_LABEL: Readonly<Record<ApprovalState, string>> = {
   rejected: "Reddedilen",
   declined: "Düzenlemesi kabul edilmeyen",
   expired: "Süresi dolan",
+  withdrawn: "Geri çekilen",
 };
 
 /** How many wait for the viewer: an approver's pending requests, anyone else's own returned ones; null when the answer does not say. */
@@ -341,7 +351,7 @@ export function approvalSubject(item: Pick<ApprovalItem, "body_variables" | "tem
   return typeof subject === "string" && subject.trim() !== "" ? subject.trim() : item.template.name;
 }
 
-const STATES: readonly ApprovalState[] = ["pending", "returned", "approved", "rejected", "declined", "expired"];
+const STATES: readonly ApprovalState[] = ["pending", "returned", "approved", "rejected", "declined", "expired", "withdrawn"];
 
 /** What an approver sees first is what waits for them; anyone else, all of their own. */
 const defaultFilter = ({ approver }: Viewer): ApprovalFilter => (approver ? "pending" : "all");
@@ -498,6 +508,7 @@ export const APPROVAL_STATE_LABEL: Readonly<Record<ApprovalState, string>> = {
   rejected: "Reddedildi",
   declined: "Düzenleme kabul edilmedi",
   expired: "Süresi doldu",
+  withdrawn: "Geri çekildi",
 };
 
 const UNKNOWN_PERSON = "Adı bilinmeyen üye";
@@ -540,6 +551,7 @@ const EVENT_LABEL: Readonly<Record<ApprovalEventKind, string>> = {
   approved: "Onayladı; gönderildi",
   rejected: "Reddetti",
   expired: "7 gün içinde karar verilmedi; süresi doldu, gönderilmedi",
+  withdrawn: "İsteği geri çekti",
   dropped: "Onay düştü",
   schedule_failed: "Zamanında gönderilemedi",
   cancelled: "Gönderimi iptal etti",

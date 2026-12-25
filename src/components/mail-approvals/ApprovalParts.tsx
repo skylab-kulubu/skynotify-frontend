@@ -29,6 +29,7 @@ const STATE_TONE: Readonly<Record<ApprovalState, Tone>> = {
   rejected: 'bad',
   declined: 'idle',
   expired: 'idle',
+  withdrawn: 'idle',
 };
 
 const SCHEDULE_TONE: Readonly<Record<ApprovedSchedule, Tone>> = { scheduled: 'busy', fire_failed: 'bad', cancelled: 'idle' };
