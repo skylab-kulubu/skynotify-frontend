@@ -2848,7 +2848,7 @@ export class MockSkyNotify {
       return refuse(409, "mail_approval.expired", { deadline_at: record.deadline_at });
     }
     const revision = record.history.length;
-    const changed = this.approvalRevisions && approverAction && fields.revision !== undefined && fields.revision !== revision;
+    const changed = this.approvalRevisions && !["resubmit", "withdraw"].includes(action) && fields.revision !== undefined && fields.revision !== revision;
     if (action === "approve" && state === "approved" && fields.body_variables === undefined) {
       return { status: 200, body: this.approvalView(record, true) };
     }

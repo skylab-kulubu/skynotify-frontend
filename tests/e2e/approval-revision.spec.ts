@@ -90,6 +90,33 @@ test("an edit or a rejection of a request that changed since does nothing", asyn
   expect(asked(skynotify).at(-1)).toEqual(["reject", { reason: "Tarih yanlış.", revision: 3 }]);
 });
 
+test("the submitter accepts the edit they read, not one returned since", async ({ page, skynotify, signIn }) => {
+  await signIn("member");
+  const edited = "GECEKODU 2026 başvuruları açıldı";
+  const id = seed(skynotify, {
+    state: "returned",
+    variables: { Subject: edited },
+    decided: [
+      { kind: "edited", actor: APPROVER, changes: [{ field: "variable", name: "Subject", before: "GECEKODU başvuruları açıldı", after: edited }] },
+      { kind: "returned", actor: APPROVER },
+    ],
+  });
+  await open(page, id);
+  await button(page, "Kabul et ve gönder…").click();
+
+  // Meanwhile their other tab went on with it, and an approver returned it with another edit.
+  skynotify.rejectAndResubmit(id, APPROVER, NEXT);
+  await confirm(page).getByRole("button", { name: "Kabul et ve gönder", exact: true }).click();
+  await expect(page.getByText(/kararın uygulanmadı/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "GECEKODU ertelendi", level: 1 })).toBeVisible();
+  expect(skynotify.approval(id)).toMatchObject({ state: "returned", task_ids: [] });
+
+  await button(page, "Kabul etme…").click();
+  await confirm(page).getByRole("button", { name: "Düzenlemeyi kabul etme", exact: true }).click();
+  await expect(page.getByText("Düzenleme kabul edilmedi", { exact: true })).toBeVisible();
+  expect(asked(skynotify)).toEqual([["accept", { revision: 3 }], ["decline", { revision: 5 }]]);
+});
+
 test("the submitter takes a waiting request back, and submits it again", async ({ page, skynotify, signIn }) => {
   await signIn("member");
   const id = seed(skynotify);

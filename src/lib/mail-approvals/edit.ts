@@ -291,13 +291,22 @@ export type BeforeEdit = Readonly<{
 }>;
 
 /**
+ * Whether an event is someone's edit of what the request says. The backend
+ * also writes `edited`, by nobody and with no changes, when an erased account
+ * emptied the request; and one that set only the time changed no content. An
+ * edit whose changes were erased since still counts: an older one is not the last.
+ */
+const editsContent = ({ kind, actor, changes }: ApprovalEvent) =>
+  kind === "edited" && (changes && changes.length > 0 ? changes.some(({ field }) => field !== "schedule") : actor !== null);
+
+/**
  * What a returned edit waits on the submitter for: the request before the
- * last `edited` event of its history — its changes taken back, the channels'
+ * last edit of its history — its changes taken back, the channels'
  * and the inbox text's too — beside the request now. Null when nothing was edited.
  */
 export function valuesBeforeEdit(approval: Pick<MailApproval, "body_variables" | "history" | "channels" | "inbox">): BeforeEdit | null {
   const history = [...(approval.history ?? [])].sort((a, b) => a.seq - b.seq);
-  const edit = history.findLast((event) => event.kind === "edited");
+  const edit = history.findLast(editsContent);
   if (!edit) return null;
   const variableChangesOf = (event: ApprovalEvent) =>
     (event.changes ?? []).filter((change): change is ApprovalChange & { name: string } => change.field === "variable" && change.name !== null);

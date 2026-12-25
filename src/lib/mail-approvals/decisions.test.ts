@@ -33,16 +33,16 @@ describe("what a decision posts", () => {
 });
 
 describe("the revision a decision was made on", () => {
-  it("goes with an approver's decision, whatever else it says", () => {
+  it("goes with every decision, whatever else it says", () => {
     assert.deepEqual(decisionBody("approve", "", null, { revision: 3 }), { revision: 3 });
     assert.deepEqual(decisionBody("approve", "", null, { goes: { kind: "requested" }, revision: 3 }), { revision: 3 });
     assert.deepEqual(decisionBody("return", "", { body_variables: EDIT }, { revision: 3 }), { body_variables: EDIT, revision: 3 });
     assert.deepEqual(decisionBody("reject", "Tarih yanlış.", null, { revision: 3 }), { reason: "Tarih yanlış.", revision: 3 });
   });
 
-  it("does not go with the submitter's answer, which takes none", () => {
-    assert.equal(decisionBody("accept", "", null, { revision: 3 }), undefined);
-    assert.equal(decisionBody("decline", "", null, { revision: 3 }), undefined);
+  it("goes with the submitter's answer to a returned edit", () => {
+    assert.deepEqual(decisionBody("accept", "", null, { revision: 3 }), { revision: 3 });
+    assert.deepEqual(decisionBody("decline", "Tarih yanlış.", null, { revision: 3 }), { note: "Tarih yanlış.", revision: 3 });
   });
 });
 
