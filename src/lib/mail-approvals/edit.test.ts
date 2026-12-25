@@ -273,6 +273,32 @@ describe("what an edit changed", () => {
     assert.deepEqual(before?.before, { Subject: "Konu" });
   });
 
+  it("passes over what an erased account emptied, and a change of the time alone", () => {
+    const edits: ApprovalEvent[] = [
+      event(1, "submitted"),
+      event(2, "edited", [{ field: "variable", name: "Subject", before: "Eski", after: "Yeni" }]),
+      event(3, "returned", [], "Konuyu kısalttım."),
+    ];
+    const erased: ApprovalEvent = { ...event(4, "edited", [], "Hesap silindiği için içeriği boşaltıldı."), actor: null };
+    const before = valuesBeforeEdit({ body_variables: {}, history: [...edits, erased] });
+    assert.deepEqual(before?.changes, [{ name: "Subject", before: "Eski", after: "Yeni" }]);
+    assert.equal(before?.editor?.name, "Mehmet Kaya");
+    assert.equal(before?.note, "Konuyu kısalttım.");
+    assert.equal(valuesBeforeEdit({ body_variables: {}, history: [event(1, "submitted"), { ...erased, changes: null }] }), null);
+
+    const time = event(4, "edited", [{ field: "schedule", name: null, before: null, after: "2026-09-25T09:00:00Z" }]);
+    assert.deepEqual(valuesBeforeEdit({ body_variables: { Subject: "Yeni" }, history: [...edits, time] })?.before, { Subject: "Eski" });
+  });
+
+  it("does not take back an older edit when the last one's changes were erased", () => {
+    const before = valuesBeforeEdit({
+      body_variables: { Subject: "Yeni" },
+      history: [event(1, "submitted"), event(2, "edited", [{ field: "variable", name: "Subject", before: "Eski", after: "Ara" }]), event(3, "resubmitted"), event(4, "edited"), event(5, "returned")],
+    });
+    assert.deepEqual(before?.changes, []);
+    assert.deepEqual(before?.before, { Subject: "Yeni" });
+  });
+
   it("is nothing when nothing was edited", () => {
     assert.equal(valuesBeforeEdit({ body_variables: { a: "1" }, history: [event(1, "submitted")] }), null);
     assert.equal(valuesBeforeEdit({ body_variables: null, history: null }), null);

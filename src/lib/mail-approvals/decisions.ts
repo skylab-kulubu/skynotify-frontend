@@ -160,8 +160,9 @@ export type DecisionEdit = Readonly<{ body_variables?: Readonly<Record<string, u
  * note when there is one; else a note, or nothing — an approval without an
  * edit sends the request as it stands. `goes` is an approval's choice of
  * time: the one asked for is left out, as the API then keeps it. `revision`
- * is the one the approver read, when the backend gives it: a request that
- * changed since is not decided, so "the time asked for" is the one they saw.
+ * is the one that was read, when the backend gives it: a request that
+ * changed since is not decided, so "the time asked for", or the edit
+ * accepted, is the one they saw.
  */
 export function decisionBody(
   decision: Decision,
@@ -170,7 +171,7 @@ export function decisionBody(
   { goes = null, revision }: Readonly<{ goes?: GoesAt | null; revision?: number }> = {},
 ): unknown {
   const { path } = DECISIONS[decision];
-  const seen = revision !== undefined && (path === "approve" || path === "return" || path === "reject") ? { revision } : {};
+  const seen = revision !== undefined ? { revision } : {};
   if (decision === "reject") return { reason: text, ...seen };
   const time = goes?.kind === "now" ? { send_now: true } : goes?.kind === "other" ? { scheduled_at: goes.at } : {};
   const body = {
