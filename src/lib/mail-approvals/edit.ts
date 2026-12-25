@@ -31,6 +31,7 @@ import {
   type FieldSource,
   type VariableField,
 } from "../send-form/fields";
+import type { DeliveryFields } from "../send-form/delivery";
 import { purposeChoiceOf, type PurposeChoice, type PurposeFields } from "../send-form/purpose";
 import { FREE_BODY_VARIABLE, FREE_TEMPLATE_KEY, type SendPlan, type TeamApprovalRequest } from "../send-form/send";
 import type { TeamAudience } from "../send-form/teams";
@@ -51,7 +52,7 @@ import {
   type MailApproval,
 } from "./approvals";
 import type { DecisionEdit } from "./decisions";
-import { editedDelivery, type Delivery, type DeliveryInput, type DeliveryProblems } from "./plan";
+import { deliveryInput, editedDelivery, inboxTextMissing, type Delivery, type DeliveryInput, type DeliveryProblems } from "./plan";
 
 type Variables = Readonly<Record<string, unknown>>;
 
@@ -343,14 +344,18 @@ export function resubmission<T extends Pick<MailApproval, "state" | "body_variab
 // A submission from the send form
 
 /** `POST /mail_approvals` and `…/resubmit`: the send form's request, to a list, to people, to a Forms source or to Teams. */
-export type ApprovalRequest =
+export type ApprovalRequest = (
   | ((
-      | { template_id: string; mail_list_id: string; body_variables: Record<string, string>; tracking?: boolean }
+      | ({ template_id: string; mail_list_id: string; body_variables: Record<string, string>; tracking?: boolean } & Partial<DeliveryFields>)
       | { template_id: string; form_source_id: string; body_variables: Record<string, string> }
       | { template_id: string; recipients: ApprovalRecipient[]; body_variables: Record<string, string>; tracking?: boolean }
     ) &
       Partial<PurposeFields>)
-  | TeamApprovalRequest;
+  | TeamApprovalRequest
+) & {
+  /** When it goes once approved; left out, it goes as it is approved. */
+  scheduled_at?: string;
+};
 
 /**
  * Why `count` people cannot go as one request for approval: more than a
@@ -410,7 +415,14 @@ export type ComposePrefill = Readonly<{
   tracking?: boolean;
   /** The request's purpose and category (send-form/purpose.ts); the form's start when it carried none. */
   purpose?: PurposeChoice;
+  /** Its channels and inbox text, when it went to the inbox; mail alone when absent. */
+  delivery?: DeliveryInput;
+  /** The time it asked for, RFC 3339; absent for none. */
+  scheduledAt?: string;
 }>;
+
+/** Said of a time that passed before the send went: the form starts without one. */
+export const askedTimePassed = (at: string) => `İstenen gidiş zamanı (${scheduleWords(at)}) geçti. Sunarken yeni bir zaman seçebilirsin.`;
 
 export function composePrefill(
   approval: Pick<MailApproval, "template" | "audience" | "recipients" | "body_variables" | "tracking"> &
@@ -426,6 +438,7 @@ export function composePrefill(
     access,
     teams = [],
     teamsUnavailable = false,
+    now = new Date(),
   }: {
     templates: readonly MailTemplate[];
     lists: readonly ListRow[];
@@ -433,21 +446,17 @@ export function composePrefill(
     teams?: readonly TeamAudience[];
     /** The Teams could not be read now (core did not answer): not the same as leading none. */
     teamsUnavailable?: boolean;
+    now?: Date;
   },
 ): ComposePrefill {
   const notes: string[] = [];
   const template = templates.find((candidate) => candidate.id === approval.template.id) ?? null;
   if (!template) notes.push(`İsteğin şablonu (“${approval.template.name}”) artık gönderilemiyor: arşivlenmiş ya da silinmiş. Bir şablon seç.`);
 
-  // The form sends mail and sets no time: what the request had of either would be lost without a word.
-  if (goesToInbox(approval)) {
-    notes.push(
-      approval.channels?.includes("email")
-        ? "İstek uygulama içi kutuya da gidiyordu. Bu form yalnız e-posta gönderir; yeniden sunarsan kutuya yazılmaz."
-        : "İstek yalnız uygulama içi kutuya gidiyordu. Bu form e-posta gönderir; yeniden sunarsan e-posta olarak gider.",
-    );
-  }
-  if (approval.schedule) notes.push(`İsteğin gidiş zamanı ${scheduleWords(approval.schedule.scheduled_at)} idi. Bu form zaman seçtirmez; onaylanınca hemen gider.`);
+  const delivery = goesToInbox(approval) ? (deliveryInput(approval) ?? undefined) : undefined;
+  if (inboxTextMissing(approval)) notes.push("Kutu metni silindi: içinde adı geçen bir hesap silinmiş. Yeniden yaz.");
+  const scheduledAt = approval.schedule?.scheduled_at;
+  if (scheduledAt && Date.parse(scheduledAt) <= now.getTime()) notes.push(askedTimePassed(scheduledAt));
 
   let audience: ComposePrefill["audience"] = "people";
   let listId: string | null = null;
@@ -527,5 +536,7 @@ export function composePrefill(
     notes,
     tracking: approval.tracking === true,
     purpose: purposeChoiceOf(approval),
+    ...(delivery ? { delivery } : {}),
+    ...(scheduledAt ? { scheduledAt } : {}),
   };
 }

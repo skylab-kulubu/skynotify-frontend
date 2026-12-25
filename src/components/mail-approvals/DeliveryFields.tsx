@@ -3,30 +3,40 @@
 import { useId } from 'react';
 import { CheckboxCard } from '@skylab-kulubu/skylcn-ui';
 import { FormField, FormTextArea } from '@/components/common/FormField';
-import { INBOX_LIMITS, type DeliveryInput, type DeliveryProblems } from '@/lib/mail-approvals/plan';
+import type { DeliveryInput, DeliveryProblems } from "@/lib/mail-approvals/plan";
+import { INBOX_LIMITS } from "@/lib/send-channels";
 
-/** The approver's edit of where the request goes and what its inbox items say. */
+/** What an inbox field left empty says; none for a field that must be written. */
+export type InboxHints = Readonly<{ title: string; summary: string; link: string }>;
+
+/** Where a send goes and what its inbox items say: the send form's, and an approver's edit. */
 export function DeliveryFields({
   input,
   onChange,
   problems,
   disabled,
+  closed = null,
+  hints,
 }: {
   input: DeliveryInput;
   onChange: (input: DeliveryInput) => void;
   problems: DeliveryProblems | null;
   disabled: boolean;
+  /** Why this audience has no inbox: it goes by mail, with nothing to pick; null when it has one. */
+  closed?: string | null;
+  /** Every inbox field may be left empty, and what it then says. */
+  hints?: InboxHints;
 }) {
   const wrong = useId();
   return (
     <div className="space-y-4">
       <fieldset disabled={disabled} aria-label="Kanallar" aria-describedby={problems?.channels ? wrong : undefined} className="min-w-0 space-y-2">
         <div className="grid gap-2 sm:grid-cols-2">
-          <CheckboxCard checked={input.email} onCheckedChange={(checked) => onChange({ ...input, email: checked === true })} label="E-posta" />
-          <CheckboxCard checked={input.inbox} onCheckedChange={(checked) => onChange({ ...input, inbox: checked === true })} label="Uygulama içi kutu" />
+          <CheckboxCard checked={input.email} onCheckedChange={(checked) => onChange({ ...input, email: checked === true })} label="E-posta" disabled={closed !== null} />
+          <CheckboxCard checked={input.inbox} onCheckedChange={(checked) => onChange({ ...input, inbox: checked === true })} label="Uygulama içi kutu" description={closed ?? undefined} disabled={closed !== null} />
         </div>
         {problems?.channels ? (
-          <p id={wrong} role="alert" className="text-xs text-destructive">
+          <p id={wrong} role="alert" tabIndex={-1} data-step-problem className="text-xs text-destructive outline-none">
             {problems.channels}
           </p>
         ) : null}
@@ -34,7 +44,8 @@ export function DeliveryFields({
       {input.inbox ? (
         <div className="space-y-3">
           <FormField
-            label="Kutu başlığı"
+            label={hints ? 'Kutu başlığı (isteğe bağlı)' : 'Kutu başlığı'}
+            hint={hints?.title}
             value={input.title}
             onChange={(event) => onChange({ ...input, title: event.target.value })}
             maxLength={INBOX_LIMITS.title}
@@ -44,6 +55,7 @@ export function DeliveryFields({
           />
           <FormTextArea
             label="Kutu özeti (isteğe bağlı)"
+            hint={hints?.summary}
             value={input.summary}
             onChange={(event) => onChange({ ...input, summary: event.target.value })}
             rows={3}
@@ -55,7 +67,7 @@ export function DeliveryFields({
             label="Kutu bağlantısı (isteğe bağlı)"
             value={input.link}
             onChange={(event) => onChange({ ...input, link: event.target.value })}
-            hint="Uygulama içi yol (/events/…) ya da yildizskylab.com adresi."
+            hint={`${hints ? `${hints.link} ` : ''}Uygulama içi yol (/events/…) ya da yildizskylab.com adresi.`}
             autoComplete="off"
             disabled={disabled}
           />

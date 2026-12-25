@@ -18,9 +18,12 @@ import {
   newsAccess,
   newsCountRequest,
   newsSendHref,
+  newsFailure,
   newsSendRequest,
+  newsSentText,
   previewNewsMail,
   readNewsSendQuery,
+  scheduleNews,
   sendNews,
   sendProblems,
   teamOptions,
@@ -205,5 +208,53 @@ describe("errors", () => {
     assert.match(new ApiError(409, "news_send.cancel_finishing").message, /iptal edilen gönderimin/);
     assert.match(new ApiError(429, "news_send.test_rate_limited").message, /dakikada en çok 3/);
     assert.match(new ApiError(409, "mail_task.finished").message, /bitti/);
+  });
+});
+
+describe("the inbox and the time of a News send", () => {
+  const draft = { ...emptyNewsDraft("bahar-kayitlari"), statement: true };
+  const inbox = { ...draft, delivery: { email: false, inbox: true, title: "", summary: "", link: "" } };
+
+  it("says nothing of the channels for mail alone", async () => {
+    assert.deepEqual(newsCountRequest(draft), { slug: "bahar-kayitlari", audience: { type: "members", teams: [] } });
+    const { api, calls } = scriptedClient(json(201, { id: "s", queued: 1, failed: 0, counts: count().counts }));
+    await sendNews(api, draft);
+    assert.deepEqual(JSON.parse(calls[0].body ?? ""), newsSendRequest(draft));
+  });
+
+  it("names them in the count and in the send, and leaves an empty text to the record", async () => {
+    assert.deepEqual(newsCountRequest(inbox).channels, ["inbox"]);
+    const { api, calls } = scriptedClient(json(201, { id: "s" }));
+    await scheduleNews(api, inbox, "2026-12-26T10:00:00+03:00");
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/news_sends/scheduled`);
+    const { channels, inbox: text, scheduled_at } = JSON.parse(calls[0].body ?? "");
+    assert.deepEqual([channels, text, scheduled_at], [["inbox"], { title: "", summary: "", link: "" }, "2026-12-26T10:00:00+03:00"]);
+  });
+
+  it("does not go on the count of other channels", () => {
+    assert.equal(countFor(inbox, draft, count()), null);
+    assert.notEqual(countFor(inbox, { ...inbox }, count()), null);
+  });
+
+  it("stops without a channel, and only when no channel reaches anyone", () => {
+    const none = count({ total: 5, already_received: 5 });
+    assert.deepEqual(sendProblems({ ...draft, delivery: { ...draft.delivery, email: false } }, count()).slice(0, 1), ["En az bir kanal seç."]);
+    assert.deepEqual(sendProblems(draft, none), ["Bu kitlede gönderilecek kimse yok."]);
+    assert.deepEqual(sendProblems(inbox, { ...none, inbox: 12 }), []);
+    assert.deepEqual(sendProblems(inbox, { ...count(), inbox: 0 }), ["Bu kitlede gönderilecek kimse yok."]);
+    assert.deepEqual(sendProblems(inbox, { ...count({}, "x"), inbox: 3 }, { schedules: true }), ["Bu haber bu kitleye zaten gönderildi ya da zamanlandı."]);
+  });
+
+  it("says what went where", () => {
+    const result = { id: "s", source: count().source, queued: 192, failed: 0, counts: count().counts };
+    assert.equal(newsSentText(result, { email: true }), "Haber 192 alıcıya gönderilmek üzere kuyruğa alındı.");
+    assert.equal(newsSentText({ ...result, inbox_counts: { written: 201, skipped: {} } }, { email: true }), "Haber 192 alıcıya gönderilmek üzere kuyruğa alındı. 201 kişinin kutusuna yazıldı.");
+    assert.equal(newsSentText({ ...result, queued: 0, inbox_counts: { written: 201, skipped: {} } }, { email: false }), "Haber 201 kişinin kutusuna yazıldı.");
+  });
+
+  it("says that asking again is safe only when the answer was lost", () => {
+    assert.match(newsFailure(new ApiError(502, "")), /Yeniden denersen ikinci kez gitmez/);
+    assert.equal(newsFailure(new ApiError(503, "news_send.cms_unavailable")), "İçerik sistemine ulaşılamadı. Biraz sonra tekrar dene.");
+    assert.equal(newsFailure(new ApiError(400, "send.inbox_invalid", undefined, { part: "title", reason: "contact" })), "Kutu başlığı e-posta adresi ya da telefon numarası içeremez.");
   });
 });

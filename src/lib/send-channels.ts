@@ -5,6 +5,7 @@
  * written, and why others got none, in counts. A backend before the channels
  * says none of these: the screens then read as before.
  */
+import type { ApiError } from "./api/errors";
 import { CHANNEL_LABEL, type NotificationChannel } from "./notification-types";
 import { formatCount } from "./sends";
 
@@ -52,3 +53,34 @@ export function inboxSkips({ skipped }: Pick<InboxCounts, "skipped">): string[] 
 
 /** How many got none. */
 export const inboxSkippedTotal = ({ skipped }: Pick<InboxCounts, "skipped">) => Object.values(skipped).reduce((sum, count) => sum + (count ?? 0), 0);
+
+/** The most an inbox item says, in characters. */
+export const INBOX_LIMITS = { title: 200, summary: 1000 } as const;
+
+const INBOX_PART: ReadonlyMap<unknown, string> = new Map([
+  ["title", "Kutu başlığı"],
+  ["summary", "Kutu özeti"],
+  ["link", "Kutu bağlantısı"],
+]);
+
+/** What the API found wrong with the inbox text (`params.part`, `params.reason`). */
+export function inboxProblem(error: ApiError): string {
+  const { part, reason } = error.params ?? {};
+  const name = INBOX_PART.get(part) ?? "Kutu metni";
+  switch (reason) {
+    case "empty":
+      return `${name} boş olamaz.`;
+    case "too_long":
+      return part === "title" || part === "summary" ? `${name} en çok ${INBOX_LIMITS[part]} karakter olur.` : `${name} çok uzun.`;
+    case "variable":
+      return `${name} değişken ({{…}}) içeremez.`;
+    case "contact":
+      return `${name} e-posta adresi ya da telefon numarası içeremez.`;
+    case "web_address":
+      return `${name} yalnız yildizskylab.com adresi içerebilir.`;
+    case "link_not_allowed":
+      return `${name} uygulama içi bir yol (/events/…) ya da https ile başlayan bir yildizskylab.com adresi olmalı.`;
+    default:
+      return `${name} kabul edilmedi.`;
+  }
+}

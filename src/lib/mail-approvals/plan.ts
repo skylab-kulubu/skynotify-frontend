@@ -6,7 +6,7 @@
  */
 import type { ApiClient } from "../api/client";
 import { CHANNEL_LABEL, type NotificationChannel } from "../notification-types";
-import { goesByMail, goesToInbox, orderedChannels, type InboxMessage, type SendChannels } from "../send-channels";
+import { INBOX_LIMITS, goesByMail, goesToInbox, orderedChannels, type InboxMessage, type SendChannels } from "../send-channels";
 import { scheduleReason, scheduleWords } from "../send-schedule";
 import { formatCount } from "../sends";
 import { approvedSchedule, isWaiting, type ApprovalItem, type ApprovalSchedule, type MailApproval } from "./approvals";
@@ -101,8 +101,6 @@ export type DeliveryInput = Readonly<{ email: boolean; inbox: boolean; title: st
 /** What a request sends besides its mail's fields. */
 export type Delivery = Readonly<{ channels: SendChannels; inbox: InboxMessage | null }>;
 
-export const INBOX_LIMITS = { title: 200, summary: 1000 } as const;
-
 /** The form as the request has it; null when the backend has no channels, and there is nothing to edit. */
 export function deliveryInput(item: Goes): DeliveryInput | null {
   if (!item.channels) return null;
@@ -140,13 +138,8 @@ export type DeliveryEdit =
 
 const characters = (text: string) => [...text].length;
 
-/**
- * The edit checked, and what the API takes of it: the channels whole when they
- * changed, the inbox text whole when it did. What the text may not hold (an
- * address, a number, a page outside the club) is the server's to say
- * (refusals.ts).
- */
-export function editedDelivery(item: Goes, input: DeliveryInput): DeliveryEdit {
+/** Where a send goes and what its inbox items say, as typed: checked, or what is wrong with it. */
+export function checkedDelivery(input: DeliveryInput): Readonly<{ ok: true; delivery: Delivery }> | Readonly<{ ok: false; problems: DeliveryProblems }> {
   const channels: SendChannels = [...(input.email ? (["email"] as const) : []), ...(input.inbox ? (["inbox"] as const) : [])];
   if (channels.length === 0) return { ok: false, problems: { channels: "En az bir kanal seç." } };
   const inbox: InboxMessage | null = input.inbox ? { title: input.title.trim(), summary: input.summary.trim(), link: input.link.trim() || null } : null;
@@ -154,7 +147,19 @@ export function editedDelivery(item: Goes, input: DeliveryInput): DeliveryEdit {
   if (inbox && !inbox.title) problems.title = "Kutu başlığını yaz.";
   if (inbox && characters(inbox.title) > INBOX_LIMITS.title) problems.title = `En çok ${INBOX_LIMITS.title} karakter.`;
   if (inbox && characters(inbox.summary) > INBOX_LIMITS.summary) problems.summary = `En çok ${formatCount(INBOX_LIMITS.summary)} karakter.`;
-  if (Object.keys(problems).length > 0) return { ok: false, problems };
+  return Object.keys(problems).length > 0 ? { ok: false, problems } : { ok: true, delivery: { channels, inbox } };
+}
+
+/**
+ * The edit checked, and what the API takes of it: the channels whole when they
+ * changed, the inbox text whole when it did. What the text may not hold (an
+ * address, a number, a page outside the club) is the server's to say
+ * (send-channels.ts inboxProblem).
+ */
+export function editedDelivery(item: Goes, input: DeliveryInput): DeliveryEdit {
+  const checked = checkedDelivery(input);
+  if (!checked.ok) return checked;
+  const { channels, inbox } = checked.delivery;
   const moved = orderedChannels(item.channels).join() !== channels.join();
   const before = goesToInbox(item) ? (item.inbox ?? null) : null;
   const rewritten = inbox !== null && deliveryChanges({ channels, inbox: before }, { channels, inbox }).length > 0;
