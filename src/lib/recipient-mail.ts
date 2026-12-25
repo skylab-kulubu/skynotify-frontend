@@ -12,7 +12,7 @@ import type { ApiClient } from "./api/client";
 import { ApiError } from "./api/errors";
 import { viewerName } from "./content-views";
 import { formatClubTime } from "./format";
-import { FAILURE_CLASS_LABEL, type FailureClass } from "./send-retry";
+import { failureClassLabel } from "./send-retry";
 import { sendHref, type RecipientStatus } from "./sends";
 import { mailButtons, linkNames, linkTarget, type LinkFacts } from "@/components/common/links";
 
@@ -215,9 +215,9 @@ const BOUNCE: Readonly<Record<string, string>> = {
   delay: "Gecikme bildirimi",
 };
 
-function failureLabel(value: string | null | undefined): string | null {
+function failureLabel(value: string | null | undefined, error: string | null | undefined): string | null {
   if (!value) return null;
-  return FAILURE_CLASS_LABEL[value as FailureClass] ?? value;
+  return failureClassLabel(value, error) ?? value;
 }
 
 function join(parts: ReadonlyArray<string | null | undefined | false>): string | null {
@@ -230,7 +230,7 @@ function join(parts: ReadonlyArray<string | null | undefined | false>): string |
  * A click is listed only on one of the mail's own buttons with a name; a kind
  * the panel does not know is left out (no made-up step).
  */
-export function mailSteps(mail: Pick<RecipientMail, "events">, nameOf: (link: LinkFacts | null | undefined) => string | null): MailStep[] {
+export function mailSteps(mail: Pick<RecipientMail, "events"> & Partial<Pick<RecipientMail, "error">>, nameOf: (link: LinkFacts | null | undefined) => string | null): MailStep[] {
   return mail.events.flatMap((event, index): MailStep[] => {
     const step = (kind: StepKind, title: string, tone: StepTone, description: string | null = null, url: string | null = null): MailStep[] => [
       { id: `${index}:${event.kind}`, kind, title, description, url, tone, at: event.at },
@@ -252,7 +252,7 @@ export function mailSteps(mail: Pick<RecipientMail, "events">, nameOf: (link: Li
       case "suppressed":
         return step("suppressed", "Adres engellendi", "danger", join(["Bu adrese bundan sonra posta gitmez", event.reason_code]));
       case "skipped":
-        return step("skipped", "Gönderilmedi", "warning", failureLabel(event.reason));
+        return step("skipped", "Gönderilmedi", "warning", failureLabel(event.reason, mail.error));
       case "open":
         return event.automated_likely
           ? step("automated_open", "Otomatik açılma", "neutral", sourceLabel(event.source_class))
@@ -296,7 +296,7 @@ export function deliveryFacts(mail: RecipientMail, now: Date = new Date()): Mail
   }
   if (mailReturned(mail)) facts.push({ label: "Not", value: "Gönderildi, ama adres yok diye geri döndü." });
   if (mail.suppressed_but_sent) facts.push({ label: "Engel", value: "Adres engelli, hesap postası olarak yine gitti." });
-  const reason = mail.status === "failed" || mail.skipped ? failureLabel(mail.failure_class) : null;
+  const reason = mail.status === "failed" || mail.skipped ? failureLabel(mail.failure_class, mail.error) : null;
   if (reason) facts.push({ label: "Neden", value: reason });
   // The relay's reply, or the backend's own reason for a row it did not send (suppressed:…, preference: …, cancelled).
   if (mail.error?.trim()) facts.push({ label: RELAY_CLASSES.has(mail.failure_class ?? "") || !mail.failure_class ? "Sunucu yanıtı" : "Ayrıntı", value: mail.error.trim() });

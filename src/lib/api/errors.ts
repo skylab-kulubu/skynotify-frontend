@@ -159,6 +159,12 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["news_send.commercial_statement_required", "Beyan kutusunu işaretle."],
   ["news_send.slug_too_long", "Haber adresi (slug) çok uzun."],
   ["news_send.no_test_address", "Deneme postası yalnız kendi doğrulanmış adresine gider; hesabında böyle bir adres yok."],
+  // Eksik kalanlara gönder; news-source.ts says no_recipients and team_unknown in its own words.
+  ["news_send.still_sending", "Gönderim daha bitmedi. Bitince yeniden dene."],
+  ["news_send.resend_open", "Bu kitleye bir ek gönderim sürüyor."],
+  ["news_send.not_a_news_send", "Bu gönderim bir haberden yapılmamış."],
+  ["news_send.content_cleared", "Gönderimin içeriği silindi; yeniden gönderilemez."],
+  ["send.inbox_not_enabled", "Uygulama içi kutuya gönderim şu an kapalı."],
   ["news_send.test_rate_limited", "Deneme postası dakikada en çok 3 kez gönderilir. Bir dakika bekle."],
   // A send's controls (duyuru-haber 05 G4).
   ["mail_task.not_bulk", "Tekil posta hemen gider; duraklatılamaz ya da iptal edilemez."],
