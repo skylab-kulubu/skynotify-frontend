@@ -170,6 +170,7 @@ const SCHEDULE_REASON: ReadonlyMap<string, string> = new Map([
   ["not_enabled", "Bu tür gönderim şu an kapalı."],
   ["record_archived", "Haber yayından kaldırılmış."],
   ["record_unavailable", "Haber okunamadı."],
+  ["membership_year_over", "Seçilen üyelik yılı artık geçerli değil. Haberi yeniden gönder ve kitleyi yeniden seç."],
   ["sender_not_allowed", "Zamanlayanın bu kitleye gönderim yetkisi artık yok."],
   ["audience_unavailable", "Alıcı listesi arşivlenmiş ya da grup silinmiş."],
   ["audience_empty", "Listede ya da grupta posta gönderilebilecek kimse yok (hesap kapalı, e-posta yok ya da doğrulanmamış)."],

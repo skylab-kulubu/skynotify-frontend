@@ -184,7 +184,7 @@ test("a duyuru to a Forms source says who it skips; one about the application sk
 
   const review = await toReview(notify);
   await expect(review).toContainText(/Amaç\s*Duyuru/);
-  const skipped = notify.getByText("Ekiplerde ya da yönetimde olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır. Posta başvuruyla ilgiliyse “Başvuruyla ilgili bilgi”yi seçin.");
+  const skipped = notify.getByText("Ekiplerde, yönetimde ya da bu yılın üyeleri arasında olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır. Posta başvuruyla ilgiliyse “Başvuruyla ilgili bilgi”yi seçin.");
   await expect(skipped).toBeVisible();
   await notify.getByRole("button", { name: "Başvuruyla ilgili bilgi", exact: true }).click();
   await expect(skipped).toHaveCount(0);

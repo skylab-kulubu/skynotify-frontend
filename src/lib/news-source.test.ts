@@ -16,12 +16,11 @@ import {
   resendPlan,
   resendRefusal,
   resendResultText,
-  sendAudienceLabel,
   type NewsSource,
 } from "./news-source";
 import { accessOf } from "./roles";
 import { sendControls } from "./send-controls";
-import type { Send } from "./sends";
+import { sendAudienceLabel, type Send } from "./sends";
 
 const ID = "e69521e9-b026-47a1-a96e-cce12f5b7bfd";
 const READS = ["skynotify:access", "skynotify:mails:read"] as const;
@@ -62,7 +61,7 @@ function send(overrides: Partial<Send> = {}): Send {
 
 describe("a News send's audience", () => {
   it("is who it was for, not its first recipient", () => {
-    assert.equal(sendAudienceLabel(send()).name, "Tüm üyeler");
+    assert.equal(sendAudienceLabel(send()).name, "Kayıtlı herkes");
     assert.equal(sendAudienceLabel(send()).detail, null);
     const teams = (...paths: string[]) => sendAudienceLabel(send({ source: { ...SOURCE, audience_type: "teams", teams: paths } })).name;
     assert.equal(teams("/UYELER/YAZILIM/WEBLAB", "/UYELER/YAZILIM/AIRLAB"), "WEBLAB, AIRLAB");

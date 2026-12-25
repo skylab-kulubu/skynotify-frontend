@@ -17,7 +17,7 @@ const APPROVER = "6f3b8d21-9a4c-4e7f-b2d0-3c8e5a1f7b64";
 
 // core config/shell-apps.json's rows, with production's addresses.
 const APPS = [
-  { id: "admin", name: "Yönetim", description: "Üyeler ve etkinlikler", icon: "shield-check", url: "https://admin.yildizskylab.com" },
+  { id: "admin", name: "Yönetim", description: "Kişiler ve etkinlikler", icon: "shield-check", url: "https://admin.yildizskylab.com" },
   { id: "forms", name: "Forms", description: "Formlar ve başvurular", icon: "clipboard-list", url: "https://forms.yildizskylab.com/admin" },
   { id: "notify", name: "Notify", description: "E-posta ve bildirim gönderimi", icon: "send", url: "https://notify.yildizskylab.com" },
   { id: "mail", name: "Mail", description: "Kulüp e-postası", icon: "mail", url: "https://mail.yildizskylab.com" },

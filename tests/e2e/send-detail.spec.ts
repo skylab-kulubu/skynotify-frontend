@@ -242,7 +242,7 @@ test("a News send tells its record and version, and YK sends it to who missed it
   await expect(details(page)).toContainText("Bahar kayıtları açıldı");
   await expect(details(page)).toContainText("v3 gönderildi · kayıt şimdi v4");
   // Who it was for, not the first recipient the API gives as its audience.
-  await expect(details(page)).toContainText(/Kime\s*Tüm üyeler/);
+  await expect(details(page)).toContainText(/Kime\s*Kayıtlı herkes/);
   await expect(page.getByText("Deneme Bir")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Teslim" })).toContainText("2 kalıcı ret");
   // The record's only send: nothing to list.
@@ -266,7 +266,7 @@ test("a News send tells its record and version, and YK sends it to who missed it
   await expect(resend(page)).toHaveCount(0);
   await expect(toolbar(page).getByRole("button", { name: "Duraklat" })).toBeVisible();
 
-  await newsSends(page).getByRole("link", { name: "Tüm üyeler" }).click();
+  await newsSends(page).getByRole("link", { name: "Kayıtlı herkes" }).click();
   await expect(page).toHaveURL(`/mail-tasks/show/${NEWS_SEND_ID}`);
   await expect(resend(page)).toBeVisible();
 });

@@ -9,8 +9,8 @@ import { Badge, Button, Section, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { Delivery } from '@/components/common/send-columns';
 import { loadFailureArt } from '@/components/common/load-failure';
 import { useApiLoad } from '@/lib/api/react';
-import { fetchNewsSends, sendAudienceLabel, type NewsSource } from '@/lib/news-source';
-import { formatSendTime, sendHref, type Send } from '@/lib/sends';
+import { fetchNewsSends, type NewsSource } from '@/lib/news-source';
+import { formatSendTime, sendAudienceLabel, sendHref, type Send } from '@/lib/sends';
 
 export function NewsSends({ send, source }: { send: Send; source: NewsSource }) {
   const state = useApiLoad((api, signal) => fetchNewsSends(api, source.ref, signal), `${send.id}:${source.ref}:${send.cancelled_at ?? ''}`);

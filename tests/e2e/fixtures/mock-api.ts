@@ -306,7 +306,7 @@ export type SendDeliveryFixture = {
   channels?: ApprovalChannel[];
   inbox?: ApprovalInbox | null;
   inbox_counts?: { written: number; skipped: Record<string, number> } | null;
-  source?: { kind: "news"; ref: string; slug: string; version: number; current_version: number | null; current_state: string; changed: boolean };
+  source?: { kind: "news"; audience_type?: string; ref: string; slug: string; version: number; current_version: number | null; current_state: string; changed: boolean };
 };
 
 /** A scheduled send's `schedule`, as `GET /mail_tasks/:id` gives it. */

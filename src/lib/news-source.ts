@@ -13,9 +13,10 @@
 import type { Can } from "./access";
 import type { ApiClient, ApiPage } from "./api/client";
 import { asApiError } from "./api/errors";
+import type { NewsYear } from "./news-audience";
 import type { NewsSendResult } from "./news-send";
 import { neverWentOut } from "./send-schedule";
-import { audienceLabel, formatCount, sendVariables, type AudienceLabel, type Send } from "./sends";
+import { formatCount, sendVariables, type Send } from "./sends";
 
 /** `handlers.SendSource`: the News record a send was made of. */
 export type NewsSource = Readonly<{
@@ -31,31 +32,15 @@ export type NewsSource = Readonly<{
   current_state?: "published" | "not_published" | "unavailable" | null;
   /** The record has another version now; a scheduled send still goes as it was scheduled. Only on a send's own page. */
   changed?: boolean;
-  audience_type: "members" | "teams";
-  /** The teams' Keycloak group paths; empty for members. */
-  teams: readonly string[];
+  /** Who it went to (news-audience.ts); absent from an older backend. */
+  audience_type?: string;
+  /** The teams' Keycloak group paths; empty for the others. */
+  teams?: readonly string[];
+  /** The membership year of year_members; null for the others. */
+  year?: NewsYear | null;
   /** On an extra send, the send it completes. */
   resend_of?: string | null;
 }>;
-
-/** The most names a News send's audience is given by; the rest are counted. */
-const TEAMS_NAMED = 3;
-
-function newsAudienceName({ audience_type, teams }: NewsSource): string {
-  if (audience_type !== "teams") return "Tüm üyeler";
-  const names = teams.map((path) => path.split("/").filter(Boolean).at(-1) ?? path);
-  const more = names.length - TEAMS_NAMED;
-  return more > 0 ? `${names.slice(0, TEAMS_NAMED).join(", ")} +${formatCount(more)} ekip` : names.join(", ") || "Ekipler";
-}
-
-/**
- * Who a send went to. The API gives a News send's audience as a single
- * mail's, its first recipient: its source names who it was for.
- */
-export function sendAudienceLabel(send: Pick<Send, "audience" | "source">): AudienceLabel {
-  if (!send.source) return audienceLabel(send.audience);
-  return { kind: "list", name: newsAudienceName(send.source), detail: null, listId: null };
-}
 
 /** The record's title as the mail had it; null once the send's content is gone. */
 export function newsTitle(send: Pick<Send, "body_variables">): string | null {
