@@ -22,8 +22,9 @@ export const meta: TemplateMeta = {
     lane: "system",
     inbox: {
       title: `${v("EventName")} iptal edildi`,
-      // Both are always sent, empty when the Event has none.
-      summary: cond("CancelReason", v("CancelReason"), v("EventStart")),
+      // Also the lock screen's text: the organizer's reason stays in the mail
+      // and on the Event's page. EventStart is always sent, empty when undated.
+      summary: cond("EventStart", `${v("EventStart")} için planlanan etkinlik iptal edildi.`, "Etkinlik iptal edildi."),
       link: `/events/${v("EventId")}`,
     },
   },
