@@ -197,6 +197,29 @@ describe("the club membership mails", () => {
   });
 });
 
+describe("club.membership-renewal", () => {
+  const KEY = "club.membership-renewal";
+
+  it("says the year, the fee, how to pay and why it came, and names nobody", async () => {
+    const { subject, shown } = await received(KEY);
+    assert.equal(subject, "2027–2028 SKY LAB üyeliğini yenile");
+    assert.match(shown, /Üyelik yılı 2027–2028 Ücret 20 TL Nasıl ödenir Kulüp odasında nakit/);
+    assert.match(shown, /Bu e-postayı 2026–2027 yılı SKY LAB üyesi olduğun için alıyorsun\./);
+    assert.doesNotMatch(`${subject} ${shown}`, /sezon/i);
+    assert.ok(!findTemplate(KEY)?.meta.variables.some((name) => /name|mail|id$/i.test(name)));
+  });
+
+  it("leaves the heading out without a payment note", async () => {
+    assert.doesNotMatch((await received(KEY, { PaymentNote: "" })).shown, /Nasıl ödenir/);
+  });
+
+  it("carries the way out and is an announcement by e-mail alone", async () => {
+    const link = "https://api.example.com/u/abc";
+    assert.ok((await received(KEY, { UnsubscribeUrl: link })).html.includes(`href="${link}"`));
+    assert.deepEqual(findTemplate(KEY)?.meta.notification, { category: "club.duyuru", required: false, defaultChannels: ["email"], lane: "bulk" });
+  });
+});
+
 describe("app.problem-reported", () => {
   it("says how many reports came in for which app, and opens the page core names", async () => {
     const { subject, html, shown } = await received("app.problem-reported", { Count: 12, PanelUrl: "https://admin.yildizskylab.com/ornek" });
