@@ -48,11 +48,23 @@ export const FAILURE_CLASS_LABEL: Readonly<Record<FailureClass, string>> = {
   uncertain: "Gitmiş olabilir",
 };
 
-/** What stays, after a count: "3 kalıcı ret". */
+/**
+ * A row's class in words. `preference` holds two different things, told apart
+ * by the row's error: the person said no, or never gave their announcement
+ * consent. Null for a class the panel does not know.
+ */
+export function failureClassLabel(value: string | null | undefined, error: string | null | undefined): string | null {
+  const failure = asFailureClass(value);
+  if (!failure) return null;
+  if (failure === "preference" && error?.trim() === "suppressed: no_announcement_consent") return "Duyuru izni yok";
+  return FAILURE_CLASS_LABEL[failure];
+}
+
+/** What stays, after a count: "3 kalıcı ret". The backend counts who said no and who never gave consent as one (`preference`). */
 const LEFT_TEXT: Readonly<Record<RetryLeftReason, string>> = {
   permanent: "kalıcı ret",
   suppressed: "engellenen adres",
-  preference: "almak istemiyor",
+  preference: "tercihi kapalı ya da izni yok",
   reserved: "örnek adres",
   render: "oluşturulamadı",
   cancelled: "iptal",
@@ -128,11 +140,17 @@ export function retryButton(send: ButtonSend, viewer: RetryViewer): { label: str
   return null;
 }
 
+/** Rows of a class the panel does not know yet, as one count: "2 diğer", so the parts add up to the total. */
+function otherParts(counts: Readonly<Record<string, number | undefined>>): string[] {
+  const known: readonly string[] = [...FAILURE_CLASSES, ...LEFT_ORDER];
+  const other = Object.entries(counts).reduce((sum, [name, count]) => (known.includes(name) ? sum : sum + (count ?? 0)), 0);
+  return other > 0 ? [`${formatCount(other)} diğer`] : [];
+}
+
 /** "3 kalıcı ret · 1 engellenen adres"; empty when nothing stays. */
 export function leftText(left: RetryLeft): string {
-  return LEFT_ORDER.filter((reason) => (left[reason] ?? 0) > 0)
-    .map((reason) => `${formatCount(left[reason] ?? 0)} ${LEFT_TEXT[reason]}`)
-    .join(" · ");
+  const parts = LEFT_ORDER.filter((reason) => (left[reason] ?? 0) > 0).map((reason) => `${formatCount(left[reason] ?? 0)} ${LEFT_TEXT[reason]}`);
+  return [...parts, ...otherParts(left)].join(" · ");
 }
 
 /**
@@ -159,6 +177,7 @@ export function retryPlan(send: Pick<Send, "retryable" | "retryable_uncertain" |
   if (uncertainStays > 0) parts.push(`${formatCount(uncertainStays)} ${LEFT_TEXT.uncertain}`);
   const spent = Math.max(0, (failures?.transient ?? 0) - retryable);
   if (spent > 0) parts.push(`${formatCount(spent)} ${LEFT_TEXT.exhausted}`);
+  if (failures) parts.push(...otherParts(failures));
   return { count, stays: parts.join(" · ") };
 }
 
@@ -210,10 +229,11 @@ function asFailureClass(value: string | null | undefined): FailureClass | null {
 }
 
 /** A recipient row's reason and how often it was retried by hand, as badges; none for a row with neither. */
-export function rowRetryBadges(row: Pick<RecipientRow, "failure_class" | "manual_retries">): RowBadge[] {
+export function rowRetryBadges(row: Pick<RecipientRow, "failure_class" | "manual_retries"> & Partial<Pick<RecipientRow, "error">>): RowBadge[] {
   const badges: RowBadge[] = [];
   const failure = asFailureClass(row.failure_class);
-  if (failure) badges.push({ key: "class", label: FAILURE_CLASS_LABEL[failure], tone: CLASS_TONE[failure] });
+  const label = failureClassLabel(failure, row.error);
+  if (failure && label) badges.push({ key: "class", label, tone: CLASS_TONE[failure] });
   if ((row.manual_retries ?? 0) > 0) badges.push({ key: "retries", label: `Yeniden denendi (${formatCount(row.manual_retries ?? 0)})`, tone: "neutral" });
   return badges;
 }

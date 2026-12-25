@@ -352,6 +352,26 @@ test("the dialog says what may surprise, and why the extra send was refused", as
   await expect(confirm).toBeEnabled();
 });
 
+test("the dialog opens and closes from the keyboard, and gives the focus back", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("yk");
+  const fixture = await newsSend(page);
+  await resend(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(resendDialog(page)).toBeVisible();
+  await expect(resendDialog(page).locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(resendDialog(page)).toHaveCount(0);
+  await expect(resend(page)).toBeFocused();
+  expect(fixture.resends).toEqual([]);
+
+  await page.keyboard.press("Enter");
+  await resendDialog(page).getByRole("button", { name: "Vazgeç" }).focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(`/mail-tasks/show/${EXTRA_SEND_ID}`);
+});
+
 test("the record's sends that cannot be read say so, and are read again", async ({ page, skynotify, signIn }) => {
   void skynotify;
   await signIn("watcher");
