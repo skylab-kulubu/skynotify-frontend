@@ -653,13 +653,14 @@ const countOrUnknown = (count: number | null) => (count === null ? "Bilinmiyor" 
  * that went to the inbox alone, leaves the mail's numbers out. Then the inbox:
  * how many items were written, and how many got none. Null without a result
  * (any request not approved, or an older backend): the page shows no block.
+ * `wide`: words where the others have a number, so the page gives them more room.
  */
 export function approvalResultFacts(
   result: ApprovalResult | undefined | null,
   { mail = true }: { mail?: boolean } = {},
-): ReadonlyArray<Readonly<{ term: string; value: string }>> | null {
+): ReadonlyArray<Readonly<{ term: string; value: string; wide?: boolean }>> | null {
   if (!result) return null;
-  const facts: { term: string; value: string }[] = [];
+  const facts: { term: string; value: string; wide?: boolean }[] = [];
   if (mail) {
     facts.push(
       { term: RECIPIENT_STATUS_LABEL.sent, value: formatCount(result.sent) },
@@ -676,7 +677,7 @@ export function approvalResultFacts(
       { term: "Tıklayan", value: countOrUnknown(result.tracking.clicked) },
     );
   } else if (result.tracking_withheld) {
-    facts.push({ term: "Açılma ve tıklama", value: "10 kişiden az, gösterilmiyor" });
+    facts.push({ term: "Açılma ve tıklama", value: "10 kişiden az, gösterilmiyor", wide: true });
   }
   if (result.inbox) {
     facts.push(

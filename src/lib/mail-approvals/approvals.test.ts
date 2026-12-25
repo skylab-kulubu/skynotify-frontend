@@ -534,7 +534,7 @@ describe("an approved request's result", () => {
   });
   it("shows no tracking line when the backend could not read them, and says when it withholds them", () => {
     assert.deepEqual(approvalResultFacts({ ...base, tracking: null, tracking_withheld: false })?.map((f) => f.term), ["Gönderildi", "Atlandı", "Başarısız"]);
-    assert.deepEqual(approvalResultFacts({ ...base, tracking: null, tracking_withheld: true })?.slice(3), [{ term: "Açılma ve tıklama", value: "10 kişiden az, gösterilmiyor" }]);
+    assert.deepEqual(approvalResultFacts({ ...base, tracking: null, tracking_withheld: true })?.slice(3), [{ term: "Açılma ve tıklama", value: "10 kişiden az, gösterilmiyor", wide: true }]);
   });
   it("says how many it did not reach, or that this is not known; nothing from an older backend", () => {
     assert.deepEqual(approvalResultFacts({ ...base, undelivered: 2 })?.slice(3), [{ term: "Ulaşmadı", value: "2" }]);
