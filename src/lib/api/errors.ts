@@ -168,7 +168,6 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["news_send.resend_open", "Bu kitleye bir ek gönderim sürüyor."],
   ["news_send.not_a_news_send", "Bu gönderim bir haberden yapılmamış."],
   ["news_send.content_cleared", "Gönderimin içeriği silindi; yeniden gönderilemez."],
-  ["send.inbox_not_enabled", "Uygulama içi kutuya gönderim şu an kapalı."],
   ["news_send.test_rate_limited", "Deneme postası dakikada en çok 3 kez gönderilir. Bir dakika bekle."],
   // A send's controls (duyuru-haber 05 G4).
   ["mail_task.not_bulk", "Tekil posta hemen gider; duraklatılamaz ya da iptal edilemez."],
