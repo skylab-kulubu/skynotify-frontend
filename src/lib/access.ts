@@ -91,7 +91,7 @@ export type NavItem = Readonly<{
  * templates as well as their writer. Özet alone is narrower: it is in the
  * menu of one who reads the sends, and anyone else's home screen leads on
  * (homeScreen). Kişi geçmişi (every mail to one address) is a reading of
- * the sends, so it sits with them. Reading a section changes nothing in it:
+ * the sends, and Raporlar compares them, so both sit with them. Reading a section changes nothing in it:
  * each page decides its buttons by the write permissions.
  *
  * Yeni gönderim is not in the menu: it is the top bar's button, where
@@ -103,6 +103,7 @@ export const NAVIGATION: readonly NavItem[] = [
   { href: "/mail-tasks", label: "Gönderimler", requires: "send.read" },
   { href: "/mail-approvals", label: "Onaylar" },
   { href: "/people", label: "Kişi geçmişi", requires: "send.read" },
+  { href: "/reports", label: "Raporlar", requires: "send.read" },
   { href: "/templates", label: "Şablonlar", requires: "template.read", admin: true },
   { href: "/mailing-lists", label: "Listeler", requires: "list.read", admin: true },
   { href: "/suppressions", label: "Engellenen adresler", requires: "suppression.read", admin: true },
@@ -111,7 +112,7 @@ export const NAVIGATION: readonly NavItem[] = [
 /** The mail approvals' name for one who only submits: their own requests are all they see there. */
 export const OWN_REQUESTS_LABEL = "Onaya sunduklarım";
 
-export type SectionHref = "/" | "/mail-tasks/create" | "/templates" | "/mailing-lists" | "/mail-tasks" | "/mail-approvals" | "/people" | "/suppressions";
+export type SectionHref = "/" | "/mail-tasks/create" | "/templates" | "/mailing-lists" | "/mail-tasks" | "/mail-approvals" | "/people" | "/reports" | "/suppressions";
 
 /** A section's label, for the menu, the breadcrumbs, the tab title and the page header. */
 export function sectionLabel(href: SectionHref): string {

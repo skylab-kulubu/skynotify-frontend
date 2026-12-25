@@ -239,6 +239,7 @@ Her sayfa `skynotify:access` ister; tablo ondan sonrakini yazar
 | `/mail-tasks/show/{id}/recipients/{satır}` | Posta takibi (bir alıcıya giden tek ileti) | `mails:read` |
 | `/mail-approvals` (+ `show`, `edit`) | Onaylar | yalnız `access`; onaycı herkesinkini karara bağlar, `mails:read` herkesinkini salt okur, öteki herkes kendi isteklerini görür |
 | `/people` | Kişi geçmişi | `mails:read` |
+| `/reports` | Raporlar (gönderimlerin karşılaştırması, CSV) | `mails:read` |
 | `/templates` (+ `create`, `edit`, `show`, `history`) | Şablonlar | `templates:read` ya da `mails:read` (yazmak `templates:write`) |
 | `/mailing-lists` (+ `create`, `edit`, `show`) | Listeler | `lists:read` ya da `mails:read` (yazmak `lists:write`) |
 | `/suppressions` | Engellenen adresler | `suppressions:manage`, `unsubscribes:reactivate` ya da `mails:read` (salt okur) |
