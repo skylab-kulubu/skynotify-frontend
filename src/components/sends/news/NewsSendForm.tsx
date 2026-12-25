@@ -217,9 +217,15 @@ function NewsCompose({ slug, canSend, offersInbox, schedules }: { slug: string; 
 
   const previewKey = JSON.stringify({ ...settled, statement: null, delivery: null });
   const preview = useApiLoad((client, signal) => previewNewsMail(client, settled, signal), previewKey);
-  // The year whose members may be picked; the option is not there without one.
+  // The year whose members may be picked; the option is not there without one, and the form says so when it could not be read.
   const openYear = useApiLoad((client, signal) => fetchNewsYear(client, slug, signal), `news-year:${slug}`);
   const year = openYear.status === 'success' ? openYear.data : null;
+  const [askingYear, setAskingYear] = useState(false);
+  const askYear = async () => {
+    setAskingYear(true);
+    await openYear.reload();
+    setAskingYear(false);
+  };
   const [yearProblem, setYearProblem] = useState<string | null>(null);
   /** The year picked is over: nothing goes to another year's members, so the audience is picked again. */
   const dropYear = (why: string) => {
@@ -430,6 +436,14 @@ function NewsCompose({ slug, canSend, offersInbox, schedules }: { slug: string; 
           {year ? <RadioCard value="year_members" label={yearMembersName(year)} description="Bu yılın ücretini ödeyenler" /> : null}
           <RadioCard value="teams" label="Ekipler" description="Alt ekipleri ve takipçileriyle" />
         </RadioGroup>
+        {openYear.status === 'error' ? (
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-warning">
+            <span>Üyelik yılı okunamadı; yılın üyeleri şu an seçilemez.</span>
+            <Button variant="link" size="sm" onClick={() => void askYear()} disabled={askingYear}>
+              Yeniden dene
+            </Button>
+          </p>
+        ) : null}
         {draft.audience.type === 'teams' ? (
           listsAllowed ? (
             <MultiSelect

@@ -163,6 +163,12 @@ describe("the audience", () => {
     for (let i = 0; i < 3; i += 1) assert.equal(await fetchNewsYear(api, "bahar-kayitlari"), null);
   });
 
+  it("tells a year that could not be read from one that is not open", async () => {
+    const { api } = scriptedClient(json(503, { code: "news_send.audience_unavailable" }), json(503, { code: "news_send.not_enabled" }));
+    await assert.rejects(fetchNewsYear(api, "bahar-kayitlari"), { code: "news_send.audience_unavailable" });
+    assert.equal(await fetchNewsYear(api, "bahar-kayitlari"), null);
+  });
+
   it("of a send already made is said by its own name", () => {
     assert.equal(newsAudienceName({ audience_type: "members", teams: [], year: null }), "Kayıtlı herkes");
     assert.equal(newsAudienceName({ audience_type: "year_members", teams: [], year: YEAR }), "2026–2027 yılı üyeleri");
@@ -214,6 +220,12 @@ describe("the live count", () => {
   it("does not call everyone registered members", () => {
     assert.deepEqual(countParts(count(), "members")[0], { key: "members", label: "Kayıtlı kişiler", value: 180 });
     assert.deepEqual(countParts(count(), "year_members")[0], { key: "members", label: "Üyeler", value: 180 });
+  });
+
+  it("says who follows a team without being in one", () => {
+    const { counts } = count();
+    const following = { ...count(), counts: { ...counts, skipped: { ...counts.skipped, not_member: 4 } } };
+    assert.deepEqual(countParts(following, "teams").find(({ key }) => key === "not_member"), { key: "not_member", label: "Ekipte değil", value: 4 });
   });
 
   it("says how many of the year's members have no account to write to", () => {

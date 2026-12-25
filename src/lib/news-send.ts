@@ -13,7 +13,7 @@
  */
 import type { Can } from "./access";
 import type { ApiClient } from "./api/client";
-import type { ApiError } from "./api/errors";
+import { asApiError, type ApiError } from "./api/errors";
 import { checkedDelivery, type DeliveryInput, type DeliveryProblems } from "./mail-approvals/plan";
 import type { ListRow } from "./mailing-lists";
 import { inboxProblem, type InboxCounts } from "./send-channels";
@@ -192,15 +192,17 @@ export async function fetchNewsCount(api: ApiClient, draft: NewsDraft, signal?: 
 
 /**
  * The membership year whose members the record may go to: the one core counts
- * now. Null when there is none to offer: no year is open, or core or
- * SkyNotify does not know the audience.
+ * now. Null when there is none to offer: no year is open, or SkyNotify does
+ * not know the audience. Throws when it could not be read, to be asked again.
  */
 export async function fetchNewsYear(api: ApiClient, slug: string, signal?: AbortSignal): Promise<NewsYear | null> {
   try {
     const { counts } = await api.post<NewsSendCount>("/news_sends/count", { slug: slug.trim(), audience: { type: "year_members", teams: [] } }, { signal });
     return counts.year?.season_id && counts.year.label ? counts.year : null;
   } catch (error) {
-    if (signal?.aborted) throw error;
+    const { status, code } = asApiError(error);
+    const unread = status === 0 || status === 429 || (status >= 500 && code !== "news_send.not_enabled");
+    if (signal?.aborted || unread) throw error;
     return null;
   }
 }
@@ -292,7 +294,8 @@ export function countParts(count: NewsSendCount, audience: NewsAudienceType | nu
     { key: "unverified", label: "Doğrulanmamış", value: counts.skipped.unverified },
     { key: "disabled", label: "Devre dışı", value: counts.skipped.disabled },
     { key: "no_email", label: "Adresi yok", value: counts.skipped.no_email },
-    { key: "not_member", label: "Üye değil", value: counts.skipped.not_member },
+    // Of teams: who follows one without being in any.
+    { key: "not_member", label: audience === "teams" ? "Ekipte değil" : "Üye değil", value: counts.skipped.not_member },
     { key: "duplicate_email", label: "Aynı adres", value: counts.skipped.duplicate_email },
   ];
   return [...always, ...others.filter((part) => part.value > 0)];

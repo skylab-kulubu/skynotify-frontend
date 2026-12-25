@@ -264,6 +264,24 @@ test("the year's members are picked with the keyboard, counted with who has no a
   expect(posted.filter(({ path }) => path === "")).toMatchObject([{ body: { audience: { type: "year_members", teams: [], season_id: YEAR.season_id } } }]);
 });
 
+test("a year that could not be read is said and asked again", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("yk");
+  await newsBackend(page, {}, { year: true });
+  let down = true;
+  await page.route(`${E2E_API_URL}/news_sends/count`, (route) =>
+    down && route.request().postDataJSON().audience.type === "year_members" ? route.fulfill({ status: 503, json: { code: "news_send.audience_unavailable", message: "x" } }) : route.fallback());
+  await page.goto(`/mail-tasks/create?source=news&slug=${SLUG}`);
+  await next(page);
+  const said = page.getByText("Üyelik yılı okunamadı; yılın üyeleri şu an seçilemez.");
+  await expect(said).toBeVisible();
+  await expect(audiences(page).getByRole("radio")).toHaveCount(2);
+  down = false;
+  await page.getByRole("button", { name: "Yeniden dene" }).click();
+  await expect(audience(page, "2026–2027 yılı üyeleri")).toBeVisible();
+  await expect(said).toHaveCount(0);
+});
+
 test("a year that ended while the form was open sends nothing, and the audience is picked again", async ({ page, skynotify, signIn }) => {
   void skynotify;
   await signIn("yk");
