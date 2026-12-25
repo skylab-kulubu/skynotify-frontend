@@ -22,6 +22,13 @@ describe("skipCountRequest", () => {
     assert.deepEqual(request, { template_id: "t", mail_list_id: "l", body_variables: VARIABLES, purpose: "duyuru", category: "club:duyuru", commercial_content_absent: true });
   });
 
+  it("counts the inbox of a send that goes there", () => {
+    const channels = ["email", "inbox"] as const;
+    const inbox = { title: "Atölye", summary: "", link: "" };
+    const request = skipCountRequest({ kind: "list", request: { template_id: "t", mail_list_id: "l", body_variables: {}, channels, inbox } }, { people: false });
+    assert.deepEqual(request, { template_id: "t", mail_list_id: "l", body_variables: {}, channels, inbox });
+  });
+
   it("counts people only for who sends to them at once", () => {
     const plan = {
       kind: "people" as const,

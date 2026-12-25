@@ -21,12 +21,12 @@ const COUNTS = {
 const SOURCE = { ref: "inscribed:news:1", slug: SLUG, version: 3, kind: "haber" };
 
 /** skynotify-backend's /news_sends routes, as the form reads them; what it posted, kept. */
-async function newsBackend(page: Page) {
+async function newsBackend(page: Page, offers: { inbox_available?: boolean; schedule_available?: boolean } = {}) {
   const posted: { path: string; body: unknown }[] = [];
   // POST /news_sends itself has no trailing segment: a glob on news_sends/** would miss it.
   await page.route((url) => url.href.startsWith(`${E2E_API_URL}/news_sends`), async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^.*\/news_sends/, "");
-    if (route.request().method() === "GET" && path === "/availability") return route.fulfill({ json: { available: true, read_more: "home" } });
+    if (route.request().method() === "GET" && path === "/availability") return route.fulfill({ json: { available: true, read_more: "home", ...offers } });
     const body = route.request().postDataJSON();
     posted.push({ path, body });
     if (path === "/preview") {
@@ -38,8 +38,9 @@ async function newsBackend(page: Page) {
         },
       });
     }
-    if (path === "/count") return route.fulfill({ json: { counts: COUNTS, already_sent_task_id: null, source: SOURCE } });
+    if (path === "/count") return route.fulfill({ json: { counts: COUNTS, already_sent_task_id: null, source: SOURCE, inbox: body.channels?.includes("inbox") ? 118 : null } });
     if (path === "/test") return route.fulfill({ json: { id: "deneme-1" } });
+    if (path === "/scheduled") return route.fulfill({ status: 201, json: { id: SEND_ID, status: "scheduled", scheduled_at: body.scheduled_at, source: SOURCE, counts: COUNTS } });
     return route.fulfill({ status: 201, json: { id: SEND_ID, source: SOURCE, queued: 120, failed: 0, counts: COUNTS } });
   });
   return posted;
@@ -170,4 +171,46 @@ test("a record withdrawn while the form is filled in holds no link back: the pan
     await discardQuestion(page).getByRole("button", { name: "Değişiklikleri sil" }).click();
   }
   await expect(page).toHaveURL(/\/mail-approvals/);
+});
+
+test("a record goes to the inbox alone, at a later time; an empty inbox text is the record's own", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("yk");
+  await page.clock.setFixedTime(new Date("2026-12-23T08:00:00Z"));
+  const posted = await newsBackend(page, { inbox_available: true, schedule_available: true });
+  await page.goto(`/mail-tasks/create?source=news&slug=${SLUG}`);
+  await next(page);
+  await next(page);
+  const channels = page.getByRole("group", { name: "Kanallar" });
+  await expect(channels.getByRole("checkbox", { name: "E-posta" })).toBeChecked();
+  await channels.getByRole("checkbox", { name: "Uygulama içi kutu" }).click();
+  await channels.getByRole("checkbox", { name: "E-posta" }).click();
+  await expect(page.getByRole("textbox", { name: /^Konu/ })).toHaveCount(0);
+  await expect(page.getByLabel("Kutu başlığı")).toBeVisible();
+  await expect(page.getByText("Boş bırakılırsa haberin başlığı.")).toBeVisible();
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).exclude("iframe").analyze();
+  expect(axe.violations, JSON.stringify(axe.violations, null, 2)).toEqual([]);
+  await next(page);
+
+  const review = page.getByRole("region", { name: "Gözden geçir" });
+  await expect(review).toContainText("118 kişi");
+  await expect(review.getByRole("button", { name: "Kendime deneme gönder" })).toHaveCount(0);
+  await review.getByRole("checkbox").check();
+  await review.getByRole("button", { name: "Zamanla…" }).click();
+  const form = page.getByRole("dialog", { name: "Gönderimi zamanla" });
+  await form.getByRole("button", { name: "Zamanla", exact: true }).click();
+  await expect(form.getByRole("alert")).toHaveText("Gün ve saat seç.");
+  await form.getByRole("button", { name: /^Gün/ }).click();
+  await page.locator('[data-day="2026-12-24"]').getByRole("button").click();
+  await form.getByRole("button", { name: /^Saat/ }).click();
+  const picker = page.getByRole("dialog", { name: /^Saat/ });
+  await picker.getByRole("listbox", { name: "Saat" }).getByRole("option", { name: "10", exact: true }).click();
+  await picker.getByRole("listbox", { name: "Dakika" }).getByRole("option", { name: "00", exact: true }).click();
+  await picker.getByRole("button", { name: "Seç", exact: true }).click();
+  await form.getByRole("button", { name: "Zamanla", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/mail-tasks/show/${SEND_ID}`));
+
+  const asked = posted.filter(({ path }) => path === "" || path === "/scheduled");
+  expect(asked).toHaveLength(1);
+  expect(asked[0]).toMatchObject({ path: "/scheduled", body: { slug: SLUG, channels: ["inbox"], inbox: { title: "", summary: "", link: "" }, scheduled_at: "2026-12-24T10:00:00+03:00" } });
 });

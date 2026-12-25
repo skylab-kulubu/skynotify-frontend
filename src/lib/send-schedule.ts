@@ -228,6 +228,8 @@ export function scheduleNotice(send: Pick<Send, "schedule" | "cancelled_at" | "a
 export type ScheduleChange = Readonly<{ scheduled_at?: string; body_variables?: Record<string, unknown>; refresh_source?: boolean; revision?: number }>;
 
 export const SCHEDULE_CHANGED = "schedule.changed";
+/** Core approved what the News send mails: only its time changes. */
+export const SCHEDULE_APPROVED = "schedule.approved";
 
 /** Changes a send that waits: its time, its variables (whole), or both. */
 export function changeSchedule(api: ApiClient, id: string, change: ScheduleChange): Promise<Send> {

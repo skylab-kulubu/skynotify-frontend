@@ -16,7 +16,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, SearchX, Send as SendIcon } from 'lucide-react';
+import { AlertTriangle, CalendarClock, SearchX, Send as SendIcon } from 'lucide-react';
 import { Button, MultiSelect, Notice, RadioCard, RadioGroup, SegmentedControl, StateCard, Stepper } from '@skylab-kulubu/skylcn-ui';
 import { Facts } from '@/components/common/Facts';
 import { FormActions } from '@/components/common/FormActions';
@@ -32,11 +32,17 @@ import { useApi, useApiLoad } from '@/lib/api/react';
 import {
   countFor,
   countParts,
+  mailReach,
+  newsDeliveryProblems,
+  newsFailure,
+  newsSentText,
+  scheduleNews,
   emptyNewsDraft,
   fetchNewsAvailability,
   fetchNewsCount,
   mailLinks,
   newsAccess,
+  newsCountRequest,
   newsSendHref,
   NEWS_PREHEADER_MAX,
   NEWS_SUBJECT_MAX,
@@ -50,6 +56,13 @@ import {
   type NewsSendCount,
   type RenderedNewsMail,
 } from '@/lib/news-send';
+import { DeliveryFields } from '@/components/mail-approvals/DeliveryFields';
+import { InboxCard } from '@/components/mail-approvals/SendPlan';
+import { channelsText, type InboxMessage } from '@/lib/send-channels';
+import { deliveryFields, inboxAlone } from '@/lib/send-form/delivery';
+import { scheduleWords, timeRefusal } from '@/lib/send-schedule';
+import { ScheduleNews } from './ScheduleNews';
+import type { DeliveryInput } from '@/lib/mail-approvals/plan';
 import { flashNotice } from '@/lib/notice';
 import { COMMERCIAL_STATEMENT } from '@/lib/send-form/purpose';
 import { fetchSendableLists } from '@/lib/send-form/send';
@@ -116,7 +129,16 @@ export function NewsSendForm({ slug, problem }: { slug: string; problem?: string
   }
   if (problem) return <StateCard icon={SearchX} title="Haber adresi geçersiz" description={problem} />;
   if (!slug) return <SlugPicker />;
-  return <NewsCompose key={slug} slug={slug} canSend={access.send} />;
+  return (
+    <NewsCompose
+      key={slug}
+      slug={slug}
+      canSend={access.send}
+      offersInbox={availability.data.inbox_available === true}
+      // Whoever schedules may change and cancel it (skynotify:mails:write).
+      schedules={availability.data.schedule_available === true && access.send && can['send.to_list']}
+    />
+  );
 }
 
 /** The step's name for screen readers, focused when the step changes. */
@@ -172,7 +194,10 @@ function SlugPicker() {
   );
 }
 
-function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
+/** What an inbox field left empty says. */
+const INBOX_HINTS = { title: 'Boş bırakılırsa haberin başlığı.', summary: 'Boş bırakılırsa haberin özeti.', link: 'Boş bırakılırsa haberin adresi.' };
+
+function NewsCompose({ slug, canSend, offersInbox, schedules }: { slug: string; canSend: boolean; offersInbox: boolean; schedules: boolean }) {
   const api = useApi();
   const router = useRouter();
   const { can } = useConsole().access;
@@ -185,12 +210,12 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
   const settled = useSettled(draft);
   const set = (patch: Partial<NewsDraft>) => setDraft((current) => ({ ...current, ...patch }));
 
-  const previewKey = JSON.stringify({ ...settled, statement: null });
+  const previewKey = JSON.stringify({ ...settled, statement: null, delivery: null });
   const preview = useApiLoad((client, signal) => previewNewsMail(client, settled, signal), previewKey);
   const teamsChosen = settled.audience.type === 'members' || settled.audience.teams.length > 0;
   const count = useApiLoad(
     (client, signal) => (teamsChosen ? fetchNewsCount(client, settled, signal) : Promise.resolve(null)),
-    JSON.stringify({ slug: settled.slug, audience: settled.audience }),
+    JSON.stringify(newsCountRequest(settled)),
   );
   const listsAllowed = sendAccess(can).list;
   const lists = useApiLoad(
@@ -202,6 +227,9 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
   const [testing, setTesting] = useState(false);
   const [testNote, setTestNote] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [sending, setSending] = useState(false);
+  /** One send or schedule at a time, whatever is pressed. */
+  const underway = useRef(false);
+  const [scheduling, setScheduling] = useState(false);
   const [sendProblem, setSendProblem] = useState<ReactNode>(null);
   const leaving = useAskBeforeLosing(draft, { sending });
 
@@ -218,7 +246,9 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
 
   // The count is the settled draft's: for a moment after the audience changes it is the old one's.
   const currentCount = count.status === 'success' ? countFor(draft, settled, count.data) : null;
-  const problems = sendProblems(draft, currentCount);
+  const problems = sendProblems(draft, currentCount, { schedules });
+  const noMail = inboxAlone(draft.delivery);
+  const wrongDelivery = newsDeliveryProblems(draft.delivery);
   const noTeams = draft.audience.type === 'teams' && draft.audience.teams.length === 0;
 
   const goTo = (next: NewsStep) => {
@@ -228,6 +258,10 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
   };
   const next = () => {
     if (step === AUDIENCE_STEP && noTeams) {
+      setTried(true);
+      return;
+    }
+    if (step === FORMAT_STEP && wrongDelivery) {
       setTried(true);
       return;
     }
@@ -247,31 +281,56 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
     }
   }
 
+  /** Why it did not go, with the send there is already when the answer names one. */
+  function failed(error: unknown) {
+    const failure = asApiError(error);
+    const existing = typeof failure.params?.task_id === 'string' ? failure.params.task_id : null;
+    setSendProblem(
+      existing ? (
+        <>
+          {failure.message}{' '}
+          <Link href={sendHref(existing)} className="text-skylab-300 hover:underline">
+            Gönderime git
+          </Link>
+        </>
+      ) : (
+        newsFailure(failure)
+      ),
+    );
+  }
+
+  /** Schedules it for `at`; what is wrong with the time, or null. */
+  async function schedule(at: string): Promise<string | null> {
+    setSendProblem(null);
+    try {
+      const { id } = await scheduleNews(api, draft, at);
+      setSending(true);
+      flashNotice(sendHref(id), { tone: 'success', text: `Zamanlandı: haber ${scheduleWords(at)} gidecek.` });
+      router.push(sendHref(id));
+    } catch (error) {
+      const time = timeRefusal(asApiError(error));
+      if (time) return time;
+      failed(error);
+    }
+    setScheduling(false);
+    return null;
+  }
+
   async function send() {
+    if (underway.current) return;
+    underway.current = true;
     setSending(true);
     setSendProblem(null);
     try {
       const result = await sendNews(api, draft);
       flashNotice(sendHref(result.id), {
         tone: 'success',
-        text: `Haber ${formatCount(result.queued)} alıcıya gönderilmek üzere kuyruğa alındı.${result.counts.already_received > 0 ? ` Daha önce alan ${formatCount(result.counts.already_received)} kişi atlandı.` : ''}`,
+        text: newsSentText(result, draft.delivery),
       });
       router.push(sendHref(result.id));
     } catch (error) {
-      const failure = asApiError(error);
-      const existing = typeof failure.params?.task_id === 'string' ? failure.params.task_id : null;
-      setSendProblem(
-        existing ? (
-          <>
-            {failure.message}{' '}
-            <Link href={sendHref(existing)} className="text-skylab-300 hover:underline">
-              Gönderime git
-            </Link>
-          </>
-        ) : (
-          failure.message
-        ),
-      );
+      failed(error);
+      underway.current = false;
       setSending(false);
     }
   }
@@ -295,6 +354,13 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
   // One who may compose came here from Kime's Haber: back there (Kime opens on Haber without a record); anyone else leaves.
   const composes = can['approval.submit'];
   const subject = preview.status === 'success' ? preview.data.subject : null;
+  const { channels } = deliveryFields(draft.delivery);
+  // What is left empty is the record's, said as that: its own words are the server's to fill.
+  const inboxText = {
+    title: draft.delivery.title.trim() || 'Haberin başlığı',
+    summary: draft.delivery.summary.trim() || 'Haberin özeti',
+    link: draft.delivery.link.trim() || 'Haberin adresi',
+  };
 
   const form =
     step === NEWS_STEP ? (
@@ -358,50 +424,62 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
             En az bir ekip seç.
           </p>
         ) : null}
-        <LiveCount state={count} waiting={!teamsChosen} />
+        <LiveCount state={count} waiting={!teamsChosen} delivery={draft.delivery} />
         <FormActions cancel={back} submit={goOn} />
       </section>
     ) : step === FORMAT_STEP ? (
       <section aria-label="Biçim ve konu" className="min-w-0 space-y-4">
         {heading}
-        <RadioGroup
-          aria-label="Biçim"
-          value={draft.format}
-          onValueChange={(format) => set({ format: format as NewsFormat })}
-          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
-        >
-          <RadioCard value="full" label="Tam metin" description="Haberin tamamı postada" />
-          <RadioCard value="summary" label="Özet + bağlantı" description="Özet ve sitedeki habere bağlantı" />
-        </RadioGroup>
-        <FormField
-          label="Konu"
-          hint="Boş bırakılırsa haberin başlığı; duyuruda başına “Duyuru: ” gelir."
-          value={draft.subject}
-          maxLength={NEWS_SUBJECT_MAX}
-          onChange={(event) => set({ subject: event.target.value })}
-        />
-        <FormField
-          label="Önizleme metni"
-          hint="Posta kutusunda konunun yanında görünür. Boş bırakılırsa haberin özeti."
-          value={draft.preheader}
-          maxLength={NEWS_PREHEADER_MAX}
-          onChange={(event) => set({ preheader: event.target.value })}
-        />
+        {offersInbox ? (
+          <section aria-label="Kanallar" className="space-y-2">
+            <h3 className="text-sm font-medium text-foreground">Kanallar</h3>
+            <DeliveryFields input={draft.delivery} onChange={(delivery) => set({ delivery })} problems={tried ? wrongDelivery : null} hints={INBOX_HINTS} disabled={sending} />
+          </section>
+        ) : null}
+        {noMail ? null : (
+          <>
+            <RadioGroup
+              aria-label="Biçim"
+              value={draft.format}
+              onValueChange={(format) => set({ format: format as NewsFormat })}
+              className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+            >
+              <RadioCard value="full" label="Tam metin" description="Haberin tamamı postada" />
+              <RadioCard value="summary" label="Özet + bağlantı" description="Özet ve sitedeki habere bağlantı" />
+            </RadioGroup>
+            <FormField
+              label="Konu"
+              hint="Boş bırakılırsa haberin başlığı; duyuruda başına “Duyuru: ” gelir."
+              value={draft.subject}
+              maxLength={NEWS_SUBJECT_MAX}
+              onChange={(event) => set({ subject: event.target.value })}
+            />
+            <FormField
+              label="Önizleme metni"
+              hint="Posta kutusunda konunun yanında görünür. Boş bırakılırsa haberin özeti."
+              value={draft.preheader}
+              maxLength={NEWS_PREHEADER_MAX}
+              onChange={(event) => set({ preheader: event.target.value })}
+            />
+          </>
+        )}
         <FormActions cancel={back} submit={goOn} />
       </section>
     ) : step === REVIEW_STEP ? (
       <section aria-label="Gözden geçir" className="min-w-0 space-y-5">
         {heading}
-        <Review draft={draft} subject={subject} subjectEmpty={preview.status === 'success' && preview.data.subject_empty === true} count={currentCount} links={preview.status === 'success' ? mailLinks(preview.data.html) : []} />
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="outline" pending={testing} onClick={() => void sendTest()}>
-              Kendime deneme gönder
-            </Button>
-            <span className="text-xs text-subtle-foreground">Yalnız kendi adresine gider, gönderime sayılmaz.</span>
+        <Review inboxText={inboxText} draft={draft} subject={subject} subjectEmpty={preview.status === 'success' && preview.data.subject_empty === true} count={currentCount} links={preview.status === 'success' ? mailLinks(preview.data.html) : []} />
+        {noMail ? null : (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button variant="outline" pending={testing} onClick={() => void sendTest()}>
+                Kendime deneme gönder
+              </Button>
+              <span className="text-xs text-subtle-foreground">Yalnız kendi adresine gider, gönderime sayılmaz.</span>
+            </div>
+            {testNote ? <Notice tone={testNote.tone}>{testNote.text}</Notice> : null}
           </div>
-          {testNote ? <Notice tone={testNote.tone}>{testNote.text}</Notice> : null}
-        </div>
+        )}
         <label className="flex cursor-pointer items-start gap-2 text-sm text-foreground">
           <input
             type="checkbox"
@@ -430,10 +508,18 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
           cancel={back}
           submit={
             canSend ? (
-              <Button variant="primary" pending={sending} disabled={problems.length > 0 || sending} onClick={() => void send()}>
-                <SendIcon aria-hidden />
-                {TITLE}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {schedules ? (
+                  <Button variant="outline" disabled={problems.length > 0 || sending} onClick={() => setScheduling(true)}>
+                    <CalendarClock className="h-4 w-4" aria-hidden />
+                    Zamanla…
+                  </Button>
+                ) : null}
+                <Button variant="primary" pending={sending} disabled={problems.length > 0 || sending} onClick={() => void send()}>
+                  <SendIcon aria-hidden />
+                  {TITLE}
+                </Button>
+              </div>
             ) : (
               <span />
             )
@@ -446,7 +532,26 @@ function NewsCompose({ slug, canSend }: { slug: string; canSend: boolean }) {
     <div className="space-y-6">
       <PageHeader title={TITLE} />
       <Stepper steps={STEPS} current={step} className="max-w-xl" />
-      <WithPreview form={form} preview={<NewsPreview state={preview} showError={step !== NEWS_STEP} />} />
+      <WithPreview
+        form={form}
+        preview={
+          <div className="space-y-6">
+            {draft.delivery.inbox ? <InboxCard message={inboxText} /> : null}
+            {noMail ? null : <NewsPreview state={preview} showError={step !== NEWS_STEP} />}
+          </div>
+        }
+      />
+      {scheduling ? (
+        <ScheduleNews
+          facts={[
+            { label: 'Haber', value: subject ?? slug },
+            { label: 'Kitle', value: audienceWords(draft) },
+            ...(channels ? [{ label: 'Kanallar', value: channelsText(channels) }] : []),
+          ]}
+          onCancel={() => setScheduling(false)}
+          onSchedule={schedule}
+        />
+      ) : null}
       {leaving}
     </div>
   );
@@ -484,20 +589,26 @@ function NewsPreview({ state, showError }: { state: ReturnType<typeof useApiLoad
   );
 }
 
-function LiveCount({ state, waiting }: { state: ReturnType<typeof useApiLoad<NewsSendCount | null>>; waiting: boolean }) {
+function LiveCount({ state, waiting, delivery }: { state: ReturnType<typeof useApiLoad<NewsSendCount | null>>; waiting: boolean; delivery: DeliveryInput }) {
   if (waiting) return <p className="text-xs text-subtle-foreground">Sayı için en az bir ekip seç.</p>;
   if (state.status === 'loading') return <p className="text-xs text-subtle-foreground">Alıcılar sayılıyor…</p>;
   if (state.status === 'error') return <Notice tone="danger">{state.error.message}</Notice>;
   if (!state.data) return null;
   const { counts } = state.data;
-  const reach = Math.max(counts.total - counts.already_received, 0);
+  const reach = mailReach(state.data);
   return (
     <div className="space-y-2" aria-live="polite">
-      <p className="text-sm text-foreground">
-        <span className="font-medium tabular-nums">{formatCount(reach)}</span> kişiye gider
-        {counts.already_received > 0 ? ` (${formatCount(counts.already_received)} kişi zaten aldı, atlanacak)` : ''}.
-      </p>
-      <CountBreakdown count={state.data} />
+      {delivery.inbox && inboxReach(state.data) ? <p className="text-sm text-foreground">Kutu: {inboxReach(state.data)}</p> : null}
+      {inboxAlone(delivery) ? null : (
+        <>
+          <p className="text-sm text-foreground">
+            {delivery.inbox ? 'E-posta: ' : ''}
+            <span className="font-medium tabular-nums">{formatCount(reach)}</span> {delivery.inbox ? 'kişi' : 'kişiye gider'}
+            {counts.already_received > 0 ? ` (${formatCount(counts.already_received)} kişi zaten aldı, atlanacak)` : ''}.
+          </p>
+          <CountBreakdown count={state.data} />
+        </>
+      )}
     </div>
   );
 }
@@ -516,6 +627,8 @@ function CountBreakdown({ count }: { count: NewsSendCount }) {
   );
 }
 
+const audienceWords = (draft: NewsDraft) => (draft.audience.type === 'members' ? 'Tüm üyeler' : `${formatCount(draft.audience.teams.length)} ekip`);
+
 /** The send read back: to whom and how many, how, with what subject, and the links the mail carries. */
 function Review({
   draft,
@@ -523,51 +636,69 @@ function Review({
   subjectEmpty,
   count,
   links,
+  inboxText,
 }: {
   draft: NewsDraft;
   subject: string | null;
   subjectEmpty: boolean;
   count: NewsSendCount | null;
   links: string[];
+  inboxText: InboxMessage;
 }) {
+  const { email, inbox } = draft.delivery;
+  const mailCount = {
+    label: inbox ? 'E-posta' : 'Alıcı',
+    value: count ? (
+      <div className="space-y-1">
+        <p>
+          {formatCount(mailReach(count))} kişi
+          {count.counts.already_received > 0 ? ` (${formatCount(count.counts.already_received)} kişi zaten aldı, atlanacak)` : ''}
+        </p>
+        <CountBreakdown count={count} />
+      </div>
+    ) : (
+      '—'
+    ),
+  };
+  const mailFacts = [
+    { label: 'Konu', value: subjectEmpty ? <SubjectText subject="" /> : draft.subject.trim() || subject || 'Haberin başlığı' },
+    { label: 'Önizleme metni', value: draft.preheader.trim() || 'Haberin özeti' },
+    { label: 'Biçim', value: draft.format === 'full' ? 'Tam metin' : 'Özet + bağlantı' },
+    {
+      label: 'Postadaki bağlantılar',
+      value:
+        links.length === 0 ? (
+          '—'
+        ) : (
+          <ul className="space-y-0.5">
+            {links.map((link) => (
+              <li key={link} title={link} className="truncate font-mono text-2xs">
+                {link}
+              </li>
+            ))}
+          </ul>
+        ),
+    },
+  ];
+  const inboxFacts = [
+    { label: 'Kutu', value: inboxReach(count) ?? '—' },
+    { label: 'Kutu metni', value: <InboxText text={inboxText} /> },
+  ];
   return (
     <Facts
       className="text-sm"
-      items={[
-        { label: 'Kitle', value: draft.audience.type === 'members' ? 'Tüm üyeler' : `${formatCount(draft.audience.teams.length)} ekip` },
-        {
-          label: 'Alıcı',
-          value: count ? (
-            <div className="space-y-1">
-              <p>
-                {formatCount(Math.max(count.counts.total - count.counts.already_received, 0))} kişi
-                {count.counts.already_received > 0 ? ` (${formatCount(count.counts.already_received)} kişi zaten aldı, atlanacak)` : ''}
-              </p>
-              <CountBreakdown count={count} />
-            </div>
-          ) : (
-            '—'
-          ),
-        },
-        { label: 'Konu', value: subjectEmpty ? <SubjectText subject="" /> : draft.subject.trim() || subject || 'Haberin başlığı' },
-        { label: 'Önizleme metni', value: draft.preheader.trim() || 'Haberin özeti' },
-        { label: 'Biçim', value: draft.format === 'full' ? 'Tam metin' : 'Özet + bağlantı' },
-        {
-          label: 'Postadaki bağlantılar',
-          value:
-            links.length === 0 ? (
-              '—'
-            ) : (
-              <ul className="space-y-0.5">
-                {links.map((link) => (
-                  <li key={link} title={link} className="truncate font-mono text-2xs">
-                    {link}
-                  </li>
-                ))}
-              </ul>
-            ),
-        },
-      ]}
+      items={[{ label: 'Kitle', value: audienceWords(draft) }, ...(email ? [mailCount] : []), ...(inbox ? inboxFacts : []), ...(email ? mailFacts : [])]}
     />
   );
 }
+
+/** How many inbox items it writes; null while nothing counted them. */
+const inboxReach = (count: NewsSendCount | null) => (typeof count?.inbox === 'number' ? `${formatCount(count.inbox)} kişi` : null);
+
+const InboxText = ({ text }: { text: InboxMessage }) => (
+  <>
+    <span className="block">{text.title}</span>
+    <span className="block text-xs whitespace-pre-line text-muted-foreground">{text.summary}</span>
+    <span className="block text-xs break-all text-muted-foreground">{text.link}</span>
+  </>
+);
