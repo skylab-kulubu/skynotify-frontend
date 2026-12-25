@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DECISIONS, decisionBody } from "./decisions";
+import { DECISIONS, decisionBody, decisionDone, decisionWords, returnExplains } from "./decisions";
 
 const EDIT = { Subject: "Yeni konu", BodyHtml: "<p>x</p>" };
 
@@ -17,9 +17,9 @@ describe("what a decision posts", () => {
 
   it("is the edit whole, with a note when there is one, to send or to return", () => {
     assert.equal(DECISIONS.approveEdited.path, "approve");
-    assert.deepEqual(decisionBody("approveEdited", "", EDIT), { body_variables: EDIT });
+    assert.deepEqual(decisionBody("approveEdited", "", { body_variables: EDIT }), { body_variables: EDIT });
     assert.equal(DECISIONS.return.path, "return");
-    assert.deepEqual(decisionBody("return", "Konuyu kısalttım.", EDIT), { body_variables: EDIT, note: "Konuyu kısalttım." });
+    assert.deepEqual(decisionBody("return", "Konuyu kısalttım.", { body_variables: EDIT }), { body_variables: EDIT, note: "Konuyu kısalttım." });
   });
 
   // An approval without body_variables sends the request as it stands.
@@ -53,5 +53,44 @@ describe("how a decision is asked for", () => {
         .map(([name]) => name),
       ["reject", "decline"],
     );
+  });
+});
+
+describe("a decision on a request with a time of its own", () => {
+  it("sends nothing about the time asked for, and says another or now", () => {
+    assert.equal(decisionBody("approve", "", null, { kind: "requested" }), undefined);
+    assert.deepEqual(decisionBody("approve", "Uygun.", null, { kind: "now" }), { send_now: true, note: "Uygun." });
+    assert.deepEqual(decisionBody("approveEdited", "", { channels: ["email"] }, { kind: "other", at: "2026-12-28T15:00:00Z" }), {
+      channels: ["email"],
+      scheduled_at: "2026-12-28T15:00:00Z",
+    });
+  });
+
+  it("gives a time to approvals only", () => {
+    assert.deepEqual(decisionBody("return", "", { channels: ["email"] }, { kind: "now" }), { channels: ["email"] });
+    assert.deepEqual(decisionBody("reject", "Tarih yanlış.", null, { kind: "now" }), { reason: "Tarih yanlış." });
+  });
+
+  it("returned, is answered before its time when that comes before the seven days", () => {
+    const now = new Date("2026-12-25T09:00:00Z");
+    const at = (scheduled_at: string) => ({ scheduled_at, state: "proposed" }) as const;
+    assert.match(returnExplains(null, now), /Karar için 7 günü olur\.$/);
+    assert.match(returnExplains(at("2027-01-05T15:00:00Z"), now), /7 günü olur/);
+    const before = returnExplains(at("2026-12-28T15:00:00Z"), now);
+    assert.match(before, /gidiş saatine kadar süresi olur: .*18:00/);
+    assert.doesNotMatch(before, /7 gün/);
+    assert.match(returnExplains(at("2026-12-25T08:00:00Z"), now), /geçtiği için isteyen düzenlemeni kabul edemez/);
+  });
+
+  it("does not say it is sent before its time", () => {
+    for (const decision of ["approve", "approveEdited", "accept"] as const) {
+      const later = decisionWords(decision, { later: true });
+      assert.doesNotMatch(`${later.title} ${later.pending} ${later.done}`, /gönder/i, decision);
+      assert.deepEqual(decisionWords(decision, { later: false }), DECISIONS[decision]);
+    }
+    const waits = { scheduled_at: "2026-12-28T15:00:00Z", state: "scheduled", fired_at: null, attempts: 0, error: null, next_attempt_at: null } as const;
+    assert.match(decisionDone("approve", { schedule: waits }), /^Onaylandı\. Gidiş: .*18:00/);
+    assert.equal(decisionDone("approve", { schedule: null }), DECISIONS.approve.done);
+    assert.equal(decisionDone("approve", {}), DECISIONS.approve.done);
   });
 });

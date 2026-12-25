@@ -33,6 +33,8 @@ import {
   approvalTabOf,
   approvalTabs,
   approvalTabView,
+  approvedSchedule,
+  answerBy,
   deadlineHint,
   effectiveState,
   fetchApprovalPage,
@@ -45,6 +47,7 @@ import {
   type ApprovalListView,
   type ApprovalTab,
 } from '@/lib/mail-approvals/approvals';
+import { timePassed } from '@/lib/mail-approvals/plan';
 import { NavButton } from '@/components/common/NavButton';
 import { TEAM_SEAT_SEND_LABEL } from '@/lib/chrome-breadcrumbs';
 import { sendAccess } from '@/lib/send-form/access';
@@ -52,6 +55,7 @@ import { composeHref, formatCount, type AudienceLabel } from '@/lib/sends';
 import { listHref } from '@/lib/mailing-lists';
 import { useLastPage } from '@/lib/ui/use-last-page';
 import { useAddressSearch } from '@/lib/ui/use-address-search';
+import { ChannelIcons } from '@/components/sends/ChannelIcons';
 import { ApprovalStateBadge } from './ApprovalParts';
 import { SCROLL_BOX } from '@/components/tables/scroll-box';
 import { loadFailureArt } from '@/components/common/load-failure';
@@ -64,9 +68,9 @@ const EMPTY_TEXT: Readonly<Record<ApprovalTab | 'filtered', string>> = {
 };
 
 /** How long a waiting request has left, in a column headed Kalan: "6 gün", "3 saat"; null once it waits for no one. */
-function remaining(item: Pick<ApprovalItem, 'state' | 'deadline_at'>, now: Date): string | null {
+function remaining(item: Pick<ApprovalItem, 'state' | 'deadline_at' | 'schedule'>, now: Date): string | null {
   if (!isWaiting(effectiveState(item, now))) return null;
-  const hint = deadlineHint(item.deadline_at, now);
+  const hint = deadlineHint(answerBy(item, now), now);
   return hint && !hint.passed ? hint.text.replace(/ kaldı$/, '') : null;
 }
 
@@ -154,7 +158,7 @@ export function ApprovalList() {
       header: 'Kalan',
       cell: (item) => {
         const left = remaining(item, now);
-        const hint = left ? deadlineHint(item.deadline_at, now) : null;
+        const hint = left ? deadlineHint(answerBy(item, now), now) : null;
         return left ? (
           <span className={`text-sm tabular-nums ${hint?.urgent ? 'text-destructive' : 'text-secondary-foreground'}`}>{left}</span>
         ) : (
@@ -270,18 +274,28 @@ function SubjectCell({ item }: { item: ApprovalItem }) {
   const subject = approvalSubject(item);
   return (
     <span className="flex min-w-0 flex-col">
-      <span className="truncate text-sm font-medium text-foreground">{subject}</span>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate text-sm font-medium text-foreground">{subject}</span>
+        <ChannelIcons channels={item.channels} />
+      </span>
       {subject !== item.template.name ? <span className="text-2xs truncate text-subtle-foreground">{item.template.name}</span> : null}
     </span>
   );
 }
 
-/** The state, and a rejection's reason under it: the requester reads why without opening it. */
+/** The state, and under it a rejection's reason (the requester reads why without opening it) or when it is to go. */
 function StateCell({ item, now }: { item: ApprovalItem; now: Date }) {
+  const state = effectiveState(item, now);
+  const goes = item.schedule && (isWaiting(state) || approvedSchedule(item) === 'scheduled') ? formatClubTime(item.schedule.scheduled_at) : null;
   const reason = item.state === 'rejected' && item.last_event?.kind === 'rejected' ? item.last_event.note : null;
   return (
     <span className="flex min-w-0 flex-col items-start gap-1">
-      <ApprovalStateBadge state={effectiveState(item, now)} />
+      <ApprovalStateBadge state={state} schedule={item.schedule} />
+      {goes ? (
+        <span className="text-2xs whitespace-normal text-subtle-foreground tabular-nums">
+          {timePassed(item, now) ? `Gidiş zamanı geçti: ${goes}` : `Gidiş ${goes}`}
+        </span>
+      ) : null}
       {reason ? <span className="text-2xs line-clamp-2 hidden whitespace-normal text-subtle-foreground sm:block">“{reason}”</span> : null}
     </span>
   );

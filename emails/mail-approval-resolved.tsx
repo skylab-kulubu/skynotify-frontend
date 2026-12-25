@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Context, Cta, Note, Paragraph, RowItem, Rows, RowsEnd, Shell, Strong, Title } from "./theme";
-import { elseBranch, elseIfEq, end, ifEq, ifSet, v } from "./go";
+import { cond, elseBranch, elseIfEq, end, ifEq, ifSet, v } from "./go";
 import type { TemplateMeta } from "./types";
 
 export const meta: TemplateMeta = {
@@ -12,26 +12,31 @@ export const meta: TemplateMeta = {
   // The last branch is deliberately vague rather than "reddedildi": a decision
   // this template does not know yet must not be reported as a rejection.
   subject:
-    ifEq("Decision", "approved") + "Gönderimin onaylandı ve gitti" +
+    ifEq("Decision", "approved") + cond("ScheduledAt", "Gönderimin onaylandı ve zamanlandı", "Gönderimin onaylandı ve gitti") +
     elseIfEq("Decision", "rejected") + "Gönderimin reddedildi" +
     elseIfEq("Decision", "returned") + "Gönderimin sana geri döndü" +
     elseIfEq("Decision", "expired") + "Gönderimin süresi doldu" +
     elseIfEq("Decision", "declined") + "Gönderimdeki düzenleme kabul edilmedi" +
+    elseIfEq("Decision", "cancelled") + "Gönderimin iptal edildi" +
     elseBranch + "Gönderim isteğin sonuçlandı" + end,
   system: false,
   contentSensitive: false,
   brand: "mail",
   trigger:
-    "SkyNotify, bir onay isteği sonuçlandığında. approved/rejected/returned/expired talebi açana, declined onaycılara gider. Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): SKYNOTIFY_APPROVAL_INBOX=on iken SkyNotify talebi açanın kutusuna da yazar; kararı kendisi verdiyse yazmaz.",
+    "SkyNotify, bir onay isteği sonuçlandığında. approved/rejected/returned/expired/cancelled talebi açana, declined onaycılara gider. Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): SKYNOTIFY_APPROVAL_INBOX=on iken SkyNotify talebi açanın kutusuna da yazar; kararı kendisi verdiyse yazmaz.",
   // AudienceKind is the request's audience.kind: mailing_list, single or
   // people. RecipientCount is in digits: once approved, how many it was sent
   // to; before that, how many it would reach ("?" when Keycloak did not name a
-  // group's members in time).
+  // group's members in time). Channels is the channels in words; ScheduledAt
+  // when it goes, on the club's clock: with it an approval has sent nothing
+  // yet. A SkyNotify before them gives neither, and the mail reads as it did.
   variables: [
     "TemplateName",
     "AudienceName",
     "AudienceKind",
     "RecipientCount",
+    "Channels",
+    "ScheduledAt",
     "Decision",
     "DecidedBy",
     "DecisionNote",
@@ -52,6 +57,7 @@ export const meta: TemplateMeta = {
         elseIfEq("Decision", "rejected") + "Gönderimin reddedildi" +
         elseIfEq("Decision", "returned") + "Gönderimin değişiklikle geri döndü" +
         elseIfEq("Decision", "expired") + "Gönderiminin süresi doldu" +
+        elseIfEq("Decision", "cancelled") + "Gönderimin iptal edildi" +
         elseBranch + "Gönderim isteğin sonuçlandı" + end,
       summary: v("TemplateName"),
       link: `https://notify.yildizskylab.com/mail-approvals/show/${v("RequestId")}`,
@@ -67,6 +73,8 @@ export const meta: TemplateMeta = {
     AudienceName: "GECEKODU katılımcıları",
     AudienceKind: "mailing_list",
     RecipientCount: "312",
+    Channels: "E-posta ve uygulama içi kutu",
+    ScheduledAt: "28.09.2026 18:00",
     Decision: "returned",
     DecidedBy: "Elif Kaya",
     DecisionNote: "Tarih satırını düzelttim, bir de başlığı kısalttım. Sana uyuyorsa onayla.",
@@ -76,7 +84,7 @@ export const meta: TemplateMeta = {
 };
 
 /**
- * One template for five outcomes, because they share everything but a sentence:
+ * One template for six outcomes, because they share everything but a sentence:
  * the same request, the same details, the same note from whoever decided.
  *
  * Only `returned` asks the reader to do something, so only it gets the button.
@@ -90,7 +98,9 @@ export const meta: TemplateMeta = {
  * reader is the person who declined, and "your edit was not accepted" would be
  * exactly backwards.
  *
- * An approval says where the mail went: a list by name ("… listesine"),
+ * `cancelled` is an approved send called off before its time.
+ *
+ * An approval says where the mail went, or goes at its time (ScheduledAt): a list by name ("… listesine"),
  * people by how many ("3 kişiye"). A sender that does not give AudienceKind
  * (a SkyNotify before it did) gets "alıcılara", as before.
  */
@@ -100,6 +110,7 @@ export default function MailApprovalResolved() {
   const returned = elseIfEq("Decision", "returned");
   const expired = elseIfEq("Decision", "expired");
   const declined = elseIfEq("Decision", "declined");
+  const cancelled = elseIfEq("Decision", "cancelled");
 
   return (
     <Shell preview={`Notify onay isteği sonuçlandı: ${v("TemplateName")}`} brand="mail" reason={null}>
@@ -113,6 +124,8 @@ export default function MailApprovalResolved() {
       <Context tone="bad">Süresi doldu</Context>
       {declined}
       <Context tone="bad">Kabul edilmedi</Context>
+      {cancelled}
+      <Context tone="bad">İptal edildi</Context>
       {elseBranch}
       <Context>{v("Decision")}</Context>
       {end}
@@ -122,18 +135,20 @@ export default function MailApprovalResolved() {
         {returned}Gönderimin Sana Geri Döndü
         {expired}Gönderimin Süresi Doldu
         {declined}Düzenleme Kabul Edilmedi
+        {cancelled}Gönderimin İptal Edildi
         {elseBranch}Gönderim İsteğin Sonuçlandı
         {end}
       </Title>
 
       <Paragraph>
         {approved}
-        <Strong>{v("TemplateName")}</Strong> gönderimin {v("DecidedBy")} tarafından onaylandı ve
+        <Strong>{v("TemplateName")}</Strong> gönderimin {v("DecidedBy")} tarafından onaylandı
+        {ifSet("ScheduledAt")}. <Strong>{v("ScheduledAt")}</Strong> (İstanbul saati) zamanında{elseBranch} ve{end}
         {ifEq("AudienceKind", "mailing_list")} <Strong>{v("AudienceName")}</Strong> listesine
         {elseIfEq("AudienceKind", "people")} <Strong>{v("RecipientCount")} kişiye</Strong>
         {elseIfEq("AudienceKind", "single")} <Strong>{v("RecipientCount")} kişiye</Strong>
         {elseBranch} alıcılara
-        {end} iletildi.
+        {end} {ifSet("ScheduledAt")}gidecek{elseBranch}iletildi{end}.
         {rejected}
         <Strong>{v("TemplateName")}</Strong> gönderimin {v("DecidedBy")} tarafından reddedildi ve
         gönderilmedi.
@@ -146,6 +161,9 @@ export default function MailApprovalResolved() {
         {declined}
         <Strong>{v("TemplateName")}</Strong> gönderiminde yapılan düzenlemeyi {v("DecidedBy")} kabul
         etmedi, gönderim yapılmadı.
+        {cancelled}
+        <Strong>{v("TemplateName")}</Strong> gönderimin {v("DecidedBy")} tarafından iptal edildi ve
+        gönderilmedi.
         {elseBranch}
         <Strong>{v("TemplateName")}</Strong> gönderim isteğinin durumu {v("DecidedBy")} tarafından
         güncellendi.
@@ -170,6 +188,12 @@ export default function MailApprovalResolved() {
         </RowItem>
         {ifSet("RecipientCount")}
         <RowItem label="Alıcı sayısı">{v("RecipientCount")}</RowItem>
+        {end}
+        {ifSet("Channels")}
+        <RowItem label="Kanal">{v("Channels")}</RowItem>
+        {end}
+        {ifSet("ScheduledAt")}
+        <RowItem label="Gidiş zamanı">{v("ScheduledAt")} (İstanbul saati)</RowItem>
         {end}
         {ifSet("DeadlineAt")}
         <RowItem label="Son tarih">{v("DeadlineAt")}</RowItem>

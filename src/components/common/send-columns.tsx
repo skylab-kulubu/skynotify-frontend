@@ -4,6 +4,7 @@
 // An inline type import: theme-sources.test.ts reads `import type { … }` as components.
 import Link from 'next/link';
 import { Badge, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
+import { ChannelIcons } from '@/components/sends/ChannelIcons';
 import { SendStatusBadge } from '@/components/sends/StatusBadge';
 import { sendWaits } from '@/lib/send-schedule';
 import { audienceLabel, formatCount, formatSendTime, peopleLabel, sendFigures, templateLabel, type AudienceLabel, type Send } from '@/lib/sends';
@@ -83,7 +84,10 @@ export const SEND_COLUMNS: DataListColumn<Send>[] = [
     header: 'Gönderim',
     cell: (send) => (
       <span className="flex min-w-0 flex-col leading-tight">
-        <span className="truncate text-sm font-medium text-foreground">{templateLabel(send)}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-sm font-medium text-foreground">{templateLabel(send)}</span>
+          <ChannelIcons channels={send.channels} />
+        </span>
         <span className="text-2xs truncate font-mono text-subtle-foreground max-md:hidden">{send.template_key ?? ''}</span>
         <span className="text-2xs truncate text-subtle-foreground md:hidden">
           {audienceLabel(send.audience).name}

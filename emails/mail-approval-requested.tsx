@@ -14,8 +14,11 @@ export const meta: TemplateMeta = {
     "SkyNotify, gönderme yetkisi olmayan biri taslak gönderdiğinde onaycılara. Bildirim türü kayıtlı (zorunlu, kutu + e-posta, system şeridi): SKYNOTIFY_APPROVAL_INBOX=on iken SkyNotify kutuya da yazar, istek karara bağlanınca kutudan kalkar.",
   // AudienceKind is the request's audience.kind: mailing_list, single or
   // people. RecipientCount is in digits, or "?" when Keycloak did not name a
-  // group's members in time.
-  variables: ["RequesterName", "TemplateName", "AudienceName", "AudienceKind", "RecipientCount", "PreviewUrl", "ApproveUrl"],
+  // group's members in time. Channels is the channels in words ("E-posta ve
+  // uygulama içi kutu"); ScheduledAt the time asked for, on the club's clock,
+  // empty when it goes out as it is approved. A SkyNotify before them gives
+  // neither, and the mail reads as it did.
+  variables: ["RequesterName", "TemplateName", "AudienceName", "AudienceKind", "RecipientCount", "Channels", "ScheduledAt", "PreviewUrl", "ApproveUrl"],
   notification: {
     category: null,
     required: true,
@@ -37,6 +40,8 @@ export const meta: TemplateMeta = {
     AudienceName: "GECEKODU katılımcıları",
     AudienceKind: "mailing_list",
     RecipientCount: "312",
+    Channels: "E-posta ve uygulama içi kutu",
+    ScheduledAt: "28.09.2026 18:00",
     PreviewUrl: "https://notify.yildizskylab.com/mail_tasks/ornek",
     ApproveUrl: "https://notify.yildizskylab.com/mail_tasks/ornek/onay",
   },
@@ -79,10 +84,19 @@ export default function MailApprovalRequested() {
           {v("AudienceName")}
         </RowItem>
         <RowItem label="Alıcı sayısı">{v("RecipientCount")}</RowItem>
+        {ifSet("Channels")}
+        <RowItem label="Kanal">{v("Channels")}</RowItem>
+        {end}
+        {ifSet("ScheduledAt")}
+        <RowItem label="Gidiş zamanı">{v("ScheduledAt")} (İstanbul saati)</RowItem>
+        {end}
         <RowsEnd />
       </Rows>
 
-      <Note>Onaydan sonra gönderim geri alınamaz.</Note>
+      <Note>
+        {ifSet("ScheduledAt")}Onaylanırsa gidiş saatinde gönderilir; o saate kadar iptal edilebilir.
+        {elseBranch}Onaydan sonra gönderim geri alınamaz.{end}
+      </Note>
 
       <Cta href={v("ApproveUrl")}>Gönderimi İncele</Cta>
 
