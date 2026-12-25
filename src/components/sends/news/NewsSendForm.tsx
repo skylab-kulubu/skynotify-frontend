@@ -68,7 +68,6 @@ import { channelsText, type InboxMessage } from '@/lib/send-channels';
 import { deliveryFields, inboxAlone } from '@/lib/send-form/delivery';
 import { scheduleWords, timeRefusal } from '@/lib/send-schedule';
 import { ScheduleNews } from './ScheduleNews';
-import type { DeliveryInput } from '@/lib/mail-approvals/plan';
 import { flashNotice } from '@/lib/notice';
 import { COMMERCIAL_STATEMENT } from '@/lib/send-form/purpose';
 import { fetchSendableLists } from '@/lib/send-form/send';
