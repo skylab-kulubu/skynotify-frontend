@@ -1055,7 +1055,8 @@
       "{{if .Location}}",
       "{{if .OccurredAt}}",
       "{{if .SecureAccountUrl}}",
-      "{{if eq .EventTitle `Bir yönetici hesabını değiştirdi`}}"
+      "{{if eq .EventTitle `Bir yönetici hesabını değiştirdi`}}",
+      "{{if eq .EventTitle `Giriş hesabı bağlandı`}}"
     ]
   },
   "account.primary-email-changed": {
