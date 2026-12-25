@@ -2,7 +2,8 @@
  * What a viewer can do with a request (ticket 20), as the API allows it
  * (ticket 19): approvers (`skynotify:mails:approve`) decide a pending request,
  * their own too; the submitter answers an edit returned to
- * them and resubmits a rejected or declined request; an expired request is
+ * them, takes a pending request back where the backend has it, and resubmits a
+ * rejected, declined or withdrawn one; an expired request is
  * final, and its submitter can start a new one from it. An approved request
  * that waits for its time is cancelled by its submitter or an approver and
  * given another time by an approver; once cancelled, or given up, its
@@ -26,7 +27,9 @@ export type ApprovalAction =
   | "accept"
   /** The submitter declines a returned edit. */
   | "decline"
-  /** The submitter edits a rejected or declined request and submits it again. */
+  /** The submitter takes a pending request back. */
+  | "withdraw"
+  /** The submitter edits a rejected, declined or withdrawn request and submits it again. */
   | "resubmit"
   /** The submitter starts a new request from an expired one. */
   | "copy"
@@ -53,7 +56,7 @@ export function approvalViewer(can: Can, user: Readonly<{ sub?: string | null }>
 }
 
 export function viewerActions(
-  request: Pick<ApprovalItem, "state" | "deadline_at" | "submitter" | "template" | "schedule" | "channels" | "inbox">,
+  request: Pick<ApprovalItem, "state" | "revision" | "deadline_at" | "submitter" | "template" | "schedule" | "channels" | "inbox">,
   viewer: ApprovalViewer,
   now: Date = new Date(),
 ): ViewerActions {
@@ -76,7 +79,8 @@ export function viewerActions(
     // An acceptance names no time: once the one asked for passed, the submitter declines and submits again.
     if (state === "returned") actions.push(...(republished || unwritten || timePassed(request, now) ? (["decline"] as const) : (["accept", "decline"] as const)));
     else if (schedule === "cancelled" || schedule === "fire_failed") actions.push("resubmit");
-    else if (state === "rejected" || state === "declined") actions.push("resubmit");
+    else if (state === "pending" && request.revision !== undefined) actions.push("withdraw");
+    else if (state === "rejected" || state === "declined" || state === "withdrawn") actions.push("resubmit");
     else if (state === "expired") actions.push("copy");
   }
   return { state, actions, mine, republished };

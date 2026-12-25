@@ -30,6 +30,7 @@ export type ApprovalActionName =
   | "reject"
   | "accept"
   | "decline"
+  | "withdraw"
   | "reschedule"
   | "cancel";
 
@@ -260,6 +261,8 @@ export function approvalRefusal(thrown: unknown, action: ApprovalActionName): Ap
       if (action === "cancel" || action === "reschedule") return again("Gönderim şu an başlıyor olabilir. İstek yeniden yüklendi; biraz sonra durumuna bak.");
       return again("Şu anda başka biri bu istek üzerinde işlem yapıyor. İstek yeniden yüklendi; son hâline bakıp tekrar dene.");
     case "mail_approval.changed":
+      // Its revision is not the one the decision was made on.
+      if (error.params?.revision !== undefined) return again("İstek sen açtıktan sonra değişti; kararın uygulanmadı. Şimdi son hâlini görüyorsun, ona bakıp karar ver.");
       return again("İstek bu işlem hazırlanırken değişti. İstek yeniden yüklendi; son hâline bakıp tekrar dene.");
     case "mail_approval.expired":
       return again("İstek 7 gün içinde karara bağlanmadığı için süresi doldu; artık gönderilmez.");

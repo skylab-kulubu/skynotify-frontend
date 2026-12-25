@@ -257,6 +257,7 @@ describe("the words for a request", () => {
       rejected: "Reddedildi",
       declined: "Düzenleme kabul edilmedi",
       expired: "Süresi doldu",
+      withdrawn: "Geri çekildi",
     });
   });
 
