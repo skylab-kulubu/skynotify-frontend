@@ -2,6 +2,9 @@
 
 import { PanelDialog } from '@/components/common/PanelDialog';
 import { PrimaryActions } from '@/components/common/PanelDialog';
+import { goesByMail, goesToInbox } from '@/lib/send-channels';
+import { channelLines, type ChannelLine, type DeliveryFields } from '@/lib/send-form/delivery';
+import { ApprovalTime, type AskedTime } from './ApprovalTime';
 import type { ApprovalRequest } from '@/lib/mail-approvals/edit';
 import type { ListRow } from '@/lib/mailing-lists';
 import { EMPTY_SUBJECT } from '@/lib/mail-render/preview';
@@ -45,10 +48,31 @@ export function confirmedSend(chosen: Exclude<Confirming, { kind: 'submit' }>): 
 
 export const personText = ({ name, email }: PersonRow) => (name ? `${name} <${email}>` : email);
 
-export function audienceText(list: ListRow | null, size: number | null) {
+/** The list and how many it mails; with `size` undefined its name alone, where each channel has a count of its own (ChannelCounts). */
+export function audienceText(list: ListRow | null, size: number | null | undefined) {
   if (!list) return '';
+  if (size === undefined) return `“${list.name}” listesi`;
   const count = size === null ? 'kişi sayısı bilinmiyor' : `${formatCount(size)} kişi`;
   return `“${list.name}” listesi (${count})`;
+}
+
+/** The channels of a send that goes to the inbox, each with how many it reaches once counted; nothing for mail alone. */
+export function ChannelCounts({ goes, counted }: { goes: Partial<DeliveryFields>; counted: readonly ChannelLine[] | null }) {
+  const lines = channelLines(goes, null);
+  if (!lines) return null;
+  return (
+    <div>
+      <dt className="text-xs text-subtle-foreground">Kanallar</dt>
+      {lines.map(({ label }) => {
+        const count = counted?.find((line) => line.label === label)?.count;
+        return (
+          <dd key={label} className="text-foreground">
+            {count ? `${label}: ${count}` : label}
+          </dd>
+        );
+      })}
+    </div>
+  );
 }
 
 /**
@@ -61,10 +85,12 @@ export function ConfirmSend({
   what: formWhat,
   list: formList,
   size: formSize,
+  channels = null,
   draftNote,
   progress,
   submitting = false,
   teamsText = null,
+  time = null,
   onCancel,
   onConfirm,
 }: {
@@ -72,12 +98,16 @@ export function ConfirmSend({
   what: string;
   list: ListRow | null;
   size: number | null;
+  /** The form's channels as counted (delivery.ts channelLines); null for mail alone. */
+  channels?: readonly ChannelLine[] | null;
   draftNote: string | null;
   progress: Progress | null;
   /** A submission for approval is on its way. */
   submitting?: boolean;
   /** A Team request (ekip-postasi 05): whom it goes to, in words. */
   teamsText?: string | null;
+  /** When a submission goes, where SkyNotify takes a time for one; null leaves it out: it goes as it is approved. */
+  time?: Readonly<{ value: AskedTime; onChange: (value: AskedTime) => void; problem: string | null }> | null;
   onCancel: () => void;
   onConfirm: (confirming: Confirming) => void;
 }) {
@@ -96,6 +126,9 @@ export function ConfirmSend({
   const source = (confirming?.kind === 'send' || confirming?.kind === 'submit') && confirming.plan.kind === 'form' ? confirming.plan.source : null;
   const plan = confirming?.kind === 'send' || confirming?.kind === 'submit' || confirming?.kind === 'resendList' ? confirming.plan : null;
   const toTeams = plan?.kind === 'team';
+  const goes: Partial<DeliveryFields> = plan?.kind === 'list' || plan?.kind === 'team' ? plan.request : {};
+  const published = goesByMail(goes) ? `${draftNote ?? 'Yalnız yayımlanmış sürüm gönderilir.'} ` : '';
+  const later = submission && time?.value.later === true;
   return (
     <PanelDialog isOpen={confirming !== null} onClose={busy ? () => {} : onCancel} title={title}>
       {confirming?.kind === 'retryPeople' ? (
@@ -126,13 +159,19 @@ export function ConfirmSend({
                   ? personText(people[0])
                   : people.length > 0
                     ? peopleSentApart(people.length)
-                    : audienceText(list, size)}
+                    : audienceText(list, goesToInbox(goes) ? undefined : size)}
               </dd>
               {people.length > 0 && !(submission && people.length === 1) ? (
                 <dd className="mt-1 max-h-32 overflow-y-auto text-xs text-muted-foreground">{people.map(({ name, email }) => name || email).join(', ')}</dd>
               ) : null}
             </div>
+            <ChannelCounts goes={goes} counted={list?.id === formList?.id ? channels : null} />
           </dl>
+          {submission && time ? (
+            <div className="mt-4">
+              <ApprovalTime {...time} disabled={busy} />
+            </div>
+          ) : null}
           {opened?.subjectEmpty ? <p className="mt-3 text-xs text-warning">{EMPTY_SUBJECT}</p> : null}
           {confirming?.kind === 'resendList' ? (
             <div className="mt-3">
@@ -143,12 +182,14 @@ export function ConfirmSend({
           ) : null}
           {submission ? (
             <p className="mt-3 text-xs text-subtle-foreground">
-              {draftNote ?? 'Yalnız yayımlanmış sürüm gönderilir.'} Bir onaycı onaylayınca gönderilir; onaycı alanları düzenleyebilir
-              ya da gerekçesiyle reddedebilir. 7 gün içinde karar verilmezse süresi dolar ve gönderilmez.
+              {published}
+              {later
+                ? 'Bir onaycı onaylarsa seçtiğin saatte gönderilir; o saate kadar onaylanmazsa kendiliğinden gitmez. Onaycı alanları ve saati değiştirebilir ya da gerekçesiyle reddedebilir.'
+                : 'Bir onaycı onaylayınca gönderilir; onaycı alanları düzenleyebilir ya da gerekçesiyle reddedebilir. 7 gün içinde karar verilmezse süresi dolar ve gönderilmez.'}
             </p>
           ) : (
             <p className="mt-3 text-xs text-subtle-foreground">
-              {draftNote ?? 'Yalnız yayımlanmış sürüm gönderilir.'} Gönderim açıldıktan sonra geri alınamaz.
+              {published}Gönderim açıldıktan sonra geri alınamaz.
             </p>
           )}
         </>

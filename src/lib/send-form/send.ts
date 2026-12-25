@@ -26,7 +26,10 @@ import { ApiError, apiErrorMessage, asApiError } from "../api/errors";
 import { fetchList, fetchRecipientPage, isInternal, toListRow, type ListRow, type MailingList } from "../mailing-lists";
 import { authorName, fetchTemplate, type MailTemplate } from "../templates";
 import { peopleProblems, peopleReady, type PeopleCheck, type PersonRow } from "./audience";
+import { checkedDelivery, type DeliveryInput, type DeliveryProblems } from "../mail-approvals/plan";
+import { inboxProblem } from "../send-channels";
 import { formatCount } from "../sends";
+import { deliveryFields, inboxAlone, type DeliveryFields } from "./delivery";
 import { bodyVariables, fieldValues, fieldWarnings, usesRecipientName, variableFields, withRecipientName, type FieldInput, type VariableField } from "./fields";
 import { CATEGORY_REFUSALS, PURPOSE_REFUSALS, type PurposeFields } from "./purpose";
 import { teamProblem, type TeamAudience } from "./teams";
@@ -43,7 +46,8 @@ export type ListSendRequest = {
   body_variables: Record<string, string>;
   /** Open and click tracking (tracking.ts); present only when asked for. */
   tracking?: boolean;
-} & Partial<PurposeFields>;
+} & Partial<PurposeFields> &
+  Partial<DeliveryFields>;
 
 /** `POST /mail_tasks`'s answer: the new send, and whether it got the tracking it asked for (absent from a backend before tracking). */
 export type CreatedSend = Readonly<{ id: string; tracking?: boolean }>;
@@ -68,7 +72,7 @@ export type TeamApprovalRequest = {
   team_ids: string[];
   body_variables: Record<string, string>;
   commercial_content_absent: true;
-};
+} & Partial<DeliveryFields>;
 
 /** The list a send goes to, as the form knows it. */
 export type ChosenList = Pick<ListRow, "id" | "name" | "external">;
@@ -90,6 +94,8 @@ export type SendDraft = Readonly<{
   tracking?: boolean;
   /** The purpose and category the send carries (purpose.ts); none while the backend takes no purpose. */
   purpose?: PurposeFields | null;
+  /** The channels and the inbox text (delivery.ts deliveryFor); mail alone when it says none. One to the inbox alone carries no fields. */
+  delivery?: DeliveryInput;
 }>;
 
 export type SendPlan =
@@ -108,6 +114,8 @@ export type SendProblems = Readonly<{
   /** Null unless the audience is people. */
   people: PeopleCheck | null;
   fields: Readonly<Record<string, string>>;
+  /** No channel picked, or an inbox text that cannot go; absent when nothing is wrong with them. */
+  delivery?: DeliveryProblems;
 }>;
 
 /** What may be a slip but goes if the sender wants: by field, by person row, and all of it in words for the confirmation. */
@@ -132,14 +140,19 @@ export function sendPlan(
   draft: SendDraft,
 ): { ok: true; plan: SendPlan; warnings: SendWarnings } | { ok: false; problems: SendProblems; warnings: SendWarnings } {
   const { template } = draft;
-  const fields = template ? variableFields(template) : [];
+  const delivery = draft.delivery ? checkedDelivery(draft.delivery) : null;
+  const deliveryProblems = delivery && !delivery.ok ? delivery.problems : null;
+  const channels = draft.delivery ? deliveryFields(draft.delivery) : {};
+  // The inbox alone sends no mail: the mail's fields are neither asked nor carried.
+  const mail = !draft.delivery || !inboxAlone(draft.delivery);
+  const fields = template && mail ? variableFields(template) : [];
   const templateProblem = template ? null : draft.what === "free" ? NO_FREE_TEMPLATE : "Gönderilecek şablonu seç.";
   const listProblem = draft.audience === "list" && !draft.list ? "Gönderilecek listeyi seç." : null;
   const nameExpected = template ? usesRecipientName(template, { fields, values: fieldValues(fields, draft.fields) }) : false;
   const people = draft.audience === "people" ? peopleProblems(draft.people, { nameExpected }) : null;
   const variables = template ? bodyVariables(fields, draft.fields) : null;
 
-  const fieldWarned = sendFieldWarnings(fields, draft.fields, { free: draft.what === "free" });
+  const fieldWarned = sendFieldWarnings(fields, draft.fields, { free: draft.what === "free" && mail });
   const peopleWarned = people?.warnings ?? [];
   const unnamed = draft.audience === "form" && nameExpected ? (draft.formSource?.unnamed_count ?? 0) : 0;
   const warnings: SendWarnings = {
@@ -154,7 +167,7 @@ export function sendPlan(
 
   const sourceProblem = draft.audience === "form" && !draft.formSource ? "Forms kaynağı kullanılamıyor. Forms'tan yeniden hazırla." : null;
   const teamsProblem = draft.audience === "team" ? teamProblem(draft.teams ?? []) : null;
-  if (!template || !variables?.ok || listProblem || sourceProblem || teamsProblem || (people && !peopleReady(people))) {
+  if (!template || !variables?.ok || deliveryProblems || listProblem || sourceProblem || teamsProblem || (people && !peopleReady(people))) {
     return {
       ok: false,
       problems: {
@@ -163,6 +176,7 @@ export function sendPlan(
         ...(draft.audience === "team" ? { teams: teamsProblem } : {}),
         people,
         fields: variables && !variables.ok ? variables.problems : {},
+        ...(deliveryProblems ? { delivery: deliveryProblems } : {}),
       },
       warnings,
     };
@@ -172,7 +186,7 @@ export function sendPlan(
     const teams = draft.teams ?? [];
     return {
       ok: true,
-      plan: { kind: "team", teams, request: { template_id: template.id, team_ids: teams.map((team) => team.id), body_variables, commercial_content_absent: true } },
+      plan: { kind: "team", teams, request: { template_id: template.id, team_ids: teams.map((team) => team.id), body_variables, commercial_content_absent: true, ...channels } },
       warnings,
     };
   }
@@ -185,7 +199,7 @@ export function sendPlan(
       ok: true,
       plan: {
         kind: "list",
-        request: { template_id: template.id, mail_list_id: draft.list!.id, body_variables, ...(draft.tracking ? { tracking: true } : {}), ...purpose },
+        request: { template_id: template.id, mail_list_id: draft.list!.id, body_variables, ...(draft.tracking ? { tracking: true } : {}), ...purpose, ...channels },
       },
       warnings,
     };
@@ -359,6 +373,7 @@ export function sendFailure(error: unknown, to: "list" | "person" | "form", chec
     return { kind: "final", reason: "Notify bu adresi geçerli bir e-posta adresi saymadı." };
   }
   if (PURPOSE_REFUSALS.has(refusal.code)) return { kind: "final", reason: refusal.message, code: refusal.code };
+  if (refusal.code === "send.inbox_invalid") return { kind: "final", reason: inboxProblem(refusal), code: refusal.code };
   return { kind: "final", reason: `Notify gönderimi reddetti: ${apiErrorMessage(refusal)}` };
 }
 

@@ -89,6 +89,7 @@ describe("a refused time", () => {
     assert.equal(scheduleRefusal(new ApiError(422, "schedule.content_invalid", undefined, { error: "map has no entry" })), "Posta bu içerikle oluşturulamıyor. (map has no entry)");
     assert.equal(scheduleRefusal(new ApiError(400, "schedule.variables_missing", undefined, { missing: ["EventName"] })), "Eksik alan var: Etkinlik adı.");
     assert.equal(scheduleRefusal(new ApiError(409, "schedule.firing_soon")), "Gidişine 2 dakikadan az kaldı; artık değiştirilemez.");
+    assert.equal(scheduleRefusal(new ApiError(409, "schedule.approved")), "Bu gönderim onaylandı; yalnız saati değişir. Metni değiştirmek için iptal edip yeniden kur.");
   });
 });
 

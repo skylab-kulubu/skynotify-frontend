@@ -13,9 +13,11 @@ import type { ListRow } from '@/lib/mailing-lists';
 import { scheduleTime, type ScheduleInput } from '@/lib/send-schedule';
 import { peopleSentApart, type PersonRow } from '@/lib/send-form/audience';
 import type { ListSendRequest, Retry, SingleSendRequest } from '@/lib/send-form/send';
+import type { ChannelLine, DeliveryFields } from '@/lib/send-form/delivery';
+import { goesByMail, goesToInbox } from '@/lib/send-channels';
 import { formatCount } from '@/lib/sends';
 import { ScheduleFields } from '../ScheduleFields';
-import { audienceText, personText } from './ConfirmSend';
+import { audienceText, ChannelCounts, personText } from './ConfirmSend';
 import type { Progress } from './use-sending';
 
 /** What the window is asked to schedule, as the form said it when it opened; `again`: the same send may be scheduled already. */
@@ -29,6 +31,7 @@ export function ScheduleSend({
   when,
   onWhen,
   size,
+  channels,
   draftNote,
   progress,
   onCancel,
@@ -39,6 +42,8 @@ export function ScheduleSend({
   onWhen: (when: ScheduleInput) => void;
   /** How many the list has now; null when not known. */
   size: number | null;
+  /** The form's channels as counted; null for mail alone. */
+  channels: readonly ChannelLine[] | null;
   draftNote: string | null;
   progress: Progress | null;
   onCancel: () => void;
@@ -53,6 +58,8 @@ export function ScheduleSend({
   /** Each person's is a send of its own. */
   const apart = scheduling.kind === 'retry' ? uncertain.length + scheduling.retry.notSent.length : people.length;
   const again = scheduling.kind === 'list' ? scheduling.again : uncertain.length > 0;
+
+  const goes: Partial<DeliveryFields> = scheduling.kind === 'list' ? scheduling.request : {};
 
   async function schedule() {
     if (busy) return;
@@ -72,7 +79,7 @@ export function ScheduleSend({
           <div>
             <dt className="text-xs text-subtle-foreground">Kime</dt>
             {scheduling.kind === 'list' ? (
-              <dd className="break-words text-foreground">{audienceText(scheduling.list, size)}</dd>
+              <dd className="break-words text-foreground">{audienceText(scheduling.list, goesToInbox(goes) ? undefined : size)}</dd>
             ) : scheduling.kind === 'people' ? (
               <>
                 <dd className="break-words text-foreground">{peopleSentApart(people.length)}</dd>
@@ -82,6 +89,7 @@ export function ScheduleSend({
               <dd className="break-words text-foreground">{[...uncertain, ...scheduling.retry.notSent].map(personText).join(', ')}</dd>
             )}
           </div>
+          <ChannelCounts goes={goes} counted={channels} />
         </dl>
         {scheduling.kind !== 'retry' && scheduling.subjectEmpty ? <p className="text-xs text-warning">{EMPTY_SUBJECT}</p> : null}
         {again ? (
@@ -94,7 +102,7 @@ export function ScheduleSend({
         <ScheduleFields value={when} onChange={onWhen} problem={problem} disabled={busy} />
         <p className="text-xs text-subtle-foreground">
           {scheduling.kind === 'list' ? 'Alıcılar gidiş saatinde listeden okunur. ' : ''}
-          {draftNote ?? 'Şablonun şu anki yayımlanmış sürümü gider.'}{' '}
+          {goesByMail(goes) ? `${draftNote ?? 'Şablonun şu anki yayımlanmış sürümü gider.'} ` : ''}
           {apart > 1
             ? `${formatCount(apart)} kişi için ${formatCount(apart)} ayrı gönderim açılır; gidene kadar her biri kendi sayfasından değiştirilir ya da iptal edilir.`
             : 'Gidene kadar gönderimin sayfasından iptal edilebilir.'}

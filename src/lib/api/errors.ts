@@ -200,6 +200,7 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["schedule.content_invalid", "Posta bu içerikle oluşturulamıyor."],
   ["schedule.variables_missing", "Eksik alan var."],
   ["schedule.changed", "Bu gönderimi başkası değiştirdi."],
+  ["schedule.approved", "Bu gönderim onaylandı; yalnız saati değişir. Metni değiştirmek için iptal edip yeniden kur."],
   ["schedule.not_scheduled", "Gönderim artık zamanlanmış değil."],
   ["schedule.firing_soon", "Gidişine 2 dakikadan az kaldı; artık değiştirilemez."],
   ["schedule.firing", "Şu an gönderiliyor. Biraz sonra yeniden dene."],

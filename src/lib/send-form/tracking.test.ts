@@ -154,16 +154,28 @@ describe("whether tracking is on", () => {
 
   it("asks the tracking mode, which needs no mails:read", async () => {
     const { api, calls } = scriptedClient(json(200, { tracking_available: true, tracking_always: true }));
-    assert.deepEqual(await fetchTrackingMode(api, { canReadSummary: false }), { available: true, always: true, purpose: false, listConsent: false, schedules: null });
+    assert.deepEqual(await fetchTrackingMode(api, { canReadSummary: false }), { available: true, always: true, purpose: false, listConsent: false, schedules: null, inbox: false, approvalSchedule: false });
     assert.equal(calls.length, 1);
     assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks/tracking-mode`);
   });
 
-  it("reads the smallest summary for one who may read it, and never asks the tracking mode", async () => {
-    const { api, calls } = scriptedClient(json(200, { tracking_available: true, tracking_always: true }));
-    assert.deepEqual(await fetchTrackingMode(api, { canReadSummary: true }), { available: true, always: true, purpose: false, listConsent: false, schedules: false });
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks/summary?days=1&recent=1`);
+  it("reads the smallest summary for one who may read it, and from the tracking mode only what it alone says", async () => {
+    const { api, calls } = scriptedClient(json(200, { tracking_available: true, tracking_always: true }), json(200, { inbox_available: true, approval_schedule_available: true }));
+    assert.deepEqual(await fetchTrackingMode(api, { canReadSummary: true }), { available: true, always: true, purpose: false, listConsent: false, schedules: false, inbox: true, approvalSchedule: true });
+    assert.deepEqual(calls.map(({ url }) => url), [`${TEST_BASE_URL}/mail_tasks/summary?days=1&recent=1`, `${TEST_BASE_URL}/mail_tasks/tracking-mode`]);
+  });
+
+  it("does not know the inbox or a request's time when the tracking mode failed, and still knows the rest", async () => {
+    const { api } = scriptedClient(json(200, { tracking_available: true }), json(503, { code: "server.unavailable", message: "x" }));
+    assert.deepEqual(await fetchTrackingMode(api, { canReadSummary: true }), { available: true, always: false, purpose: false, listConsent: false, schedules: false, inbox: null, approvalSchedule: null });
+  });
+
+  it("offers the inbox and a request's time only on a true", async () => {
+    const read = async (body: object) => fetchTrackingMode(scriptedClient(json(200, body)).api, { canReadSummary: false });
+    const on = await read({ inbox_available: true, approval_schedule_available: true });
+    assert.deepEqual([on.inbox, on.approvalSchedule], [true, true]);
+    const before = await read({ inbox_available: "yes" });
+    assert.deepEqual([before.inbox, before.approvalSchedule], [false, false]);
   });
 
   // A backend before GET /mail_tasks/tracking-mode routes it as GET /mail_tasks/:id:
@@ -176,8 +188,8 @@ describe("whether tracking is on", () => {
 
     it("still offers the box to one with mails:read: the summary says tracking is on", async () => {
       const { api, calls } = scriptedClient(json(200, { tracking_available: true }), oldBackend(true));
-      assert.deepEqual(await fetchTrackingMode(api, { canReadSummary: true }), { available: true, always: false, purpose: false, listConsent: false, schedules: false });
-      assert.equal(calls.length, 1);
+      assert.deepEqual(await fetchTrackingMode(api, { canReadSummary: true }), { available: true, always: false, purpose: false, listConsent: false, schedules: false, inbox: false, approvalSchedule: false });
+      assert.equal(calls.length, 2);
       assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks/summary?days=1&recent=1`);
     });
 
@@ -200,9 +212,9 @@ describe("whether tracking is on", () => {
   });
 
   it("is off for a backend that does not say, and not always for one before tracking_always", async () => {
-    assert.deepEqual(await fetchTrackingMode(scriptedClient(json(200, {})).api, { canReadSummary: true }), TRACKING_UNKNOWN);
+    assert.deepEqual(await fetchTrackingMode(scriptedClient(json(200, {}), json(200, {})).api, { canReadSummary: true }), TRACKING_UNKNOWN);
     assert.deepEqual(await fetchTrackingMode(scriptedClient(json(200, {})).api, { canReadSummary: false }), { ...TRACKING_UNKNOWN, schedules: null });
-    assert.deepEqual(await fetchTrackingMode(scriptedClient(json(200, { tracking_available: true })).api, { canReadSummary: true }), { available: true, always: false, purpose: false, listConsent: false, schedules: false });
+    assert.deepEqual(await fetchTrackingMode(scriptedClient(json(200, { tracking_available: true }), json(200, {})).api, { canReadSummary: true }), { available: true, always: false, purpose: false, listConsent: false, schedules: false, inbox: false, approvalSchedule: false });
   });
 
   it("reads whether SkyNotify can schedule from the summary; the tracking mode does not say", async () => {
