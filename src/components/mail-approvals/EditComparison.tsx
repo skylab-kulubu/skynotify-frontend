@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { MailFrame, SchemeToggle, SubjectPreview } from '@/components/mail-preview/MailPreview';
 import type { MailScheme } from '@/components/mail-preview/preview-document';
+import { deliveryChanges, type Delivery } from '@/lib/mail-approvals/plan';
 import { pinnedSourceNote, valueText, variableChanges, type PinnedSource } from '@/lib/mail-approvals/edit';
 import type { VariableField } from '@/lib/send-form/fields';
 import { variableLabel } from '@/lib/variable-labels';
@@ -31,6 +32,7 @@ export function EditComparison({
   pinned,
   recipient,
   labels,
+  delivery = null,
   stacked = false,
 }: {
   before: Variables | null;
@@ -41,12 +43,23 @@ export function EditComparison({
   /** Whom the mails read as: the one recipient, or the submitter for a list. */
   recipient: Readonly<{ full_name: string; email: string }>;
   labels: readonly [before: string, after: string];
+  /** Where it went and goes, and what the inbox says; null when that is not known. */
+  delivery?: Readonly<{ before: Delivery; after: Delivery }> | null;
   /** The two mails one under the other: in a half-width column (the request's page from lg up) side by side is too narrow to read. */
   stacked?: boolean;
 }) {
   const [scheme, setScheme] = useState<MailScheme>('light');
-  const changes = variableChanges(before, after, fields.map((field) => field.name));
-  const fieldOf = (name: string) => fields.find((field) => field.name === name);
+  const fieldChanges = variableChanges(before, after, fields.map((field) => field.name));
+  const moved = delivery ? deliveryChanges(delivery.before, delivery.after) : [];
+  const changes: { key: string; label: string; before: unknown; after: unknown; kind: VariableField['kind'] }[] = [
+    ...fieldChanges.map((change) => {
+      const field = fields.find((candidate) => candidate.name === change.name);
+      return { key: change.name, label: field?.label ?? variableLabel(change.name), before: change.before, after: change.after, kind: field?.kind ?? 'text' };
+    }),
+    ...moved.map((change) => ({ ...change, key: `delivery:${change.key}`, kind: 'text' as const })),
+  ];
+  // An edit of the channels or the inbox text alone leaves the mail as it was.
+  const comparesMail = fieldChanges.length > 0 || moved.length === 0;
   const sample = (values: Variables | null) => ({ ...values, FullName: recipient.full_name, Email: recipient.email });
 
   return (
@@ -56,29 +69,25 @@ export function EditComparison({
         {changes.length === 0 ? (
           <li className="px-3 py-3 text-subtle-foreground">Hiçbir alan değişmedi.</li>
         ) : (
-          changes.map((change) => {
-            const field = fieldOf(change.name);
-            const kind = field?.kind ?? 'text';
-            return (
-              <li key={change.name} className="space-y-1.5 px-3 py-2.5">
-                <p className="font-medium text-secondary-foreground">{field?.label ?? variableLabel(change.name)}</p>
-                <dl className="space-y-1.5">
-                  <div>
-                    <dt className="text-2xs text-subtle-foreground">{labels[0]}</dt>
-                    <dd>
-                      <Value value={change.before} kind={kind} />
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-2xs text-subtle-foreground">{labels[1]}</dt>
-                    <dd>
-                      <Value value={change.after} kind={kind} />
-                    </dd>
-                  </div>
-                </dl>
-              </li>
-            );
-          })
+          changes.map((change) => (
+            <li key={change.key} className="space-y-1.5 px-3 py-2.5">
+              <p className="font-medium text-secondary-foreground">{change.label}</p>
+              <dl className="space-y-1.5">
+                <div>
+                  <dt className="text-2xs text-subtle-foreground">{labels[0]}</dt>
+                  <dd>
+                    <Value value={change.before} kind={change.kind} />
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-2xs text-subtle-foreground">{labels[1]}</dt>
+                  <dd>
+                    <Value value={change.after} kind={change.kind} />
+                  </dd>
+                </div>
+              </dl>
+            </li>
+          ))
         )}
       </ul>
       <div className="hidden overflow-x-auto rounded-lg border border-border sm:block">
@@ -105,29 +114,25 @@ export function EditComparison({
                 </td>
               </tr>
             ) : (
-              changes.map((change) => {
-                const field = fieldOf(change.name);
-                const kind = field?.kind ?? 'text';
-                return (
-                  <tr key={change.name} className="align-top">
-                    <th scope="row" className="px-3 py-2 font-medium text-secondary-foreground">
-                      {field?.label ?? variableLabel(change.name)}
-                    </th>
-                    <td className="px-3 py-2">
-                      <Value value={change.before} kind={kind} />
-                    </td>
-                    <td className="px-3 py-2">
-                      <Value value={change.after} kind={kind} />
-                    </td>
-                  </tr>
-                );
-              })
+              changes.map((change) => (
+                <tr key={change.key} className="align-top">
+                  <th scope="row" className="px-3 py-2 font-medium text-secondary-foreground">
+                    {change.label}
+                  </th>
+                  <td className="px-3 py-2">
+                    <Value value={change.before} kind={change.kind} />
+                  </td>
+                  <td className="px-3 py-2">
+                    <Value value={change.after} kind={change.kind} />
+                  </td>
+                </tr>
+              ))
             )}
           </tbody>
         </table>
       </div>
 
-      {pinned.status === 'ready' ? (
+      {!comparesMail ? null : pinned.status === 'ready' ? (
         <>
           <div className="flex justify-end">
             <SchemeToggle value={scheme} onChange={setScheme} />

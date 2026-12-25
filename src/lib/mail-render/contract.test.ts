@@ -88,6 +88,8 @@ const CONTRACTS: Record<string, string[]> = {
   "team.status.reminder": ["TeamId"],
   "competition.entry-added": ["EventName"],
   "competition.entry-removed": ["EventName"],
+  // core-backend internal/recordnotice/result.go: CompetitionName on every notice.
+  "competition.result-published": ["CompetitionName"],
   // skymail-backend internal/notices: ClubAddress on every notice (ticket 35).
   "skymail.club-address-added": ["ClubAddress"],
   "skymail.club-address-removed": ["ClubAddress"],

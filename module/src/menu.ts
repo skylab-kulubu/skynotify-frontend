@@ -9,6 +9,7 @@ const ICON: Readonly<Record<string, string>> = {
   '/mail-tasks': 'send',
   '/mail-approvals': 'clipboard-check',
   '/people': 'user-search',
+  '/reports': 'chart-column',
   '/templates': 'file-text',
   '/mailing-lists': 'list',
   '/suppressions': 'ban',

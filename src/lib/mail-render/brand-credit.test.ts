@@ -94,6 +94,7 @@ const BRAND_OF: Record<string, Brand> = {
   "team.status.reminder": "skylab",
   "competition.entry-added": "skylab",
   "competition.entry-removed": "skylab",
+  "competition.result-published": "skylab",
   "skymail.club-address-added": "account",
   "skymail.club-address-removed": "account",
   "forms.status-changed": "forms",

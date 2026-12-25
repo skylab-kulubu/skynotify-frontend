@@ -100,6 +100,7 @@ import TeamStatusReminder, { meta as teamStatusReminder } from "./team-status-re
 
 import CompetitionEntryAdded, { meta as competitionEntryAdded } from "./competition-entry-added";
 import CompetitionEntryRemoved, { meta as competitionEntryRemoved } from "./competition-entry-removed";
+import CompetitionResultPublished, { meta as competitionResultPublished } from "./competition-result-published";
 
 import SkymailClubAddressAdded, { meta as skymailClubAddressAdded } from "./skymail-club-address-added";
 import SkymailClubAddressRemoved, { meta as skymailClubAddressRemoved } from "./skymail-club-address-removed";
@@ -211,6 +212,7 @@ export const templates: EmailTemplate[] = [
 
   { meta: competitionEntryAdded, Component: CompetitionEntryAdded },
   { meta: competitionEntryRemoved, Component: CompetitionEntryRemoved },
+  { meta: competitionResultPublished, Component: CompetitionResultPublished },
 
   { meta: skymailClubAddressAdded, Component: SkymailClubAddressAdded },
   { meta: skymailClubAddressRemoved, Component: SkymailClubAddressRemoved },

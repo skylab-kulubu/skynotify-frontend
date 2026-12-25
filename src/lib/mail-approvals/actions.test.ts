@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { approvalViewer, viewerActions } from "./actions";
-import type { ApprovalItem, ApprovalState } from "./approvals";
+import type { ApprovalItem, ApprovalSchedule, ApprovalState } from "./approvals";
 import { ERASED_SUBJECT } from "../people";
 import { accessOf } from "../roles";
 
@@ -108,6 +108,23 @@ describe("what the submitter can do", () => {
   });
 });
 
+describe("a request whose backend gives its revision", () => {
+  const given = (state: ApprovalState, of: Parameters<typeof request>[1] = {}) => ({ ...request(state, of), revision: 1 });
+
+  it("is taken back by its submitter while it is pending, and submitted again", () => {
+    assert.deepEqual(viewerActions(given("pending"), submitter, NOW).actions, ["withdraw"]);
+    assert.deepEqual(viewerActions(given("returned"), submitter, NOW).actions, ["accept", "decline"]);
+    assert.deepEqual(viewerActions(given("withdrawn"), submitter, NOW).actions, ["resubmit"]);
+    assert.deepEqual(viewerActions(given("pending", { submitter: APPROVER }), approver, NOW).actions, ["approve", "edit", "reject", "withdraw"]);
+  });
+
+  it("is not taken back by an approver or anyone else, and not decided once it was", () => {
+    assert.deepEqual(viewerActions(given("pending"), approver, NOW).actions, ["approve", "edit", "reject"]);
+    assert.deepEqual(viewerActions(given("pending"), bystander, NOW).actions, []);
+    assert.deepEqual(viewerActions(given("withdrawn"), approver, NOW).actions, []);
+  });
+});
+
 describe("what anyone else can do", () => {
   it("is nothing: a request is its submitter's and the approvers'", () => {
     for (const state of ["pending", "returned", "approved", "rejected", "declined", "expired"] as const) {
@@ -135,5 +152,46 @@ describe("Silinmiş kullanıcı's request", () => {
 
   it("is still decided by an approver", () => {
     assert.deepEqual(viewerActions(request("pending", { submitter: ERASED_SUBJECT }), approver, NOW).actions, ["approve", "edit", "reject"]);
+  });
+});
+
+describe("a request with a time of its own", () => {
+  const at = (hours: number) => new Date(NOW.getTime() + hours * 3600_000).toISOString();
+  const scheduled = (state: ApprovalState, schedule: Partial<ApprovalSchedule> = {}, of: Parameters<typeof request>[1] = {}) => ({
+    ...request(state, of),
+    schedule: { scheduled_at: at(24), state: "scheduled" as const, fired_at: null, attempts: 0, error: null, next_attempt_at: null, ...schedule },
+  });
+
+  it("once approved is moved or cancelled by an approver, and cancelled by its submitter", () => {
+    assert.deepEqual(viewerActions(scheduled("approved"), approver, NOW).actions, ["reschedule", "cancel"]);
+    assert.deepEqual(viewerActions(scheduled("approved"), submitter, NOW).actions, ["cancel"]);
+    assert.deepEqual(viewerActions(scheduled("approved"), bystander, NOW).actions, []);
+  });
+
+  it("is only cancelled once its template was published again: it goes at no time", () => {
+    assert.deepEqual(viewerActions(scheduled("approved", {}, { republished: true }), approver, NOW).actions, ["cancel"]);
+    assert.deepEqual(viewerActions(scheduled("approved", {}, { republished: true }), submitter, NOW).actions, ["cancel"]);
+  });
+
+  it("is submitted again by its submitter once cancelled or given up, and left alone once it went", () => {
+    assert.deepEqual(viewerActions(scheduled("approved", { state: "cancelled" }), submitter, NOW).actions, ["resubmit"]);
+    assert.deepEqual(viewerActions(scheduled("approved", { state: "fire_failed" }), submitter, NOW).actions, ["resubmit"]);
+    assert.deepEqual(viewerActions(scheduled("approved", { state: "cancelled" }), approver, NOW).actions, []);
+    assert.deepEqual(viewerActions(scheduled("approved", { state: "fired" }), approver, NOW).actions, []);
+  });
+
+  it("whose time passed is still approved, for another time, but a returned one is only declined", () => {
+    const passed = { state: "proposed", scheduled_at: at(-1) } as const;
+    assert.deepEqual(viewerActions(scheduled("pending", passed), approver, NOW).actions, ["approve", "edit", "reject"]);
+    assert.deepEqual(viewerActions(scheduled("returned", passed), submitter, NOW).actions, ["decline"]);
+    assert.deepEqual(viewerActions(scheduled("returned", { state: "proposed" }), submitter, NOW).actions, ["accept", "decline"]);
+  });
+});
+
+describe("a request whose inbox text was erased", () => {
+  it("is not approved or accepted as it stands", () => {
+    const erased = (state: ApprovalState) => ({ ...request(state), channels: ["email", "inbox"] as const, inbox: null });
+    assert.deepEqual(viewerActions(erased("pending"), approver, NOW).actions, ["edit", "reject"]);
+    assert.deepEqual(viewerActions(erased("returned"), submitter, NOW).actions, ["decline"]);
   });
 });

@@ -8,7 +8,9 @@
  * An older backend, or any error, says nothing: the line is left out.
  */
 import type { ApiClient } from "../api/client";
+import type { InboxCounts } from "../send-channels";
 import { formatCount } from "../sends";
+import type { DeliveryFields } from "./delivery";
 import { carriedPurpose, type PurposeFields } from "./purpose";
 import type { SendPlan } from "./send";
 
@@ -23,6 +25,8 @@ export type SkipCount = Readonly<{
   unknown: readonly string[];
   /** In no other count here; absent for anything but a group, and from an older backend. */
   group_skipped?: GroupSkipped;
+  /** The inbox items it would write; null or absent for a send that does not go there. */
+  inbox?: InboxCounts | null;
 }>;
 
 /** `requests.SkipCount`: the send as it would go. */
@@ -31,13 +35,14 @@ export type SkipCountRequest = {
   mail_list_id?: string;
   recipients?: { email: string; full_name: string }[];
   body_variables: Record<string, string>;
-} & Partial<PurposeFields>;
+} & Partial<PurposeFields> &
+  Partial<DeliveryFields>;
 
 /** What to count for a send: its list, or its people when `people` (the viewer sends to them at once); null for anything else. */
 export function skipCountRequest(plan: SendPlan, { people }: { people: boolean }): SkipCountRequest | null {
   if (plan.kind === "list") {
-    const { template_id, mail_list_id, body_variables } = plan.request;
-    return { template_id, mail_list_id, body_variables, ...carriedPurpose(plan.request) };
+    const { template_id, mail_list_id, body_variables, channels, inbox } = plan.request;
+    return { template_id, mail_list_id, body_variables, ...carriedPurpose(plan.request), ...(channels && inbox ? { channels, inbox } : {}) };
   }
   if (plan.kind === "people" && people && plan.requests.length > 0) {
     const [first] = plan.requests;

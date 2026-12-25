@@ -12,7 +12,7 @@ export type ClubConsoleEntry = Readonly<{
 // The same names, icons and lines as the admin panel's switcher (core-frontend), so the menu reads alike in every console.
 const ICON: Record<ClubConsoleEntry["id"], LucideIcon> = { admin: ShieldCheck, forms: ClipboardList, mail: Mail };
 const DESCRIPTION: Record<ClubConsoleEntry["id"], string> = {
-  admin: "Üyeler ve etkinlikler",
+  admin: "Kişiler ve etkinlikler",
   forms: "Formlar ve başvurular",
   mail: "E-posta ve bildirim gönderimi",
 };

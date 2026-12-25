@@ -1,5 +1,5 @@
 /**
- * The notices about a person's tasks, app roles, competition entries and
+ * The notices about a person's tasks, app roles, competitions and
  * certificate, and the one to an app's team: what each body says in each
  * case, and what stays out of it. The inbox texts are in inbox-texts.test.ts.
  */
@@ -86,6 +86,39 @@ describe("the competition entry mails", () => {
   it("leave no empty row for a date or a place core does not have", async () => {
     const { shown } = await received("competition.entry-added", { EventDate: "", Venue: "" });
     assert.doesNotMatch(shown, /Tarih|Yer /);
+  });
+});
+
+describe("competition.result-published", () => {
+  it("names the competition and says that its result is out", async () => {
+    const { subject, shown } = await received("competition.result-published");
+    assert.equal(subject, "Haftalık Yarışma 5: sonuç açıklandı");
+    assert.match(shown, /Haftalık Yarışma 5 yarışmasının sonucu açıklandı\. Etkinlik GECEKODU 2026 Düzenleyen SKY LAB/);
+  });
+
+  it("takes neither a place nor a score", () => {
+    assert.deepEqual(findTemplate("competition.result-published")?.meta.variables, [
+      "CompetitionId", "CompetitionName", "EventId", "EventName", "ResultUrl", "OwnerTeam", "Theme", "EventBannerUrl",
+    ]);
+  });
+
+  it("opens the result's page while it has a public one, and has no button otherwise", async () => {
+    const ResultUrl = "https://yildizskylab.com/yarisma/agc-hafta-1-1f9c2e";
+    const open = await received("competition.result-published", { ResultUrl });
+    assert.ok(open.html.includes(`href="${ResultUrl}"`), "the button");
+    assert.match(open.shown, /Sonuçları gör/);
+    for (const none of ["", undefined]) {
+      const { html, shown } = await received("competition.result-published", { ResultUrl: none });
+      assert.doesNotMatch(shown, /Sonuçları gör/);
+      assert.doesNotMatch(html, /\/yarisma\//);
+    }
+  });
+
+  it("cuts a long name in the subject alone", async () => {
+    const CompetitionName = "Şehir İçi Ulaşım Algoritma Yarışması ".repeat(5).trim();
+    const { subject, shown } = await received("competition.result-published", { CompetitionName });
+    assert.equal(subject, `${[...CompetitionName].slice(0, 60).join("")}…: sonuç açıklandı`);
+    assert.ok(shown.includes(`${CompetitionName} yarışmasının sonucu`));
   });
 });
 

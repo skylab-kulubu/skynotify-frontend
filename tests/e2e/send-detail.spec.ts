@@ -2,13 +2,14 @@
  * A send's page in one: each role's actions in the header and none it may not
  * use, the recipients' rows as links to each person's mail (Posta takibi) by
  * mouse and keyboard, the filter and the page kept on the way back, the
- * Tıkladı column only for a mail with buttons the backend names (B-2), and
- * axe. Every person here is made up.
+ * Tıkladı column only for a mail with buttons the backend names (B-2), a News
+ * send's version, its record's sends and "Eksik kalanlara gönder", and axe. Every person here is made up.
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import AxeBuilder from "./fixtures/axe";
 import type { MockSkyNotify, TrackingFixture } from "./fixtures/mock-api";
+import { EXTRA_SEND_ID, NEWS_SEND_ID, NewsSourceSend } from "./fixtures/news-source-send";
 import { RETRY_SEND_ID, RetrySend } from "./fixtures/retry-send";
 
 const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Gönderim eylemleri" });
@@ -214,4 +215,197 @@ test("a send with failures passes axe's WCAG 2.2 AA checks, its actions and dial
   await expect(toolbar(page).getByRole("button", { name: "Diğer eylemler" })).toBeVisible();
   const phone = await analyze();
   expect(phone.violations, JSON.stringify(phone.violations, null, 2)).toEqual([]);
+});
+
+// ---------------------------------------------------------------------------
+// A News send: its record and version, the record's sends, Eksik kalanlara gönder
+
+const details = (page: Page) => page.getByRole("region", { name: "Ayrıntılar" });
+const newsSends = (page: Page) => page.getByRole("region", { name: "Haberin gönderimleri" });
+const resend = (page: Page) => toolbar(page).getByRole("button", { name: "Eksik kalanlara gönder" });
+const resendDialog = (page: Page) => page.getByRole("dialog", { name: "Eksik kalanlara gönderilsin mi?" });
+
+async function newsSend(page: Page, change?: (fixture: NewsSourceSend) => void) {
+  const fixture = new NewsSourceSend();
+  change?.(fixture);
+  await fixture.attach(page);
+  await page.goto(`/mail-tasks/show/${NEWS_SEND_ID}`);
+  await expect(details(page)).toContainText("v3 gönderildi");
+  return fixture;
+}
+
+test("a News send tells its record and version, and YK sends it to who missed it, landing on the extra send", async ({ page, skynotify, signIn, linkTo }) => {
+  void skynotify;
+  await signIn("yk");
+  const fixture = await newsSend(page);
+
+  await expect(details(page)).toContainText("Bahar kayıtları açıldı");
+  await expect(details(page)).toContainText("v3 gönderildi · kayıt şimdi v4");
+  // Who it was for, not the first recipient the API gives as its audience.
+  await expect(details(page)).toContainText(/Kime\s*Kayıtlı herkes/);
+  await expect(page.getByText("Deneme Bir")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Teslim" })).toContainText("2 kalıcı ret");
+  // The record's only send: nothing to list.
+  await expect(newsSends(page)).toHaveCount(0);
+
+  await resend(page).click();
+  await expect(resendDialog(page)).toContainText("Haberi hiç almamış olanlara gider.");
+  await expect(resendDialog(page)).toContainText("Kayıt şimdi v4. Giden sürüm: v3.");
+  await resendDialog(page).getByRole("button", { name: "Gönder" }).click();
+
+  await expect(page).toHaveURL(`/mail-tasks/show/${EXTRA_SEND_ID}`);
+  await expect(page.getByText("Eksik kalan 3 alıcı sıraya alındı.")).toBeVisible();
+  await expect(resendDialog(page)).toHaveCount(0);
+  expect(fixture.resends).toEqual([{ id: NEWS_SEND_ID, body: null }]);
+
+  // The extra send is still going out: it leads to the first one, and offers no other.
+  await expect(details(page).getByRole("link", { name: "İlk gönderime git" })).toHaveAttribute("href", linkTo(`/mail-tasks/show/${NEWS_SEND_ID}`));
+  await expect(newsSends(page).getByRole("listitem")).toHaveCount(2);
+  await expect(newsSends(page).getByRole("listitem").first()).toContainText("Ek");
+  await expect(newsSends(page).getByRole("listitem").first()).toContainText("bu gönderim");
+  await expect(resend(page)).toHaveCount(0);
+  await expect(toolbar(page).getByRole("button", { name: "Duraklat" })).toBeVisible();
+
+  await newsSends(page).getByRole("link", { name: "Kayıtlı herkes" }).click();
+  await expect(page).toHaveURL(`/mail-tasks/show/${NEWS_SEND_ID}`);
+  await expect(resend(page)).toBeVisible();
+});
+
+test("ADMIN sends to who missed it too; who may not send News reads the same page without the action", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("adminGroup");
+  await newsSend(page);
+  await expect(resend(page)).toBeVisible();
+
+  for (const profile of ["dk", "watcher", "newsPreparer", "sender", "approver"] as const) {
+    await signIn(profile);
+    await newsSend(page);
+    await expect(details(page)).toContainText("v3 gönderildi · kayıt şimdi v4");
+    await expect(page.getByText("Eksik kalanlara gönder")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Diğer eylemler" })).toHaveCount(0);
+  }
+});
+
+test("a send still going out, paused or emptied of its content is not sent to who missed it; a cancelled one is", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("yk");
+  const waiting = { pending: 5, processing: 0, sent: 35, failed: 2 };
+  await newsSend(page, (fixture) => {
+    fixture.first.counts = waiting;
+  });
+  await expect(toolbar(page).getByRole("button", { name: "Duraklat" })).toBeVisible();
+  await expect(resend(page)).toHaveCount(0);
+
+  await newsSend(page, (fixture) => {
+    fixture.first.counts = waiting;
+    fixture.first.paused = true;
+  });
+  await expect(toolbar(page).getByRole("button", { name: "Sürdür" })).toBeVisible();
+  await expect(resend(page)).toHaveCount(0);
+
+  await newsSend(page, (fixture) => {
+    fixture.contentAccess = "expired";
+  });
+  await expect(details(page)).toContainText("bahar-kayitlari");
+  await expect(page.getByText("Eksik kalanlara gönder")).toHaveCount(0);
+
+  await newsSend(page, (fixture) => {
+    fixture.first.cancelled = true;
+  });
+  await expect(page.getByRole("region", { name: "Teslim" })).toContainText("2 iptal");
+  await expect(resend(page)).toBeVisible();
+});
+
+test("the dialog says what may surprise, and why the extra send was refused", async ({ page, skynotify, signIn, linkTo }) => {
+  void skynotify;
+  await signIn("yk");
+  const fixture = await newsSend(page, (value) => {
+    value.current = { version: null, state: "not_published" };
+    value.retryable = 1;
+    value.audience = { type: "teams", teams: ["/UYELER/YAZILIM/WEBLAB", "/UYELER/YAZILIM/AIRLAB"] };
+  });
+  await expect(details(page)).toContainText("v3 gönderildi · kayıt yayında değil");
+  await expect(details(page)).toContainText(/Kime\s*WEBLAB, AIRLAB/);
+
+  fixture.refusal = { status: 409, code: "news_send.resend_open", params: { task_id: EXTRA_SEND_ID } };
+  await resend(page).click();
+  await expect(resendDialog(page)).toContainText("Kayıt artık yayında değil. Giden sürüm: v3.");
+  await expect(resendDialog(page)).toContainText("Başarısız 1 alıcı dahil değil; onları yeniden dene.");
+  const confirm = resendDialog(page).getByRole("button", { name: "Gönder" });
+  await confirm.click();
+  await expect(resendDialog(page).getByRole("alert")).toContainText("Bu kitleye bir ek gönderim sürüyor.");
+  await expect(resendDialog(page).getByRole("link", { name: "Ek gönderime git" })).toHaveAttribute("href", linkTo(`/mail-tasks/show/${EXTRA_SEND_ID}`));
+  await expect(confirm).toBeDisabled();
+  await resendDialog(page).getByRole("button", { name: "Vazgeç" }).click();
+
+  fixture.refusal = { status: 422, code: "news_send.no_recipients", params: { counts: {} } };
+  await resend(page).click();
+  await confirm.click();
+  await expect(resendDialog(page).getByRole("alert")).toHaveText("Eksik kalan alıcı yok.");
+  await resendDialog(page).getByRole("button", { name: "Vazgeç" }).click();
+
+  // The CMS or Keycloak did not answer: the same question may be asked again.
+  fixture.refusal = { status: 503, code: "news_send.audience_unavailable" };
+  await resend(page).click();
+  await confirm.click();
+  await expect(resendDialog(page).getByRole("alert")).toBeVisible();
+  await expect(confirm).toBeEnabled();
+});
+
+test("the dialog opens and closes from the keyboard, and gives the focus back", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("yk");
+  const fixture = await newsSend(page);
+  await resend(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(resendDialog(page)).toBeVisible();
+  await expect(resendDialog(page).locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(resendDialog(page)).toHaveCount(0);
+  await expect(resend(page)).toBeFocused();
+  expect(fixture.resends).toEqual([]);
+
+  await page.keyboard.press("Enter");
+  await resendDialog(page).getByRole("button", { name: "Vazgeç" }).focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(`/mail-tasks/show/${EXTRA_SEND_ID}`);
+});
+
+test("the record's sends that cannot be read say so, and are read again", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("watcher");
+  const fixture = await newsSend(page, (value) => {
+    value.addExtra();
+    value.listFails = true;
+  });
+  await expect(newsSends(page)).toContainText("Haberin gönderimleri yüklenemedi");
+  fixture.listFails = false;
+  await newsSends(page).getByRole("button", { name: "Tekrar dene" }).click();
+  await expect(newsSends(page).getByRole("listitem")).toHaveCount(2);
+});
+
+test("a News send passes axe's WCAG 2.2 AA checks, and on a 320 px phone nothing scrolls sideways", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("yk");
+  await newsSend(page, (fixture) => fixture.addExtra());
+  await expect(newsSends(page).getByRole("listitem")).toHaveCount(2);
+  const violations = async () =>
+    (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).exclude("iframe").analyze()).violations;
+  const wide = await violations();
+  expect(wide, JSON.stringify(wide, null, 2)).toEqual([]);
+  await resend(page).click();
+  await expect(resendDialog(page)).toBeVisible();
+  const asked = await violations();
+  expect(asked, JSON.stringify(asked, null, 2)).toEqual([]);
+  await resendDialog(page).getByRole("button", { name: "Vazgeç" }).click();
+
+  await page.setViewportSize({ width: 320, height: 720 });
+  await toolbar(page).getByRole("button", { name: "Diğer eylemler" }).click();
+  await page.getByRole("menuitem", { name: "Eksik kalanlara gönder" }).click();
+  await expect(resendDialog(page).getByRole("button", { name: "Gönder" })).toBeInViewport({ ratio: 1 });
+  await resendDialog(page).getByRole("button", { name: "Vazgeç" }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const phone = await violations();
+  expect(phone, JSON.stringify(phone, null, 2)).toEqual([]);
 });

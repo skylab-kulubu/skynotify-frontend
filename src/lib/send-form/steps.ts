@@ -31,10 +31,10 @@ export function audienceHeld(problems: SendProblems | null): boolean {
   return Boolean(problems.list || problems.teams || (problems.people && !peopleReady(problems.people)));
 }
 
-/** Whether what is sent keeps it from going: no template, or a field that cannot go as it is. */
+/** Whether what is sent keeps it from going: no channel or no inbox text, no template, or a field that cannot go as it is. */
 export function contentHeld(problems: SendProblems | null): boolean {
   if (!problems) return false;
-  return Boolean(problems.template || Object.keys(problems.fields).length > 0);
+  return Boolean(problems.delivery || problems.template || Object.keys(problems.fields).length > 0);
 }
 
 /**

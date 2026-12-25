@@ -123,6 +123,8 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   AttendeeNoteParts: { label: "Katılımcı notunun parçaları" },
   AwardName: { label: "Ödül" },
   CompetitionName: { label: "Yarışma adı" },
+  CompetitionId: { label: "Yarışma kimliği" },
+  ResultUrl: { label: "Sonuç sayfası bağlantısı" },
   CertificateCount: { label: "Sertifika sayısı" },
   CertificateLine: { label: "Sertifika koşulu" },
   CertificateNote: { label: "Sertifika notu" },
@@ -244,6 +246,7 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   TotalCount: { label: "Toplam alıcı" },
   ReasonText: { label: "Nedenin açıklaması" },
   ScheduledAt: { label: "Gidiş zamanı" },
+  Channels: { label: "Kanal" },
   SendUrl: { label: "Gönderim sayfası" },
 
   // Forms.
