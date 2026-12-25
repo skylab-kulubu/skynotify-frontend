@@ -21,6 +21,7 @@ import { ApiError } from "./api/errors";
 import type { CsvSource } from "./csv-download";
 import { formatClubTime } from "./format";
 import { pageRange } from "./list-view";
+import type { NewsSource } from "./news-source";
 import { mailRecipientLabel, recipientLabel } from "./people";
 import type { FailureCounts } from "./send-retry";
 import type { SendSchedule } from "./send-schedule";
@@ -85,6 +86,8 @@ export type Send = Readonly<{
   /** The values it goes with, read with sendVariables: null for a sensitive send and once emptied, not an object from some backends. */
   body_variables?: unknown;
   recipient_counts: SendRecipientCounts;
+  /** The News record it was made of (news-source.ts); null for any other send, absent from a backend before it. */
+  source?: NewsSource | null;
   /**
    * Whether the viewer may open the send's content (skynotify-backend, sent mail
    * content): its recipients' mails as they were sent. Missing from a backend
@@ -582,6 +585,14 @@ export function returnedCount(counts: SendRecipientCounts): number | null {
   return Math.max(0, (counts.undelivered ?? 0) - (counts.refused ?? 0));
 }
 
+/** "4 geri döndü", or that nobody knows; null when none came back. */
+export function returnedText(counts: SendRecipientCounts): string | null {
+  const returned = returnedCount(counts);
+  if (returned) return `${formatCount(returned)} geri döndü`;
+  // A mail that never went out cannot come back.
+  return returned === null && counts.sent > 0 ? "geri dönen bilinmiyor" : null;
+}
+
 /** The four figures over a send: who it reached, who opened and clicked (a tracked send), who it did not reach. */
 export function sendFigures(counts: SendRecipientCounts): {
   total: number;
@@ -597,9 +608,8 @@ export function sendFigures(counts: SendRecipientCounts): {
   if (waiting) reachedParts.push(`${formatCount(waiting)} sırada`);
   if (counts.suppressed_but_sent) reachedParts.push(`${formatCount(counts.suppressed_but_sent)} engellenen adrese gitti`);
   const notReachedParts: string[] = [];
-  if (returned) notReachedParts.push(`${formatCount(returned)} geri döndü`);
-  // A mail that never went out cannot come back.
-  else if (returned === null && counts.sent > 0) notReachedParts.push("geri dönen bilinmiyor");
+  const returnedPart = returnedText(counts);
+  if (returnedPart) notReachedParts.push(returnedPart);
   if (counts.refused) notReachedParts.push(`${formatCount(counts.refused)} gönderilirken reddedildi`);
   if (counts.suppressed) notReachedParts.push(`${formatCount(counts.suppressed)} engellenen adres`);
   if (counts.cancelled) notReachedParts.push(`${formatCount(counts.cancelled)} iptal edildi`);

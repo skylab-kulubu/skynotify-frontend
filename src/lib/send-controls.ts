@@ -37,7 +37,9 @@ export function changesSchedule(send: Send, viewer: Viewer): boolean {
 /** What the viewer may do to a send now, in the order the page shows them. */
 export function sendControls(send: Send, viewer: Viewer): SendControl[] {
   if (neverWentOut(send)) return changesSchedule(send, viewer) ? ["cancel"] : [];
-  if (send.audience.kind === "single" || send.cancelled_at || !mayControl(send, viewer)) return [];
+  // A News send's audience reads as a single mail's; its source says it went to many.
+  const single = send.audience.kind === "single" && !send.source;
+  if (single || send.cancelled_at || !mayControl(send, viewer)) return [];
   const unfinished = send.recipient_counts.pending + send.recipient_counts.processing > 0;
   if (send.paused_at) return unfinished ? ["resume", "cancel"] : ["resume"];
   return unfinished ? ["pause", "cancel"] : [];
