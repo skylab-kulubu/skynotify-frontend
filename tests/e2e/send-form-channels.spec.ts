@@ -20,6 +20,7 @@ const PEOPLE = [
   { full_name: "Ali Can", email: "ali@ornek.com" },
 ];
 const INBOX = { title: "Bahar şenliği", summary: "Cuma 18.00, Davutpaşa", link: "/events/bahar" };
+const INBOX_LATER = { ...INBOX, title: "Bahar şenliği ertelendi" };
 
 function seed(skynotify: MockSkyNotify, channels: { inbox?: boolean; schedule?: boolean } | null = { schedule: true }) {
   const template = skynotify.addTemplate({
@@ -320,9 +321,10 @@ test("a draft keeps the inbox text and sends it", async ({ page, skynotify, sign
   const id = skynotify.writeDraft({ template_id: template, mail_list_id: group, body_variables: {}, channels: ["inbox"], inbox: INBOX });
   await page.goto(`/mail-tasks/create?draft=${id}`);
   await expect(page.getByLabel("Kutu başlığı")).toHaveValue(INBOX.title);
-  await page.getByLabel("Kutu başlığı").fill("Bahar şenliği ertelendi");
-  await expect(page.getByText(/^Taslak kaydedildi · /)).toBeVisible();
-  expect(skynotify.drafted()[0]).toMatchObject({ channels: ["inbox"], inbox: { ...INBOX, title: "Bahar şenliği ertelendi" } });
+  await page.getByLabel("Kutu başlığı").fill(INBOX_LATER.title);
+  // An opened draft says it is saved already: wait for the save itself.
+  await expect.poll(() => (skynotify.drafted()[0].inbox as typeof INBOX).title).toBe(INBOX_LATER.title);
+  expect(skynotify.drafted()[0]).toMatchObject({ channels: ["inbox"], inbox: INBOX_LATER });
   await next(page);
   await page.getByRole("button", { name: "Gönder…", exact: true }).click();
   await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
