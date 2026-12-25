@@ -46,7 +46,7 @@ describe("club.news", () => {
   it("says in the footer why this reader got it, beside their way out of that category", async () => {
     const { meta, html, plainText } = await rendered();
     const filled = fillSampleValues(html, meta.sample);
-    assert.match(filled, /Bu e-postayı\s+SKY LAB üyesi olduğun için alıyorsun\s+\(Kulüp geneli · Duyurular\)\./);
+    assert.match(filled, /Bu e-postayı\s+SKY LAB hesabın olduğu için alıyorsun\s+\(Kulüp geneli · Duyurular\)\./);
     assert.ok(plainText.includes("{{if .AudienceReason}}Bu e-postayı {{.AudienceReason}} alıyorsun{{if .CategoryLabel}} ({{.CategoryLabel}}){{end}}.{{end}}"));
     assert.match(filled, /Gönderen: SKY LAB, Yıldız Teknik Üniversitesi ·\s*(<!-- -->)?\s*<a[^>]*href="mailto:info@yildizskylab.com"/);
     assert.match(html, /href="\{\{\.UnsubscribeUrl\}\}"/);
