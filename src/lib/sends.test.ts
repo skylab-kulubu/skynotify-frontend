@@ -11,6 +11,7 @@ import { ApiError } from "./api/errors";
 import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
 import {
   audienceLabel,
+  sendAudienceLabel,
   composeHref,
   CONTENT_MISSING_TEXT,
   contentNote,
@@ -515,6 +516,19 @@ describe("the audience of a send", () => {
       name: "Gecekodu",
       detail: null,
       listId: "group-1",
+    });
+  });
+
+  it("names a News send by its audience, not by the first of its people", () => {
+    const send = { audience: audience({ kind: "single", recipient_full_name: "Ayşe Yılmaz", recipient_email: "ayse@example.com" }) };
+    const source = { kind: "news", slug: "bahar", version: 3 } as const;
+    assert.equal(sendAudienceLabel(send).name, "Ayşe Yılmaz");
+    assert.equal(sendAudienceLabel({ ...send, source }).name, "Ayşe Yılmaz");
+    assert.deepEqual(sendAudienceLabel({ ...send, source: { ...source, audience_type: "members", teams: [], year: null } }), {
+      kind: "people",
+      name: "Kayıtlı herkes",
+      detail: null,
+      listId: null,
     });
   });
 

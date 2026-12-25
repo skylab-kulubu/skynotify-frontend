@@ -8,14 +8,19 @@ import { describe, it } from "node:test";
 import { ApiError } from "./api/errors";
 import { json, scriptedClient, TEST_BASE_URL } from "./api/testing";
 import { accessOf } from "./roles";
+import { newsAudienceName } from "./news-audience";
 import {
+  audiencePicked,
   countFor,
   countParts,
   emptyNewsDraft,
   fetchNewsAvailability,
   fetchNewsCount,
+  fetchNewsYear,
   mailLinks,
   newsAccess,
+  noAccountNote,
+  PICK_AUDIENCE,
   newsCountRequest,
   newsSendHref,
   newsFailure,
@@ -28,6 +33,7 @@ import {
   sendProblems,
   teamOptions,
   testNewsMail,
+  type NewsDraft,
   type NewsSendCount,
 } from "./news-send";
 import { COMMERCIAL_STATEMENT } from "./send-form/purpose";
@@ -44,6 +50,10 @@ const count = (overrides: Partial<NewsSendCount["counts"]> = {}, alreadySent: st
   already_sent_task_id: alreadySent,
   source: { ref: "news:bahar-kayitlari", slug: "bahar-kayitlari", version: 3, kind: "duyuru" },
 });
+
+const YEAR = { season_id: "5e0f0000-0000-4000-8000-000000000026", label: "2026–2027" };
+/** A draft its sender picked an audience for: everyone registered unless a test says. */
+const pickedDraft = (audience: NewsDraft["audience"] = { type: "members", teams: [] }): NewsDraft => ({ ...emptyNewsDraft("bahar-kayitlari"), audience });
 
 describe("the address", () => {
   it("is the send form with source=news and the slug", () => {
@@ -107,7 +117,7 @@ describe("what goes to the API", () => {
     );
     assert.deepEqual(await fetchNewsAvailability(api), { available: true, read_more: "pages" });
     assert.equal((await previewNewsMail(api, draft)).subject, "Duyuru: Kayıtlar");
-    assert.equal((await fetchNewsCount(api, draft)).counts.total, 192);
+    assert.equal((await fetchNewsCount(api, draft))?.counts.total, 192);
     assert.equal((await testNewsMail(api, draft)).id, "t1");
     assert.equal((await sendNews(api, draft)).id, "s1");
     assert.deepEqual(
@@ -115,6 +125,52 @@ describe("what goes to the API", () => {
       ["GET /news_sends/availability", "POST /news_sends/preview", "POST /news_sends/count", "POST /news_sends/test", "POST /news_sends"],
     );
     assert.deepEqual(JSON.parse(calls[2].body ?? "{}"), newsCountRequest(draft));
+  });
+});
+
+describe("the audience", () => {
+  it("is nobody's until one is picked: nothing is counted, and nothing can be sent", async () => {
+    const draft = { ...emptyNewsDraft("bahar-kayitlari"), statement: true };
+    const { api, calls } = scriptedClient(json(200, { subject: "Kayıtlar", plain_text: "x", html: "<p>x</p>" }));
+    assert.equal(audiencePicked(draft), false);
+    assert.equal(newsCountRequest(draft), null);
+    assert.equal(await fetchNewsCount(api, draft), null);
+    assert.deepEqual(sendProblems(draft, null), [PICK_AUDIENCE]);
+    await assert.rejects(async () => sendNews(api, draft));
+    await assert.rejects(async () => scheduleNews(api, draft, "2026-12-26T10:00:00+03:00"));
+    assert.equal(calls.length, 0);
+    // The record itself is shown all the same.
+    await previewNewsMail(api, draft);
+    assert.deepEqual(JSON.parse(calls[0].body ?? "{}").audience, { type: "members", teams: [] });
+  });
+
+  it("names the year it was picked for, never teams with it", () => {
+    const draft = pickedDraft({ type: "year_members", teams: ["g1"], year: YEAR });
+    assert.deepEqual(newsSendRequest(draft).audience, { type: "year_members", teams: [], season_id: YEAR.season_id });
+    assert.equal(audiencePicked(pickedDraft({ type: "year_members", teams: [] })), false);
+    assert.equal(audiencePicked(pickedDraft({ type: "teams", teams: [] })), false);
+  });
+
+  it("offers the year's members only when the server counts a year", async () => {
+    const { api, calls } = scriptedClient(
+      json(200, count({ year: YEAR })),
+      json(200, count()),
+      json(400, { code: "validation.error" }),
+      json(409, { code: "news_send.year_not_set" }),
+    );
+    assert.deepEqual(await fetchNewsYear(api, "bahar-kayitlari"), YEAR);
+    assert.deepEqual(JSON.parse(calls[0].body ?? "{}"), { slug: "bahar-kayitlari", audience: { type: "year_members", teams: [] } });
+    for (let i = 0; i < 3; i += 1) assert.equal(await fetchNewsYear(api, "bahar-kayitlari"), null);
+  });
+
+  it("of a send already made is said by its own name", () => {
+    assert.equal(newsAudienceName({ audience_type: "members", teams: [], year: null }), "Kayıtlı herkes");
+    assert.equal(newsAudienceName({ audience_type: "year_members", teams: [], year: YEAR }), "2026–2027 yılı üyeleri");
+    assert.equal(newsAudienceName({ audience_type: "year_members" }), "Yılın üyeleri");
+    assert.equal(newsAudienceName({ audience_type: "teams", teams: ["/UYELER/ARGE/AIRLAB"] }), "AIRLAB");
+    assert.equal(newsAudienceName({ audience_type: "teams", teams: ["g1"] }), "1 ekip");
+    assert.equal(newsAudienceName({ audience_type: "teams", teams: ["g1", "g2"] }), "2 ekip");
+    assert.equal(newsAudienceName({}), null);
   });
 });
 
@@ -154,10 +210,22 @@ describe("the live count", () => {
       { key: "no_email", label: "Adresi yok", value: 1 },
     ]);
   });
+
+  it("does not call everyone registered members", () => {
+    assert.deepEqual(countParts(count(), "members")[0], { key: "members", label: "Kayıtlı kişiler", value: 180 });
+    assert.deepEqual(countParts(count(), "year_members")[0], { key: "members", label: "Üyeler", value: 180 });
+  });
+
+  it("says how many of the year's members have no account to write to", () => {
+    const { skipped } = count().counts;
+    assert.equal(noAccountNote(count({ skipped: { ...skipped, no_account: 5 } })), "5 üye hesabını açmadığı için almayacak.");
+    assert.equal(noAccountNote(count({ skipped: { ...skipped, no_account: 0 } })), null);
+    assert.equal(noAccountNote(count()), null);
+  });
 });
 
 describe("what stops a send", () => {
-  const ready = { ...emptyNewsDraft("bahar-kayitlari"), statement: true };
+  const ready = { ...pickedDraft(), statement: true };
 
   it("is nothing for a ready draft with people to reach", () => {
     assert.deepEqual(sendProblems(ready, count()), []);
@@ -186,7 +254,7 @@ describe("what stops a send", () => {
 });
 
 describe("the count a send reads", () => {
-  const members = { ...emptyNewsDraft("bahar-kayitlari"), statement: true };
+  const members = { ...pickedDraft(), statement: true };
   const teams = { ...members, audience: { type: "teams" as const, teams: ["g1"] } };
 
   it("is the count of the draft's audience", () => {
@@ -212,7 +280,7 @@ describe("errors", () => {
 });
 
 describe("the inbox and the time of a News send", () => {
-  const draft = { ...emptyNewsDraft("bahar-kayitlari"), statement: true };
+  const draft = { ...pickedDraft(), statement: true };
   const inbox = { ...draft, delivery: { email: false, inbox: true, title: "", summary: "", link: "" } };
 
   it("says nothing of the channels for mail alone", async () => {

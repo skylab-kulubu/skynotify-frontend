@@ -24,7 +24,7 @@ import { mailRecipientLabel } from '@/lib/people';
 import { changesSchedule } from '@/lib/send-controls';
 import { editableUntil, goesAt, lateNote, neverWentOut, sendWaits } from '@/lib/send-schedule';
 import {
-  audienceLabel,
+  sendAudienceLabel,
   contentOpens,
   fetchRecipientPage,
   fetchSend,
@@ -314,7 +314,7 @@ function useSectionFromTab() {
 /** "GECEKODU üyeleri · 24 Kas 14:02": who it went to (a list linked for one who reads lists, a person's address) and when. */
 function SendLine({ send }: { send: Send }) {
   const { can } = useConsole().access;
-  const audience = audienceLabel(send.audience);
+  const audience = sendAudienceLabel(send);
   return (
     <p className="min-w-0 text-xs break-words text-muted-foreground">
       {audience.listId && can['list.read'] ? (

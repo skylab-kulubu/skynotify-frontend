@@ -21,6 +21,7 @@ import { ApiError } from "./api/errors";
 import type { CsvSource } from "./csv-download";
 import { formatClubTime } from "./format";
 import { pageRange } from "./list-view";
+import { newsAudienceName, type NewsYear } from "./news-audience";
 import { mailRecipientLabel, recipientLabel } from "./people";
 import type { InboxCounts, InboxMessage, SendChannels } from "./send-channels";
 import type { FailureCounts } from "./send-retry";
@@ -137,6 +138,10 @@ export type Send = Readonly<{
 export type SendSource = Readonly<{
   kind: "news";
   slug: string;
+  /** Who it went to (news-audience.ts); absent from an older backend. */
+  audience_type?: string;
+  teams?: readonly string[];
+  year?: NewsYear | null;
   /** The record's version the mail was made of. */
   version: number;
   current_version?: number | null;
@@ -755,7 +760,7 @@ export function dayLabel(date: string): string {
 export type AudienceLabel = Readonly<{
   /**
    * An internal mailing list, a Keycloak group (shown as Harici), the one
-   * recipient of a single send, the people of a Mail onayı request, or
+   * recipient of a single send, the people of a Mail onayı request or of a News send, or
    * the Teams of a Team mail request (`name` the first, `more` the rest).
    */
   kind: "list" | "group" | "person" | "people" | "form" | "team";
@@ -795,6 +800,12 @@ export function audienceLabel(audience: SendAudience): AudienceLabel {
   }
   const kind = audience.source === "keycloak" ? "group" : "list";
   return { kind, name: audience.name?.trim() || UNNAMED[kind], detail: null, listId: audience.mail_list_id };
+}
+
+/** Who a send went to: a News send's audience by its own name, not the first of its people the API gives. */
+export function sendAudienceLabel({ audience, source }: Pick<Send, "audience" | "source">): AudienceLabel {
+  const news = source ? newsAudienceName(source) : null;
+  return news ? { kind: "people", name: news, detail: null, listId: null } : audienceLabel(audience);
 }
 
 export function templateLabel(send: { template_name: string | null }): string {

@@ -1,7 +1,7 @@
 'use client';
 
-// "Haberden gönder": a published News record mailed to every member or to some
-// teams. The panel and the site open it as
+// "Haberden gönder": a published News record mailed to everyone registered,
+// to the members of the membership year or to some teams. The panel and the site open it as
 // /mail-tasks/create?source=news&slug=<slug>; SkyNotify opens it with no slug,
 // to type one in. Every step reads skynotify-backend: the preview is the
 // server's own rendering of club.news, the count is core's, a test mail goes
@@ -32,6 +32,11 @@ import { useApi, useApiLoad } from '@/lib/api/react';
 import {
   countFor,
   countParts,
+  audiencePicked,
+  fetchNewsYear,
+  noAccountNote,
+  PICK_AUDIENCE,
+  yearGone,
   mailReach,
   newsDeliveryProblems,
   newsFailure,
@@ -56,6 +61,7 @@ import {
   type NewsSendCount,
   type RenderedNewsMail,
 } from '@/lib/news-send';
+import { EVERYONE, yearMembersName, type NewsAudienceType } from '@/lib/news-audience';
 import { DeliveryFields } from '@/components/mail-approvals/DeliveryFields';
 import { InboxCard } from '@/components/mail-approvals/SendPlan';
 import { channelsText, type InboxMessage } from '@/lib/send-channels';
@@ -212,11 +218,25 @@ function NewsCompose({ slug, canSend, offersInbox, schedules }: { slug: string; 
 
   const previewKey = JSON.stringify({ ...settled, statement: null, delivery: null });
   const preview = useApiLoad((client, signal) => previewNewsMail(client, settled, signal), previewKey);
-  const teamsChosen = settled.audience.type === 'members' || settled.audience.teams.length > 0;
-  const count = useApiLoad(
-    (client, signal) => (teamsChosen ? fetchNewsCount(client, settled, signal) : Promise.resolve(null)),
-    JSON.stringify(newsCountRequest(settled)),
-  );
+  // The year whose members may be picked; the option is not there without one.
+  const openYear = useApiLoad((client, signal) => fetchNewsYear(client, slug, signal), `news-year:${slug}`);
+  const year = openYear.status === 'success' ? openYear.data : null;
+  const [yearProblem, setYearProblem] = useState<string | null>(null);
+  /** The year picked is over: nothing goes to another year's members, so the audience is picked again. */
+  const dropYear = (why: string) => {
+    setYearProblem(`${why} Kitleyi yeniden seç.`);
+    set({ audience: { type: null, teams: draft.audience.teams } });
+    void openYear.reload();
+  };
+  const count = useApiLoad(async (client, signal) => {
+    try {
+      return await fetchNewsCount(client, settled, signal);
+    } catch (error) {
+      const failure = asApiError(error);
+      if (!signal?.aborted && yearGone(failure)) dropYear(failure.message);
+      throw error;
+    }
+  }, JSON.stringify(newsCountRequest(settled)));
   const listsAllowed = sendAccess(can).list;
   const lists = useApiLoad(
     (client, signal) => (draft.audience.type === 'teams' && listsAllowed ? fetchSendableLists(client, signal) : Promise.resolve([])),
@@ -249,7 +269,11 @@ function NewsCompose({ slug, canSend, offersInbox, schedules }: { slug: string; 
   const problems = sendProblems(draft, currentCount, { schedules });
   const noMail = inboxAlone(draft.delivery);
   const wrongDelivery = newsDeliveryProblems(draft.delivery);
-  const noTeams = draft.audience.type === 'teams' && draft.audience.teams.length === 0;
+  const picked = audiencePicked(draft);
+  const pick = (type: NewsAudienceType) => {
+    setYearProblem(null);
+    set({ audience: { type, teams: draft.audience.teams, ...(type === 'year_members' && year ? { year } : {}) } });
+  };
 
   const goTo = (next: NewsStep) => {
     setMoved(true);
@@ -257,7 +281,7 @@ function NewsCompose({ slug, canSend, offersInbox, schedules }: { slug: string; 
     setStep(next);
   };
   const next = () => {
-    if (step === AUDIENCE_STEP && noTeams) {
+    if (step === AUDIENCE_STEP && !picked) {
       setTried(true);
       return;
     }
@@ -284,6 +308,7 @@ function NewsCompose({ slug, canSend, offersInbox, schedules }: { slug: string; 
   /** Why it did not go, with the send there is already when the answer names one. */
   function failed(error: unknown) {
     const failure = asApiError(error);
+    if (yearGone(failure)) return dropYear(failure.message);
     const existing = typeof failure.params?.task_id === 'string' ? failure.params.task_id : null;
     setSendProblem(
       existing ? (
@@ -398,11 +423,12 @@ function NewsCompose({ slug, canSend, offersInbox, schedules }: { slug: string; 
         {heading}
         <RadioGroup
           aria-label="Kitle"
-          value={draft.audience.type}
-          onValueChange={(type) => set({ audience: { type: type === 'teams' ? 'teams' : 'members', teams: draft.audience.teams } })}
-          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+          value={draft.audience.type ?? ''}
+          onValueChange={(type) => pick(type as NewsAudienceType)}
+          className={year ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-1 gap-2 sm:grid-cols-2'}
         >
-          <RadioCard value="members" label="Tüm üyeler" description="Kulübün bütün üyeleri" />
+          <RadioCard value="members" label={EVERYONE} description="SKY LAB hesabı olan herkes" />
+          {year ? <RadioCard value="year_members" label={yearMembersName(year)} description="Bu yılın ücretini ödeyenler" /> : null}
           <RadioCard value="teams" label="Ekipler" description="Alt ekipleri ve takipçileriyle" />
         </RadioGroup>
         {draft.audience.type === 'teams' ? (
@@ -411,7 +437,7 @@ function NewsCompose({ slug, canSend, offersInbox, schedules }: { slug: string; 
               aria-label="Ekipler"
               items={teams}
               value={draft.audience.teams}
-              onValueChange={(picked) => set({ audience: { type: 'teams', teams: picked } })}
+              onValueChange={(chosen) => set({ audience: { type: 'teams', teams: chosen } })}
               placeholder={lists.status === 'loading' ? 'Ekipler yükleniyor…' : 'Ekip seç'}
               emptyText="Bu adla bir ekip yok."
             />
@@ -419,12 +445,12 @@ function NewsCompose({ slug, canSend, offersInbox, schedules }: { slug: string; 
             <Notice tone="warning">Ekip listesini görmek için liste okuma yetkisi gerekiyor.</Notice>
           )
         ) : null}
-        {tried && noTeams ? (
+        {yearProblem || (tried && !picked) ? (
           <p role="alert" className="text-xs text-destructive">
-            En az bir ekip seç.
+            {yearProblem ?? (draft.audience.type === 'teams' ? 'En az bir ekip seç.' : PICK_AUDIENCE)}
           </p>
         ) : null}
-        <LiveCount state={count} waiting={!teamsChosen} delivery={draft.delivery} />
+        <LiveCount state={count} draft={draft} />
         <FormActions cancel={back} submit={goOn} />
       </section>
     ) : step === FORMAT_STEP ? (
@@ -472,7 +498,7 @@ function NewsCompose({ slug, canSend, offersInbox, schedules }: { slug: string; 
         {noMail ? null : (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-3">
-              <Button variant="outline" pending={testing} onClick={() => void sendTest()}>
+              <Button variant="outline" pending={testing} disabled={!picked} onClick={() => void sendTest()}>
                 Kendime deneme gönder
               </Button>
               <span className="text-xs text-subtle-foreground">Yalnız kendi adresine gider, gönderime sayılmaz.</span>
@@ -499,9 +525,9 @@ function NewsCompose({ slug, canSend, offersInbox, schedules }: { slug: string; 
         {canSend ? null : (
           <Notice tone="info">Haberi gönderme yetkin yok; haberden gönderimi onaya sunma yolu henüz yok.</Notice>
         )}
-        {sendProblem ? (
+        {(yearProblem ?? sendProblem) ? (
           <p role="alert" className="text-sm text-destructive">
-            {sendProblem}
+            {yearProblem ?? sendProblem}
           </p>
         ) : null}
         <FormActions
@@ -589,8 +615,9 @@ function NewsPreview({ state, showError }: { state: ReturnType<typeof useApiLoad
   );
 }
 
-function LiveCount({ state, waiting, delivery }: { state: ReturnType<typeof useApiLoad<NewsSendCount | null>>; waiting: boolean; delivery: DeliveryInput }) {
-  if (waiting) return <p className="text-xs text-subtle-foreground">Sayı için en az bir ekip seç.</p>;
+function LiveCount({ state, draft }: { state: ReturnType<typeof useApiLoad<NewsSendCount | null>>; draft: NewsDraft }) {
+  const { audience, delivery } = draft;
+  if (!audiencePicked(draft)) return audience.type === 'teams' ? <p className="text-xs text-subtle-foreground">Sayı için en az bir ekip seç.</p> : null;
   if (state.status === 'loading') return <p className="text-xs text-subtle-foreground">Alıcılar sayılıyor…</p>;
   if (state.status === 'error') return <Notice tone="danger">{state.error.message}</Notice>;
   if (!state.data) return null;
@@ -606,18 +633,25 @@ function LiveCount({ state, waiting, delivery }: { state: ReturnType<typeof useA
             <span className="font-medium tabular-nums">{formatCount(reach)}</span> {delivery.inbox ? 'kişi' : 'kişiye gider'}
             {counts.already_received > 0 ? ` (${formatCount(counts.already_received)} kişi zaten aldı, atlanacak)` : ''}.
           </p>
-          <CountBreakdown count={state.data} />
+          <CountBreakdown count={state.data} audience={audience.type} />
         </>
       )}
+      <NoAccount count={state.data} />
     </div>
   );
 }
 
+/** The year's members it cannot reach: they paid and have no account yet. */
+function NoAccount({ count }: { count: NewsSendCount }) {
+  const note = noAccountNote(count);
+  return note ? <p className="text-xs text-warning">{note}</p> : null;
+}
+
 /** Who the count reaches and whom it leaves out (countParts), in one line. */
-function CountBreakdown({ count }: { count: NewsSendCount }) {
+function CountBreakdown({ count, audience }: { count: NewsSendCount; audience: NewsAudienceType | null }) {
   return (
     <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-subtle-foreground">
-      {countParts(count).map((part) => (
+      {countParts(count, audience).map((part) => (
         <div key={part.key} className="flex gap-1">
           <dt>{part.label}:</dt>
           <dd className="tabular-nums text-secondary-foreground">{formatCount(part.value)}</dd>
@@ -627,7 +661,11 @@ function CountBreakdown({ count }: { count: NewsSendCount }) {
   );
 }
 
-const audienceWords = (draft: NewsDraft) => (draft.audience.type === 'members' ? 'Tüm üyeler' : `${formatCount(draft.audience.teams.length)} ekip`);
+function audienceWords({ audience }: NewsDraft): string {
+  if (audience.type === null) return 'Seçilmedi';
+  if (audience.type === 'teams') return `${formatCount(audience.teams.length)} ekip`;
+  return audience.type === 'members' ? EVERYONE : yearMembersName(audience.year);
+}
 
 /** The send read back: to whom and how many, how, with what subject, and the links the mail carries. */
 function Review({
@@ -654,7 +692,7 @@ function Review({
           {formatCount(mailReach(count))} kişi
           {count.counts.already_received > 0 ? ` (${formatCount(count.counts.already_received)} kişi zaten aldı, atlanacak)` : ''}
         </p>
-        <CountBreakdown count={count} />
+        <CountBreakdown count={count} audience={draft.audience.type} />
       </div>
     ) : (
       '—'
@@ -684,10 +722,16 @@ function Review({
     { label: 'Kutu', value: inboxReach(count) ?? '—' },
     { label: 'Kutu metni', value: <InboxText text={inboxText} /> },
   ];
+  const audience = (
+    <>
+      <p>{audienceWords(draft)}</p>
+      {count ? <NoAccount count={count} /> : null}
+    </>
+  );
   return (
     <Facts
       className="text-sm"
-      items={[{ label: 'Kitle', value: audienceWords(draft) }, ...(email ? [mailCount] : []), ...(inbox ? inboxFacts : []), ...(email ? mailFacts : [])]}
+      items={[{ label: 'Kitle', value: audience }, ...(email ? [mailCount] : []), ...(inbox ? inboxFacts : []), ...(email ? mailFacts : [])]}
     />
   );
 }

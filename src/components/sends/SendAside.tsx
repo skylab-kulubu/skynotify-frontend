@@ -17,7 +17,7 @@ import { actorName, fetchSendEvents, type SendEvent } from '@/lib/send-events';
 import { categoryTeam, purposeText, type StoredPurpose } from '@/lib/send-form/purpose';
 import { uncertainCount } from '@/lib/send-retry';
 import { neverWentOut } from '@/lib/send-schedule';
-import { audienceLabel, contentNote, formatCount, formatSendTime, sendFigures, templateLabel, type Send } from '@/lib/sends';
+import { sendAudienceLabel, contentNote, formatCount, formatSendTime, sendFigures, templateLabel, type Send } from '@/lib/sends';
 import { sendTracked } from '@/lib/tracking-report';
 import { channelsText, goesByMail } from '@/lib/send-channels';
 import { ContentViewsSection } from './ContentViews';
@@ -75,7 +75,7 @@ function sender(events: Query<SendEvent[]>): string | null {
 /** Ayrıntılar: the template and its key, who it went to, who made it and when, tracking, purpose, and whether the content opens. */
 function FactsBlock({ send, events }: { send: Send; events: Query<SendEvent[]> }) {
   const { access: { can }, formsUrl } = useConsole();
-  const audience = audienceLabel(send.audience);
+  const audience = sendAudienceLabel(send);
   // A Forms form's respondents: the way to its answers in the Forms console, as the send list had it.
   const formHref = audience.formId && formsUrl ? formResponsesHref(formsUrl, audience.formId) : null;
   // What a send that never went out would have held is not kept as sent: nothing opens.

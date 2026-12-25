@@ -318,8 +318,9 @@ test.describe("a send's page", () => {
     const { free, listId } = seed(skynotify);
     skynotify.openSchedules(NOW);
     const send = skynotify.addScheduled({ templateId: free.id, listId, at: "2026-12-24T08:00:00Z", variables: { Subject: "x" } });
-    skynotify.setDelivery(send, { source: { kind: "news", ref: "n1", slug: "gecekodu", version: 2, current_version: 3, current_state: "published", changed: true } });
+    skynotify.setDelivery(send, { source: { kind: "news", audience_type: "members", ref: "n1", slug: "gecekodu", version: 2, current_version: 3, current_state: "published", changed: true } });
     await page.goto(`/mail-tasks/show/${send}`);
+    await expect(page.getByText("Kayıtlı herkes").first()).toBeVisible();
     await expect(page.getByText("Haber zamanlandıktan sonra değişti")).toBeVisible();
     await page.getByRole("button", { name: "Yeni hâlini al" }).click();
     await expect(page.getByText("Haber zamanlandıktan sonra değişti")).toHaveCount(0);
