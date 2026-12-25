@@ -186,7 +186,7 @@ export function withRefusedRows(
 function unanswered(error: ApiError, action: ApprovalActionName): ApprovalRefusal {
   const cause = error.status === 0 ? "Sunucudan yanıt gelmedi." : `Sunucu bir hatayla yanıt verdi (HTTP ${error.status}).`;
   if (SUBMISSIONS.includes(action)) {
-    return { text: `${cause} İstek sunulmuş olabilir. Yeniden sunarsan önce ona bakılır, ikinci istek açılmaz.`, reload: false };
+    return { text: `${cause} İstek sunulmuş olabilir. Bu sayfadan yeniden sunarsan önce ona bakılır. Sayfadan ayrılırsan yeniden sunmadan önce Onaylar listesine bak.`, reload: false };
   }
   if (action === "approve") {
     return {

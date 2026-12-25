@@ -2,8 +2,8 @@
 
 import { PanelDialog } from '@/components/common/PanelDialog';
 import { PrimaryActions } from '@/components/common/PanelDialog';
-import { channelsText, goesByMail, goesToInbox } from '@/lib/send-channels';
-import type { DeliveryFields } from '@/lib/send-form/delivery';
+import { goesByMail, goesToInbox } from '@/lib/send-channels';
+import { channelLines, type ChannelLine, type DeliveryFields } from '@/lib/send-form/delivery';
 import { ApprovalTime, type AskedTime } from './ApprovalTime';
 import type { ApprovalRequest } from '@/lib/mail-approvals/edit';
 import type { ListRow } from '@/lib/mailing-lists';
@@ -48,10 +48,31 @@ export function confirmedSend(chosen: Exclude<Confirming, { kind: 'submit' }>): 
 
 export const personText = ({ name, email }: PersonRow) => (name ? `${name} <${email}>` : email);
 
-export function audienceText(list: ListRow | null, size: number | null) {
+/** The list and how many it mails; with `size` undefined its name alone, where each channel has a count of its own (ChannelCounts). */
+export function audienceText(list: ListRow | null, size: number | null | undefined) {
   if (!list) return '';
+  if (size === undefined) return `“${list.name}” listesi`;
   const count = size === null ? 'kişi sayısı bilinmiyor' : `${formatCount(size)} kişi`;
   return `“${list.name}” listesi (${count})`;
+}
+
+/** The channels of a send that goes to the inbox, each with how many it reaches once counted; nothing for mail alone. */
+export function ChannelCounts({ goes, counted }: { goes: Partial<DeliveryFields>; counted: readonly ChannelLine[] | null }) {
+  const lines = channelLines(goes, null);
+  if (!lines) return null;
+  return (
+    <div>
+      <dt className="text-xs text-subtle-foreground">Kanallar</dt>
+      {lines.map(({ label }) => {
+        const count = counted?.find((line) => line.label === label)?.count;
+        return (
+          <dd key={label} className="text-foreground">
+            {count ? `${label}: ${count}` : label}
+          </dd>
+        );
+      })}
+    </div>
+  );
 }
 
 /**
@@ -64,6 +85,7 @@ export function ConfirmSend({
   what: formWhat,
   list: formList,
   size: formSize,
+  channels = null,
   draftNote,
   progress,
   submitting = false,
@@ -76,6 +98,8 @@ export function ConfirmSend({
   what: string;
   list: ListRow | null;
   size: number | null;
+  /** The form's channels as counted (delivery.ts channelLines); null for mail alone. */
+  channels?: readonly ChannelLine[] | null;
   draftNote: string | null;
   progress: Progress | null;
   /** A submission for approval is on its way. */
@@ -135,18 +159,13 @@ export function ConfirmSend({
                   ? personText(people[0])
                   : people.length > 0
                     ? peopleSentApart(people.length)
-                    : audienceText(list, size)}
+                    : audienceText(list, goesToInbox(goes) ? undefined : size)}
               </dd>
               {people.length > 0 && !(submission && people.length === 1) ? (
                 <dd className="mt-1 max-h-32 overflow-y-auto text-xs text-muted-foreground">{people.map(({ name, email }) => name || email).join(', ')}</dd>
               ) : null}
             </div>
-            {goesToInbox(goes) ? (
-              <div>
-                <dt className="text-xs text-subtle-foreground">Kanallar</dt>
-                <dd className="text-foreground">{channelsText(goes.channels)}</dd>
-              </div>
-            ) : null}
+            <ChannelCounts goes={goes} counted={list?.id === formList?.id ? channels : null} />
           </dl>
           {submission && time ? (
             <div className="mt-4">

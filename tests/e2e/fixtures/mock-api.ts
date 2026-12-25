@@ -1113,7 +1113,7 @@ export class MockSkyNotify {
     if (sent) return refuse(409, "mail_task_draft.sent", { task_ids: sent.tasks.map((task) => task.id) });
     if (method === "PUT") {
       const { revision, ...content } = body;
-      if (this.channelsOf(content).includes("inbox") && !this.approvalChannels?.inbox) return refuse(400, "send.inbox_not_enabled");
+      if ((this.channelsOf(content).includes("inbox") || content.inbox) && !this.approvalChannels?.inbox) return refuse(400, "send.inbox_not_enabled");
       if (!draft && (found || revision !== 0)) return refuse(404, "server.not_found");
       if (draft && draft.revision !== revision) return refuse(409, "mail_task_draft.changed", { revision: draft.revision });
       this.writeDraft(content, id, viewer.sub);

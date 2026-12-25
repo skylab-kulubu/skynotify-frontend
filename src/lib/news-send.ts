@@ -171,7 +171,10 @@ export function sendNews(api: ApiClient, draft: NewsDraft): Promise<NewsSendResu
   return api.post<NewsSendResult>("/news_sends", { ...newsSendRequest(draft), ...deliveryFields(draft.delivery) });
 }
 
-/** Sends it at `at`; it is read again then, and what was asked for later is never sent now. */
+/**
+ * Sends it at `at`, never now. The record goes in the version scheduled: a later one is taken on the send's page
+ * (SourceChanged), or by itself once core approves it for the same audience. Only the audience is read again then.
+ */
 export function scheduleNews(api: ApiClient, draft: NewsDraft, at: string): Promise<{ id: string }> {
   return api.post<{ id: string }>("/news_sends/scheduled", { ...newsSendRequest(draft), ...deliveryFields(draft.delivery), scheduled_at: at });
 }

@@ -168,14 +168,26 @@ describe("a draft that names the inbox", () => {
     assert.deepEqual([sent?.channels, sent?.inbox, sent?.scheduled_at], [["inbox"], inbox, "2026-12-25T10:00:00+03:00"]);
   });
 
-  it("is written over when it has an inbox text without its channel", () => {
-    assert.notEqual(JSON.stringify(storedContent(draft({ inbox }))), JSON.stringify(email));
+  it("keeps an inbox text whose channel is not picked, and opens with it for when it is", () => {
+    const delivery = { ...MAIL_ALONE, ...inbox };
+    const kept = formDraft({ ...FORM, delivery });
+    assert.deepEqual([kept.content.channels, kept.content.inbox, kept.problem], [null, inbox, null]);
+    assert.deepEqual(draftPrefill(draft({ inbox }), catalog).delivery, delivery);
+    assert.equal(JSON.stringify(storedContent(draft({ inbox }))), JSON.stringify(kept.content));
   });
 
-  it("is worth keeping for its text alone, and keeps no title typed for an audience without an inbox", () => {
+  it("is not written over while the server's inbox is off: it would lose its text, and the server refuses one that names the inbox", () => {
+    const { content, problem } = formDraft({ ...FORM, delivery: { ...MAIL_ALONE, ...inbox }, inboxOff: true });
+    assert.deepEqual([content.channels, content.inbox], [null, null]);
+    assert.match(problem ?? "", /Kutu metnin silinmesin/);
+    assert.equal(formDraft({ ...FORM, inboxOff: true }).problem, null);
+  });
+
+  it("is worth keeping for its text alone", () => {
     const typed = (over: object) => formDraft({ ...FORM, fields: { values: {}, rich: {} }, delivery: { ...MAIL_ALONE, title: "Bahar", ...over } }).content;
     assert.equal(worthKeeping(typed({ inbox: true })), true);
-    assert.deepEqual([typed({}).channels, typed({}).inbox], [null, null]);
+    assert.equal(worthKeeping(typed({})), true);
+    assert.equal(worthKeeping(typed({ title: " " })), false);
   });
 
   it("opens with the time it was to go at", () => {

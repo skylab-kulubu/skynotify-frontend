@@ -143,7 +143,10 @@ test("a club group is sent to by mail and to the inbox, each with its own previe
   await axe(page);
 
   await page.getByRole("button", { name: "Gönder…", exact: true }).click();
-  await expect(dialog(page)).toContainText("E-posta ve uygulama içi kutu");
+  await expect(dialog(page)).toContainText("“ALGOLAB” listesi");
+  await expect(dialog(page)).toContainText("E-posta: 182 kişi");
+  await expect(dialog(page)).toContainText("Kutu: 190 kişi");
+  await expect(dialog(page)).not.toContainText("(2 kişi)");
   await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
   await expect(page).toHaveURL(/\/mail-tasks\/show\//);
   const [sent] = skynotify.sendRequests();
@@ -285,7 +288,7 @@ test("a submission whose answer was lost is found, not made again", async ({ pag
   skynotify.loseNextSubmission();
   await submit(page).click();
   await dialog(page).getByRole("button", { name: "Onaya sun", exact: true }).click();
-  await expect(review(page)).toContainText("Yeniden sunarsan önce ona bakılır, ikinci istek açılmaz.");
+  await expect(review(page)).toContainText("Bu sayfadan yeniden sunarsan önce ona bakılır. Sayfadan ayrılırsan yeniden sunmadan önce Onaylar listesine bak.");
   await submit(page).click();
   await dialog(page).getByRole("button", { name: "Onaya sun", exact: true }).click();
   await expect(page).toHaveURL(/\/mail-approvals\/show\//);
@@ -329,6 +332,85 @@ test("a draft keeps the inbox text and sends it", async ({ page, skynotify, sign
   await page.getByRole("button", { name: "Gönder…", exact: true }).click();
   await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
   await expect(page).toHaveURL(/\/mail-tasks\/show\//);
+});
+
+test("an inbox text stays with the draft when its audience has no inbox", async ({ page, skynotify, signIn }) => {
+  await signIn("sender");
+  const { template, group } = seed(skynotify);
+  const id = skynotify.writeDraft({ template_id: template, mail_list_id: group, body_variables: { EventName: "GECEKODU" }, channels: ["email", "inbox"], inbox: INBOX });
+  await page.goto(`/mail-tasks/create?draft=${id}`);
+  await expect(page.getByLabel("Kutu başlığı")).toHaveValue(INBOX.title);
+  await content(page).getByRole("button", { name: "Değiştir" }).click();
+  await page.getByRole("group", { name: "Liste", exact: true }).getByRole("radio", { name: /GECEKODU katılımcıları/ }).check();
+  await expect.poll(() => skynotify.drafted()[0].channels).toBeNull();
+  expect(skynotify.drafted()[0].inbox).toEqual(INBOX);
+
+  await expect(page.getByText(/^Taslak kaydedildi/)).toBeVisible();
+  await page.reload();
+  await content(page).getByRole("button", { name: "Değiştir" }).click();
+  await page.getByRole("group", { name: "Liste", exact: true }).getByRole("radio", { name: /ALGOLAB/ }).check();
+  await next(page);
+  await channel(page, "Uygulama içi kutu").click();
+  await expect(page.getByLabel("Kutu başlığı")).toHaveValue(INBOX.title);
+});
+
+test("while the inbox is off a draft with an inbox text is not written over", async ({ page, skynotify, signIn }) => {
+  await signIn("sender");
+  const { template, group } = seed(skynotify, { inbox: false });
+  const id = skynotify.writeDraft({ template_id: template, mail_list_id: group, body_variables: { EventName: "GECEKODU" }, channels: ["email", "inbox"], inbox: INBOX });
+  await page.goto(`/mail-tasks/create?draft=${id}`);
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU 2");
+  await expect(page.getByText("Kutu metnin silinmesin diye taslak eski hâliyle duruyor.", { exact: false })).toBeVisible();
+  expect(skynotify.drafted()[0]).toMatchObject({ inbox: INBOX, body_variables: { EventName: "GECEKODU" } });
+});
+
+test("a draft whose time has passed keeps the later time picked, and asks for a new one", async ({ page, skynotify, signIn }) => {
+  await signIn("member");
+  const { template, group } = seed(skynotify);
+  const id = skynotify.writeDraft({ template_id: template, mail_list_id: group, body_variables: { EventName: "GECEKODU" }, scheduled_at: "2026-12-22T10:00:00+03:00" }, undefined, MEMBER.sub);
+  await page.goto(`/mail-tasks/create?draft=${id}`);
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU 2");
+  await expect.poll(() => (skynotify.drafted()[0].body_variables as Record<string, string>).EventName).toBe("GECEKODU 2");
+  expect(Date.parse(String(skynotify.drafted()[0].scheduled_at))).toBe(Date.parse("2026-12-22T10:00:00+03:00"));
+
+  await expect(page.getByText(/^Taslak kaydedildi/)).toBeVisible();
+  await page.reload();
+  await next(page);
+  await submit(page).click();
+  await expect(dialog(page).getByRole("radio", { name: "İleri bir saatte" })).toBeChecked();
+  await dialog(page).getByRole("button", { name: "Onaya sun", exact: true }).click();
+  await expect(dialog(page).getByRole("alert")).toHaveText("Bu saat geçti; ileri bir saat seç.");
+  expect(submissions(skynotify)).toHaveLength(0);
+});
+
+test("the channels and the time are picked with the keyboard alone", async ({ page, skynotify, signIn }) => {
+  await signIn("member");
+  const { group } = seed(skynotify);
+  await page.goto(`/mail-tasks/create?mail_list_id=${group}`);
+  await pickTemplate(page);
+  await page.getByLabel("Etkinlik adı").fill("GECEKODU");
+  await channel(page, "E-posta").focus();
+  await page.keyboard.press("Tab");
+  await expect(channel(page, "Uygulama içi kutu")).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(channel(page, "Uygulama içi kutu")).toBeChecked();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Kutu başlığı")).toBeFocused();
+  await page.keyboard.type(INBOX.title);
+  await page.getByRole("button", { name: "Devam", exact: true }).press("Enter");
+
+  await submit(page).press("Enter");
+  await dialog(page).getByRole("radio", { name: "Onaylanınca hemen" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog(page).getByRole("radio", { name: "İleri bir saatte" })).toBeChecked();
+  await page.keyboard.press("Tab");
+  await expect(dialog(page).getByRole("button", { name: /^Gün/ })).toBeFocused();
+  await dialog(page).getByRole("radio", { name: "İleri bir saatte" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await dialog(page).getByRole("button", { name: "Onaya sun", exact: true }).press("Enter");
+  await expect(page).toHaveURL(/\/mail-approvals\/show\//);
+  expect(submissions(skynotify)[0]).toMatchObject({ channels: ["email", "inbox"], inbox: { title: INBOX.title } });
+  expect(submissions(skynotify)[0]).not.toHaveProperty("scheduled_at");
 });
 
 test("the channels fit a 320 px screen", async ({ page, skynotify, signIn }) => {
