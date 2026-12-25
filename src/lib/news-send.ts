@@ -173,10 +173,17 @@ export function sendNews(api: ApiClient, draft: NewsDraft): Promise<NewsSendResu
 
 /**
  * Sends it at `at`, never now. The record goes in the version scheduled: a later one is taken on the send's page
- * (SourceChanged), or by itself once core approves it for the same audience. Only the audience is read again then.
+ * (SourceChanged), or by itself once core approves it for the same audience; from then on only the time changes.
+ * Only the audience is read again at its time.
  */
 export function scheduleNews(api: ApiClient, draft: NewsDraft, at: string): Promise<{ id: string }> {
   return api.post<{ id: string }>("/news_sends/scheduled", { ...newsSendRequest(draft), ...deliveryFields(draft.delivery), scheduled_at: at });
+}
+
+/** Whether core approved what a News send mails: then only its time can be changed (409 schedule.approved). */
+export async function fetchNewsApproved(api: ApiClient, id: string, signal?: AbortSignal): Promise<boolean> {
+  const { approval } = await api.get<{ approval?: unknown }>(`/news_sends/${encodeURIComponent(id)}`, { signal });
+  return Boolean(approval);
 }
 
 /** Why it did not go, or may have. The server sends a record to an audience once, so asking again is safe. */

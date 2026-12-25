@@ -627,6 +627,7 @@ export class MockSkyNotify {
   private sendDrafts: Map<string, DraftFixture> | null = null;
   private teamAudiences: unknown[] | null = null;
   private newsAvailability: Record<string, unknown> | null = null;
+  private approvedNews = new Set<string>();
   /** Engellenen adresler (skynotify-backend registerSuppressionRoutes): what the suppression routes answer. */
   private suppressionRows: SuppressionFixture[] = [];
   private softBounceRows: Record<string, unknown>[] = [];
@@ -949,6 +950,11 @@ export class MockSkyNotify {
   /** Where a send goes besides mail, and the News record it is of. */
   setDelivery(id: string, delivery: SendDeliveryFixture) {
     this.sends.get(id)!.delivery = delivery;
+  }
+
+  /** Core approves what a scheduled News send mails: from then on only its time changes. */
+  approveNews(id: string) {
+    this.approvedNews.add(id);
   }
 
   /** Someone else edits a scheduled send meanwhile. */
@@ -1551,6 +1557,10 @@ export class MockSkyNotify {
     if (method === "GET" && path === "/news_sends/availability" && this.newsAvailability) {
       return { status: 200, body: this.newsAvailability };
     }
+    const newsId = method === "GET" ? /^\/news_sends\/([^/]+)$/.exec(path)?.[1] : undefined;
+    if (newsId && this.sends.get(newsId)?.delivery?.source) {
+      return { status: 200, body: { id: newsId, approval: this.approvedNews.has(newsId) ? { approved_in: "core", approved_by: APPROVER.sub, requested_by: null, self_approved: false, expected_version: 2 } : null } };
+    }
 
     // What the panel's module asks in place of the token's roles (skynotify-backend #239); Notify's own site never does.
     if (method === "GET" && path === "/me/access") {
@@ -2115,6 +2125,7 @@ export class MockSkyNotify {
     // From the time it was scheduled for, also while it is tried again after it.
     if (Date.parse(send.schedule!.scheduled_at) - this.schedulesAt! <= 2 * 60_000) return refuse(409, "schedule.firing_soon");
     if (body.revision !== undefined && body.revision !== send.schedule!.revision) return refuse(409, "schedule.changed", { revision: send.schedule!.revision });
+    if (body.refresh_source === true && this.approvedNews.has(id) && send.delivery?.source?.changed) return refuse(409, "schedule.approved");
     if (body.scheduled_at !== undefined) {
       const wrong = this.scheduleTimeRefusal(body.scheduled_at);
       if (wrong) return wrong;

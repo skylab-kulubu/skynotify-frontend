@@ -31,6 +31,9 @@ export function openEdit(send: Edited, source: FieldSource | null): OpenedEdit {
   return { variables, fields, when: scheduleInput(send.schedule?.scheduled_at ?? ""), ...inputFromVariables(fields, variables) };
 }
 
+/** What the change is called: a News send's text is its record's, so only its time changes. */
+export const editLabel = (send: Pick<Send, "source">) => (send.source ? "Saatini değiştir" : "Düzenle");
+
 /** Why only the time can be changed; null when the values can be too. */
 export function timeOnlyNote(send: Edited): string | null {
   if (send.source) return "Bu gönderimin metni haberden gelir; burada yalnız gidiş zamanı değişir.";
