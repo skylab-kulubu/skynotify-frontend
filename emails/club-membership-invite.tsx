@@ -49,7 +49,7 @@ export default function ClubMembershipInvite() {
       {ifSet("EndedOn")}
       <Paragraph>Üyelik yılı {v("EndedOn")} tarihinde bitti.</Paragraph>
       {end}
-      <Paragraph>Bu adresle hesap aç, üyeliğin hesabına bağlanır.</Paragraph>
+      <Paragraph>Bu adresle hesap aç, üyeliğin hesabına bağlanır. Hesabın varsa bu adresi orada doğrula.</Paragraph>
 
       <Rows>
         <RowItem label="Üyelik yılı">{v("YearLabel")}</RowItem>

@@ -144,7 +144,7 @@ describe("the club membership mails", () => {
 
   it("tell a person without an account how to open one; the link is the page alone", async () => {
     const { html, shown } = await received("club.membership-invite", { RegisterURL: "https://my.yildizskylab.com" });
-    assert.match(shown, /Bu adresle hesap aç, üyeliğin hesabına bağlanır\./);
+    assert.match(shown, /Bu adresle hesap aç, üyeliğin hesabına bağlanır\. Hesabın varsa bu adresi orada doğrula\./);
     assert.ok(html.includes('href="https://my.yildizskylab.com"'), "the button");
     assert.equal(findTemplate("club.membership-invite")?.meta.notification, undefined);
   });
