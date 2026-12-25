@@ -328,4 +328,43 @@ test.describe("a send's page", () => {
     const patch = skynotify.requests.findLast((request) => request.method === "PATCH")!;
     expect(patch.body).toMatchObject({ refresh_source: true });
   });
+
+  /** A scheduled News send whose record changed since. */
+  function changedNews(skynotify: MockSkyNotify): string {
+    const { free, listId } = seed(skynotify);
+    skynotify.openSchedules(NOW);
+    const send = skynotify.addScheduled({ templateId: free.id, listId, at: "2026-12-24T08:00:00Z", variables: { Subject: "x" } });
+    skynotify.setDelivery(send, { source: { kind: "news", ref: "n1", slug: "gecekodu", version: 2, current_version: 3, current_state: "published", changed: true } });
+    return send;
+  }
+
+  test("offers only its time once its News record was approved", async ({ page, skynotify, signIn }) => {
+    await page.clock.setFixedTime(new Date(NOW));
+    await signIn("sender");
+    const send = changedNews(skynotify);
+    skynotify.approveNews(send);
+    await page.goto(`/mail-tasks/show/${send}`);
+    await expect(page.getByText("Haber onaylandıktan sonra değişti")).toBeVisible();
+    await expect(page.getByText("Gönderim onaylanan hâliyle gider. Yeni hâli gitsin istiyorsan gönderimi iptal edip yeniden zamanla.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Yeni hâlini al" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Düzenle", exact: true })).toHaveCount(0);
+    await page.getByRole("toolbar", { name: "Gönderim eylemleri" }).getByRole("button", { name: "Saatini değiştir" }).click();
+    const edit = page.getByRole("region", { name: "Saatini değiştir" });
+    await expect(edit.getByRole("group", { name: "Gidiş zamanı" })).toBeVisible();
+    await expect(edit).toContainText("Bu gönderimin metni haberden gelir");
+  });
+
+  test("says so when it was approved after its page was read", async ({ page, skynotify, signIn }) => {
+    await page.clock.setFixedTime(new Date(NOW));
+    await signIn("sender");
+    const send = changedNews(skynotify);
+    await page.goto(`/mail-tasks/show/${send}`);
+    const take = page.getByRole("button", { name: "Yeni hâlini al" });
+    await expect(take).toBeVisible();
+    skynotify.approveNews(send);
+    await take.click();
+    await expect(page.getByText("Bu gönderim onaylandı; yalnız saati değişir. Metni değiştirmek için iptal edip yeniden kur.")).toBeVisible();
+    await expect(page.getByText("Haber onaylandıktan sonra değişti")).toBeVisible();
+    await expect(take).toHaveCount(0);
+  });
 });

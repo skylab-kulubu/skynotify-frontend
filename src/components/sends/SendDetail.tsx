@@ -21,6 +21,7 @@ import { useApi, useApiLoad } from '@/lib/api/react';
 import { listHref } from '@/lib/mailing-lists';
 import { useFlashNotice, type NoticeData } from '@/lib/notice';
 import { mailRecipientLabel } from '@/lib/people';
+import { editLabel } from '@/lib/schedule-edit';
 import { changesSchedule } from '@/lib/send-controls';
 import { editableUntil, goesAt, lateNote, neverWentOut, sendWaits } from '@/lib/send-schedule';
 import {
@@ -148,7 +149,7 @@ function SendView({
       : []),
     // While a pause, a resume or a cancel runs, the retry waits for its answer too.
     ...(retry.action ? [{ ...retry.action, disabled: controls.busy }] : []),
-    ...(changes ? [{ key: 'edit', label: 'Düzenle', icon: Pencil, disabled: late || editing || controls.busy, onSelect: () => setEditing(true) }] : []),
+    ...(changes ? [{ key: 'edit', label: editLabel(send), icon: Pencil, disabled: late || editing || controls.busy, onSelect: () => setEditing(true) }] : []),
     ...controls.actions,
   ];
 
