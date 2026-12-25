@@ -352,6 +352,7 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
       {...team}
       mode={{ kind: from.kind, approval }}
       prefill={prefill}
+      legacyForms={approval.from_form === true}
       intro={<PrefillIntro approval={approval} mode={from.kind} notes={prefill.notes} />}
     />
   );
