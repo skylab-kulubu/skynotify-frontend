@@ -49,8 +49,8 @@ export const inboxAlone = ({ email, inbox }: Pick<DeliveryInput, "email" | "inbo
 /** A channel on Gözden geçir: how many it reaches, and who it does not, by why. */
 export type ChannelLine = Readonly<{ label: string; count: string | null; notes: readonly string[] }>;
 
-/** The channels of a send that goes to the inbox; null for mail alone, which reads as before. `count` is null while nothing counted it. */
-export function channelLines(request: Partial<DeliveryFields>, count: SkipCount | null): ChannelLine[] | null {
+/** The channels of a send that goes to the inbox; null for mail alone, which reads as before. `count` is null while nothing counted it; Teams are not counted here, and the inbox line says where the number will be. */
+export function channelLines(request: Partial<DeliveryFields> & Readonly<{ team_ids?: unknown }>, count: SkipCount | null): ChannelLine[] | null {
   if (!request.channels?.includes("inbox")) return null;
   const people = (n: number) => `${formatCount(n)} kişi`;
   const lines: ChannelLine[] = [];
@@ -62,6 +62,6 @@ export function channelLines(request: Partial<DeliveryFields>, count: SkipCount 
       notes: skips?.reasons ? [count!.not_sent > 0 ? `${people(count!.not_sent)} almayacak: ${skips.reasons}` : skips.reasons] : [],
     });
   }
-  lines.push({ label: "Kutu", count: count?.inbox ? people(count.inbox.written) : null, notes: count?.inbox ? inboxSkips(count.inbox) : [] });
+  lines.push({ label: "Kutu", count: count?.inbox ? people(count.inbox.written) : null, notes: count?.inbox ? inboxSkips(count.inbox) : request.team_ids ? ["Kutu sayısı sunduktan sonra istekte görünür."] : [] });
   return lines;
 }

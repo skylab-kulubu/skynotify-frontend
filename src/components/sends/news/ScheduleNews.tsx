@@ -33,7 +33,7 @@ export function ScheduleNews({ facts, onCancel, onSchedule }: { facts: ReadonlyA
       <div className="space-y-4">
         <Facts className="text-sm" items={[...facts]} />
         <ScheduleFields value={when} onChange={setWhen} problem={problem} disabled={busy} />
-        <p className="text-xs text-subtle-foreground">Haber ve alıcılar gidiş saatinde yeniden okunur. Gidene kadar gönderimin sayfasından iptal edilebilir.</p>
+        <p className="text-xs text-subtle-foreground">Haberin şimdiki hâli zamanlanır. Haberi sonra değiştirirsen gönderimin sayfasına bak; eski hâli duruyorsa oradan yenile. Alıcılar gidiş saatinde yeniden okunur. Gidene kadar gönderim aynı sayfadan iptal edilebilir.</p>
       </div>
       <PrimaryActions onCancel={onCancel} onConfirm={() => void schedule()} confirmLabel="Zamanla" pendingLabel="Zamanlanıyor…" isPending={busy} />
     </PanelDialog>

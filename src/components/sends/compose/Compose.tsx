@@ -277,7 +277,7 @@ export function Compose({
   const trackingMode = trackingState.status === 'success' ? trackingState.data : TRACKING_UNKNOWN;
   // A form filled in with the inbox or a time keeps them, and sends nothing, until it is known whether SkyNotify still takes them.
   const modeRead = trackingState.status === 'success';
-  const inboxWaits = prefill?.delivery !== undefined && (!modeRead || trackingMode.inbox === null);
+  const inboxWaits = prefill?.delivery?.inbox === true && (!modeRead || trackingMode.inbox === null);
   const timeWaits = prefill?.scheduledAt !== undefined && (!modeRead || trackingMode.approvalSchedule === null);
   const offer = channelOffer({ available: trackingMode.inbox === true || inboxWaits, audience, list });
   const delivery = deliveryFor(pickedDelivery, offer);
@@ -307,7 +307,8 @@ export function Compose({
       : null;
   // The send is kept as a draft while it is written, but for a request sent in again and people from Forms: each has a record of its own.
   const keepsDrafts = useDraftsKept() && !teamSeat && !resubmit && !legacyForms;
-  const time = scheduleTime(when);
+  /** The time as picked, though it passed since. */
+  const pickedTime = scheduleTime(when, new Date(0));
   const direct = !resubmit && directSend(access, audience, { legacyForms });
   const schedules = scheduleOffered({ can, direct, audience, legacyForms, serverSchedules: trackingMode.schedules, templates });
   // A Forms source is used at once: its request takes no time.
@@ -323,8 +324,9 @@ export function Compose({
     tracking: tracking || trackingTicked,
     purpose,
     statements: purposeChoice,
-    scheduledAt: time.ok && (schedules || goesLater) ? time.at : null,
+    scheduledAt: pickedTime.ok && (schedules || later) ? pickedTime.at : null,
     delivery,
+    inboxOff: modeRead && trackingMode.inbox === false,
   });
   const saved = useDraft({
     enabled: drafting,
@@ -610,6 +612,7 @@ export function Compose({
         what={whatLabel}
         list={list}
         size={size.status === 'success' ? size.data : null}
+        channels={channels}
         draftNote={draftNote}
         progress={sending.progress}
         submitting={submitting.busy}
@@ -624,6 +627,7 @@ export function Compose({
           when={when}
           onWhen={setWhen}
           size={scheduling.kind === 'list' && scheduling.list.id === list?.id && size.status === 'success' ? size.data : null}
+          channels={channels}
           draftNote={draftNote}
           progress={sending.progress}
           onCancel={() => setScheduling(null)}
@@ -726,7 +730,7 @@ export function Compose({
           Tekrar dene
         </Button>
       </Notice>
-    ) : prefill?.delivery && !inboxWaits && !offer ? (
+    ) : prefill?.delivery?.inbox && !inboxWaits && !offer ? (
       <Notice tone="warning">Uygulama içi kutuya gönderim şu an kapalı. Bu gönderim yalnız e-postayla gider.</Notice>
     ) : prefill?.scheduledAt && !timeOffered && !schedules && audience !== 'form' ? (
       <Notice tone="warning">Gidiş zamanı şu an seçilemiyor. Gönderim onaylanınca hemen gider.</Notice>

@@ -119,4 +119,8 @@ describe("the channels on Gözden geçir", () => {
     assert.deepEqual(channelLines(deliveryFields(INBOX), null), [{ label: "Kutu", count: null, notes: [] }]);
     assert.equal(channelLines(deliveryFields(MAIL_ALONE), count), null);
   });
+
+  it("say where the number of a Team's inbox will be: Teams are not counted before the request", () => {
+    assert.deepEqual(channelLines({ ...deliveryFields(INBOX), team_ids: ["web"] }, null), [{ label: "Kutu", count: null, notes: ["Kutu sayısı sunduktan sonra istekte görünür."] }]);
+  });
 });

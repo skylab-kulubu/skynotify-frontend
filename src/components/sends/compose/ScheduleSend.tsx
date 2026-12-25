@@ -13,11 +13,11 @@ import type { ListRow } from '@/lib/mailing-lists';
 import { scheduleTime, type ScheduleInput } from '@/lib/send-schedule';
 import { peopleSentApart, type PersonRow } from '@/lib/send-form/audience';
 import type { ListSendRequest, Retry, SingleSendRequest } from '@/lib/send-form/send';
-import type { DeliveryFields } from '@/lib/send-form/delivery';
-import { channelsText, goesByMail, goesToInbox } from '@/lib/send-channels';
+import type { ChannelLine, DeliveryFields } from '@/lib/send-form/delivery';
+import { goesByMail, goesToInbox } from '@/lib/send-channels';
 import { formatCount } from '@/lib/sends';
 import { ScheduleFields } from '../ScheduleFields';
-import { audienceText, personText } from './ConfirmSend';
+import { audienceText, ChannelCounts, personText } from './ConfirmSend';
 import type { Progress } from './use-sending';
 
 /** What the window is asked to schedule, as the form said it when it opened; `again`: the same send may be scheduled already. */
@@ -31,6 +31,7 @@ export function ScheduleSend({
   when,
   onWhen,
   size,
+  channels,
   draftNote,
   progress,
   onCancel,
@@ -41,6 +42,8 @@ export function ScheduleSend({
   onWhen: (when: ScheduleInput) => void;
   /** How many the list has now; null when not known. */
   size: number | null;
+  /** The form's channels as counted; null for mail alone. */
+  channels: readonly ChannelLine[] | null;
   draftNote: string | null;
   progress: Progress | null;
   onCancel: () => void;
@@ -76,7 +79,7 @@ export function ScheduleSend({
           <div>
             <dt className="text-xs text-subtle-foreground">Kime</dt>
             {scheduling.kind === 'list' ? (
-              <dd className="break-words text-foreground">{audienceText(scheduling.list, size)}</dd>
+              <dd className="break-words text-foreground">{audienceText(scheduling.list, goesToInbox(goes) ? undefined : size)}</dd>
             ) : scheduling.kind === 'people' ? (
               <>
                 <dd className="break-words text-foreground">{peopleSentApart(people.length)}</dd>
@@ -86,12 +89,7 @@ export function ScheduleSend({
               <dd className="break-words text-foreground">{[...uncertain, ...scheduling.retry.notSent].map(personText).join(', ')}</dd>
             )}
           </div>
-          {goesToInbox(goes) ? (
-            <div>
-              <dt className="text-xs text-subtle-foreground">Kanallar</dt>
-              <dd className="text-foreground">{channelsText(goes.channels)}</dd>
-            </div>
-          ) : null}
+          <ChannelCounts goes={goes} counted={channels} />
         </dl>
         {scheduling.kind !== 'retry' && scheduling.subjectEmpty ? <p className="text-xs text-warning">{EMPTY_SUBJECT}</p> : null}
         {again ? (
