@@ -65,6 +65,7 @@ describe("the menu", () => {
       "/mail-tasks",
       "/mail-approvals",
       "/people",
+      "/reports",
       "/templates",
       "/mailing-lists",
       "/suppressions",
@@ -76,16 +77,16 @@ describe("the menu", () => {
     const items = visibleNavigation(EVERY_ROLE);
     assert.deepEqual(
       items.map((item) => item.href),
-      ["/", "/mail-tasks", "/mail-approvals", "/people", "/templates", "/mailing-lists", "/suppressions"],
+      ["/", "/mail-tasks", "/mail-approvals", "/people", "/reports", "/templates", "/mailing-lists", "/suppressions"],
     );
     const { main, admin } = navigationSections(items);
-    assert.deepEqual(main.map((item) => item.label), ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi"]);
+    assert.deepEqual(main.map((item) => item.label), ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi", "Raporlar"]);
     assert.deepEqual(admin.map((item) => item.label), ["Şablonlar", "Listeler", "Engellenen adresler"]);
   });
 
   // The menu of each person Keycloak knows (spec §6, §7, S1a and S1b).
   it("gives YK and ADMIN every section, and DK the same to read", () => {
-    const all = ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi", "Şablonlar", "Listeler", "Engellenen adresler"];
+    const all = ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi", "Raporlar", "Şablonlar", "Listeler", "Engellenen adresler"];
     assert.deepEqual(labels([...PEOPLE.yk]), all);
     assert.deepEqual(labels([...PEOPLE.admin]), all);
     assert.deepEqual(labels([...PEOPLE.dk]), all);
@@ -149,7 +150,7 @@ describe("the menu", () => {
         "skynotify:lists:read",
         "skynotify:mails:read",
       ]).map((item) => item.label),
-      ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi", "Şablonlar", "Listeler", "Engellenen adresler"],
+      ["Özet", "Gönderimler", "Onaylar", "Kişi geçmişi", "Raporlar", "Şablonlar", "Listeler", "Engellenen adresler"],
     );
     assert.equal(sectionLabel("/"), "Özet");
     assert.equal(sectionLabel("/mail-tasks/create"), "Yeni gönderim");
@@ -158,6 +159,15 @@ describe("the menu", () => {
     assert.equal(sectionLabel("/mail-approvals"), "Onaylar");
     assert.equal(sectionLabel("/suppressions"), "Engellenen adresler");
     assert.equal(sectionLabel("/people"), "Kişi geçmişi");
+    assert.equal(sectionLabel("/reports"), "Raporlar");
+  });
+
+  // Raporlar compares every send: GET /mail_tasks/report asks for the same role as the list.
+  it("shows Raporlar only to one who reads the sends", () => {
+    assert.ok(hrefs([ROLE.access, ROLE.mailsRead]).includes("/reports"));
+    assert.ok(!hrefs([ROLE.access, ROLE.templatesRead, ROLE.mailsSend, ROLE.mailsApprove]).includes("/reports"));
+    assert.ok(!visibleNavigation([], { teamSeat: true }).some((item) => item.href === "/reports"));
+    assert.deepEqual(requiredRolesFor("/reports"), [ROLE.mailsRead]);
   });
 
   // Kişi geçmişi reads every mail to an address: whoever reads the sends, nobody else.
@@ -228,7 +238,7 @@ describe("a page opened by its address", () => {
     for (const path of ["/templates", "/templates/show/1", "/templates/history/1", "/mailing-lists", "/mailing-lists/show/1", "/suppressions"]) {
       assert.ok(opens(PEOPLE.dk, path), path);
     }
-    for (const path of ["/mail-tasks", "/mail-tasks/show/1", "/people", "/mailing-lists", "/suppressions"]) {
+    for (const path of ["/mail-tasks", "/mail-tasks/show/1", "/people", "/reports", "/mailing-lists", "/suppressions"]) {
       assert.ok(!opens(PEOPLE.leader, path), path);
     }
     assert.ok(opens(PEOPLE.leader, "/templates/show/1"));

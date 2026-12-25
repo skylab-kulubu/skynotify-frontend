@@ -40,6 +40,7 @@ const SECTIONS: Readonly<Record<string, (has: Has) => boolean>> = {
   "/mail-tasks": (has) => has(ROLE.mailsRead),
   "/mail-approvals": (has) => has(ROLE.access),
   "/people": (has) => has(ROLE.mailsRead),
+  "/reports": (has) => has(ROLE.mailsRead),
   "/templates": readsTemplates,
   "/mailing-lists": readsLists,
   "/suppressions": readsSuppressions,
