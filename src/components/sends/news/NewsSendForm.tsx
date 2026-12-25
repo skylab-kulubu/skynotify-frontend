@@ -643,12 +643,12 @@ function LiveCount({ state, draft }: { state: ReturnType<typeof useApiLoad<NewsS
         <>
           <p className="text-sm text-foreground">
             {delivery.inbox ? 'E-posta: ' : ''}
-            {split ?? (
+            {split?.lead ?? (
               <>
                 <span className="font-medium tabular-nums">{formatCount(mailReach(state.data))}</span> {delivery.inbox ? 'kişi' : 'kişiye gider'}
               </>
             )}
-            {receivedText(state.data)}.
+            {receivedText(state.data)}.{split?.audience ? ` ${split.audience}.` : ''}
           </p>
           <CountBreakdown count={state.data} audience={audience.type} />
         </>
@@ -661,7 +661,7 @@ function LiveCount({ state, draft }: { state: ReturnType<typeof useApiLoad<NewsS
 /** Who got it already and is left out, after how many it goes to. */
 const receivedText = ({ counts }: NewsSendCount) => (counts.already_received > 0 ? ` (${formatCount(counts.already_received)} kişi zaten aldı, atlanacak)` : '');
 
-/** The year's members an older backend cannot reach: they paid and have no account yet. */
+/** The year's members an older core leaves out: they paid and have no account yet. */
 function NoAccount({ count }: { count: NewsSendCount }) {
   const note = noAccountNote(count);
   return note ? <p className="text-xs text-warning">{note}</p> : null;
@@ -704,13 +704,15 @@ function Review({
   inboxText: InboxMessage;
 }) {
   const { email, inbox } = draft.delivery;
+  const split = count ? withoutAccountText(count) : null;
   const mailCount = {
     label: inbox ? 'E-posta' : 'Alıcı',
     value: count ? (
       <div className="space-y-1">
         <p>
-          {withoutAccountText(count) ?? `${formatCount(mailReach(count))} kişi`}
+          {split?.lead ?? `${formatCount(mailReach(count))} kişi`}
           {receivedText(count)}
+          {split?.audience ? `. ${split.audience}` : ''}
         </p>
         <CountBreakdown count={count} audience={draft.audience.type} />
       </div>

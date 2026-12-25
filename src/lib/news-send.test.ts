@@ -221,6 +221,7 @@ describe("the live count", () => {
   it("does not call everyone registered members", () => {
     assert.deepEqual(countParts(count(), "members")[0], { key: "members", label: "Kayıtlı kişiler", value: 180 });
     assert.deepEqual(countParts(count(), "year_members")[0], { key: "members", label: "Üyeler", value: 180 });
+    assert.deepEqual(countParts(count({ without_account: 5 }), "year_members")[0], { key: "members", label: "Hesabı olan üyeler", value: 180 });
   });
 
   it("says who follows a team without being in one", () => {
@@ -230,16 +231,19 @@ describe("the live count", () => {
   });
 
   it("tells this year's members without an account apart from who has one", () => {
-    assert.equal(withoutAccountText(count({ members: 1200, followers: 0, without_account: 5, total: 1205 })), "1.205 kişi: 1.200 hesabı olan, 5 hesabını açmamış üye");
+    const mixed = { members: 1200, followers: 0, without_account: 5, total: 1205 };
+    assert.deepEqual(withoutAccountText(count({ ...mixed, already_received: 0 })), { lead: "1.205 kişi: 1.200 hesabı olan, 5 hesabını açmamış üye", audience: null });
+    // The number it goes to is no longer the audience's
+    assert.deepEqual(withoutAccountText(count({ ...mixed, already_received: 185 })), { lead: null, audience: "Kitle: 1.200 hesabı olan, 5 hesabını açmamış üye" });
     assert.equal(withoutAccountText(count({ without_account: 0 })), null);
     assert.equal(withoutAccountText(count()), null);
   });
 
-  it("says how many of the year's members an older backend does not write to", () => {
+  it("says how many of the year's members an older core leaves out", () => {
     const { skipped } = count().counts;
     assert.equal(noAccountNote(count({ skipped: { ...skipped, no_account: 5 } })), "5 üye hesabını açmadığı için almayacak.");
     assert.equal(noAccountNote(count({ skipped: { ...skipped, no_account: 0 } })), null);
-    assert.equal(noAccountNote(count({ without_account: 0, skipped: { ...skipped, no_account: 5 } })), null);
+    assert.equal(noAccountNote(count({ without_account: 0, skipped: { ...skipped, no_account: 5 } })), "5 üye hesabını açmadığı için almayacak.");
     assert.equal(noAccountNote(count()), null);
   });
 });

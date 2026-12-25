@@ -279,6 +279,21 @@ test("an older server's count still says who is left out for having no account",
   await expect(page.getByText("5 üye hesabını açmadığı için almayacak.")).toBeVisible();
 });
 
+test("who got it already is taken off the count, and the audience's members without an account are told apart after it", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("yk");
+  await newsBackend(page, {}, { year: true });
+  await page.route(`${E2E_API_URL}/news_sends/count`, (route) =>
+    route.request().postDataJSON().audience.type === "members" ? route.fulfill({ json: { counts: { ...YEAR_COUNTS, year: null, members: 412, total: 417, already_received: 185 }, already_sent_task_id: null, source: SOURCE, inbox: null } }) : route.fallback());
+  await page.goto(`/mail-tasks/create?source=news&slug=${SLUG}`);
+  await next(page);
+  await audience(page, "Kayıtlı herkes").click();
+  await expect(page.getByText(/232\s*kişiye gider \(185 kişi zaten aldı, atlanacak\)\. Kitle: 412 hesabı olan, 5 hesabını açmamış üye\./)).toBeVisible();
+  await next(page);
+  await next(page);
+  await expect(page.getByRole("region", { name: "Gözden geçir" })).toContainText(/Alıcı\s*232 kişi \(185 kişi zaten aldı, atlanacak\)\. Kitle: 412 hesabı olan, 5 hesabını açmamış üye/);
+});
+
 test("a year that could not be read is said and asked again", async ({ page, skynotify, signIn }) => {
   void skynotify;
   await signIn("yk");
