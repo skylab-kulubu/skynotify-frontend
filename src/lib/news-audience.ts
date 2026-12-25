@@ -15,10 +15,16 @@ export const yearMembersName = (year: Pick<NewsYear, "label"> | null | undefined
 /** A team by its Group path's last name; null for one named by its id. */
 const teamName = (path: string) => (path.includes("/") ? path.split("/").at(-1) || null : null);
 
+/** The most teams an audience is named by; the rest are counted. */
+const TEAMS_NAMED = 3;
+
 /** The audience of a send already made; null for one the backend does not say. */
 export function newsAudienceName({ audience_type: type, teams = [], year }: Readonly<{ audience_type?: string; teams?: readonly string[]; year?: NewsYear | null }>): string | null {
   if (type === "members") return EVERYONE;
   if (type === "year_members") return yearMembersName(year);
   if (type !== "teams" || teams.length === 0) return null;
-  return (teams.length === 1 ? teamName(teams[0]) : null) ?? `${teams.length} ekip`;
+  const names = teams.map(teamName);
+  if (names.includes(null)) return `${teams.length} ekip`;
+  const more = names.length - TEAMS_NAMED;
+  return more > 0 ? `${names.slice(0, TEAMS_NAMED).join(", ")} +${more} ekip` : names.join(", ");
 }

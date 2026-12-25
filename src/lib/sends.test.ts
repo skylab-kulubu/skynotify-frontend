@@ -521,7 +521,7 @@ describe("the audience of a send", () => {
 
   it("names a News send by its audience, not by the first of its people", () => {
     const send = { audience: audience({ kind: "single", recipient_full_name: "Ayşe Yılmaz", recipient_email: "ayse@example.com" }) };
-    const source = { kind: "news", slug: "bahar", version: 3 } as const;
+    const source = { kind: "news", ref: "news:bahar", slug: "bahar", version: 3 } as const;
     assert.equal(sendAudienceLabel(send).name, "Ayşe Yılmaz");
     assert.equal(sendAudienceLabel({ ...send, source }).name, "Ayşe Yılmaz");
     assert.deepEqual(sendAudienceLabel({ ...send, source: { ...source, audience_type: "members", teams: [], year: null } }), {

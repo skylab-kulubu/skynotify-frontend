@@ -21,7 +21,8 @@ import { ApiError } from "./api/errors";
 import type { CsvSource } from "./csv-download";
 import { formatClubTime } from "./format";
 import { pageRange } from "./list-view";
-import { newsAudienceName, type NewsYear } from "./news-audience";
+import { newsAudienceName } from "./news-audience";
+import type { NewsSource } from "./news-source";
 import { mailRecipientLabel, recipientLabel } from "./people";
 import type { InboxCounts, InboxMessage, SendChannels } from "./send-channels";
 import type { FailureCounts } from "./send-retry";
@@ -87,6 +88,8 @@ export type Send = Readonly<{
   /** The values it goes with, read with sendVariables: null for a sensitive send and once emptied, not an object from some backends. */
   body_variables?: unknown;
   recipient_counts: SendRecipientCounts;
+  /** The News record it was made of (news-source.ts); null for any other send, absent from a backend before it. */
+  source?: NewsSource | null;
   /**
    * Whether the viewer may open the send's content (skynotify-backend, sent mail
    * content): its recipients' mails as they were sent. Missing from a backend
@@ -130,24 +133,6 @@ export type Send = Readonly<{
   inbox?: InboxMessage | null;
   /** The inbox items written, and who got none; null without the inbox and until a scheduled send goes. On the send's own page only. */
   inbox_counts?: InboxCounts | null;
-  /** The News record the send was made of; null for any other. */
-  source?: SendSource | null;
-}>;
-
-/** A send's News record. What the site says of it now (`current_*`, `changed`) comes on the send's own page only. */
-export type SendSource = Readonly<{
-  kind: "news";
-  slug: string;
-  /** Who it went to (news-audience.ts); absent from an older backend. */
-  audience_type?: string;
-  teams?: readonly string[];
-  year?: NewsYear | null;
-  /** The record's version the mail was made of. */
-  version: number;
-  current_version?: number | null;
-  current_state?: "published" | "not_published" | "unavailable" | null;
-  /** The record has another version now; a scheduled send still goes as it was scheduled. */
-  changed?: boolean;
 }>;
 
 /**
@@ -436,20 +421,22 @@ function sortFromParams(params: URLSearchParams): SendSort {
   return { field, direction };
 }
 
+/** The address's `from` and `to`; a range typed backwards reads the right way round. */
+export function readCalendarDays(params: URLSearchParams): { from: string; to: string } {
+  const from = dayFromParams(params.get("from"));
+  const to = dayFromParams(params.get("to"));
+  return from && to && from > to ? { from: to, to: from } : { from, to };
+}
+
 /** The view an address asks for; a status, kind, day or order the API would refuse means the default. */
 export function readSendListView(params: URLSearchParams): SendListView {
   const kind = params.get("kind")?.trim().toLowerCase();
-  let from = dayFromParams(params.get("from"));
-  let to = dayFromParams(params.get("to"));
-  // A range typed backwards reads the right way round.
-  if (from && to && from > to) [from, to] = [to, from];
   return {
     kind: kind === "system" ? "system" : "manual",
     type: kind === "bulk" || kind === "single" ? kind : "all",
     status: asSendStatus(params.get("status")) ?? "all",
     q: searchFromParams(params.get("q")),
-    from,
-    to,
+    ...readCalendarDays(params),
     mine: params.get("mine")?.trim() === "1",
     sort: sortFromParams(params),
     page: pageFromSearch(params.get("page")),
@@ -606,6 +593,14 @@ export function returnedCount(counts: SendRecipientCounts): number | null {
   return Math.max(0, (counts.undelivered ?? 0) - (counts.refused ?? 0));
 }
 
+/** "4 geri döndü", or that nobody knows; null when none came back. */
+export function returnedText(counts: SendRecipientCounts): string | null {
+  const returned = returnedCount(counts);
+  if (returned) return `${formatCount(returned)} geri döndü`;
+  // A mail that never went out cannot come back.
+  return returned === null && counts.sent > 0 ? "geri dönen bilinmiyor" : null;
+}
+
 /** The four figures over a send: who it reached, who opened and clicked (a tracked send), who it did not reach. */
 export function sendFigures(counts: SendRecipientCounts): {
   total: number;
@@ -621,9 +616,8 @@ export function sendFigures(counts: SendRecipientCounts): {
   if (waiting) reachedParts.push(`${formatCount(waiting)} sırada`);
   if (counts.suppressed_but_sent) reachedParts.push(`${formatCount(counts.suppressed_but_sent)} engellenen adrese gitti`);
   const notReachedParts: string[] = [];
-  if (returned) notReachedParts.push(`${formatCount(returned)} geri döndü`);
-  // A mail that never went out cannot come back.
-  else if (returned === null && counts.sent > 0) notReachedParts.push("geri dönen bilinmiyor");
+  const returnedPart = returnedText(counts);
+  if (returnedPart) notReachedParts.push(returnedPart);
   if (counts.refused) notReachedParts.push(`${formatCount(counts.refused)} gönderilirken reddedildi`);
   if (counts.suppressed) notReachedParts.push(`${formatCount(counts.suppressed)} engellenen adres`);
   if (counts.cancelled) notReachedParts.push(`${formatCount(counts.cancelled)} iptal edildi`);
@@ -752,6 +746,12 @@ function calendarDay(date: string): Date | null {
 export function dayLabel(date: string): string {
   const day = calendarDay(date);
   return day ? DAY_LABEL.format(day) : date;
+}
+
+/** "Tarih: 1 Kas – 30 Kas", "Tarih: 1 Kas sonrası", "Tarih: 30 Kas öncesi". */
+export function rangeLabel(from: string, to: string): string {
+  if (from && to) return from === to ? `Tarih: ${dayLabel(from)}` : `Tarih: ${dayLabel(from)} – ${dayLabel(to)}`;
+  return from ? `Tarih: ${dayLabel(from)} sonrası` : `Tarih: ${dayLabel(to)} öncesi`;
 }
 
 // ---------------------------------------------------------------------------
