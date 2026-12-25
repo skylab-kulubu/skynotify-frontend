@@ -2,7 +2,8 @@
 
 // "Düzenle" on a scheduled send's page, in the place of its recipients: when
 // it goes and the values it goes with, on the version it was scheduled with,
-// until 2 minutes before its time. Only what was changed is sent. A refused
+// until 2 minutes before its time; a News send only when it goes. Only what was
+// changed is sent. A refused
 // save leaves the form as it was written; one refused because someone else
 // changed the send meanwhile starts from the send as they left it.
 
@@ -13,7 +14,7 @@ import { asApiError } from '@/lib/api/errors';
 import { useApi, useApiLoad } from '@/lib/api/react';
 import { fetchPinnedSource } from '@/lib/mail-approvals/edit';
 import type { NoticeData } from '@/lib/notice';
-import { draftVariables, hasChanges, openEdit, rebaseEdit, timeMoved, timeOnlyNote, type EditDraft } from '@/lib/schedule-edit';
+import { draftVariables, editLabel, hasChanges, openEdit, rebaseEdit, timeMoved, timeOnlyNote, type EditDraft } from '@/lib/schedule-edit';
 import { SCHEDULE_CHANGED, changeSchedule, scheduleRefusal, scheduleTime, scheduleWords, sendWaits, timeRefusal, unanswered, type SendSchedule } from '@/lib/send-schedule';
 import { fieldValues, type FieldSource } from '@/lib/send-form/fields';
 import { FREE_TEMPLATE_KEY, previewValues, sampleRecipientName, sendFieldWarnings } from '@/lib/send-form/send';
@@ -41,13 +42,13 @@ export function ScheduleEdit(props: Props) {
   const { template_id: template } = props.send;
   const version = props.schedule.template_version_id;
   // Kept from the opening: a send refreshed behind the form does not take it away.
-  const [asks] = useState(() => (can['approval.submit'] && template && version && sendVariables(props.send) ? { id: template, version_id: version } : null));
+  const [asks] = useState(() => (can['approval.submit'] && template && version && !props.send.source && sendVariables(props.send) ? { id: template, version_id: version } : null));
   const pinned = useApiLoad(
     (api, signal) => (asks ? fetchPinnedSource(api, asks, signal) : Promise.resolve(null)),
     `pinned:${asks?.id}:${asks?.version_id}`,
   );
   return (
-    <Section aria-label="Düzenle" title="Düzenle" level={2} className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+    <Section aria-label={editLabel(props.send)} title={editLabel(props.send)} level={2} className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
       {pinned.status === 'loading' ? (
         <StateCard loading title="Gönderimin alanları yükleniyor" />
       ) : (

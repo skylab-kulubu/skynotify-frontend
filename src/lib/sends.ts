@@ -21,7 +21,10 @@ import { ApiError } from "./api/errors";
 import type { CsvSource } from "./csv-download";
 import { formatClubTime } from "./format";
 import { pageRange } from "./list-view";
+import { newsAudienceName } from "./news-audience";
+import type { NewsSource } from "./news-source";
 import { mailRecipientLabel, recipientLabel } from "./people";
+import type { InboxCounts, InboxMessage, SendChannels } from "./send-channels";
 import type { FailureCounts } from "./send-retry";
 import type { SendSchedule } from "./send-schedule";
 
@@ -85,6 +88,8 @@ export type Send = Readonly<{
   /** The values it goes with, read with sendVariables: null for a sensitive send and once emptied, not an object from some backends. */
   body_variables?: unknown;
   recipient_counts: SendRecipientCounts;
+  /** The News record it was made of (news-source.ts); null for any other send, absent from a backend before it. */
+  source?: NewsSource | null;
   /**
    * Whether the viewer may open the send's content (skynotify-backend, sent mail
    * content): its recipients' mails as they were sent. Missing from a backend
@@ -122,6 +127,12 @@ export type Send = Readonly<{
   retryable_uncertain?: number;
   /** How many times its failures were retried by hand. */
   retry_rounds?: number;
+  /** Where it goes: by e-mail, to the in-app inbox, or both; absent from a backend before the channels, which sends mail. */
+  channels?: SendChannels;
+  /** What its inbox items say; null for none and once its content is emptied. On the send's own page only. */
+  inbox?: InboxMessage | null;
+  /** The inbox items written, and who got none; null without the inbox and until a scheduled send goes. On the send's own page only. */
+  inbox_counts?: InboxCounts | null;
 }>;
 
 /**
@@ -410,20 +421,22 @@ function sortFromParams(params: URLSearchParams): SendSort {
   return { field, direction };
 }
 
+/** The address's `from` and `to`; a range typed backwards reads the right way round. */
+export function readCalendarDays(params: URLSearchParams): { from: string; to: string } {
+  const from = dayFromParams(params.get("from"));
+  const to = dayFromParams(params.get("to"));
+  return from && to && from > to ? { from: to, to: from } : { from, to };
+}
+
 /** The view an address asks for; a status, kind, day or order the API would refuse means the default. */
 export function readSendListView(params: URLSearchParams): SendListView {
   const kind = params.get("kind")?.trim().toLowerCase();
-  let from = dayFromParams(params.get("from"));
-  let to = dayFromParams(params.get("to"));
-  // A range typed backwards reads the right way round.
-  if (from && to && from > to) [from, to] = [to, from];
   return {
     kind: kind === "system" ? "system" : "manual",
     type: kind === "bulk" || kind === "single" ? kind : "all",
     status: asSendStatus(params.get("status")) ?? "all",
     q: searchFromParams(params.get("q")),
-    from,
-    to,
+    ...readCalendarDays(params),
     mine: params.get("mine")?.trim() === "1",
     sort: sortFromParams(params),
     page: pageFromSearch(params.get("page")),
@@ -580,6 +593,14 @@ export function returnedCount(counts: SendRecipientCounts): number | null {
   return Math.max(0, (counts.undelivered ?? 0) - (counts.refused ?? 0));
 }
 
+/** "4 geri döndü", or that nobody knows; null when none came back. */
+export function returnedText(counts: SendRecipientCounts): string | null {
+  const returned = returnedCount(counts);
+  if (returned) return `${formatCount(returned)} geri döndü`;
+  // A mail that never went out cannot come back.
+  return returned === null && counts.sent > 0 ? "geri dönen bilinmiyor" : null;
+}
+
 /** The four figures over a send: who it reached, who opened and clicked (a tracked send), who it did not reach. */
 export function sendFigures(counts: SendRecipientCounts): {
   total: number;
@@ -595,9 +616,8 @@ export function sendFigures(counts: SendRecipientCounts): {
   if (waiting) reachedParts.push(`${formatCount(waiting)} sırada`);
   if (counts.suppressed_but_sent) reachedParts.push(`${formatCount(counts.suppressed_but_sent)} engellenen adrese gitti`);
   const notReachedParts: string[] = [];
-  if (returned) notReachedParts.push(`${formatCount(returned)} geri döndü`);
-  // A mail that never went out cannot come back.
-  else if (returned === null && counts.sent > 0) notReachedParts.push("geri dönen bilinmiyor");
+  const returnedPart = returnedText(counts);
+  if (returnedPart) notReachedParts.push(returnedPart);
   if (counts.refused) notReachedParts.push(`${formatCount(counts.refused)} gönderilirken reddedildi`);
   if (counts.suppressed) notReachedParts.push(`${formatCount(counts.suppressed)} engellenen adres`);
   if (counts.cancelled) notReachedParts.push(`${formatCount(counts.cancelled)} iptal edildi`);
@@ -728,13 +748,19 @@ export function dayLabel(date: string): string {
   return day ? DAY_LABEL.format(day) : date;
 }
 
+/** "Tarih: 1 Kas – 30 Kas", "Tarih: 1 Kas sonrası", "Tarih: 30 Kas öncesi". */
+export function rangeLabel(from: string, to: string): string {
+  if (from && to) return from === to ? `Tarih: ${dayLabel(from)}` : `Tarih: ${dayLabel(from)} – ${dayLabel(to)}`;
+  return from ? `Tarih: ${dayLabel(from)} sonrası` : `Tarih: ${dayLabel(to)} öncesi`;
+}
+
 // ---------------------------------------------------------------------------
 // Audience, Mail template, recipients, time
 
 export type AudienceLabel = Readonly<{
   /**
    * An internal mailing list, a Keycloak group (shown as Harici), the one
-   * recipient of a single send, the people of a Mail onayı request, or
+   * recipient of a single send, the people of a Mail onayı request or of a News send, or
    * the Teams of a Team mail request (`name` the first, `more` the rest).
    */
   kind: "list" | "group" | "person" | "people" | "form" | "team";
@@ -776,6 +802,12 @@ export function audienceLabel(audience: SendAudience): AudienceLabel {
   return { kind, name: audience.name?.trim() || UNNAMED[kind], detail: null, listId: audience.mail_list_id };
 }
 
+/** Who a send went to: a News send's audience by its own name, not the first of its people the API gives. */
+export function sendAudienceLabel({ audience, source }: Pick<Send, "audience" | "source">): AudienceLabel {
+  const news = source ? newsAudienceName(source) : null;
+  return news ? { kind: "people", name: news, detail: null, listId: null } : audienceLabel(audience);
+}
+
 export function templateLabel(send: { template_name: string | null }): string {
   return send.template_name?.trim() || "Şablon yok";
 }
@@ -815,8 +847,9 @@ const NO_RECIPIENTS_YET: Readonly<Record<Exclude<SendSchedule["state"], "fired">
  * rows; the API calls such a send sending for its first minute and failed
  * after — its template would not render, or its audience had no one in it.
  */
-export function noRecipientsNote(send: Pick<Send, "created_at" | "schedule">, now: Date = new Date()): string {
+export function noRecipientsNote(send: Pick<Send, "created_at" | "schedule" | "channels">, now: Date = new Date()): string {
   if (send.schedule && send.schedule.state !== "fired") return NO_RECIPIENTS_YET[send.schedule.state];
+  if (send.channels && !send.channels.includes("email")) return "Bu gönderimde e-posta yok; uygulama içi kutuya yazıldı.";
   const age = now.getTime() - new Date(send.schedule?.fired_at ?? send.created_at).getTime();
   return age < QUEUE_GRACE_MS
     ? "Alıcılar sıraya alınıyor. Birkaç saniye sonra sayfayı yenile."

@@ -19,13 +19,14 @@ import {
   approvalHref,
   approvalListHref,
   approvalSubject,
+  answerBy,
   deadlineHint,
   fetchApprovalPage,
   submitterName,
   type ApprovalItem,
 } from '@/lib/mail-approvals/approvals';
 import {
-  audienceLabel,
+  sendAudienceLabel,
   fetchSendPage,
   formatCount,
   readSendListView,
@@ -170,7 +171,7 @@ function Row({ href, label, icon, lead, title, subtitle, trailing }: { href: str
 }
 
 function ApprovalRow({ item, icon, lead }: { item: ApprovalItem; icon: ReactNode; lead: string }) {
-  const deadline = deadlineHint(item.deadline_at);
+  const deadline = deadlineHint(answerBy(item));
   const subject = approvalSubject(item);
   return (
     <Row
@@ -201,7 +202,7 @@ function SendRow({ send, icon, lead }: { send: Send; icon: ReactNode; lead: stri
       title={name}
       subtitle={
         <span className="tabular-nums">
-          {audienceLabel(send.audience).name} · <RelativeTime date={send.created_at} tooltip={false} />
+          {sendAudienceLabel(send).name} · <RelativeTime date={send.created_at} tooltip={false} />
         </span>
       }
       trailing={

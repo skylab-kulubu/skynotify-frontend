@@ -6,6 +6,7 @@ import type { ListRow } from "../mailing-lists";
 import { accessOf } from "../roles";
 import type { MailTemplate } from "../templates";
 import { sendAccess } from "./access";
+import { MAIL_ALONE } from "./delivery";
 import { draftAudience, draftName, draftPrefill, fetchDrafts, formDraft, sendContent, storedContent, worthKeeping, type DraftForm, type StoredDraft } from "./drafts";
 import { PURPOSE_START } from "./purpose";
 
@@ -24,6 +25,7 @@ const FORM: DraftForm = {
   purpose: null,
   statements: PURPOSE_START,
   scheduledAt: null,
+  delivery: MAIL_ALONE,
 };
 
 describe("the form as a draft", () => {
@@ -150,13 +152,47 @@ describe("a draft that names the inbox", () => {
   });
   const inbox = { title: "Bahar şenliği", summary: "", link: "" };
 
-  it("is not what the form sends, so it is written again as e-mail before it goes", () => {
-    const sent = sendContent([{ template_id: "t", mail_list_id: "l", body_variables: email.body_variables, tracking: true }], null);
-    assert.deepEqual(sent, email);
-    for (const over of [{ channels: ["inbox"], inbox }, { channels: ["email", "inbox"] }, { inbox }]) {
-      assert.notEqual(JSON.stringify(storedContent(draft(over))), JSON.stringify(sent));
-      assert.match(draftPrefill(draft(over), catalog).notes.join(), /yalnız e-posta gönderir/);
+  it("opens with its channels and its text, and holds what the form would write", () => {
+    for (const [channels, picked] of [[["inbox"], { email: false }], [["email", "inbox"], { email: true }]] as const) {
+      const prefill = draftPrefill(draft({ channels, inbox }), catalog);
+      const delivery = { ...picked, inbox: true, ...inbox };
+      assert.deepEqual(prefill.delivery, delivery);
+      assert.deepEqual(prefill.notes, []);
+      assert.equal(JSON.stringify(storedContent(draft({ channels, inbox }))), JSON.stringify(formDraft({ ...FORM, delivery }).content));
     }
+  });
+
+  it("is written with the send's own channels before it goes", () => {
+    const request = { template_id: "t", mail_list_id: "l", body_variables: {}, channels: ["inbox"], inbox } as const;
+    const sent = sendContent([request], "2026-12-25T10:00:00+03:00");
+    assert.deepEqual([sent?.channels, sent?.inbox, sent?.scheduled_at], [["inbox"], inbox, "2026-12-25T10:00:00+03:00"]);
+  });
+
+  it("keeps an inbox text whose channel is not picked, and opens with it for when it is", () => {
+    const delivery = { ...MAIL_ALONE, ...inbox };
+    const kept = formDraft({ ...FORM, delivery });
+    assert.deepEqual([kept.content.channels, kept.content.inbox, kept.problem], [null, inbox, null]);
+    assert.deepEqual(draftPrefill(draft({ inbox }), catalog).delivery, delivery);
+    assert.equal(JSON.stringify(storedContent(draft({ inbox }))), JSON.stringify(kept.content));
+  });
+
+  it("is not written over while the server's inbox is off: it would lose its text, and the server refuses one that names the inbox", () => {
+    const { content, problem } = formDraft({ ...FORM, delivery: { ...MAIL_ALONE, ...inbox }, inboxOff: true });
+    assert.deepEqual([content.channels, content.inbox], [null, null]);
+    assert.match(problem ?? "", /Kutu metnin silinmesin/);
+    assert.equal(formDraft({ ...FORM, inboxOff: true }).problem, null);
+  });
+
+  it("is worth keeping for its text alone", () => {
+    const typed = (over: object) => formDraft({ ...FORM, fields: { values: {}, rich: {} }, delivery: { ...MAIL_ALONE, title: "Bahar", ...over } }).content;
+    assert.equal(worthKeeping(typed({ inbox: true })), true);
+    assert.equal(worthKeeping(typed({})), true);
+    assert.equal(worthKeeping(typed({ title: " " })), false);
+  });
+
+  it("opens with the time it was to go at", () => {
+    assert.equal(draftPrefill(draft({ scheduled_at: "2026-12-25T10:00:00+03:00" }), catalog).scheduledAt, "2026-12-25T10:00:00+03:00");
+    assert.equal(draftPrefill(draft({}), catalog).scheduledAt, undefined);
   });
 
   it("is an e-mail's where it names none, or e-mail alone, also from a backend without channels", () => {

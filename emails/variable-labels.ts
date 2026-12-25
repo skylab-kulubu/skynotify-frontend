@@ -123,6 +123,8 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   AttendeeNoteParts: { label: "Katılımcı notunun parçaları" },
   AwardName: { label: "Ödül" },
   CompetitionName: { label: "Yarışma adı" },
+  CompetitionId: { label: "Yarışma kimliği" },
+  ResultUrl: { label: "Sonuç sayfası bağlantısı" },
   CertificateCount: { label: "Sertifika sayısı" },
   CertificateLine: { label: "Sertifika koşulu" },
   CertificateNote: { label: "Sertifika notu" },
@@ -182,17 +184,21 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   // Club membership and management.
   Action: { label: "İşlem" },
   AdminRole: { label: "Yönetici rolü" },
+  Amount: { label: "Tutar" },
   Board: { label: "Yönetim kurulu" },
   Change: { label: "Değişiklik" },
   Count: { label: "Sayı" },
   DaysLeft: { label: "Kalan gün" },
   EffectiveAt: { label: "Geçerlilik tarihi" },
+  EndedOn: { label: "Üyelik yılının bittiği gün" },
   GroupId: { label: "Grup kimliği" },
   GroupName: { label: "Grup" },
   HideAt: { label: "Gizlenme tarihi" },
   LeaderName: { label: "Ekip lideri" },
   MemberCount: { label: "Üye sayısı" },
   Notice: { label: "Bildirim türü" },
+  ReceivedOn: { label: "Ödeme günü" },
+  RegisterURL: { label: "Hesap açma bağlantısı" },
   Role: { label: "Rol" },
   RolesAdded: { label: "Eklenen roller" },
   RolesRemoved: { label: "Kaldırılan roller" },
@@ -201,6 +207,7 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   SettingsURL: { label: "Ayarlar bağlantısı" },
   SubjectName: { label: "Kişi" },
   Teams: { label: "Ekipler" },
+  YearLabel: { label: "Üyelik yılı" },
 
   // Team invitations, access requests and access reviews.
   ClosesAt: { label: "Kapanış tarihi" },
@@ -239,6 +246,7 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   TotalCount: { label: "Toplam alıcı" },
   ReasonText: { label: "Nedenin açıklaması" },
   ScheduledAt: { label: "Gidiş zamanı" },
+  Channels: { label: "Kanal" },
   SendUrl: { label: "Gönderim sayfası" },
 
   // Forms.

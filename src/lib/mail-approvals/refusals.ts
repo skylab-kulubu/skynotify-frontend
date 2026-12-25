@@ -17,6 +17,8 @@
 import { ROLE } from "../roles";
 import { asApiError, type ApiError } from "../api/errors";
 import { EMAIL_MISSING, repeatedAddress, sentRowIndexes, type PeopleCheck, type PersonRow, type RowProblems } from "../send-form/audience";
+import { inboxProblem } from "../send-channels";
+import { timeRefusal } from "../send-schedule";
 import { APPROVAL_PEOPLE_LIMIT, APPROVAL_STATE_LABEL, type ApprovalState } from "./approvals";
 
 export type ApprovalActionName =
@@ -27,11 +29,14 @@ export type ApprovalActionName =
   | "return"
   | "reject"
   | "accept"
-  | "decline";
+  | "decline"
+  | "withdraw"
+  | "reschedule"
+  | "cancel";
 
 export type ApprovalRefusal = Readonly<{ text: string; reload: boolean }>;
 
-const APPROVER_ACTIONS: readonly ApprovalActionName[] = ["approve", "approveEdited", "return", "reject"];
+const APPROVER_ACTIONS: readonly ApprovalActionName[] = ["approve", "approveEdited", "return", "reject", "reschedule"];
 const SUBMISSIONS: readonly ApprovalActionName[] = ["submit", "resubmit"];
 
 function missingVariables(error: ApiError): string {
@@ -181,7 +186,7 @@ export function withRefusedRows(
 function unanswered(error: ApiError, action: ApprovalActionName): ApprovalRefusal {
   const cause = error.status === 0 ? "Sunucudan yanıt gelmedi." : `Sunucu bir hatayla yanıt verdi (HTTP ${error.status}).`;
   if (SUBMISSIONS.includes(action)) {
-    return { text: `${cause} İstek açılmış olabilir; yeniden sunmadan önce Onaylar listesine bak.`, reload: false };
+    return { text: `${cause} İstek sunulmuş olabilir. Bu sayfadan yeniden sunarsan önce ona bakılır. Sayfadan ayrılırsan yeniden sunmadan önce Onaylar listesine bak.`, reload: false };
   }
   if (action === "approve") {
     return {
@@ -200,7 +205,24 @@ export function approvalRefusal(thrown: unknown, action: ApprovalActionName): Ap
   const again = (text: string): ApprovalRefusal => ({ text, reload: true });
   const say = (text: string): ApprovalRefusal => ({ text, reload: false });
 
+  const time = timeRefusal(error);
+  if (time) return say(time);
+
   switch (error.code) {
+    case "mail_approval.schedule_passed":
+      return again(
+        action === "accept"
+          ? "İstenen gidiş zamanı geçti; bu hâliyle gönderilemez. Kabul etme ve yeniden sun."
+          : "İstenen gidiş zamanı geçti. Yeni bir zaman seç ya da hemen gönder.",
+      );
+    case "send.inbox_invalid":
+      return say(inboxProblem(error));
+    case "send.inbox_not_enabled":
+      return say(
+        SUBMISSIONS.includes(action) || action === "accept"
+          ? "Uygulama içi kutuya gönderim şu an kapalı."
+          : "Uygulama içi kutuya gönderim şu an kapalı. Düzenle ile kutuyu çıkar ya da reddet.",
+      );
     case "mail_approval.template_republished":
       return again(
         action === "accept"
@@ -208,12 +230,17 @@ export function approvalRefusal(thrown: unknown, action: ApprovalActionName): Ap
           : "Bu istek sunulduktan sonra şablonun yeni sürümü yayımlandı; olduğu gibi gönderilemez. Reddet; isteyen yeni sürümle yeniden sunabilir.",
       );
     case "mail_approval.busy":
+      if (action === "cancel" || action === "reschedule") return again("Gönderim şu an başlıyor olabilir. İstek yeniden yüklendi; biraz sonra durumuna bak.");
       return again("Şu anda başka biri bu istek üzerinde işlem yapıyor. İstek yeniden yüklendi; son hâline bakıp tekrar dene.");
     case "mail_approval.changed":
+      // Its revision is not the one the decision was made on.
+      if (error.params?.revision !== undefined) return again("İstek sen açtıktan sonra değişti; kararın uygulanmadı. Şimdi son hâlini görüyorsun, ona bakıp karar ver.");
       return again("İstek bu işlem hazırlanırken değişti. İstek yeniden yüklendi; son hâline bakıp tekrar dene.");
     case "mail_approval.expired":
       return again("İstek 7 gün içinde karara bağlanmadığı için süresi doldu; artık gönderilmez.");
     case "mail_approval.state_conflict": {
+      // Approved, and no longer waiting: it went out, or someone cancelled it first.
+      if (action === "cancel" || action === "reschedule") return again("Bu gönderim artık gidiş saatini beklemiyor. İstek yeniden yüklendi; son hâline bak.");
       const label = stateLabel(error);
       return again(label ? `Bu istek artık “${label}” durumunda; bu işlem yapılamaz.` : "Bu istek artık bu işlemin yapılabileceği durumda değil.");
     }

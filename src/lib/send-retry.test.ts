@@ -11,6 +11,7 @@ import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
 import { accessOf } from "./roles";
 import {
   FAILURE_CLASS_LABEL,
+  failuresText,
   leftText,
   mayRetry,
   offersUncertain,
@@ -56,6 +57,21 @@ function send(overrides: Partial<Send> = {}): Send {
     ...overrides,
   };
 }
+
+describe("a send's failures by class", () => {
+  it("counts every class that occurs, the one a retry takes back first", () => {
+    assert.equal(failuresText({ ...NONE, uncertain: 1, permanent: 2, transient: 3, preference: 4, cancelled: 5 }), "3 geçici hata · 2 kalıcı ret · 4 tercihi kapalı ya da izni yok · 5 iptal · 1 gitmiş olabilir");
+    assert.equal(failuresText(NONE), "");
+  });
+
+  it("counts a class it does not know as diğer, so the parts add up, and offers no retry for it", () => {
+    const failures = { ...NONE, permanent: 2, greylisted: 3, quarantined: 1 };
+    assert.equal(failuresText(failures), "2 kalıcı ret · 4 diğer");
+    const value = send({ failures, uncertain: 0, retryable: 0, retryable_uncertain: 0 });
+    assert.equal(label(value, { can: APPROVER, sub: SENDER }), null);
+    assert.deepEqual(retryPlan(send({ failures: { ...failures, transient: 1 }, uncertain: 0, retryable: 1 }), true), { count: 1, stays: "2 kalıcı ret · 4 diğer" });
+  });
+});
 
 const label = (value: Send, viewer: RetryViewer) => retryButton(value, viewer)?.label ?? null;
 
@@ -191,6 +207,13 @@ describe("a recipient's row", () => {
       { key: "class", label: "Gitmiş olabilir", tone: "warning" },
       { key: "retries", label: "Yeniden denendi (2)", tone: "neutral" },
     ]);
+  });
+
+  it("tells who never gave their announcement consent from who said no", () => {
+    const badge = (error: string | null) => rowRetryBadges({ failure_class: "preference", error })[0]?.label;
+    assert.equal(badge("suppressed: no_announcement_consent"), "Duyuru izni yok");
+    assert.equal(badge("suppressed: unsubscribed"), "Almak istemiyor");
+    assert.equal(badge(null), "Almak istemiyor");
   });
 
   it("shows nothing for a row that did not fail and was not retried, or a class it does not know", () => {

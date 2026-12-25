@@ -51,7 +51,6 @@ import { newsAccess, newsSendHref } from '@/lib/news-send';
 import {
   composeHref,
   canSchedule,
-  dayLabel,
   DEFAULT_SEND_SORT,
   fetchSendCount,
   fetchSendPage,
@@ -60,6 +59,7 @@ import {
   KIND_TABS,
   MANUAL_TYPES,
   MAX_SEND_SEARCH,
+  rangeLabel,
   readSendListView,
   SEND_PAGE_SIZE,
   SEND_SORTS,
@@ -97,12 +97,6 @@ const SENDER_OPTIONS = [
 function columnsFor(linkLists: boolean): DataListColumn<Send>[] {
   if (!linkLists) return SEND_COLUMNS;
   return SEND_COLUMNS.map((column) => (column.id === 'audience' ? { ...column, cell: (send: Send) => <AudienceCell send={send} listHref={listHref.show} /> } : column));
-}
-
-/** "Tarih: 1 Kas – 30 Kas", "Tarih: 1 Kas sonrası", "Tarih: 30 Kas öncesi". */
-function rangeLabel(from: string, to: string): string {
-  if (from && to) return from === to ? `Tarih: ${dayLabel(from)}` : `Tarih: ${dayLabel(from)} – ${dayLabel(to)}`;
-  return from ? `Tarih: ${dayLabel(from)} sonrası` : `Tarih: ${dayLabel(to)} öncesi`;
 }
 
 /** A control in the Filtreler panel under its name; the control keeps its own accessible name. */

@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import { ApiError } from "./api/errors";
 import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
 import { ERASED_PERSON, ERASED_SUBJECT } from "./people";
-import { actorName, eventCounts, eventLine, eventScheduleNote, eventTime, eventTone, fetchSendEvents, type SendEvent } from "./send-events";
+import { actorName, eventCounts, eventLine, eventScheduleNote, eventTime, eventTone, fetchSendEvents, waitedAfterApproval, type SendEvent } from "./send-events";
 
 const SEND = "e69521e9-b026-47a1-a96e-cce12f5b7bfd";
 const AYSE = { kind: "person", sub: "7d1c0000-0000-4000-8000-000000000001", name: "Ayşe Yılmaz" } as const;
@@ -143,5 +143,15 @@ describe("a schedule", () => {
     assert.equal(eventScheduleNote(failed), "Şablon arşivlenmiş.");
     assert.equal(eventTone(failed), "danger");
     assert.equal(eventScheduleNote(event("created")), null);
+  });
+});
+
+describe("a send approved for a time of its own", () => {
+  it("does not read its approval as the sending", () => {
+    assert.equal(waitedAfterApproval([event("approval_approved"), event("approval_sent")]), true);
+    assert.equal(waitedAfterApproval([event("approval_approved")]), false);
+    const approved = event("approval_approved", { actor: AYSE });
+    assert.doesNotMatch(eventLine(approved, { waited: true }).what, /gönder/i);
+    assert.notEqual(eventLine(approved, { waited: true }).what, eventLine(approved).what);
   });
 });

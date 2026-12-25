@@ -1,5 +1,5 @@
 /**
- * The notices about a person's tasks, app roles, competition entries and
+ * The notices about a person's tasks, app roles, competitions and
  * certificate, and the one to an app's team: what each body says in each
  * case, and what stays out of it. The inbox texts are in inbox-texts.test.ts.
  */
@@ -89,6 +89,39 @@ describe("the competition entry mails", () => {
   });
 });
 
+describe("competition.result-published", () => {
+  it("names the competition and says that its result is out", async () => {
+    const { subject, shown } = await received("competition.result-published");
+    assert.equal(subject, "Haftalık Yarışma 5: sonuç açıklandı");
+    assert.match(shown, /Haftalık Yarışma 5 yarışmasının sonucu açıklandı\. Etkinlik GECEKODU 2026 Düzenleyen SKY LAB/);
+  });
+
+  it("takes neither a place nor a score", () => {
+    assert.deepEqual(findTemplate("competition.result-published")?.meta.variables, [
+      "CompetitionId", "CompetitionName", "EventId", "EventName", "ResultUrl", "OwnerTeam", "Theme", "EventBannerUrl",
+    ]);
+  });
+
+  it("opens the result's page while it has a public one, and has no button otherwise", async () => {
+    const ResultUrl = "https://yildizskylab.com/yarisma/agc-hafta-1-1f9c2e";
+    const open = await received("competition.result-published", { ResultUrl });
+    assert.ok(open.html.includes(`href="${ResultUrl}"`), "the button");
+    assert.match(open.shown, /Sonuçları gör/);
+    for (const none of ["", undefined]) {
+      const { html, shown } = await received("competition.result-published", { ResultUrl: none });
+      assert.doesNotMatch(shown, /Sonuçları gör/);
+      assert.doesNotMatch(html, /\/yarisma\//);
+    }
+  });
+
+  it("cuts a long name in the subject alone", async () => {
+    const CompetitionName = "Şehir İçi Ulaşım Algoritma Yarışması ".repeat(5).trim();
+    const { subject, shown } = await received("competition.result-published", { CompetitionName });
+    assert.equal(subject, `${[...CompetitionName].slice(0, 60).join("")}…: sonuç açıklandı`);
+    assert.ok(shown.includes(`${CompetitionName} yarışmasının sonucu`));
+  });
+});
+
 describe("core.award-certificate", () => {
   it("names the award and its competition and opens the certificate's page", async () => {
     const { subject, html, shown } = await received("core.award-certificate", { VerifyURL: "https://skyl.app/c/S-1" });
@@ -126,6 +159,41 @@ describe("core.certificate-revoked", () => {
     const long = await received("core.certificate-revoked", { AwardName });
     assert.equal(long.subject, `GECEKODU 2026: ${[...AwardName].slice(0, 60).join("")}… sertifikan iptal edildi`);
     assert.ok(long.shown.includes(`etkinliğindeki ${AwardName} sertifikan`));
+  });
+});
+
+describe("the club membership mails", () => {
+  const RECORDED = ["club.membership-recorded", "club.membership-invite"];
+
+  it("say the year, the amount and the day, and the year's end only for one that is over", async () => {
+    for (const key of RECORDED) {
+      const { subject, shown } = await received(key);
+      assert.match(subject, /^2026–2027 SKY LAB üyeliğin işlendi/);
+      assert.match(shown, /Üyelik yılı 2026–2027 Tutar 20 TL Ödeme günü 01\.10\.2026/);
+      assert.doesNotMatch(shown, /tarihinde bitti/);
+      assert.match((await received(key, { EndedOn: "31.08.2027" })).shown, /Üyelik yılı 31\.08\.2027 tarihinde bitti\./);
+    }
+  });
+
+  it("tell a person without an account how to open one; the link is the page alone", async () => {
+    const { html, shown } = await received("club.membership-invite", { RegisterURL: "https://my.yildizskylab.com" });
+    assert.match(shown, /Bu adresle hesap aç, üyeliğin hesabına bağlanır\. Hesabın varsa bu adresi orada doğrula\./);
+    assert.ok(html.includes('href="https://my.yildizskylab.com"'), "the button");
+    assert.equal(findTemplate("club.membership-invite")?.meta.notification, undefined);
+  });
+
+  it("say why a record was cancelled, and nothing of the payment", async () => {
+    const { shown } = await received("club.membership-cancelled");
+    assert.match(shown, /Kayıt yanlış girildiği için iptal edildi\./);
+    assert.doesNotMatch(shown, /TL|Tutar/);
+  });
+
+  it("take no name or address, and are no invoice or receipt", async () => {
+    for (const key of [...RECORDED, "club.membership-cancelled"]) {
+      const { subject, shown } = await received(key, { EndedOn: "31.08.2027" });
+      assert.doesNotMatch(`${subject} ${shown}`, /fatura|makbuz|sezon/i);
+      assert.ok(!findTemplate(key)?.meta.variables.some((name) => /name|mail|id$/i.test(name)), key);
+    }
   });
 });
 

@@ -5,11 +5,11 @@
  * before it is sent.
  *
  * A draft holds what a send to a list or to people carries. A Forms source
- * expires and Teams go only for approval: neither is kept with it. The form
- * sends e-mail alone, so what it writes never names the in-app inbox.
+ * expires and Teams go only for approval: neither is kept with it.
  */
 import type { ApiClient } from "../api/client";
 import { asApiError } from "../api/errors";
+import type { DeliveryInput } from "../mail-approvals/plan";
 import { inputFromVariables } from "../mail-approvals/edit";
 import type { ComposePrefill } from "../mail-approvals/edit";
 import { APPROVAL_PEOPLE_LIMIT, type ApprovalRecipient } from "../mail-approvals/approvals";
@@ -20,6 +20,7 @@ import type { ListRow } from "../mailing-lists";
 import type { MailTemplate } from "../templates";
 import type { SendAccess } from "./access";
 import { peopleProblems, sentRowIndexes, type PersonRow } from "./audience";
+import { MAIL_ALONE, deliveryFields, type DeliveryFields } from "./delivery";
 import { fieldValues, variableFields, type FieldInput } from "./fields";
 import { purposeChoiceOf, type PurposeChoice, type PurposeFields, type StoredPurpose } from "./purpose";
 import { FREE_BODY_VARIABLE, FREE_TEMPLATE_KEY, type CreatedSend, type ListSendRequest, type SingleSendRequest } from "./send";
@@ -119,7 +120,17 @@ export async function sendDraft(api: ApiClient, id: string, revision: number, ke
 // The form as a draft
 
 const NO_PURPOSE = { purpose: null, category: null, transactional_statement: null, commercial_content_absent: null, own_event_statement: null };
-const EMAIL_ALONE = { channels: null, inbox: null };
+
+/** The channels as a draft keeps them: null for mail alone. */
+const keptDelivery = ({ channels, inbox }: Partial<DeliveryFields>): Pick<DraftContent, "channels" | "inbox"> => (channels && inbox ? { channels, inbox } : { channels: null, inbox: null });
+
+const hasText = ({ title, summary, link }: InboxText) => title !== "" || summary !== "" || link !== "";
+
+/** Where the form goes, and its inbox text though the inbox is not picked, or not open to its audience: it is there when it is picked again. */
+function typedDelivery(delivery: DeliveryInput): Pick<DraftContent, "channels" | "inbox"> {
+  const typed = deliveryFields({ ...delivery, inbox: true }).inbox;
+  return delivery.inbox || !typed || !hasText(typed) ? keptDelivery(deliveryFields(delivery)) : { channels: null, inbox: typed };
+}
 
 /** What the form holds that a draft keeps. */
 export type DraftForm = Readonly<{
@@ -132,7 +143,12 @@ export type DraftForm = Readonly<{
   /** The purpose the send would carry, and the statements as they are ticked; null while the backend takes none. */
   purpose: PurposeFields | null;
   statements: Pick<PurposeChoice, "transactional" | "commercialAbsent">;
+  /** The time picked, passed or not: one that passed is asked for again, never taken for "at once". */
   scheduledAt: string | null;
+  /** Where it goes, as the send would (delivery.ts deliveryFor); its inbox text is kept whether or not it goes there. */
+  delivery: DeliveryInput;
+  /** The server's inbox is off: it takes no draft that names one. */
+  inboxOff?: boolean;
 }>;
 
 export type FormDraft = Readonly<{
@@ -161,6 +177,8 @@ function draftVariables(template: MailTemplate | null, input: FieldInput): { var
   return { variables: Object.fromEntries([...typed, ...written]), problem: null };
 }
 
+const INBOX_HELD = "Uygulama içi kutu kapalı. Kutu metnin silinmesin diye taslak eski hâliyle duruyor.";
+
 export function formDraft(form: DraftForm): FormDraft {
   const { variables, problem } = draftVariables(form.template, form.fields);
   const left: string[] = [];
@@ -176,6 +194,9 @@ export function formDraft(form: DraftForm): FormDraft {
     left.push("Ekip seçimi kaydedilmez.");
   }
   const { purpose, statements } = form;
+  const delivery = typedDelivery(form.delivery);
+  // Written without its inbox text the draft would lose it.
+  const inboxHeld = form.inboxOff === true && delivery.inbox !== null;
   return {
     content: {
       template_id: form.template?.id ?? null,
@@ -194,11 +215,17 @@ export function formDraft(form: DraftForm): FormDraft {
           }
         : {}),
       scheduled_at: form.scheduledAt,
-      ...EMAIL_ALONE,
+      ...(inboxHeld ? keptDelivery({}) : delivery),
     },
     left,
-    problem,
+    problem: problem ?? (inboxHeld ? INBOX_HELD : null),
   };
+}
+
+/** Where a draft goes, as the form holds it, and its inbox text though it does not go there. */
+function draftDelivery({ channels, inbox }: Pick<StoredDraft, "channels" | "inbox">): DeliveryInput {
+  const text = { title: inbox?.title ?? "", summary: inbox?.summary ?? "", link: inbox?.link ?? "" };
+  return channels?.includes("inbox") ? { email: channels.includes("email"), inbox: true, ...text } : { ...MAIL_ALONE, ...text };
 }
 
 /** What the server holds of a draft, as a write would send it. */
@@ -214,13 +241,12 @@ export const storedContent = (draft: StoredDraft): DraftContent => ({
   commercial_content_absent: draft.commercial_content_absent ?? null,
   own_event_statement: draft.own_event_statement ?? null,
   scheduled_at: draft.scheduled_at,
-  // One that names the inbox is never what the form holds: it is written again before it is sent.
-  channels: draft.channels?.includes("inbox") ? draft.channels : null,
-  inbox: draft.inbox ?? null,
+  ...typedDelivery(draftDelivery(draft)),
 });
 
 /** Whether a draft holds something its author typed: a template or a list picked alone is not worth one. */
-export const worthKeeping = (content: DraftContent) => content.recipients.length > 0 || Object.values(content.body_variables).some((value) => value !== "");
+export const worthKeeping = (content: DraftContent) =>
+  content.recipients.length > 0 || Object.values(content.inbox ?? {}).some((value) => value !== "") || Object.values(content.body_variables).some((value) => value !== "");
 
 /** The send as confirmed, to be written before it is sent; null for more people than a draft holds. */
 export function sendContent(requests: readonly [ListSendRequest] | readonly SingleSendRequest[], scheduledAt: string | null): DraftContent | null {
@@ -239,7 +265,7 @@ export function sendContent(requests: readonly [ListSendRequest] | readonly Sing
     commercial_content_absent: first.commercial_content_absent ?? null,
     own_event_statement: first.own_event_statement ?? null,
     scheduled_at: scheduledAt,
-    ...EMAIL_ALONE,
+    ...keptDelivery("mail_list_id" in first ? first : {}),
   };
 }
 
@@ -258,8 +284,7 @@ export function draftPrefill(draft: StoredDraft, { templates, lists, access }: {
     if (listId === null) notes.push(access.list ? "Taslağın listesi artık yok ya da arşivlenmiş. Bir liste seç." : "Taslağın listesini artık göremiyorsun. Kişi ekle.");
   }
 
-  const { channels, inbox } = storedContent(draft);
-  if (channels || inbox) notes.push("Taslak uygulama içi kutu için de yazılmış. Bu form yalnız e-posta gönderir; değiştirirsen ya da gönderirsen kutu metni silinir.");
+  const delivery = draftDelivery(draft);
 
   const variables = draft.body_variables ?? {};
   let values: Record<string, string> = {};
@@ -290,6 +315,8 @@ export function draftPrefill(draft: StoredDraft, { templates, lists, access }: {
     notes,
     tracking: draft.tracking,
     purpose: purposeChoiceOf(draft),
+    ...(delivery.inbox || hasText(delivery) ? { delivery } : {}),
+    ...(draft.scheduled_at ? { scheduledAt: draft.scheduled_at } : {}),
   };
 }
 
