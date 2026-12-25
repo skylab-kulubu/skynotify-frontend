@@ -337,6 +337,16 @@ test.describe("a send's page", () => {
     return send;
   }
 
+  test("says when it cannot tell whether its News record changed", async ({ page, skynotify, signIn }) => {
+    await page.clock.setFixedTime(new Date(NOW));
+    await signIn("sender");
+    const send = changedNews(skynotify);
+    skynotify.setDelivery(send, { source: { kind: "news", ref: "n1", slug: "gecekodu", version: 2, current_version: null, current_state: "unavailable", changed: false } });
+    await page.goto(`/mail-tasks/show/${send}`);
+    await expect(page.getByText("Haberin son hâli şu an okunamıyor.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Yeni hâlini al" })).toHaveCount(0);
+  });
+
   test("offers only its time once its News record was approved", async ({ page, skynotify, signIn }) => {
     await page.clock.setFixedTime(new Date(NOW));
     await signIn("sender");
