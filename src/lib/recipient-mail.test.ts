@@ -294,6 +294,9 @@ describe("deliveryFacts", () => {
     assert.ok(deliveryFacts(mail({ suppressed_but_sent: true })).some((fact) => fact.label === "Engel"));
     const skipped = deliveryFacts(mail({ status: "failed", skipped: true, failure_class: "suppressed", error: "suppressed: dsn 5.1.1", sent_at: null }));
     assert.deepEqual(skipped.slice(-2).map((fact) => [fact.label, fact.value]), [["Neden", "Engellenen adres"], ["Ayrıntı", "suppressed: dsn 5.1.1"]]);
+    const noConsent = mail({ status: "failed", skipped: true, failure_class: "preference", error: "suppressed: no_announcement_consent", sent_at: null, events: [{ kind: "skipped", at: "2026-09-20T09:15:01Z", reason: "preference" }] });
+    assert.equal(deliveryFacts(noConsent).find((fact) => fact.label === "Neden")?.value, "Duyuru izni yok");
+    assert.equal(mailSteps(noConsent, () => null)[0].description, "Duyuru izni yok");
   });
 });
 
