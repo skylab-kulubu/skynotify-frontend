@@ -291,7 +291,7 @@ describe("the inbox and the time of a News send", () => {
   });
 
   it("names them in the count and in the send, and leaves an empty text to the record", async () => {
-    assert.deepEqual(newsCountRequest(inbox).channels, ["inbox"]);
+    assert.deepEqual(newsCountRequest(inbox)?.channels, ["inbox"]);
     const { api, calls } = scriptedClient(json(201, { id: "s" }));
     await scheduleNews(api, inbox, "2026-12-26T10:00:00+03:00");
     assert.equal(calls[0].url, `${TEST_BASE_URL}/news_sends/scheduled`);
