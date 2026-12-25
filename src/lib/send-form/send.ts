@@ -51,7 +51,7 @@ export type ListSendRequest = {
 
 /** `POST /mail_tasks`'s answer: the new send, and whether it got the tracking it asked for (absent from a backend before tracking). */
 export type CreatedSend = Readonly<{ id: string; tracking?: boolean }>;
-export type FormSourceSendRequest = { template_id: string; form_source_id: string; body_variables: Record<string, string> } & Partial<PurposeFields>;
+export type FormSourceSendRequest = { template_id: string; form_source_id: string; body_variables: Record<string, string> } & Partial<PurposeFields> & Partial<DeliveryFields>;
 
 export type SingleSendRequest = {
   template_id: string;
@@ -192,7 +192,7 @@ export function sendPlan(
   }
   const purpose = draft.purpose ?? {};
   if (draft.audience === "form") return {
-    ok: true, plan: { kind: "form", source: draft.formSource!, request: { template_id: template.id, form_source_id: draft.formSource!.id, body_variables, ...purpose } }, warnings,
+    ok: true, plan: { kind: "form", source: draft.formSource!, request: { template_id: template.id, form_source_id: draft.formSource!.id, body_variables, ...purpose, ...channels } }, warnings,
   };
   if (draft.audience === "list") {
     return {

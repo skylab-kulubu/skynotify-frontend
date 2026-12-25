@@ -181,7 +181,7 @@ test("the inbox alone asks for no mail; another audience has no inbox and is cou
   await next(page);
   await expect(channel(page, "Uygulama içi kutu")).toBeDisabled();
   await expect(channel(page, "Uygulama içi kutu")).not.toBeChecked();
-  await expect(content(page)).toContainText("Kutu yalnız kulüp gruplarına ve ekiplere açık.");
+  await expect(content(page)).toContainText("Kutu yalnız kulüp gruplarına, ekiplere ve form yanıtlayanlarına açık.");
   await axe(page);
   await page.getByLabel("Etkinlik adı").fill("GECEKODU");
   await next(page);

@@ -137,12 +137,14 @@ describe("whether the edit offers the channels", () => {
   const audience = (source: string | null) => ({ kind: "mailing_list", mail_list_id: "l", name: "x", source, recipient_full_name: null, recipient_email: null }) as never;
   const api = (mode: unknown) => ({ get: async () => mode }) as unknown as ApiClient;
 
-  it("is for a club group or Teams, while SkyNotify takes the inbox", async () => {
+  it("is for a club group, Teams or a form's respondents, while SkyNotify takes the inbox", async () => {
     const group = { channels: ["email"] as const, audience: audience("keycloak") };
     assert.equal(await channelsOffered(api({ inbox_available: true }), group), true);
     assert.equal(await channelsOffered(api({ inbox_available: false }), group), false);
     assert.equal(await channelsOffered(api({}), group), false);
     assert.equal(await channelsOffered(api({ inbox_available: true }), { channels: ["email"], audience: audience("operator") }), false);
+    const form = { channels: ["email"] as const, audience: { kind: "form", source: "forms" } as never };
+    assert.equal(await channelsOffered(api({ inbox_available: true }), form), true);
   });
 
   it("is always for a request with the inbox, never on a backend before the channels", async () => {

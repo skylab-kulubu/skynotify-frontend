@@ -347,7 +347,7 @@ export function resubmission<T extends Pick<MailApproval, "state" | "body_variab
 export type ApprovalRequest = (
   | ((
       | ({ template_id: string; mail_list_id: string; body_variables: Record<string, string>; tracking?: boolean } & Partial<DeliveryFields>)
-      | { template_id: string; form_source_id: string; body_variables: Record<string, string> }
+      | ({ template_id: string; form_source_id: string; body_variables: Record<string, string> } & Partial<DeliveryFields>)
       | { template_id: string; recipients: ApprovalRecipient[]; body_variables: Record<string, string>; tracking?: boolean }
     ) &
       Partial<PurposeFields>)

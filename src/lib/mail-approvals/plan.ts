@@ -113,9 +113,9 @@ export function deliveryInput(item: Goes): DeliveryInput | null {
   };
 }
 
-/** Whether the request can go to the inbox at all: its people need accounts, so a club group or Teams. */
+/** Whether the request can go to the inbox at all: its people need accounts, so a club group, Teams or a form's respondents. */
 export const inboxPossible = (item: Pick<ApprovalItem, "audience" | "team_ids">) =>
-  (item.team_ids ?? []).length > 0 || (item.audience.kind === "mailing_list" && item.audience.source === "keycloak");
+  (item.team_ids ?? []).length > 0 || item.audience.kind === "form" || (item.audience.kind === "mailing_list" && item.audience.source === "keycloak");
 
 /**
  * Whether the edit offers the channels: a request that goes to the inbox

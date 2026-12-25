@@ -22,9 +22,9 @@ describe("a send's channels", () => {
 
 describe("who got no inbox item", () => {
   it("is counted by why, in one order, leaving out what no one met", () => {
-    const counts = { skipped: { already_received: 2, no_account: 1, preference: 0 } };
-    assert.deepEqual(inboxSkips(counts), ["1 kişi: hesabı yok", "2 kişi: daha önce almış"]);
-    assert.equal(inboxSkippedTotal(counts), 3);
+    const counts = { skipped: { already_received: 2, no_consent: 4, no_account: 1, preference: 0 } };
+    assert.deepEqual(inboxSkips(counts), ["1 kişi: hesabı yok", "4 kişi: duyuru izni yok", "2 kişi: daha önce almış"]);
+    assert.equal(inboxSkippedTotal(counts), 7);
     assert.deepEqual(inboxSkips({ skipped: {} }), []);
   });
 });

@@ -115,6 +115,14 @@ describe("a persistent Forms audience", () => {
     assert.deepEqual(JSON.parse(calls[0].body!), checked.plan.request);
     assert.deepEqual(approvalRequest(checked.plan, { lists: false }), { ok: true, request: checked.plan.request });
   });
+  it("carries the inbox channel and its text when picked, to a send and to a request alike", () => {
+    const checked = sendPlan(draft({ audience: "form", formSource: source, list: null, delivery: { email: true, inbox: true, title: "Buluşma", summary: "", link: "" } }));
+    assert.ok(checked.ok && checked.plan.kind === "form");
+    const { request } = checked.plan;
+    assert.deepEqual(request.channels, ["email", "inbox"]);
+    assert.deepEqual(request.inbox, { title: "Buluşma", summary: "", link: "" });
+    assert.deepEqual(approvalRequest(checked.plan, { lists: false }), { ok: true, request });
+  });
   it("keeps the manual approval limit at 100 and refuses a missing source", () => {
     const manual = sendPlan(draft({ audience: "people", list: null, people: Array.from({ length: 101 }, (_, i) => ({ name: "Fixture", email: `fixture${i}@example.test` })) }));
     assert.ok(manual.ok);
