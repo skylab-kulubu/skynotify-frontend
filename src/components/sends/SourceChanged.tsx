@@ -4,7 +4,8 @@
 // is not published any more. A changed one still goes as it was scheduled; who
 // may change the send takes the new version here, and its time stays. Once core
 // approved what it mails, that is what goes: another text takes another send.
-// One not published when its time comes does not go.
+// One not published when its time comes does not go. While the site does not
+// answer, the page says that it cannot tell.
 
 import { useState } from 'react';
 import { Button, Notice } from '@skylab-kulubu/skylcn-ui';
@@ -33,6 +34,7 @@ export function SourceChanged(props: Props) {
       </Notice>
     );
   }
+  if (source.current_state === 'unavailable') return <p className="text-xs text-muted-foreground">Haberin son hâli şu an okunamıyor.</p>;
   return source.changed ? <NewerVersion {...props} /> : null;
 }
 
