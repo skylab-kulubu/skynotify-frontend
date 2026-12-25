@@ -56,7 +56,7 @@ export function inboxSkips({ skipped }: Pick<InboxCounts, "skipped">): string[] 
 }
 
 /** How many got none. */
-export const inboxSkippedTotal = ({ skipped }: Pick<InboxCounts, "skipped">) => Object.values(skipped).reduce((sum, count) => sum + (count ?? 0), 0);
+export const inboxSkippedTotal = ({ skipped }: Pick<InboxCounts, "skipped">) => Object.values(skipped).reduce<number>((sum, count) => sum + (count ?? 0), 0);
 
 /** The most an inbox item says, in characters. */
 export const INBOX_LIMITS = { title: 200, summary: 1000 } as const;
