@@ -76,13 +76,13 @@ describe("event.changed and event.door-staff-added", () => {
       assert.deepEqual(referenced.sort(), CORE[key].filter((name) => name !== "EventId" && name !== "ChangeSummary"));
     });
 
-    it(`${key} is a required, system lane Notification type by e-mail and the inbox, its text from what core always sends`, async () => {
+    it(`${key} is a required, system lane Notification type by e-mail, the inbox and push, its text from what core always sends`, async () => {
       const { meta } = await rendered(key);
       const n = meta.notification;
       assert.ok(n?.inbox, `${key}: Bildirim türü yok`);
       assert.deepEqual(
         { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category },
-        { required: true, lane: "system", channels: ["email", "inbox"], category: null },
+        { required: true, lane: "system", channels: ["email", "inbox", "push"], category: null },
       );
       assert.equal(n.inbox.link, "/events/{{.EventId}}");
       assert.equal(n.inbox.title, meta.subject);

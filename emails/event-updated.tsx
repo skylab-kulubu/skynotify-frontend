@@ -13,13 +13,13 @@ export const meta: TemplateMeta = {
   contentSensitive: true,
   brand: "skylab",
   trigger:
-    "core-backend, yayındaki ve bitmemiş bir etkinliğin başlangıcı, bitişi ya da yeri değişince, ilk değişiklikten 15 dakika sonra (aradaki değişiklikler tek bildirimde), bileti olan herkese (EVENT_UPDATED_NOTIFICATION=on; docs/event-updated-notification.md). Üyeye bildirim olarak (POST /v1/notifications: kutu + e-posta), konuğa yalnız bu e-posta. Değerler gönderim anındaki etkinliktir. TICKET_PAGE_URL açıkken core alıcının biletinden TicketUrl (QR'ı yeni tarihle imzalanan bilet sayfası) ve TicketCode da gönderir; kapalıyken göndermez ve satırları görünmez. TicketQrUrl'yi core bugün bu postada göndermez; gönderirse QR görünür. EventUrl gönderilmez, düğme boşsa görünmez.",
+    "core-backend, yayındaki ve bitmemiş bir etkinliğin başlangıcı, bitişi ya da yeri değişince, ilk değişiklikten 15 dakika sonra (aradaki değişiklikler tek bildirimde), bileti olan herkese (EVENT_UPDATED_NOTIFICATION=on; docs/event-updated-notification.md). Üyeye bildirim olarak (POST /v1/notifications: kutu + e-posta + anlık bildirim), konuğa yalnız bu e-posta. Değerler gönderim anındaki etkinliktir. TICKET_PAGE_URL açıkken core alıcının biletinden TicketUrl (QR'ı yeni tarihle imzalanan bilet sayfası) ve TicketCode da gönderir; kapalıyken göndermez ve satırları görünmez. TicketQrUrl'yi core bugün bu postada göndermez; gönderirse QR görünür. EventUrl gönderilmez, düğme boşsa görünmez.",
   variables: ["EventName", "ChangeSummary", "NewStartsAt", "NewEndsAt", "NewVenue", "TicketQrUrl", "TicketCode", "TicketUrl", "EventUrl", "Theme", "EventBannerUrl"],
   sensitiveVariables: ["TicketCode", "TicketQrUrl", "TicketUrl"],
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     // core always sends EventId, EventName, ChangeSummary, NewStartsAt and
     // NewEndsAt (empty without a time) and NewVenue: the inbox text reads

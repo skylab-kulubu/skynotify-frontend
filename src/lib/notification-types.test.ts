@@ -30,8 +30,14 @@ describe("notification types", () => {
     assert.equal(types.get("event.reminder")?.archived, true);
   });
 
+  it("says a type goes by push", () => {
+    const type = parseNotificationTypes([{ ...ticket, default_channels: ["email", "inbox", "push"] }])?.get(ticket.key);
+    assert.ok(type);
+    assert.equal(notificationTypeLine(type), "Zorunlu · E-posta, Uygulama içi kutu, Anlık bildirim");
+  });
+
   it("leaves out a channel it does not know and refuses a body that is not the list", () => {
-    assert.deepEqual(parseNotificationTypes([{ ...ticket, default_channels: ["email", "push"] }])?.get(ticket.key)?.channels, ["email"]);
+    assert.deepEqual(parseNotificationTypes([{ ...ticket, default_channels: ["email", "sms", "constructor"] }])?.get(ticket.key)?.channels, ["email"]);
     assert.equal(parseNotificationTypes({ items: [] }), null);
     assert.equal(parseNotificationTypes([{ ...ticket, lane: "fast" }]), null);
     assert.equal(parseNotificationTypes([{ ...ticket, required: "yes" }]), null);

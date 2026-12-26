@@ -13,6 +13,7 @@ import { apiErrorMessage, asApiError } from "@/lib/api/errors";
 import { referencedVariables } from "@/lib/mail-render/go-template";
 import {
   CHANNEL_LABEL,
+  PUSH_TYPES,
   isRecord,
   notificationTypeSummary,
   type NotificationChannel,
@@ -127,13 +128,21 @@ export function changeOf(type: NotificationTypeDetail, draft: TypeDraft): TypeCh
   return Object.keys(change).length > 0 ? change : null;
 }
 
-const CHANNEL_ORDER: readonly string[] = ["email", "inbox"];
+const CHANNEL_ORDER: readonly NotificationChannel[] = ["email", "inbox", "push"];
 
-/** The channels with one opened or closed: e-mail first, then the inbox, then any other as it was. */
+/** The channels a type's page has a switch for: push only where it may be opened, or already is. */
+export function channelsOf(type: NotificationTypeDetail): NotificationChannel[] {
+  return CHANNEL_ORDER.filter((channel) => channel !== "push" || PUSH_TYPES.has(type.key) || type.defaultChannels.includes("push"));
+}
+
+/** The channels with one opened or closed: e-mail, the inbox, push, then any other as it was. */
 export function withChannel(channels: readonly string[], channel: NotificationChannel, on: boolean): string[] {
   const next = channels.filter((other) => other !== channel);
   if (on) next.push(channel);
-  const place = (name: string) => (CHANNEL_ORDER.includes(name) ? CHANNEL_ORDER.indexOf(name) : CHANNEL_ORDER.length);
+  const place = (name: string) => {
+    const at = (CHANNEL_ORDER as readonly string[]).indexOf(name);
+    return at === -1 ? CHANNEL_ORDER.length : at;
+  };
   return next.sort((a, b) => place(a) - place(b));
 }
 
@@ -151,6 +160,8 @@ export function channelLock(
   const on = draft.channels.includes(channel);
   if (channel === "email" && on && type.required && type.defaultChannels.includes("email")) return "Zorunlu türde e-posta kapatılamaz.";
   if (channel === "email" && !on && emailTemplate === null && !type.defaultChannels.includes("email")) return "Bu türün posta şablonu yok.";
+  if (channel === "inbox" && on && draft.channels.includes("push")) return "Anlık bildirim açıkken kapatılamaz.";
+  if (channel === "push" && !on && !draft.channels.includes("inbox")) return "Önce uygulama içi kutuyu aç.";
   if (on && draft.channels.length === 1) return "En az bir kanal açık kalır.";
   return null;
 }

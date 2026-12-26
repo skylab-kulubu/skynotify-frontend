@@ -70,14 +70,14 @@ describe("the feedback mails", () => {
   });
 
   for (const key of KEYS) {
-    it(`${key} is a required, system lane Notification type by e-mail and the inbox`, async () => {
+    it(`${key} is a required, system lane Notification type by e-mail, the inbox and push`, async () => {
       const { meta } = await rendered(key);
       const n = meta.notification;
       assert.ok(n, `${key} has no Notification type`);
       // A service mail about an Event the person attended: no preference (SPEC §5)
       assert.deepEqual(
         { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category },
-        { required: true, lane: "system", channels: ["email", "inbox"], category: null },
+        { required: true, lane: "system", channels: ["email", "inbox", "push"], category: null },
       );
       // The inbox item names the Event and its forms and opens the Event in the app:
       // the personal links stay in the mail.

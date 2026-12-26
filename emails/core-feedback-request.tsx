@@ -12,7 +12,7 @@ export const meta: TemplateMeta = {
   contentSensitive: true,
   brand: "skylab",
   trigger:
-    "core-backend (üyeye Bildirim olarak: e-posta + kutu; misafire yalnız e-posta), etkinlik ya da oturum bitişinden 2 saat sonra (ya da \"Şimdi gönder\" ile) yoklaması alınan her bilet sahibine; kişi başına günde tek posta, o günün formları tek listede (ADR-0069).",
+    "core-backend (üyeye Bildirim olarak: e-posta + kutu + anlık bildirim; misafire yalnız e-posta), etkinlik ya da oturum bitişinden 2 saat sonra (ya da \"Şimdi gönder\" ile) yoklaması alınan her bilet sahibine; kişi başına günde tek posta, o günün formları tek listede (ADR-0069).",
   // Items: one per target (the Event or an Oturum), each { Title, URL }; URL
   // is the Form address with the recipient's invite code, not a Short link.
   variables: ["FirstName", "EventName", "Items", "EventId", "Theme", "EventBannerUrl"],
@@ -24,7 +24,7 @@ export const meta: TemplateMeta = {
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     inbox: {
       title: `${v("EventName")} geri bildirim formu`,

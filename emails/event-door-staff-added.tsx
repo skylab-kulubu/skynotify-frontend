@@ -11,13 +11,13 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "skylab",
   trigger:
-    "core-backend, bir üye etkinliğin kapı görevlisi listesine yeni eklenince (oluşturma, düzenleme ya da kopyada görevlilerle birlikte), eklendikten 2 dakika sonra, görevliye bir kez (DOOR_STAFF_MAIL=on; docs/door-staff-mail.md, door_staff_notifications kuyruğu). Listede zaten olana yeniden gitmez; çıkarılıp yeniden eklenene yeniden gider. Taslak etkinlikte yayına alınana kadar bekler; kişi listeden çıkarılırsa, etkinlik iptal edilir, biterse ya da 30 gün geçerse gitmez. Düzenleyene sorulmaz. Yalnız üyeye, bildirim olarak (POST /v1/notifications: kutu + e-posta). Her değişken her zaman gelir, boş olabilir. DoorUrl panelin kapı sayfasıdır (PANEL_URL + /events/{id}/door, üretimde https://admin.yildizskylab.com); PANEL_URL yoksa boş gelir ve düğme görünmez. EventId yalnız kutu bağlantısı içindir.",
+    "core-backend, bir üye etkinliğin kapı görevlisi listesine yeni eklenince (oluşturma, düzenleme ya da kopyada görevlilerle birlikte), eklendikten 2 dakika sonra, görevliye bir kez (DOOR_STAFF_MAIL=on; docs/door-staff-mail.md, door_staff_notifications kuyruğu). Listede zaten olana yeniden gitmez; çıkarılıp yeniden eklenene yeniden gider. Taslak etkinlikte yayına alınana kadar bekler; kişi listeden çıkarılırsa, etkinlik iptal edilir, biterse ya da 30 gün geçerse gitmez. Düzenleyene sorulmaz. Yalnız üyeye, bildirim olarak (POST /v1/notifications: kutu + e-posta + anlık bildirim). Her değişken her zaman gelir, boş olabilir. DoorUrl panelin kapı sayfasıdır (PANEL_URL + /events/{id}/door, üretimde https://admin.yildizskylab.com); PANEL_URL yoksa boş gelir ve düğme görünmez. EventId yalnız kutu bağlantısı içindir.",
   // core-backend internal/doorstaffmail vars (#442).
   variables: ["FirstName", "EventId", "EventName", "StartsAt", "EndsAt", "Venue", "DoorUrl"],
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     // Every variable is always there (maybe empty): the summary leaves out
     // the separator when either side is empty.

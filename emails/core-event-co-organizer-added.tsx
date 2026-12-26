@@ -11,7 +11,7 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "skylab",
   trigger:
-    "core-backend, etkinliğin ortak düzenleyen listesine bir ekip ya da kişi eklenince (PUT /v1/events/{id}/organizers), 2 dakika sonra, ekleme hâlâ duruyorsa (CO_ORGANIZER_MAIL=on; docs/co-organizers.md#mails, co_organizer_notifications kuyruğu). Kişiye ya da eklenen ekibin liderlerine (kendi LIDERLER/KOORDINATORLER grupları), bildirim olarak (POST /v1/notifications: kutu + e-posta). Yalnız seçimleri değişen ekibe ve kopyaya gitmez. Her değişken her zaman gelir, boş olabilir: kişinin postasında TeamName, Management ve Visibility boştur; ActorName adı artık gösterilemeyen biri değiştirdiyse boştur; PanelUrl PANEL_URL yoksa boştur ve düğme görünmez. Ekibe giden iç posta: etkinlik teması uygulanmaz.",
+    "core-backend, etkinliğin ortak düzenleyen listesine bir ekip ya da kişi eklenince (PUT /v1/events/{id}/organizers), 2 dakika sonra, ekleme hâlâ duruyorsa (CO_ORGANIZER_MAIL=on; docs/co-organizers.md#mails, co_organizer_notifications kuyruğu). Kişiye ya da eklenen ekibin liderlerine (kendi LIDERLER/KOORDINATORLER grupları), bildirim olarak (POST /v1/notifications: kutu + e-posta + anlık bildirim). Yalnız seçimleri değişen ekibe ve kopyaya gitmez. Her değişken her zaman gelir, boş olabilir: kişinin postasında TeamName, Management ve Visibility boştur; ActorName adı artık gösterilemeyen biri değiştirdiyse boştur; PanelUrl PANEL_URL yoksa boştur ve düğme görünmez. Ekibe giden iç posta: etkinlik teması uygulanmaz.",
   // core-backend internal/coorganizermail vars (#464). Management: "yalnız
   // liderler" | "bütün üyeler"; Visibility: "ortak düzenleyen" | "yardımcı
   // ekip (dışarıda görünmez)"; PanelUrl: PANEL_URL + /events/{id}.
@@ -21,7 +21,7 @@ export const meta: TemplateMeta = {
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     // Every variable is always there (maybe empty).
     inbox: {

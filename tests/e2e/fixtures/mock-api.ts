@@ -736,6 +736,7 @@ export class MockSkyNotify {
     const inbox = from ? (from.inbox ?? type.state.inbox) : ((fields.inbox as InboxFixture | undefined) ?? type.state.inbox);
     const had = type.state.default_channels.includes("email");
     if (type.state.required && had && !channels.includes("email")) return refuse(422, "notification_type.required_email_locked");
+    if (channels.includes("push") && !channels.includes("inbox")) return refuse(400, "notification_type.push_requires_inbox");
     if (channels.includes("inbox") && !inbox) return refuse(400, "notification_type.inbox_variant_required");
     const sample = type.state.sample_variables;
     if (inbox && sample) {
