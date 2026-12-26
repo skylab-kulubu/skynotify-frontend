@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@skylab-kulubu/skylcn-ui';
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 
 const SIZE = {
   md: '',
@@ -9,11 +9,15 @@ const SIZE = {
   wide: 'sm:max-w-6xl',
 } as const;
 
+/** Whether the dialog around the buttons is open; false while it closes, still on screen. */
+const DialogOpen = createContext(true);
+
 /**
  * SkyNotify's dialogs on skylcn-ui's Dialog: a title, then the body with its own
  * buttons at the end (DangerActions, PrimaryActions). Focus starts on the
  * body's first control, stays inside, and returns on close; Escape and a click
  * outside call `onClose`, which a dialog busy with a request may ignore.
+ * While it closes, the action's button does nothing: a second press sends nothing.
  */
 export function PanelDialog({
   isOpen,
@@ -34,7 +38,9 @@ export function PanelDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <DialogBody className="text-secondary-foreground text-sm">{children}</DialogBody>
+        <DialogBody className="text-secondary-foreground text-sm">
+          <DialogOpen.Provider value={isOpen}>{children}</DialogOpen.Provider>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );
@@ -63,12 +69,13 @@ function Actions({
   className,
   destructive,
 }: ActionsProps & { confirmLabel: string; pendingLabel: string; destructive: boolean }) {
+  const open = useContext(DialogOpen);
   return (
     <div className={`${className ?? 'mt-4'} flex flex-wrap justify-end gap-2`}>
       <Button variant="outline" onClick={onCancel} disabled={isPending}>
         {cancelLabel}
       </Button>
-      <Button variant={destructive ? 'destructive' : 'primary'} onClick={onConfirm} disabled={isPending || confirmDisabled}>
+      <Button variant={destructive ? 'destructive' : 'primary'} onClick={open ? onConfirm : undefined} disabled={isPending || confirmDisabled}>
         {isPending ? pendingLabel : confirmLabel}
       </Button>
     </div>
