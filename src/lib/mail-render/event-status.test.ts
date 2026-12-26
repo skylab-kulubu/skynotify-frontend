@@ -46,15 +46,21 @@ describe("core.event-cancelled and core.event-reinstated", () => {
     });
   }
 
-  it("the cancellation's inbox item says the reason, else the Event's start", () => {
+  it("the cancellation's reason is in the mail, never in the inbox item", async () => {
     const item = {
       title: "GECEKODU 2026 iptal edildi",
-      summary: "Salon bakımda olduğu için.",
+      summary: "14.03.2026 19:00 için planlanan etkinlik iptal edildi.",
       link: "/events/6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19",
     };
     assert.deepEqual(inboxItem("core.event-cancelled"), item);
-    assert.deepEqual(inboxItem("core.event-cancelled", { CancelReason: "" }), { ...item, summary: "14.03.2026 19:00" });
-    assert.equal(inboxItem("core.event-cancelled", { CancelReason: "", EventStart: "" }).summary, "");
+    assert.deepEqual(inboxItem("core.event-cancelled", { CancelReason: "" }), item);
+    assert.deepEqual(inboxItem("core.event-cancelled", { EventStart: "" }), { ...item, summary: "Etkinlik iptal edildi." });
+
+    const template = findTemplate("core.event-cancelled");
+    assert.ok(template);
+    const mail = await renderComponent(template.Component);
+    assert.ok(mail.ok);
+    for (const body of [mail.html, mail.plainText]) assert.ok(referencedVariables(body).includes("CancelReason"));
   });
 
   it("the undone cancellation's inbox item says the ticket holds", () => {
