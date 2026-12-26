@@ -8,7 +8,7 @@
 import type { ApiClient } from "./api/client";
 import { ApiError } from "./api/errors";
 import { pageRange } from "./list-view";
-import { formatSendTime, type RecipientStatus } from "./sends";
+import { formatSendTime, shownStatus, type RecipientShown, type RecipientStatus } from "./sends";
 
 export const HISTORY_PATH = "/people";
 export const HISTORY_PAGE_SIZE = 25;
@@ -95,10 +95,9 @@ export function historyFailure(error: unknown): { kind: "address" | "forbidden" 
 
 const STATUSES: readonly RecipientStatus[] = ["pending", "processing", "sent", "failed"];
 
-/** The row's status as the send's page shows it: one sent to an address that does not exist did not reach them. */
-export function historyStatus(item: Pick<HistoryItem, "status" | "undelivered">): RecipientStatus {
-  if (item.undelivered) return "failed";
-  return STATUSES.find((status) => status === item.status) ?? "pending";
+/** The row's status as the send's page shows it (shownStatus). */
+export function historyStatus(item: Pick<HistoryItem, "status" | "undelivered" | "skipped">): RecipientShown {
+  return shownStatus({ ...item, status: STATUSES.find((status) => status === item.status) ?? "pending" });
 }
 
 const KIND_LABEL: Readonly<Record<NonNullable<HistorySend["kind"]>, string>> = {

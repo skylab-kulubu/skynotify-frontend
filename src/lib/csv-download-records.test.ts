@@ -27,6 +27,7 @@ describe("who downloaded a CSV file", () => {
     );
     assert.equal(text({ template_id: "t", list_id: "l" }), "tek şablon · tek liste");
     assert.equal(text({ reason: "unsubscribed" }), "Abonelikten çıkan");
+    assert.equal(text({ status: "skipped" }), "Gönderilmedi");
   });
 
   it("names the send list's first tab as the list does, not as a filter by two kinds", () => {

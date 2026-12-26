@@ -18,15 +18,19 @@ describe("the channels the form offers", () => {
     assert.deepEqual(deliveryFor(INBOX, null), { ...INBOX, email: true, inbox: false });
   });
 
-  it("have the inbox for a club group and Teams, and say why not for anyone else", () => {
+  it("have the inbox for a club group, Teams and a form's respondents, and say why not for anyone else", () => {
     assert.equal(channelOffer({ available: true, audience: "list", list: GROUP })?.closed, null);
     assert.equal(channelOffer({ available: true, audience: "team", list: null })?.closed, null);
-    for (const [audience, list] of [["list", { external: false }], ["people", null], ["form", null]] as const) {
+    assert.equal(channelOffer({ available: true, audience: "form", list: null })?.closed, null);
+    for (const [audience, list] of [["list", { external: false }], ["people", null]] as const) {
       const offer = channelOffer({ available: true, audience, list });
-      assert.match(offer?.closed ?? "", /yalnız kulüp gruplarına ve ekiplere/);
+      assert.match(offer?.closed ?? "", /yalnız kulüp gruplarına, ekiplere ve form yanıtlayanlarına/);
       // Picked for a group and then sent elsewhere, it goes by mail.
       assert.equal(inboxAlone(deliveryFor(INBOX, offer)), false);
     }
+    // The people of a legacy transfer are respondents too: they are not told that respondents have it.
+    const legacy = channelOffer({ available: true, audience: "people", list: null, legacyPeople: true });
+    assert.equal(legacy?.closed, "Forms'tan eski yolla aktarılan kişilere yalnız e-posta gider.");
   });
 });
 
@@ -122,5 +126,15 @@ describe("the channels on Gözden geçir", () => {
 
   it("say where the number of a Team's inbox will be: Teams are not counted before the request", () => {
     assert.deepEqual(channelLines({ ...deliveryFields(INBOX), team_ids: ["web"] }, null), [{ label: "Kutu", count: null, notes: ["Kutu sayısı sunduktan sonra istekte görünür."] }]);
+    for (const [purpose, note] of [
+      ["duyuru", "Yalnız hesabı olan ve duyuruyu alabilen yanıtlayanlara yazılır."],
+      ["islem", "Yalnız hesabı olan yanıtlayanlara yazılır."],
+    ]) {
+      const form = { form_source_id: "kaynak", purpose };
+      assert.deepEqual(channelLines({ ...deliveryFields({ ...INBOX, email: true }), ...form }, null)?.at(-1), { label: "Kutu", count: null, notes: [note] });
+      assert.deepEqual(channelLines({ ...deliveryFields(INBOX), ...form }, null), [
+        { label: "Kutu", count: null, notes: [note, "E-posta gitmez; hesabı olmayan yanıtlayanlar hiçbir şey almaz."] },
+      ]);
+    }
   });
 });

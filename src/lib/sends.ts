@@ -49,10 +49,13 @@ export type RecipientCounts = Readonly<Record<RecipientStatus, number> & { cance
  * null when not known) and a report said the rest later (in sent):
  * returnedCount. suppressed were never sent (in failed); suppressed_but_sent
  * were account mail sent to a suppressed address anyway, flagged (in their
- * status).
+ * status). opted_out, inactive and ambiguous were never sent either (in
+ * failed, not in suppressed). skipped is all of them, the reserved and the
+ * cancelled too; a backend that gives it also filters by them (skippedCount,
+ * fetchRecipientPage).
  */
 export type SendRecipientCounts = RecipientCounts &
-  Readonly<Partial<Record<"suppressed" | "suppressed_but_sent", number>>> &
+  Readonly<Partial<Record<"skipped" | "suppressed" | "suppressed_but_sent" | "opted_out" | "inactive" | "ambiguous", number>>> &
   Readonly<Partial<Record<"undelivered" | "refused", number | null>>>;
 
 /** Who a send went to. Fields that do not apply to the kind are null. */
@@ -133,6 +136,8 @@ export type Send = Readonly<{
   inbox?: InboxMessage | null;
   /** The inbox items written, and who got none; null without the inbox and until a scheduled send goes. On the send's own page only. */
   inbox_counts?: InboxCounts | null;
+  /** How many inbox items it wrote, on the list too; absent from a backend before the channels. */
+  inbox_written?: number;
 }>;
 
 /**
@@ -223,8 +228,8 @@ export type SendSummary = Readonly<{
   bulk_held_until?: string | null;
   /** The sender engine as it stands, whatever `kind` narrows the rest to. Absent from a backend before it. */
   engine?: SendEngineState;
-  /** The scheduled ones only from a backend that can schedule. */
-  send_counts: Readonly<Record<"failed" | "sending" | "sent", number> & Partial<Record<"scheduled" | "fire_failed" | "cancelled", number>>>;
+  /** The scheduled ones only from a backend that can schedule; skipped only from one that keeps the sends whose every recipient was skipped out of failed. */
+  send_counts: Readonly<Record<"failed" | "sending" | "sent", number> & Partial<Record<"scheduled" | "fire_failed" | "cancelled" | "skipped", number>>>;
   /** Oldest first, ending today; `date` is a calendar day in `time_zone` (`YYYY-MM-DD`). */
   daily_sent: ReadonlyArray<Readonly<{ date: string; sent: number }>>;
   recent_sends: readonly Send[];
@@ -271,17 +276,30 @@ export const RECIPIENT_STATUS_LABEL: Readonly<Record<RecipientStatus, string>> =
 };
 
 /** A recipient's status on a send's page: whether the mail reached them. */
-export const RECIPIENT_SHOWN_LABEL: Readonly<Record<RecipientStatus, string>> = {
+export const RECIPIENT_SHOWN_LABEL: Readonly<Record<RecipientShown, string>> = {
   pending: "Sırada",
   processing: "Gönderiliyor",
   sent: "Ulaştı",
   failed: "Ulaşmadı",
+  skipped: "Gönderilmedi",
 };
 
 const RECIPIENT_STATUSES: readonly RecipientStatus[] = ["pending", "processing", "sent", "failed"];
 
 function asRecipientStatus(value: string | null | undefined): RecipientStatus | null {
   return RECIPIENT_STATUSES.find((status) => status === value) ?? null;
+}
+
+/** A recipient's status as the screens show it: `skipped` is a failed row that was not sent on purpose. */
+export type RecipientShown = RecipientStatus | "skipped";
+
+/** The failure classes that were never tried, on purpose; the backend's `skipped`. */
+const SKIPPED_CLASSES = ["suppressed", "preference", "same_person", "reserved", "cancelled"] as const;
+
+/** The status shown for a queue row: one sent to an address that does not exist did not reach them, and one never tried was not sent. */
+export function shownStatus({ status, undelivered, skipped }: Readonly<{ status: RecipientStatus; undelivered?: boolean; skipped?: boolean }>): RecipientShown {
+  if (undelivered) return "failed";
+  return status === "failed" && skipped ? "skipped" : status;
 }
 
 /** A queue row's status; a row without one is pending, as the queue's default is. */
@@ -299,7 +317,13 @@ function pageFromSearch(raw: string | null): number {
 
 export const SEND_LIST_PATH = "/mail-tasks";
 
-export type SendFilter = SendStatus | "all";
+/** `skipped`: the sends whose every recipient was skipped. Their own status is `failed`, but the API's failed filter leaves them out. */
+export type SendFilter = SendStatus | "skipped" | "all";
+
+export const SEND_FILTER_LABEL: Readonly<Record<Exclude<SendFilter, "all">, string>> = {
+  ...SEND_STATUS_LABEL,
+  skipped: RECIPIENT_SHOWN_LABEL.skipped,
+};
 
 /**
  * Which sends the list shows: `manual`, the sends people make (to a list, a
@@ -372,13 +396,13 @@ export function canSchedule(summary: Pick<SendSummary, "engine">): boolean {
 
 /**
  * Tümü · Gönderiliyor · Sorunlu, and Zamanlandı where SkyNotify can schedule
- * (an older one refuses the status); Gönderildi, Başlatılamadı and İptal
- * edildi only for a link that asks for them, and Başlatılamadı while there is
- * one.
+ * (an older one refuses the status); Gönderildi, Başlatılamadı, Gönderilmedi
+ * and İptal edildi only for a link that asks for them, and Başlatılamadı and
+ * Gönderilmedi while there is one.
  */
 export function statusFilters(
   current: SendFilter,
-  { schedules = false, fireFailed = false }: { schedules?: boolean; fireFailed?: boolean } = {},
+  { schedules = false, fireFailed = false, skipped = false }: { schedules?: boolean; fireFailed?: boolean; skipped?: boolean } = {},
 ): Array<{ value: SendFilter; label: string }> {
   const filters: Array<{ value: SendFilter; label: string }> = [
     { value: "all", label: "Tümü" },
@@ -388,15 +412,16 @@ export function statusFilters(
   if (current === "sent") filters.splice(2, 0, { value: "sent", label: SEND_STATUS_LABEL.sent });
   if (schedules || current === "scheduled") filters.splice(1, 0, { value: "scheduled", label: SEND_STATUS_LABEL.scheduled });
   if (fireFailed || current === "fire_failed") filters.push({ value: "fire_failed", label: SEND_STATUS_LABEL.fire_failed });
+  if (skipped || current === "skipped") filters.push({ value: "skipped", label: SEND_FILTER_LABEL.skipped });
   if (current === "cancelled") filters.push({ value: "cancelled", label: SEND_STATUS_LABEL.cancelled });
   return filters;
 }
 
-const SEND_STATUSES = Object.keys(SEND_STATUS_LABEL) as SendStatus[];
+const SEND_FILTERS = Object.keys(SEND_FILTER_LABEL) as Array<Exclude<SendFilter, "all">>;
 
-function asSendStatus(raw: string | null): SendStatus | null {
+function asSendFilter(raw: string | null): SendFilter {
   const value = raw?.trim().toLowerCase();
-  return SEND_STATUSES.find((status) => status === value) ?? null;
+  return SEND_FILTERS.find((status) => status === value) ?? "all";
 }
 
 /** The longest search the API takes, in characters (skynotify-backend maxSearch). */
@@ -434,7 +459,7 @@ export function readSendListView(params: URLSearchParams): SendListView {
   return {
     kind: kind === "system" ? "system" : "manual",
     type: kind === "bulk" || kind === "single" ? kind : "all",
-    status: asSendStatus(params.get("status")) ?? "all",
+    status: asSendFilter(params.get("status")),
     q: searchFromParams(params.get("q")),
     ...readCalendarDays(params),
     mine: params.get("mine")?.trim() === "1",
@@ -548,10 +573,11 @@ export function readSendTab(params: URLSearchParams): SendTab {
 }
 
 /**
- * Tümü, Açmayan (a tracked send whose people the viewer sees) and Ulaşmayan;
+ * Tümü, Açmayan (a tracked send whose people the viewer sees), Ulaşmayan and
+ * Gönderilmeyen;
  * a queue status from an older link (Sırada, Gönderiliyor, Ulaştı) still filters.
  */
-export type RecipientFilter = RecipientStatus | "all" | "not_opened";
+export type RecipientFilter = RecipientShown | "all" | "not_opened";
 export type RecipientView = Readonly<{ status: RecipientFilter; page: number }>;
 
 export function sendHref(id: string, view: Partial<RecipientView> & { tab?: SendTab } = {}): string {
@@ -572,18 +598,52 @@ export function recipientMailHref(sendId: string, rowId: string): string {
 /** The recipients an address asks for: a filter and a page. */
 export function readRecipientView(params: URLSearchParams): RecipientView {
   const raw = params.get("status")?.trim().toLowerCase();
-  const status = raw === "not_opened" ? raw : asRecipientStatus(raw);
+  const status = raw === "not_opened" || raw === "skipped" ? raw : asRecipientStatus(raw);
   return { status: status ?? "all", page: pageFromSearch(params.get("page")) };
 }
 
-/** Whether a recipient's mail did not reach them: it failed, or it went out and a report said the address does not exist. */
-export function recipientNotReached(row: Pick<RecipientRow, "status" | "undelivered">): boolean {
-  return recipientStatus(row.status) === "failed" || row.undelivered === true;
+/** A recipient's status as the page shows it (shownStatus). A row without a class (an older backend) counts as tried. */
+export function recipientShownStatus(row: Pick<RecipientRow, "status" | "undelivered" | "failure_class">): RecipientShown {
+  return shownStatus({
+    status: recipientStatus(row.status),
+    undelivered: row.undelivered,
+    skipped: SKIPPED_CLASSES.some((name) => name === row.failure_class),
+  });
 }
 
-/** A recipient's status as the page shows it: one sent to an address that does not exist did not reach them. */
-export function recipientShownStatus(row: Pick<RecipientRow, "status" | "undelivered">): RecipientStatus {
-  return row.undelivered ? "failed" : recipientStatus(row.status);
+type Counted = Pick<Send, "recipient_counts"> & Partial<Pick<Send, "status" | "failures">>;
+
+/**
+ * How many of a send's failed recipients were not sent to on purpose. An older
+ * backend does not count them. One send's page has them by class. The list has
+ * no classes: a send that does not read `failed` has no other failure (the
+ * backend's rule), and one that does is counted by its totals, which leave out
+ * the reserved addresses.
+ */
+export function skippedCount({ recipient_counts: counts, status, failures }: Counted): number {
+  if (counts.skipped !== undefined) return counts.skipped;
+  if (failures) return SKIPPED_CLASSES.reduce((sum, name) => sum + (failures[name] ?? 0), 0);
+  if (status && status !== "failed") return counts.failed;
+  const { suppressed = 0, opted_out = 0, inactive = 0, ambiguous = 0, cancelled = 0 } = counts;
+  return Math.min(counts.failed, suppressed + opted_out + inactive + ambiguous + cancelled);
+}
+
+/** Whether nobody was tried: every recipient was skipped, which the API's status counts as failed. */
+export function allSkipped(send: Counted): boolean {
+  const { failed } = send.recipient_counts;
+  return failed > 0 && recipientSummary(send.recipient_counts).total === failed && skippedCount(send) === failed;
+}
+
+/**
+ * What a send's badge says. One whose every recipient was skipped is no
+ * trouble though its status is failed: it was cancelled before any mail went,
+ * or it went to the inbox, or it was not sent (the backend's
+ * mail_task_list_status, which its list filters by).
+ */
+export function sendShownStatus(send: Counted & Pick<Send, "status"> & Partial<Pick<Send, "cancelled_at" | "inbox_written">>): SendStatus | "skipped" {
+  if (send.status !== "failed" || !allSkipped(send)) return send.status;
+  if (send.cancelled_at) return "cancelled";
+  return send.inbox_written ? "sent" : "skipped";
 }
 
 /** How many of a send's mails came back after they went out (in sent); null when SkyNotify does not know, which is not zero. */
@@ -593,24 +653,29 @@ export function returnedCount(counts: SendRecipientCounts): number | null {
   return Math.max(0, (counts.undelivered ?? 0) - (counts.refused ?? 0));
 }
 
+export const RETURNED_UNKNOWN = "geri dönen bilinmiyor";
+
 /** "4 geri döndü", or that nobody knows; null when none came back. */
 export function returnedText(counts: SendRecipientCounts): string | null {
   const returned = returnedCount(counts);
   if (returned) return `${formatCount(returned)} geri döndü`;
   // A mail that never went out cannot come back.
-  return returned === null && counts.sent > 0 ? "geri dönen bilinmiyor" : null;
+  return returned === null && counts.sent > 0 ? RETURNED_UNKNOWN : null;
 }
 
-/** The four figures over a send: who it reached, who opened and clicked (a tracked send), who it did not reach. */
-export function sendFigures(counts: SendRecipientCounts): {
+/** A send's figures: who it reached, who it was tried for and did not reach, and who it was not sent to on purpose. */
+export function sendFigures(send: Counted): {
   total: number;
   reached: number;
   notReached: number;
+  skipped: number;
   reachedHint: string | undefined;
   notReachedHint: string | undefined;
 } {
+  const counts = send.recipient_counts;
   const { total } = recipientSummary(counts);
   const returned = returnedCount(counts);
+  const skipped = skippedCount(send);
   const waiting = counts.pending + counts.processing;
   const reachedParts: string[] = [];
   if (waiting) reachedParts.push(`${formatCount(waiting)} sırada`);
@@ -624,7 +689,8 @@ export function sendFigures(counts: SendRecipientCounts): {
   return {
     total,
     reached: Math.max(0, counts.sent - (returned ?? 0)),
-    notReached: counts.failed + (returned ?? 0),
+    notReached: counts.failed - skipped + (returned ?? 0),
+    skipped,
     reachedHint: reachedParts.length > 0 ? reachedParts.join(" · ") : undefined,
     notReachedHint: notReachedParts.length > 0 ? notReachedParts.join(" · ") : undefined,
   };
@@ -649,15 +715,22 @@ export async function fetchSend(api: ApiClient, id: string, signal?: AbortSignal
   return api.get<Send>(`/mail_tasks/${id}`, { signal });
 }
 
-/** One page of a send's recipients, newest first, filtered by queue status on the server. */
+/**
+ * One page of a send's recipients, newest first, filtered by queue status on
+ * the server. `failed` is who was tried and not reached, the returned mail
+ * included; an older backend (its counts have no `skipped`) has no filter for
+ * them and gives every failed row, the skipped ones too.
+ */
 export function fetchRecipientPage(
   api: ApiClient,
   id: string,
   view: RecipientView,
   signal?: AbortSignal,
+  counts?: SendRecipientCounts,
 ): Promise<ApiPage<RecipientRow>> {
   const range = pageRange(view.page, RECIPIENT_PAGE_SIZE);
-  const query = view.status === "all" || view.status === "not_opened" ? range : { status: view.status, ...range };
+  const status = view.status === "failed" && counts?.skipped !== undefined ? "not_reached" : view.status;
+  const query = status === "all" || status === "not_opened" ? range : { status, ...range };
   return api.getPage<RecipientRow>(`/mail_tasks/${id}/queue`, { query, signal });
 }
 

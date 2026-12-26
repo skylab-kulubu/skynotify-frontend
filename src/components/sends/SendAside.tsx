@@ -1,7 +1,7 @@
 'use client';
 
 // A send's right column: Teslim (one thin bar: reached, waiting, not
-// reached, and what the counts leave unsaid), Ayrıntılar (tight label–value
+// reached, not sent, and what the counts leave unsaid), Ayrıntılar (tight label–value
 // rows), the other sends of a News send's record, Geçmiş and, to the holder
 // of audit:read, İçeriği açanlar. On a phone Teslim comes before the
 // recipients and the rest after them, so the page gives the two halves.
@@ -37,9 +37,9 @@ export function DeliveryBlock({ send }: { send: Send }) {
   );
 }
 
-/** Teslim: reached, waiting and not reached along one thin bar with its legend, then what the bar does not say. */
+/** Teslim: reached, waiting, not reached and not sent along one thin bar with its legend, then what the bar does not say. */
 function MailDelivery({ send }: { send: Send }) {
-  const figures = sendFigures(send.recipient_counts);
+  const figures = sendFigures(send);
   const counts = send.recipient_counts;
   const waiting = counts.pending + counts.processing;
   const uncertain = uncertainCount(send);
@@ -47,6 +47,7 @@ function MailDelivery({ send }: { send: Send }) {
     { key: 'reached', label: 'Ulaştı', value: figures.reached, color: 'var(--color-success)' },
     { key: 'waiting', label: 'Sırada', value: waiting, color: 'var(--color-warning)' },
     { key: 'failed', label: 'Ulaşmadı', value: figures.notReached, color: 'var(--color-destructive)' },
+    ...(figures.skipped > 0 ? [{ key: 'skipped', label: 'Gönderilmedi', value: figures.skipped, color: 'var(--color-muted-foreground)' }] : []),
   ];
   const notes = [
     // By class where the backend tells them; one before it gives fewer.

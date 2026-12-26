@@ -31,7 +31,7 @@ import { pageRange, readPage, readSearch, viewHref } from "../list-view";
 import { isErasedSubject, personLabel, recipientLabel, samePerson } from "../people";
 import { goesByMail, inboxSkippedTotal, type InboxCounts, type InboxMessage, type SendChannels } from "../send-channels";
 import type { GroupSkipped } from "../send-form/skips";
-import { RECIPIENT_STATUS_LABEL, SEND_LIST_PATH, audienceLabel, formatCount, type AudienceLabel, type SendAudience } from "../sends";
+import { RECIPIENT_SHOWN_LABEL, RETURNED_UNKNOWN, SEND_LIST_PATH, audienceLabel, formatCount, type AudienceLabel, type SendAudience } from "../sends";
 import type { StoredPurpose } from "../send-form/purpose";
 
 export const APPROVAL_PAGE_SIZE = 25;
@@ -145,6 +145,8 @@ export type ApprovalItem = Readonly<{
   audience: SendAudience;
   /** The people, in the order submitted; empty for a list. */
   recipients: readonly ApprovalRecipient[];
+  /** A legacy Forms transfer brought the people: no duyuru to them. Absent from a backend before it. */
+  from_form?: boolean;
   /** As submitted, or as an approver edited them. */
   body_variables: Readonly<Record<string, unknown>> | null;
   created_at: string;
@@ -210,6 +212,8 @@ export type ApprovalResult = Readonly<{
   pending: number;
   /** Mail refused for good, in sent or in failed too; null while the bounces are not known. Absent from an older backend. */
   undelivered?: number | null;
+  /** Mail that went out and came back later, in sent and in undelivered too; null while the bounces are not known. Absent from an older backend. */
+  returned?: number | null;
   /** clicked: null when a send's links could not be told from the theme's. */
   tracking: Readonly<{ tracked_recipients: number; opened: number; clicked: number | null }> | null;
   /** The inbox items written; null without the inbox, or when they could not be read. Absent from a backend before the channels. */
@@ -436,7 +440,7 @@ export function approvalAudience(item: Pick<ApprovalItem, "audience" | "recipien
   return { kind: "people", name: named.map(recipientName).join(", "), detail: null, listId: null, more: people.length - named.length };
 }
 
-type Previewed = Pick<MailApproval, "recipients" | "preview_recipient">;
+type Previewed = Pick<MailApproval, "recipients" | "preview_recipient"> & Readonly<{ audience?: Pick<MailApproval["audience"], "kind"> }>;
 
 /** Whom the preview is for: "Ali Can <ali@…>", the address alone, or a name with no address. */
 function previewedFor(approval: Previewed): string {
@@ -445,13 +449,13 @@ function previewedFor(approval: Previewed): string {
   return address ? `${name} <${address}>` : name;
 }
 
-/** What the preview says of whose name it reads with: everyone on a list or among several people gets their own. */
+/** What the preview says of whose name it reads with: everyone on a list, of a form's respondents or among several people gets their own. */
 export function previewNote(approval: Previewed): string {
   const who = previewedFor(approval);
   const people = approval.recipients.length;
   if (people === 1) return `Önizleme ${who} için.`;
   if (people > 1) return `Önizleme ilk kişi, ${who} için; herkes kendi adıyla alır.`;
-  return `Önizleme ${who} için; listedeki herkes kendi adıyla alır.`;
+  return `Önizleme ${who} için; ${approval.audience?.kind === "form" ? "yanıtlayan" : "listedeki"} herkes kendi adıyla alır.`;
 }
 
 /** What is said when the server could not render the preview: for whom, and why. */
@@ -645,9 +649,11 @@ export function notificationNote(notification: ApprovalNotification | undefined 
 const countOrUnknown = (count: number | null) => (count === null ? "Bilinmiyor" : formatCount(count));
 
 /**
- * The result's numbers as the request's page lists them, with the words of a
- * send's recipient statuses: sent, skipped and failed always, pending while
- * there are any, those it did not reach when the backend counts them, and the
+ * The result's numbers as the request's page lists them, with a send's page's
+ * words and sums: who it reached, who it was tried for and did not reach, and
+ * who it was not sent to on purpose, always, and pending while there are any.
+ * A mail that came back is in sent: while how many did is not known, a note
+ * says so, as the send's page does, and the numbers are the API's. Then the
  * summed opens and clicks when they are given (not when the backend could not
  * read them: tracking null), or why they are withheld. `mail` false, for one
  * that went to the inbox alone, leaves the mail's numbers out. Then the inbox:
@@ -658,17 +664,22 @@ const countOrUnknown = (count: number | null) => (count === null ? "Bilinmiyor" 
 export function approvalResultFacts(
   result: ApprovalResult | undefined | null,
   { mail = true }: { mail?: boolean } = {},
-): ReadonlyArray<Readonly<{ term: string; value: string; wide?: boolean }>> | null {
+): ReadonlyArray<Readonly<{ term: string; value: string; note?: string; wide?: boolean }>> | null {
   if (!result) return null;
-  const facts: { term: string; value: string; wide?: boolean }[] = [];
+  const facts: { term: string; value: string; note?: string; wide?: boolean }[] = [];
   if (mail) {
+    // None refused for good is none come back, whatever the backend.
+    const returned = result.undelivered === 0 ? 0 : (result.returned ?? null);
+    const notes = [
+      ...(result.undelivered ? [`${formatCount(result.undelivered)} kalıcı ret`] : []),
+      ...(returned === null && result.sent > 0 ? [RETURNED_UNKNOWN] : []),
+    ];
     facts.push(
-      { term: RECIPIENT_STATUS_LABEL.sent, value: formatCount(result.sent) },
-      { term: "Atlandı", value: formatCount(result.skipped) },
-      { term: RECIPIENT_STATUS_LABEL.failed, value: formatCount(result.failed) },
+      { term: RECIPIENT_SHOWN_LABEL.sent, value: formatCount(result.sent - (returned ?? 0)) },
+      { term: RECIPIENT_SHOWN_LABEL.failed, value: formatCount(result.failed + (returned ?? 0)), ...(notes.length > 0 ? { note: notes.join(" · ") } : {}) },
+      { term: RECIPIENT_SHOWN_LABEL.skipped, value: formatCount(result.skipped) },
     );
-    if (result.pending > 0) facts.push({ term: RECIPIENT_STATUS_LABEL.pending, value: formatCount(result.pending) });
-    if (result.undelivered !== undefined) facts.push({ term: "Ulaşmadı", value: countOrUnknown(result.undelivered) });
+    if (result.pending > 0) facts.push({ term: RECIPIENT_SHOWN_LABEL.pending, value: formatCount(result.pending) });
   }
   if (result.tracking) {
     facts.push(

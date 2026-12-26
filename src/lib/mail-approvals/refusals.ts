@@ -265,6 +265,9 @@ export function approvalRefusal(thrown: unknown, action: ApprovalActionName): Ap
     // core's preferences could not be read at the approval (skynotify-backend, abonelik-cikisi 09): nothing was queued and the request is as it was.
     case "mail_task.preference_unavailable":
       return say("İletişim tercihleri şu an okunamıyor; gönderim açılmadı. Birkaç dakika sonra yeniden dene.");
+    // Nor whose accounts the respondents' addresses are, for a Forms source's inbox: the same.
+    case "send.inbox_accounts_unavailable":
+      return say("Yanıtlayanların hesapları şu an okunamıyor; gönderim açılmadı. Birkaç dakika sonra yeniden dene.");
     // Ekip postası (skynotify-backend #128).
     case "team_mail.not_leader":
       return say("Seçtiğin ekiplerden bazılarının artık lideri görünmüyorsun. Ekip listesi yenilendi; seçimini gözden geçirip yeniden sun.");

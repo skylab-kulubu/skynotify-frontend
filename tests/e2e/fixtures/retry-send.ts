@@ -31,6 +31,9 @@ type Row = {
   attempts: number;
 };
 
+/** Never tried, on purpose: the queue's `status=skipped`; its `failed` holds them too, its `not_reached` does not. */
+const SKIPPED = ["suppressed", "preference", "reserved", "cancelled"];
+
 const CLASSES = ["transient", "permanent", "suppressed", "preference", "reserved", "render", "cancelled", "uncertain"] as const;
 
 function row(index: number, name: string, status: Row["status"], failure: string | null = null, error: string | null = null, manualRetries = 0): Row {
@@ -126,7 +129,7 @@ export class RetrySend {
       mail_list_name: "GECEKODU üyeleri",
       audience: { kind: "mailing_list", mail_list_id: "1f000000-0000-4000-8000-000000000001", name: "GECEKODU üyeleri", source: "internal", recipient_full_name: null, recipient_email: null },
       status: count("failed") > 0 ? "failed" : count("pending") > 0 ? "sending" : "sent",
-      recipient_counts: { pending: count("pending"), processing: 0, sent: count("sent"), failed: count("failed"), suppressed: failures.suppressed, ...(this.cancelled ? { cancelled: failures.cancelled } : {}) },
+      recipient_counts: { pending: count("pending"), processing: 0, sent: count("sent"), failed: count("failed"), skipped: this.withStatus("skipped").length, suppressed: failures.suppressed, ...(this.cancelled ? { cancelled: failures.cancelled } : {}) },
       kind: "bulk",
       tracking: false,
       ...(this.contentAccess ? { content_access: this.contentAccess } : {}),
@@ -141,9 +144,16 @@ export class RetrySend {
     };
   }
 
+  private withStatus(status: string | null) {
+    if (status === "skipped" || status === "not_reached") {
+      return this.rows.filter((item) => item.status === "failed" && SKIPPED.includes(item.failure_class ?? "") === (status === "skipped"));
+    }
+    return status ? this.rows.filter((item) => item.status === status) : this.rows;
+  }
+
   private queue(search: URLSearchParams) {
     const status = search.get("status");
-    const rows = status ? this.rows.filter((item) => item.status === status) : this.rows;
+    const rows = this.withStatus(status);
     const start = Number(search.get("_start") ?? 0);
     const end = Number(search.get("_end") ?? 25);
     return rows.slice(start, end).map((item) => ({
@@ -203,7 +213,7 @@ export class RetrySend {
     if (method === "GET" && rest === "") return json(200, this.send());
     if (method === "GET" && rest === "/queue") {
       const status = url.searchParams.get("status");
-      const total = status ? this.rows.filter((item) => item.status === status).length : this.rows.length;
+      const total = this.withStatus(status).length;
       return json(200, this.queue(url.searchParams), { "X-Total-Count": String(total) });
     }
     if (method === "GET" && rest === "/events") return json(200, this.events);

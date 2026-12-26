@@ -61,7 +61,7 @@ test("Geçmiş tells what happened, oldest first: who, when, why and the numbers
   await expect(items.nth(5)).toContainText("Ayşe Yılmaz sürdürdü");
   await expect(items.nth(6)).toContainText("25 Kas 2026 13:05 – 13:50");
   await expect(items.nth(6)).toContainText("3 deneme");
-  await expect(items.nth(7)).toContainText("1.500 gönderildi · 12 başarısız · 20 atlandı · 3 alıcı yeniden denendi");
+  await expect(items.nth(7)).toContainText("1.500 gönderildi · 12 ulaşmadı · 20 gönderilmedi · 3 alıcı yeniden denendi");
   await expect(items.nth(8)).toContainText("2 alıcı: adres yok");
 
   // The old tab address opens the same page, the history in view.

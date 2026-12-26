@@ -47,6 +47,17 @@ describe("the channels of a request", () => {
     ]);
   });
 
+  it("say who of a form's respondents gets an item, in the words of Gözden geçir, until it went", () => {
+    const inbox = (over: Partial<Parameters<typeof channelReach>[0]>) =>
+      channelReach({ state: "pending", channels: ["email", "inbox"], channel_counts: { email: 24, inbox: 24 }, audience: { kind: "form" } as never, purpose: "duyuru", ...over })?.at(-1)?.notes;
+    const members = "Yalnız hesabı olan ve duyuruyu alabilen yanıtlayanlara yazılır.";
+    assert.deepEqual(inbox({}), [members]);
+    assert.deepEqual(inbox({ channels: ["inbox"] }), [members, "E-posta gitmez; hesabı olmayan yanıtlayanlar hiçbir şey almaz."]);
+    assert.deepEqual(inbox({ purpose: "islem" }), ["Yalnız hesabı olan yanıtlayanlara yazılır."]);
+    assert.deepEqual(inbox({ state: "approved" }), []);
+    assert.deepEqual(inbox({ audience: { kind: "mailing_list" } as never }), []);
+  });
+
   it("say so when the number could not be read", () => {
     assert.deepEqual(texts({ state: "pending", channels: ["inbox"], channel_counts: { email: null, inbox: null } }), ["Uygulama içi kutu: kişi sayısı bilinmiyor"]);
   });
@@ -137,12 +148,14 @@ describe("whether the edit offers the channels", () => {
   const audience = (source: string | null) => ({ kind: "mailing_list", mail_list_id: "l", name: "x", source, recipient_full_name: null, recipient_email: null }) as never;
   const api = (mode: unknown) => ({ get: async () => mode }) as unknown as ApiClient;
 
-  it("is for a club group or Teams, while SkyNotify takes the inbox", async () => {
+  it("is for a club group, Teams or a form's respondents, while SkyNotify takes the inbox", async () => {
     const group = { channels: ["email"] as const, audience: audience("keycloak") };
     assert.equal(await channelsOffered(api({ inbox_available: true }), group), true);
     assert.equal(await channelsOffered(api({ inbox_available: false }), group), false);
     assert.equal(await channelsOffered(api({}), group), false);
     assert.equal(await channelsOffered(api({ inbox_available: true }), { channels: ["email"], audience: audience("operator") }), false);
+    const form = { channels: ["email"] as const, audience: { kind: "form", source: "forms" } as never };
+    assert.equal(await channelsOffered(api({ inbox_available: true }), form), true);
   });
 
   it("is always for a request with the inbox, never on a backend before the channels", async () => {

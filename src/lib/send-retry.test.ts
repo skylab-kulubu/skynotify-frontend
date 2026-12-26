@@ -209,11 +209,22 @@ describe("a recipient's row", () => {
     ]);
   });
 
-  it("tells who never gave their announcement consent from who said no", () => {
+  it("tells who gave no consent, and whose account cannot be asked, from who said no", () => {
     const badge = (error: string | null) => rowRetryBadges({ failure_class: "preference", error })[0]?.label;
     assert.equal(badge("suppressed: no_announcement_consent"), "Duyuru izni yok");
+    assert.equal(badge("suppressed: no_promotional_consent"), "Tanıtım izni yok");
+    assert.equal(badge("preference: inactive"), "Hesabı kapalı");
+    assert.equal(badge("preference: ambiguous"), "Adres birden çok hesapta");
+    assert.equal(badge("preference: opted_out"), "Almak istemiyor");
     assert.equal(badge("suppressed: unsubscribed"), "Almak istemiyor");
     assert.equal(badge(null), "Almak istemiyor");
+  });
+
+  it("says that the person got the mail at another of their addresses, not that they have no permission", () => {
+    assert.deepEqual(rowRetryBadges({ failure_class: "same_person", error: "suppressed: same_person" }), [
+      { key: "class", label: "Aynı kişinin öteki adresi kullanıldı", tone: "neutral" },
+    ]);
+    assert.equal(failuresText({ ...NONE, permanent: 1, same_person: 2 }), "1 kalıcı ret · 2 öteki adresi kullanılan");
   });
 
   it("shows nothing for a row that did not fail and was not retried, or a class it does not know", () => {
@@ -222,7 +233,7 @@ describe("a recipient's row", () => {
   });
 
   it("every class has a label", () => {
-    assert.deepEqual(Object.keys(FAILURE_CLASS_LABEL).sort(), ["cancelled", "permanent", "preference", "render", "reserved", "suppressed", "transient", "uncertain"]);
+    assert.deepEqual(Object.keys(FAILURE_CLASS_LABEL).sort(), ["cancelled", "permanent", "preference", "render", "reserved", "same_person", "suppressed", "transient", "uncertain"]);
     assert.equal(FAILURE_CLASS_LABEL.transient, "Geçici hata");
   });
 });

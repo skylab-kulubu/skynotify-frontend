@@ -9,7 +9,7 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { AlertTriangle, CalendarX, ChevronRight, ClipboardCheck, Loader, RotateCw, Undo2 } from 'lucide-react';
+import { AlertTriangle, CalendarX, CircleSlash, ChevronRight, ClipboardCheck, Loader, RotateCw, Undo2 } from 'lucide-react';
 import { Button, ListItem, ListPanel, RelativeTime, Section } from '@skylab-kulubu/skylcn-ui';
 import { useCan } from '@/components/layout/ConsoleContext';
 import type { ApiPage } from '@/lib/api/client';
@@ -31,6 +31,8 @@ import {
   formatCount,
   readSendListView,
   sendFigures,
+  allSkipped,
+  RECIPIENT_SHOWN_LABEL,
   sendHref,
   sendListHref,
   templateLabel,
@@ -106,7 +108,11 @@ export function Attention({
     if (query.status !== 'success' || !query.data) return;
     const items = query.data.items.slice(0, ATTENTION_ROWS);
     const total = query.data.total ?? query.data.items.length;
-    groups.push(...items.map((send) => <SendRow key={`${kind}-${send.id}`} send={send} icon={icon} lead={lead} />));
+    groups.push(...items.map((send) => {
+      // The API counts one whose every recipient was skipped among the failed too.
+      const row = kind === 'failed' && allSkipped(send) ? { icon: <CircleSlash className="h-4 w-4 text-muted-foreground" aria-hidden />, lead: RECIPIENT_SHOWN_LABEL.skipped } : { icon, lead };
+      return <SendRow key={`${kind}-${send.id}`} send={send} {...row} />;
+    }));
     if (total > items.length) groups.push(<MoreRow key={`${kind}-more`} href={href} label={moreLabel(total, kind)} />);
     shown += items.length;
   };
@@ -191,7 +197,7 @@ function ApprovalRow({ item, icon, lead }: { item: ApprovalItem; icon: ReactNode
 }
 
 function SendRow({ send, icon, lead }: { send: Send; icon: ReactNode; lead: string }) {
-  const figures = sendFigures(send.recipient_counts);
+  const figures = sendFigures(send);
   const name = templateLabel(send);
   return (
     <Row
@@ -209,7 +215,7 @@ function SendRow({ send, icon, lead }: { send: Send; icon: ReactNode; lead: stri
         figures.total === 0 ? null : (
           <span className="text-2xs tabular-nums text-muted-foreground">
             {formatCount(figures.reached)} / {formatCount(figures.total)}
-            {figures.notReached > 0 ? <span className="text-destructive"> · {formatCount(figures.notReached)} ulaşmadı</span> : null}
+            {figures.notReached > 0 ? <span className="text-destructive"> · {formatCount(figures.notReached)} ulaşmadı</span> : figures.skipped > 0 ? ` · ${formatCount(figures.skipped)} gönderilmedi` : null}
           </span>
         )
       }

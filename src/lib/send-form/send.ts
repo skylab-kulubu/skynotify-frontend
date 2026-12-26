@@ -51,7 +51,7 @@ export type ListSendRequest = {
 
 /** `POST /mail_tasks`'s answer: the new send, and whether it got the tracking it asked for (absent from a backend before tracking). */
 export type CreatedSend = Readonly<{ id: string; tracking?: boolean }>;
-export type FormSourceSendRequest = { template_id: string; form_source_id: string; body_variables: Record<string, string> } & Partial<PurposeFields>;
+export type FormSourceSendRequest = { template_id: string; form_source_id: string; body_variables: Record<string, string> } & Partial<PurposeFields> & Partial<DeliveryFields>;
 
 export type SingleSendRequest = {
   template_id: string;
@@ -154,7 +154,7 @@ export function sendPlan(
 
   const fieldWarned = sendFieldWarnings(fields, draft.fields, { free: draft.what === "free" && mail });
   const peopleWarned = people?.warnings ?? [];
-  const unnamed = draft.audience === "form" && nameExpected ? (draft.formSource?.unnamed_count ?? 0) : 0;
+  const unnamed = draft.audience === "form" && mail && nameExpected ? (draft.formSource?.unnamed_count ?? 0) : 0;
   const warnings: SendWarnings = {
     fields: fieldWarned,
     people: peopleWarned,
@@ -192,7 +192,7 @@ export function sendPlan(
   }
   const purpose = draft.purpose ?? {};
   if (draft.audience === "form") return {
-    ok: true, plan: { kind: "form", source: draft.formSource!, request: { template_id: template.id, form_source_id: draft.formSource!.id, body_variables, ...purpose } }, warnings,
+    ok: true, plan: { kind: "form", source: draft.formSource!, request: { template_id: template.id, form_source_id: draft.formSource!.id, body_variables, ...purpose, ...channels } }, warnings,
   };
   if (draft.audience === "list") {
     return {
@@ -336,8 +336,8 @@ function checkAdvice({ canSeeSends }: Checking): string {
 export function sendFailure(error: unknown, to: "list" | "person" | "form", checking: Checking): SendFailure {
   const refusal = asApiError(error);
   const { status } = refusal;
-  // core's preferences could not be read (ticket 09): nothing was queued, so it may be sent again as it is.
-  if (refusal.code === "mail_task.preference_unavailable") return { kind: "notSent", reason: refusal.message, code: refusal.code };
+  // core's preferences, or whose accounts the respondents' addresses are, could not be read: nothing was queued, so it may be sent again as it is.
+  if (refusal.code === "mail_task.preference_unavailable" || refusal.code === "send.inbox_accounts_unavailable") return { kind: "notSent", reason: refusal.message, code: refusal.code };
   if (status === 0 || status === 408 || status >= 500) {
     const cause = status === 0 ? "Sunucudan yanıt gelmedi." : `Sunucu bir hatayla yanıt verdi (HTTP ${status}).`;
     const open = to === "list" ? "Gönderim açılmış olabilir." : "Bu kişiye gönderim açılmış olabilir.";

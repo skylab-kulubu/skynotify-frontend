@@ -65,6 +65,7 @@ import {
   CLUB,
   PURPOSE_START,
   guestsSkippedNote,
+  wordedFor,
   purposeFields,
   purposeOf,
   purposeProblem,
@@ -185,7 +186,7 @@ export function Compose({
   prefill?: ComposePrefill | null;
   /** Said under the header: what the form was filled from, and why. */
   intro?: ReactNode;
-  /** The people came from a legacy Forms transfer (Eski aktarım): sent at once only as a Forms source is (directSend). */
+  /** The people came from a legacy Forms transfer (Eski aktarım), now or in the request the form was filled from: sent at once only as a Forms source is (directSend). */
   legacyForms?: boolean;
   /** The Teams the viewer leads (ekip-postasi 05): Ekibim is offered while there are any. */
   teams?: readonly TeamAudience[];
@@ -279,7 +280,8 @@ export function Compose({
   const modeRead = trackingState.status === 'success';
   const inboxWaits = prefill?.delivery?.inbox === true && (!modeRead || trackingMode.inbox === null);
   const timeWaits = prefill?.scheduledAt !== undefined && (!modeRead || trackingMode.approvalSchedule === null);
-  const offer = channelOffer({ available: trackingMode.inbox === true || inboxWaits, audience, list });
+  const legacyPeople = legacyForms && audience === 'people';
+  const offer = channelOffer({ available: trackingMode.inbox === true || inboxWaits, audience, list, legacyPeople });
   const delivery = deliveryFor(pickedDelivery, offer);
   // The inbox alone sends no mail: no fields, no subject, no tracking, no test. The request still names a template.
   const noMail = inboxAlone(delivery);
@@ -293,7 +295,6 @@ export function Compose({
   // Team mail's purpose is the server's, always shown fixed; only its statement is the sender's.
   // The people of a legacy Forms transfer get no duyuru, and a send that names no purpose is one: theirs is
   // always named, the mode known or not. A backend that takes no purpose ignores it.
-  const legacyPeople = legacyForms && audience === 'people';
   const purposeShown = (trackingMode.purpose || legacyPeople) && !team;
   // Team mail is asked nothing below.
   const purposeAudience: PurposeAudience = audience === 'team' ? 'list' : legacyPeople ? 'formPeople' : audience;
@@ -377,7 +378,7 @@ export function Compose({
     skipKey,
   );
   const skips = !skipRequest ? null : skipCount.status === 'loading' ? ('counting' as const) : skipCount.status === 'success' && skipCount.data ? skipLine(skipCount.data) : null;
-  const goes = check.ok && (check.plan.kind === 'list' || check.plan.kind === 'team') ? check.plan.request : null;
+  const goes = check.ok && check.plan.kind !== 'people' ? check.plan.request : null;
   const channels = goes && channelLines(goes, skipRequest && skipCount.status === 'success' ? skipCount.data : null);
 
   useEffect(() => {
@@ -405,7 +406,7 @@ export function Compose({
   const said = { what: whatLabel, subjectEmpty: !noMail && isEmptySubject(subject) };
   const draftNote = template ? publishedOnlyNote(template) : null;
   const busy = sending.progress !== null || submitting.busy;
-  const forApproval = check.ok ? approvalRequest(check.plan, { lists: access.list }) : null;
+  const forApproval = check.ok ? approvalRequest(check.plan, { lists: access.list, fromForm: legacyPeople }) : null;
   const approvalProblem = intent === 'submit' && attempts > 0 && forApproval && !forApproval.ok ? forApproval.problem : null;
   const audienceNote = approvalNote(access, audience, { resubmit: resubmit !== null, legacyForms });
   const refusal = submitting.failure ? refusalNow(submitting.failure, people) : null;
@@ -687,11 +688,13 @@ export function Compose({
         bulkLaneNote({ mode: trackingMode, audience, purpose: purpose?.purpose ?? null, direct }),
       ].filter((note) => note !== null)
     : [];
-  const guestsNote = purpose ? guestsSkippedNote(purpose, purposeAudience, list, trackingMode.listConsent) : null;
+  const guestsSkipped = purpose ? guestsSkippedNote(purpose, purposeAudience, list, trackingMode.listConsent) : null;
+  const guestsNote = guestsSkipped && wordedFor(guestsSkipped, { mail: !noMail });
   // What is rarely changed waits under "Diğer seçenekler": the category and the own event statement, and tracking.
   const categoryOffered = purposeShown && purposeOf(purposeChoice, purposeAudience) === 'duyuru';
   const moreOffered = categoryOffered || trackingShown;
   const purposeProps = {
+    mail: !noMail,
     choice: purposeChoice,
     onChoice: setPurposeChoice,
     audience: purposeAudience,
@@ -926,6 +929,7 @@ export function Compose({
                   problem={attempts > 0 ? purposeBlock : null}
                   disabled={busy}
                   addressesNote={!access.list}
+                  mail={!noMail}
                 />
               ) : purposeShown ? (
                 <PurposePart part="main" {...purposeProps} />

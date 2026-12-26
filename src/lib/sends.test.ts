@@ -31,10 +31,12 @@ import {
   noRecipientsNote,
   readRecipientView,
   readSendTab,
-  recipientNotReached,
   recipientShownStatus,
   returnedCount,
   sendFigures,
+  skippedCount,
+  allSkipped,
+  sendShownStatus,
   sendsCsv,
   recipientsCsv,
   readSendListView,
@@ -163,6 +165,12 @@ describe("the send list's address", () => {
     assert.equal(readSendListView(params("status=scheduled")).status, "scheduled");
     assert.equal(canSchedule(summary()), false);
     assert.equal(canSchedule(summary({ engine: { schedules: { waiting: 0, next_7_days: 0, next_at: null } } })), true);
+  });
+
+  it("adds Gönderilmedi while a send has only skipped recipients, and for a link that asks", () => {
+    assert.deepEqual(statusFilters("all", { skipped: true }).at(-1), { value: "skipped", label: "Gönderilmedi" });
+    assert.deepEqual(statusFilters("skipped").at(-1), { value: "skipped", label: "Gönderilmedi" });
+    assert.equal(readSendListView(params("status=skipped")).status, "skipped");
   });
 
   it("reads İptal edildi from a link that asks for it, and offers it there alone", () => {
@@ -414,24 +422,26 @@ describe("a send's address", () => {
 
 describe("a send's figures", () => {
   it("counts who the mail reached and who it did not, a returned mail among the latter", () => {
-    assert.deepEqual(sendFigures({ pending: 0, processing: 0, sent: 10, failed: 0 }), {
+    assert.deepEqual(sendFigures({ recipient_counts: { pending: 0, processing: 0, sent: 10, failed: 0 } }), {
       total: 10,
       reached: 10,
       notReached: 0,
+      skipped: 0,
       reachedHint: undefined,
       notReachedHint: undefined,
     });
-    assert.deepEqual(sendFigures({ pending: 2, processing: 1, sent: 1200, failed: 6, undelivered: 4, suppressed: 3, cancelled: 1, suppressed_but_sent: 1 }), {
+    assert.deepEqual(sendFigures({ recipient_counts: { pending: 2, processing: 1, sent: 1200, failed: 6, undelivered: 4, suppressed: 3, cancelled: 1, suppressed_but_sent: 1 } }), {
       total: 1209,
       reached: 1196,
-      notReached: 10,
+      notReached: 6,
+      skipped: 4,
       reachedHint: "3 sırada · 1 engellenen adrese gitti",
       notReachedHint: "4 geri döndü · 3 engellenen adres · 1 iptal edildi",
     });
   });
 
   it("counts a refused mail once: it is in failed already, and never came back", () => {
-    const figures = sendFigures({ pending: 0, processing: 0, sent: 90, failed: 10, undelivered: 7, refused: 4 });
+    const figures = sendFigures({ recipient_counts: { pending: 0, processing: 0, sent: 90, failed: 10, undelivered: 7, refused: 4 } });
     assert.equal(figures.reached, 87);
     assert.equal(figures.notReached, 13);
     assert.equal(figures.notReachedHint, "3 geri döndü · 4 gönderilirken reddedildi");
@@ -439,22 +449,66 @@ describe("a send's figures", () => {
 
   it("says the returned mail is not known, never zero of it, and still how many were refused", () => {
     const counts = { pending: 0, processing: 0, sent: 90, failed: 10 };
-    const unknown = sendFigures({ ...counts, undelivered: null, refused: 4 });
+    const unknown = sendFigures({ recipient_counts: { ...counts, undelivered: null, refused: 4 } });
     assert.equal(returnedCount({ ...counts, undelivered: null, refused: 4 }), null);
     assert.equal(unknown.reached, 90);
     assert.equal(unknown.notReached, 10);
     assert.equal(unknown.notReachedHint, "geri dönen bilinmiyor · 4 gönderilirken reddedildi");
-    assert.equal(sendFigures({ ...counts, undelivered: null, refused: null }).notReachedHint, "geri dönen bilinmiyor");
-    assert.equal(sendFigures({ ...counts, undelivered: 0, refused: 0 }).notReachedHint, undefined);
+    assert.equal(sendFigures({ recipient_counts: { ...counts, undelivered: null, refused: null } }).notReachedHint, "geri dönen bilinmiyor");
+    assert.equal(sendFigures({ recipient_counts: { ...counts, undelivered: 0, refused: 0 } }).notReachedHint, undefined);
     // Nothing went out yet: nothing can come back.
-    assert.equal(sendFigures({ pending: 5, processing: 0, sent: 0, failed: 0, undelivered: null, refused: null }).notReachedHint, undefined);
+    assert.equal(sendFigures({ recipient_counts: { pending: 5, processing: 0, sent: 0, failed: 0, undelivered: null, refused: null } }).notReachedHint, undefined);
   });
 
   it("shows a returned mail as not reached", () => {
     assert.equal(recipientShownStatus({ status: { mail_queue_status: "sent", valid: true }, undelivered: true }), "failed");
     assert.equal(recipientShownStatus({ status: { mail_queue_status: "sent", valid: true } }), "sent");
-    assert.equal(recipientNotReached({ status: { mail_queue_status: "failed", valid: true } }), true);
-    assert.equal(recipientNotReached({ status: null }), false);
+    assert.equal(recipientShownStatus({ status: null }), "pending");
+  });
+
+  it("tells who was not sent to on purpose from who was tried and not reached", () => {
+    const failed = { mail_queue_status: "failed", valid: true };
+    const shown = (failure_class: string | null) => recipientShownStatus({ status: failed, failure_class });
+    for (const name of ["suppressed", "preference", "same_person", "reserved", "cancelled"]) assert.equal(shown(name), "skipped", name);
+    for (const name of ["transient", "permanent", "render", "uncertain", null]) assert.equal(shown(name), "failed", String(name));
+    // A mail back in the queue, and one refused as an address that does not exist, are what they are.
+    assert.equal(recipientShownStatus({ status: { mail_queue_status: "pending", valid: true }, failure_class: "preference" }), "pending");
+    assert.equal(recipientShownStatus({ status: failed, failure_class: "suppressed", undelivered: true }), "failed");
+  });
+
+  const counts = { pending: 0, processing: 0, sent: 6, failed: 4 };
+  const failures = { transient: 0, permanent: 2, suppressed: 0, preference: 0, same_person: 2, reserved: 0, render: 0, cancelled: 0, uncertain: 0 };
+
+  it("adds up: 10 people, 6 reached, 2 not reached, 2 mailed at their other address", () => {
+    const { total, reached, notReached, skipped } = sendFigures({ recipient_counts: counts, status: "failed", failures });
+    assert.deepEqual({ total, reached, notReached, skipped }, { total: 10, reached: 6, notReached: 2, skipped: 2 });
+  });
+
+  it("counts the skipped of a list's send by its totals, and every failed one where the send does not read failed", () => {
+    assert.equal(skippedCount({ recipient_counts: { ...counts, suppressed: 2 }, status: "failed" }), 2);
+    assert.equal(skippedCount({ recipient_counts: { ...counts, failed: 9, suppressed: 1, opted_out: 1, inactive: 1, ambiguous: 1, cancelled: 1 }, status: "failed" }), 5);
+    // The list does not count a reserved address, but nothing else failed here.
+    assert.equal(skippedCount({ recipient_counts: counts, status: "sent" }), 4);
+    assert.equal(skippedCount({ recipient_counts: counts }), 0);
+    // A backend that counts them is taken at its word.
+    assert.equal(skippedCount({ recipient_counts: { ...counts, skipped: 3, suppressed: 1 }, status: "failed", failures }), 3);
+    assert.equal(skippedCount({ recipient_counts: { ...counts, skipped: 0 }, status: "failed", failures }), 0);
+  });
+
+  it("knows a send whose every recipient was skipped", () => {
+    const nobody = { pending: 0, processing: 0, sent: 0, failed: 2, suppressed: 2 };
+    assert.equal(allSkipped({ recipient_counts: nobody, status: "failed" }), true);
+    assert.equal(allSkipped({ recipient_counts: { ...nobody, failed: 3 }, status: "failed" }), false);
+    assert.equal(allSkipped({ recipient_counts: { ...nobody, sent: 1 }, status: "sent" }), false);
+    assert.equal(allSkipped({ recipient_counts: { ...nobody, failed: 0, suppressed: 0 }, status: "failed" }), false);
+    // Its badge: not sent, unless it was cancelled before any mail went or wrote inbox items.
+    const send = { recipient_counts: { ...nobody, skipped: 2 }, status: "failed" } as const;
+    assert.equal(sendShownStatus(send), "skipped");
+    assert.equal(sendShownStatus({ ...send, inbox_written: 0 }), "skipped");
+    assert.equal(sendShownStatus({ ...send, inbox_written: 40 }), "sent");
+    assert.equal(sendShownStatus({ ...send, inbox_written: 40, cancelled_at: "2026-12-26T10:00:00Z" }), "cancelled");
+    assert.equal(sendShownStatus({ ...send, recipient_counts: { ...nobody, skipped: 1 }, cancelled_at: "2026-12-26T10:00:00Z" }), "failed");
+    assert.equal(sendShownStatus({ recipient_counts: { ...nobody, sent: 1 }, status: "sent" }), "sent");
   });
 });
 
@@ -474,6 +528,18 @@ describe("a send and its recipients", () => {
     assert.ok(error instanceof ApiError);
     assert.equal(error.code, "request.id_invalid");
     assert.equal(calls.length, 0);
+  });
+
+  it("asks for who was tried and not reached only where the API counts the skipped", async () => {
+    const { api, calls } = scriptedClient(json(200, []), json(200, []), json(200, []));
+    const counts = { pending: 0, processing: 0, sent: 6, failed: 4 };
+    const asked = (index: number) => new URL(calls[index].url).searchParams.get("status");
+
+    await fetchRecipientPage(api, SEND_ID, { status: "failed", page: 1 }, undefined, { ...counts, skipped: 0 });
+    await fetchRecipientPage(api, SEND_ID, { status: "failed", page: 1 }, undefined, counts);
+    await fetchRecipientPage(api, SEND_ID, { status: "skipped", page: 1 }, undefined, { ...counts, skipped: 2 });
+
+    assert.deepEqual([asked(0), asked(1), asked(2)], ["not_reached", "failed", "skipped"]);
   });
 
   it("asks the queue for the chosen recipient status and the page's slice", async () => {
