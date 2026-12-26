@@ -532,10 +532,19 @@ describe("an approved request's result", () => {
       { term: "Tıklayan", value: "85" },
     ]);
   });
-  it("shows no tracking line when the backend could not read them, nor when an older one withheld them", () => {
-    for (const result of [{ ...base, tracking: null, tracking_withheld: false }, { ...base, tracking: null, tracking_withheld: true }]) {
-      assert.deepEqual(approvalResultFacts(result)?.map((f) => f.term), ["Gönderildi", "Atlandı", "Başarısız"]);
-    }
+  it("shows no tracking line when the backend could not read them, and says when it withholds them", () => {
+    assert.deepEqual(approvalResultFacts({ ...base, tracking: null, tracking_withheld: false })?.map((f) => f.term), ["Gönderildi", "Atlandı", "Başarısız"]);
+    assert.deepEqual(approvalResultFacts({ ...base, tracking: null, tracking_withheld: true })?.slice(3), [{ term: "Açılma ve tıklama", value: "10 kişiden az, gösterilmiyor", wide: true }]);
+  });
+  it("says how many it did not reach, or that this is not known; nothing from an older backend", () => {
+    assert.deepEqual(approvalResultFacts({ ...base, undelivered: 2 })?.slice(3), [{ term: "Ulaşmadı", value: "2" }]);
+    assert.deepEqual(approvalResultFacts({ ...base, undelivered: 0 })?.slice(3), [{ term: "Ulaşmadı", value: "0" }]);
+    assert.deepEqual(approvalResultFacts({ ...base, undelivered: null })?.slice(3), [{ term: "Ulaşmadı", value: "Bilinmiyor" }]);
+    assert.equal(approvalResultFacts(base)?.some((f) => f.term === "Ulaşmadı"), false);
+    assert.equal(approvalResultFacts({ ...base, undelivered: 2, inbox: { written: 5, skipped: {} } } as never, { mail: false })?.some((f) => f.term === "Ulaşmadı"), false);
+  });
+  it("does not say nobody clicked when the clicks are not known", () => {
+    assert.deepEqual(approvalResultFacts({ ...base, tracking: { tracked_recipients: 12, opened: 4, clicked: null } })?.at(-1), { term: "Tıklayan", value: "Bilinmiyor" });
   });
   it("shows no block without a result: a request not approved, or an older backend", () => {
     assert.equal(approvalResultFacts(undefined), null);

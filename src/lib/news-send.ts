@@ -87,6 +87,8 @@ export type NewsSendSource = Readonly<{ ref: string; slug: string; version: numb
 export type NewsSendCounts = Readonly<{
   members: number;
   followers: number;
+  /** This year's members with no account yet, mailed at the address they gave: in total, not in members. Absent from an older backend. */
+  without_account?: number;
   total: number;
   already_received: number;
   skipped: Readonly<{
@@ -98,7 +100,7 @@ export type NewsSendCounts = Readonly<{
     opted_out: number;
     duplicate_email: number;
     no_unsubscribe_url: number;
-    /** Members of the year with no account yet; absent from a backend before `year_members`. */
+    /** Members of the year with no account yet whom an older core leaves out; 0 with one that has them mailed. */
     no_account?: number;
   }>;
   /** The year whose members were counted; only with `year_members`. */
@@ -284,7 +286,7 @@ export type CountPart = Readonly<{ key: string; label: string; value: number }>;
 export function countParts(count: NewsSendCount, audience: NewsAudienceType | null = null): CountPart[] {
   const { counts } = count;
   const always: CountPart[] = [
-    { key: "members", label: audience === "members" ? "Kayıtlı kişiler" : "Üyeler", value: counts.members },
+    { key: "members", label: audience === "members" ? "Kayıtlı kişiler" : (counts.without_account ?? 0) > 0 ? "Hesabı olan üyeler" : "Üyeler", value: counts.members },
     { key: "followers", label: "Takipçiler", value: counts.followers },
     { key: "opted_out", label: "Tercihi kapalı", value: counts.skipped.opted_out },
     { key: "not_visible", label: "Görünürlük dışı", value: counts.skipped.not_visible },
@@ -301,7 +303,24 @@ export function countParts(count: NewsSendCount, audience: NewsAudienceType | nu
   return [...always, ...others.filter((part) => part.value > 0)];
 }
 
-/** Who paid but has no account to write to; null for none. */
+/**
+ * This year's members who have no account yet, told apart from the rest of the
+ * audience; null for none of them. `lead` says it with the count, as the panel
+ * does. Once some got the mail already the count is of who is left, which the
+ * backend does not split: `lead` is null and `audience` splits the whole.
+ */
+export function withoutAccountText({ counts }: Pick<NewsSendCount, "counts">): Readonly<{ lead: string | null; audience: string | null }> | null {
+  const without = counts.without_account ?? 0;
+  if (without === 0) return null;
+  const split = `${formatCount(counts.total - without)} hesabı olan, ${formatCount(without)} hesabını açmamış üye`;
+  return counts.already_received > 0 ? { lead: null, audience: `Kitle: ${split}` } : { lead: `${formatCount(counts.total)} kişi: ${split}`, audience: null };
+}
+
+/**
+ * Who paid but is not written to, having no account; null for none. Only an
+ * older core leaves them out, and SkyNotify sends `without_account` (0) with
+ * that one too, so the field's presence says nothing.
+ */
 export function noAccountNote({ counts }: Pick<NewsSendCount, "counts">): string | null {
   const missing = counts.skipped.no_account ?? 0;
   return missing > 0 ? `${formatCount(missing)} üye hesabını açmadığı için almayacak.` : null;

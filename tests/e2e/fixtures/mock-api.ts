@@ -467,6 +467,8 @@ export type ApprovalRecord = {
   history: ApprovalEventRecord[];
   /** A group's members the send would leave out; not said when absent. */
   groupSkipped?: { disabled: number; no_email: number; unverified: number };
+  /** How its sends went; not said when absent. */
+  result?: Record<string, unknown>;
 } & ApprovalPlan;
 
 const PEOPLE_LIMIT = 100;
@@ -1242,6 +1244,7 @@ export class MockSkyNotify {
     /** What happened after the submission, in order: an approver's edit and its return, say. */
     decided?: Decided | Decided[];
     groupSkipped?: ApprovalRecord["groupSkipped"];
+    result?: ApprovalRecord["result"];
     channels?: ApprovalChannel[];
     inbox?: ApprovalInbox | null;
     counts?: ApprovalPlan["counts"];
@@ -1267,6 +1270,7 @@ export class MockSkyNotify {
       task_ids: [],
       history: [],
       groupSkipped: input.groupSkipped,
+      result: input.result,
       channels: input.channels ?? ["email"],
       inbox: input.inbox ?? null,
       counts: input.counts,
@@ -2672,6 +2676,7 @@ export class MockSkyNotify {
         : {}),
       recipient_count: list ? list.recipients.length : record.recipients.length,
       ...(record.groupSkipped ? { group_skipped: record.groupSkipped } : {}),
+      ...(record.result ? { result: record.result } : {}),
       preview: mails
         ? {
             subject,
