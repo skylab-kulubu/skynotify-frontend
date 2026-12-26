@@ -50,10 +50,12 @@ export type RecipientCounts = Readonly<Record<RecipientStatus, number> & { cance
  * returnedCount. suppressed were never sent (in failed); suppressed_but_sent
  * were account mail sent to a suppressed address anyway, flagged (in their
  * status). opted_out, inactive and ambiguous were never sent either (in
- * failed, not in suppressed).
+ * failed, not in suppressed). skipped is all of them, the reserved and the
+ * cancelled too; a backend that gives it also filters by them (skippedCount,
+ * fetchRecipientPage).
  */
 export type SendRecipientCounts = RecipientCounts &
-  Readonly<Partial<Record<"suppressed" | "suppressed_but_sent" | "opted_out" | "inactive" | "ambiguous", number>>> &
+  Readonly<Partial<Record<"skipped" | "suppressed" | "suppressed_but_sent" | "opted_out" | "inactive" | "ambiguous", number>>> &
   Readonly<Partial<Record<"undelivered" | "refused", number | null>>>;
 
 /** Who a send went to. Fields that do not apply to the kind are null. */
@@ -224,8 +226,8 @@ export type SendSummary = Readonly<{
   bulk_held_until?: string | null;
   /** The sender engine as it stands, whatever `kind` narrows the rest to. Absent from a backend before it. */
   engine?: SendEngineState;
-  /** The scheduled ones only from a backend that can schedule. */
-  send_counts: Readonly<Record<"failed" | "sending" | "sent", number> & Partial<Record<"scheduled" | "fire_failed" | "cancelled", number>>>;
+  /** The scheduled ones only from a backend that can schedule; skipped only from one that keeps the sends whose every recipient was skipped out of failed. */
+  send_counts: Readonly<Record<"failed" | "sending" | "sent", number> & Partial<Record<"scheduled" | "fire_failed" | "cancelled" | "skipped", number>>>;
   /** Oldest first, ending today; `date` is a calendar day in `time_zone` (`YYYY-MM-DD`). */
   daily_sent: ReadonlyArray<Readonly<{ date: string; sent: number }>>;
   recent_sends: readonly Send[];
@@ -313,7 +315,13 @@ function pageFromSearch(raw: string | null): number {
 
 export const SEND_LIST_PATH = "/mail-tasks";
 
-export type SendFilter = SendStatus | "all";
+/** `skipped`: the sends whose every recipient was skipped. Their own status is `failed`, but the API's failed filter leaves them out. */
+export type SendFilter = SendStatus | "skipped" | "all";
+
+export const SEND_FILTER_LABEL: Readonly<Record<Exclude<SendFilter, "all">, string>> = {
+  ...SEND_STATUS_LABEL,
+  skipped: RECIPIENT_SHOWN_LABEL.skipped,
+};
 
 /**
  * Which sends the list shows: `manual`, the sends people make (to a list, a
@@ -386,13 +394,13 @@ export function canSchedule(summary: Pick<SendSummary, "engine">): boolean {
 
 /**
  * Tümü · Gönderiliyor · Sorunlu, and Zamanlandı where SkyNotify can schedule
- * (an older one refuses the status); Gönderildi, Başlatılamadı and İptal
- * edildi only for a link that asks for them, and Başlatılamadı while there is
- * one.
+ * (an older one refuses the status); Gönderildi, Başlatılamadı, Gönderilmedi
+ * and İptal edildi only for a link that asks for them, and Başlatılamadı and
+ * Gönderilmedi while there is one.
  */
 export function statusFilters(
   current: SendFilter,
-  { schedules = false, fireFailed = false }: { schedules?: boolean; fireFailed?: boolean } = {},
+  { schedules = false, fireFailed = false, skipped = false }: { schedules?: boolean; fireFailed?: boolean; skipped?: boolean } = {},
 ): Array<{ value: SendFilter; label: string }> {
   const filters: Array<{ value: SendFilter; label: string }> = [
     { value: "all", label: "Tümü" },
@@ -402,15 +410,16 @@ export function statusFilters(
   if (current === "sent") filters.splice(2, 0, { value: "sent", label: SEND_STATUS_LABEL.sent });
   if (schedules || current === "scheduled") filters.splice(1, 0, { value: "scheduled", label: SEND_STATUS_LABEL.scheduled });
   if (fireFailed || current === "fire_failed") filters.push({ value: "fire_failed", label: SEND_STATUS_LABEL.fire_failed });
+  if (skipped || current === "skipped") filters.push({ value: "skipped", label: SEND_FILTER_LABEL.skipped });
   if (current === "cancelled") filters.push({ value: "cancelled", label: SEND_STATUS_LABEL.cancelled });
   return filters;
 }
 
-const SEND_STATUSES = Object.keys(SEND_STATUS_LABEL) as SendStatus[];
+const SEND_FILTERS = Object.keys(SEND_FILTER_LABEL) as Array<Exclude<SendFilter, "all">>;
 
-function asSendStatus(raw: string | null): SendStatus | null {
+function asSendFilter(raw: string | null): SendFilter {
   const value = raw?.trim().toLowerCase();
-  return SEND_STATUSES.find((status) => status === value) ?? null;
+  return SEND_FILTERS.find((status) => status === value) ?? "all";
 }
 
 /** The longest search the API takes, in characters (skynotify-backend maxSearch). */
@@ -448,7 +457,7 @@ export function readSendListView(params: URLSearchParams): SendListView {
   return {
     kind: kind === "system" ? "system" : "manual",
     type: kind === "bulk" || kind === "single" ? kind : "all",
-    status: asSendStatus(params.get("status")) ?? "all",
+    status: asSendFilter(params.get("status")),
     q: searchFromParams(params.get("q")),
     ...readCalendarDays(params),
     mine: params.get("mine")?.trim() === "1",
@@ -603,12 +612,14 @@ export function recipientShownStatus(row: Pick<RecipientRow, "status" | "undeliv
 type Counted = Pick<Send, "recipient_counts"> & Partial<Pick<Send, "status" | "failures">>;
 
 /**
- * How many of a send's failed recipients were not sent to on purpose. One
- * send's page has them by class. The list has no classes: a send that does not
- * read `failed` has no other failure (the backend's rule), and one that does
- * is counted by its totals, which leave out the reserved addresses.
+ * How many of a send's failed recipients were not sent to on purpose. An older
+ * backend does not count them. One send's page has them by class. The list has
+ * no classes: a send that does not read `failed` has no other failure (the
+ * backend's rule), and one that does is counted by its totals, which leave out
+ * the reserved addresses.
  */
 export function skippedCount({ recipient_counts: counts, status, failures }: Counted): number {
+  if (counts.skipped !== undefined) return counts.skipped;
   if (failures) return SKIPPED_CLASSES.reduce((sum, name) => sum + (failures[name] ?? 0), 0);
   if (status && status !== "failed") return counts.failed;
   const { suppressed = 0, opted_out = 0, inactive = 0, ambiguous = 0, cancelled = 0 } = counts;
@@ -688,36 +699,23 @@ export async function fetchSend(api: ApiClient, id: string, signal?: AbortSignal
   return api.get<Send>(`/mail_tasks/${id}`, { signal });
 }
 
-/** One page of a send's recipients, newest first, filtered by queue status on the server. */
+/**
+ * One page of a send's recipients, newest first, filtered by queue status on
+ * the server. `failed` is who was tried and not reached, the returned mail
+ * included; an older backend (its counts have no `skipped`) has no filter for
+ * them and gives every failed row, the skipped ones too.
+ */
 export function fetchRecipientPage(
   api: ApiClient,
   id: string,
   view: RecipientView,
   signal?: AbortSignal,
+  counts?: SendRecipientCounts,
 ): Promise<ApiPage<RecipientRow>> {
   const range = pageRange(view.page, RECIPIENT_PAGE_SIZE);
-  const query = view.status === "all" || view.status === "not_opened" ? range : { status: view.status, ...range };
+  const status = view.status === "failed" && counts?.skipped !== undefined ? "not_reached" : view.status;
+  const query = status === "all" || status === "not_opened" ? range : { status, ...range };
   return api.getPage<RecipientRow>(`/mail_tasks/${id}/queue`, { query, signal });
-}
-
-/** The API's longest page. */
-const LONGEST_PAGE = 100;
-
-/**
- * One page of the recipients a send was tried for and did not reach, when it
- * also skipped some: the API's `failed` holds both and no filter leaves the
- * skipped out, so the failed rows are read whole and paged here.
- */
-export async function fetchNotReachedPage(api: ApiClient, id: string, page: number, signal?: AbortSignal): Promise<ApiPage<RecipientRow>> {
-  const rows: RecipientRow[] = [];
-  for (let start = 0; ; start += LONGEST_PAGE) {
-    const { items } = await api.getPage<RecipientRow>(`/mail_tasks/${id}/queue`, { query: { status: "failed", _start: start, _end: start + LONGEST_PAGE }, signal });
-    rows.push(...items);
-    if (items.length < LONGEST_PAGE) break;
-  }
-  const items = rows.filter((row) => recipientShownStatus(row) === "failed");
-  const { _start, _end } = pageRange(page, RECIPIENT_PAGE_SIZE);
-  return { items: items.slice(_start, _end), total: items.length };
 }
 
 /** One recipient's mail as it was sent; the access says whether its parts are there. */

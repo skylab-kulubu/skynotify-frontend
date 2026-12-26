@@ -12,7 +12,7 @@ import type { Can } from "./access";
 import { AUDIT_PAGE_SIZE, type RecordActor } from "./audit-records";
 import { CLUB_TIME_ZONE } from "./format";
 import { pageRange } from "./list-view";
-import { dayLabel, MANUAL_KINDS, SEND_STATUS_LABEL, type SendStatus } from "./sends";
+import { dayLabel, MANUAL_KINDS, SEND_FILTER_LABEL } from "./sends";
 import { REASON_FILTERS } from "./suppressions";
 
 export type CsvDownloadRecord = Readonly<{
@@ -87,7 +87,7 @@ function daysText(from: string, to: string): string {
 export function csvFiltersText({ filters, created_at }: Pick<CsvDownloadRecord, "filters" | "created_at">): string {
   return [
     filters.kind && kindsText(filters.kind),
-    filters.status && (SEND_STATUS_LABEL[filters.status as SendStatus] ?? filters.status),
+    filters.status && (SEND_FILTER_LABEL[filters.status as keyof typeof SEND_FILTER_LABEL] ?? filters.status),
     filters.reason && (REASON_FILTERS.find((option) => option.value === filters.reason)?.label ?? filters.reason),
     daysText(
       dayText(clubDay(Date.parse(filters.from ?? "")), created_at),

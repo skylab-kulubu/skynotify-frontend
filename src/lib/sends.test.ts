@@ -7,7 +7,6 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { ApiClient } from "./api/client";
 import { ApiError } from "./api/errors";
 import { TEST_BASE_URL, json, scriptedClient } from "./api/testing";
 import {
@@ -37,7 +36,6 @@ import {
   sendFigures,
   skippedCount,
   allSkipped,
-  fetchNotReachedPage,
   sendsCsv,
   recipientsCsv,
   readSendListView,
@@ -166,6 +164,12 @@ describe("the send list's address", () => {
     assert.equal(readSendListView(params("status=scheduled")).status, "scheduled");
     assert.equal(canSchedule(summary()), false);
     assert.equal(canSchedule(summary({ engine: { schedules: { waiting: 0, next_7_days: 0, next_at: null } } })), true);
+  });
+
+  it("adds Gönderilmedi while a send has only skipped recipients, and for a link that asks", () => {
+    assert.deepEqual(statusFilters("all", { skipped: true }).at(-1), { value: "skipped", label: "Gönderilmedi" });
+    assert.deepEqual(statusFilters("skipped").at(-1), { value: "skipped", label: "Gönderilmedi" });
+    assert.equal(readSendListView(params("status=skipped")).status, "skipped");
   });
 
   it("reads İptal edildi from a link that asks for it, and offers it there alone", () => {
@@ -485,6 +489,9 @@ describe("a send's figures", () => {
     // The list does not count a reserved address, but nothing else failed here.
     assert.equal(skippedCount({ recipient_counts: counts, status: "sent" }), 4);
     assert.equal(skippedCount({ recipient_counts: counts }), 0);
+    // A backend that counts them is taken at its word.
+    assert.equal(skippedCount({ recipient_counts: { ...counts, skipped: 3, suppressed: 1 }, status: "failed", failures }), 3);
+    assert.equal(skippedCount({ recipient_counts: { ...counts, skipped: 0 }, status: "failed", failures }), 0);
   });
 
   it("knows a send whose every recipient was skipped", () => {
@@ -493,24 +500,6 @@ describe("a send's figures", () => {
     assert.equal(allSkipped({ recipient_counts: { ...nobody, failed: 3 }, status: "failed" }), false);
     assert.equal(allSkipped({ recipient_counts: { ...nobody, sent: 1 }, status: "sent" }), false);
     assert.equal(allSkipped({ recipient_counts: { ...nobody, failed: 0, suppressed: 0 }, status: "failed" }), false);
-  });
-
-  it("reads the failed rows whole for Ulaşmayan, so the skipped are neither listed nor counted", async () => {
-    const rows = Array.from({ length: 130 }, (_, index) => ({ id: String(index), status: { mail_queue_status: "failed", valid: true }, failure_class: index % 2 ? "permanent" : "preference" }));
-    const asked: unknown[] = [];
-    const api = {
-      getPage: (path: string, { query }: { query: { _start: number; _end: number } }) => {
-        asked.push([path, query]);
-        return Promise.resolve({ items: rows.slice(query._start, query._end), total: rows.length });
-      },
-    } as unknown as ApiClient;
-    const page = await fetchNotReachedPage(api, "s", 3);
-    assert.equal(page.total, 65);
-    assert.deepEqual(page.items.map((row) => row.id), rows.filter((_, index) => index % 2).slice(50, 75).map((row) => row.id));
-    assert.deepEqual(asked, [
-      ["/mail_tasks/s/queue", { status: "failed", _start: 0, _end: 100 }],
-      ["/mail_tasks/s/queue", { status: "failed", _start: 100, _end: 200 }],
-    ]);
   });
 });
 
@@ -530,6 +519,18 @@ describe("a send and its recipients", () => {
     assert.ok(error instanceof ApiError);
     assert.equal(error.code, "request.id_invalid");
     assert.equal(calls.length, 0);
+  });
+
+  it("asks for who was tried and not reached only where the API counts the skipped", async () => {
+    const { api, calls } = scriptedClient(json(200, []), json(200, []), json(200, []));
+    const counts = { pending: 0, processing: 0, sent: 6, failed: 4 };
+    const asked = (index: number) => new URL(calls[index].url).searchParams.get("status");
+
+    await fetchRecipientPage(api, SEND_ID, { status: "failed", page: 1 }, undefined, { ...counts, skipped: 0 });
+    await fetchRecipientPage(api, SEND_ID, { status: "failed", page: 1 }, undefined, counts);
+    await fetchRecipientPage(api, SEND_ID, { status: "skipped", page: 1 }, undefined, { ...counts, skipped: 2 });
+
+    assert.deepEqual([asked(0), asked(1), asked(2)], ["not_reached", "failed", "skipped"]);
   });
 
   it("asks the queue for the chosen recipient status and the page's slice", async () => {

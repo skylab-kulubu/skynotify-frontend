@@ -25,6 +25,11 @@ describe("a send's recipient filters", () => {
     assert.deepEqual(readDetailView(new URLSearchParams("status=skipped")), { status: "skipped", page: 1 });
   });
 
+  it("count the returned mail in Ulaşmayan where the API's filter finds it", () => {
+    assert.deepEqual(detailFilters({ ...counts, skipped: 2 }, "all", { skipped: 2 })[1], { value: "failed", label: "Ulaşmayan", count: 2 });
+    assert.equal(detailFilters({ ...counts, skipped: 2, undelivered: null }, "all", { skipped: 2 })[1].count, 1);
+  });
+
   it("add the open filters where the opens are joined in, counted, and Ulaşmayan counts the returned mail there", () => {
     const opens = { notReached: 4, opened: 6, notOpened: 4, automatedOnly: 2, clicked: 3 };
     assert.deepEqual(

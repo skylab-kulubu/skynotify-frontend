@@ -9,6 +9,7 @@ import {
   readRecipientView,
   recipientShownStatus,
   RECIPIENT_SHOWN_LABEL,
+  returnedCount,
   sendHref,
   type RecipientRow,
   type RecipientFilter,
@@ -58,8 +59,9 @@ export type OpenCounts = Readonly<{ notReached: number; opened: number; notOpene
  * backend names — Tıklayan. A joined list counts them (`opens`); a list too
  * big to join asks the API for each (`byServer`), uncounted. An older link's
  * Gönderiliyor or Ulaştı still filters, so it is offered while asked for.
- * Ulaşmayan counts the returned mail only where the list shows it too (a
- * joined list): the queue's own filter cannot find a mail that went out.
+ * Ulaşmayan counts the returned mail only where the list shows it too: a
+ * joined list, or a backend that counts the skipped and so filters by who was
+ * not reached. An older one's queue filter cannot find a mail that went out.
  */
 export function detailFilters(
   counts: SendRecipientCounts,
@@ -67,9 +69,10 @@ export function detailFilters(
   { skipped = 0, opens = null, byServer = false, buttons = false }: { skipped?: number; opens?: OpenCounts | null; byServer?: boolean; buttons?: boolean } = {},
 ): FilterOption[] {
   const total = counts.pending + counts.processing + counts.sent + counts.failed;
+  const returned = counts.skipped === undefined ? 0 : (returnedCount(counts) ?? 0);
   const filters: FilterOption[] = [
     { value: "all", label: "Tümü", count: total },
-    { value: "failed", label: "Ulaşmayan", count: opens ? opens.notReached : counts.failed - skipped },
+    { value: "failed", label: "Ulaşmayan", count: opens ? opens.notReached : counts.failed - skipped + returned },
     ...(skipped > 0 || current === "skipped" ? [{ value: "skipped", label: "Gönderilmeyen", count: skipped } as const] : []),
     { value: "pending", label: RECIPIENT_SHOWN_LABEL.pending, count: counts.pending },
   ];

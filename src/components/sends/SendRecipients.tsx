@@ -24,7 +24,6 @@ import { mailRecipientLabel } from '@/lib/people';
 import { rowRetryBadges } from '@/lib/send-retry';
 import {
   fetchAllRecipients,
-  fetchNotReachedPage,
   fetchRecipientPage,
   formatSendTime,
   RECIPIENT_PAGE_SIZE,
@@ -264,9 +263,8 @@ function PagedRecipients({
 function QueuePage({ send, view, filters }: { send: Send; view: DetailView; filters: readonly FilterOption[] }) {
   const router = useRouter();
   const status = view.status as Exclude<DetailFilter, TrackingDetailFilter | 'not_opened'>;
-  const split = status === 'failed' && skippedCount(send) > 0;
   const state = useApiLoad(
-    (api, signal) => (split ? fetchNotReachedPage(api, send.id, view.page, signal) : fetchRecipientPage(api, send.id, { status, page: view.page }, signal)),
+    (api, signal) => fetchRecipientPage(api, send.id, { status, page: view.page }, signal, send.recipient_counts),
     `${send.id}:${status}:${view.page}:${send.retry_rounds ?? 0}:${send.cancelled_at ?? ''}`,
   );
   const lastPage =

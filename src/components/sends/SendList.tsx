@@ -148,6 +148,7 @@ export function SendList() {
   const statuses = statusFilters(view.status, {
     schedules: small !== null && canSchedule(small),
     fireFailed: (small?.send_counts.fire_failed ?? 0) > 0,
+    skipped: (small?.send_counts.skipped ?? 0) > 0,
   });
   const lastPage =
     state.status === 'success'
