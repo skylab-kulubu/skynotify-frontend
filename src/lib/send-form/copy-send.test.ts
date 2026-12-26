@@ -5,8 +5,9 @@ import type { ListRow } from "../mailing-lists";
 import { accessOf, ROLE } from "../roles";
 import type { SendAudience } from "../sends";
 import type { MailTemplate } from "../templates";
-import { sendAccess } from "./access";
+import { formAudience, sendAccess } from "./access";
 import { copiesSend, copySendHref, sendPrefill, type CopiedSend } from "./copy-send";
+import type { TeamAudience } from "./teams";
 
 const template = (over: Partial<MailTemplate> = {}) =>
   ({ id: "t", name: "Etkinlik hatırlatması", key: "event.reminder", subject: "{{.EventName}} yarın", html_content: "<p>{{.EventName}} {{.Location}}</p>", ...over }) as MailTemplate;
@@ -30,8 +31,11 @@ const SENT: CopiedSend = {
   tracking: true,
 };
 const yk = sendAccess(accessOf([ROLE.access, ROLE.mailsRead, ROLE.mailsWrite, ROLE.templatesRead, ROLE.listsRead]).can);
-const fill = (send: Partial<CopiedSend> = {}, { templates = [template()], lists = [list], access = yk } = {}) =>
-  sendPrefill({ ...SENT, ...send }, { templates, lists, access });
+const fill = (
+  send: Partial<CopiedSend> = {},
+  { templates = [template()], lists = [list], access = yk, teams = [] as TeamAudience[], teamsUnavailable = false } = {},
+) => sendPrefill({ ...SENT, ...send }, { templates, lists, access, teams, teamsUnavailable });
+const team = (id: string) => ({ id, path: `/UYELER/${id}`, code: id, display_name: { tr: id }, parent_id: null, depth: 0, category: `team:${id}:duyuru`, recipient_count: 2 }) as TeamAudience;
 
 describe("a send copied to a new form", () => {
   it("has its template, list and text; its purpose and statements are the sender's to choose again, and no time comes along", () => {
@@ -51,9 +55,30 @@ describe("a send copied to a new form", () => {
   });
 
   it("does not bring a form's respondents", () => {
-    const prefill = fill({ audience: audience({ kind: "form", mail_list_id: null, name: "Başvuru", source: "forms", form_source_id: "fs", form_id: "fo" }) });
-    assert.deepEqual([prefill.audience, prefill.listId, prefill.formSource], [null, null, undefined]);
+    const form = audience({ kind: "form", mail_list_id: null, name: "Başvuru", source: "forms", form_source_id: "fs", form_id: "fo" });
+    const prefill = fill({ audience: form });
+    // Kime is asked, of a Leader of one Team too: nobody else is picked instead.
+    assert.deepEqual([prefill.audience, prefill.listId, prefill.formSource], ["list", null, undefined]);
+    assert.equal(formAudience(prefill.audience ?? null, { access: yk, presetList: false, teams: 1 }), "list");
+    assert.equal(fill({ audience: form }, { access: { ...yk, list: false } }).audience, "people");
     assert.deepEqual(prefill.notes, ["“Başvuru” formunun yanıtlayanları taşınmadı. Formun yanıtlarından yeni bir gönderim hazırla ya da başka bir kitle seç."]);
+  });
+
+  it("stays Team mail for who leads the Team, and is no list's mail for who does not", () => {
+    const mail = { team_mail: true, audience: audience({ mail_list_id: "WEBLAB", name: "WEBLAB", source: "keycloak" }) } as const;
+    const lists = [{ id: "WEBLAB", name: "WEBLAB" } as ListRow];
+    const led = fill(mail, { lists, teams: [team("weblab"), team("algolab")] });
+    assert.deepEqual([led.audience, led.teamIds, led.listId, led.notes], ["team", ["weblab"], null, []]);
+
+    const other = fill(mail, { lists, teams: [team("algolab")] });
+    assert.deepEqual([other.audience, other.teamIds, other.listId], ["team", [], null]);
+    assert.deepEqual(other.notes, ["“WEBLAB” ekibine giden bir ekip postasıydı; bu ekibin lideri görünmüyorsun. Başka bir kitle seç."]);
+    const none = fill(mail, { lists });
+    assert.deepEqual([none.listId, none.notes], [null, other.notes]);
+    assert.deepEqual(fill(mail, { lists, teamsUnavailable: true }).notes, ["“WEBLAB” ekibine giden bir ekip postasıydı, ama ekiplerin şu an okunamadı. Biraz sonra yeniden dene ya da başka bir kitle seç."]);
+
+    // A send to the same group that was no Team mail is a list's.
+    assert.deepEqual([fill({ ...mail, team_mail: false }, { lists, teams: [team("weblab")] }).audience], ["list"]);
   });
 
   it("says that its template is gone, and keeps the text for the next one", () => {

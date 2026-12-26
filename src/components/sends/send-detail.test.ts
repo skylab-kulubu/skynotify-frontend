@@ -85,8 +85,8 @@ describe("a send's recipient filters", () => {
     assert.equal(detailFilters(counts, "all", { buttons: true }).length, 3);
   });
 
-  it("keep an older link's Gönderiliyor or Ulaştı while it is asked for", () => {
-    assert.deepEqual(detailFilters(counts, "sent").at(-1), { value: "sent", label: "Ulaştı", count: 9 });
+  it("keep an older link's Gönderiliyor or Gönderilen while it is asked for", () => {
+    assert.deepEqual(detailFilters(counts, "sent").at(-1), { value: "sent", label: "Gönderilen", count: 9 });
     assert.deepEqual(detailFilters(counts, "processing").at(-1), { value: "processing", label: "Gönderiliyor", count: 1 });
     assert.equal(detailFilters(counts, "pending").length, 3);
   });

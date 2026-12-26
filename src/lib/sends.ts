@@ -86,6 +86,8 @@ export type Send = Readonly<{
   mail_list_name: string | null;
   audience: SendAudience;
   status: SendStatus;
+  /** Ekip postası: an approved request to a Leader's Teams, its audience the Team's group; absent from a backend before it, which reads as a send to that group. */
+  team_mail?: boolean;
   /** `system`: mail a service or SkyNotify sent (a notification, a ticket, a login code); absent from a backend before it. */
   kind?: "bulk" | "single" | "system";
   /** Its time, if it was scheduled, also after it went; null for a send that went at once, absent from a backend that cannot schedule. */
@@ -578,7 +580,7 @@ export function readSendTab(params: URLSearchParams): SendTab {
 /**
  * Tümü, Açmayan (a tracked send whose people the viewer sees), Ulaşmayan and
  * Gönderilmeyen;
- * a queue status from an older link (Sırada, Gönderiliyor, Ulaştı) still filters.
+ * a queue status from an older link (Sırada, Gönderiliyor, Gönderilen) still filters.
  */
 export type RecipientFilter = RecipientShown | "all" | "not_opened";
 export type RecipientView = Readonly<{ status: RecipientFilter; page: number }>;

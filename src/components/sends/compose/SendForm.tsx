@@ -229,10 +229,10 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
     `${seat ? 'seat' : access.list ? 'templates+lists' : 'templates'}:${from?.kind ?? ''}:${from?.id ?? ''}:${round}`,
   );
   // The Teams the viewer leads (ekip-postasi 05), on their own: the form does not wait for them (core may be slow),
-  // except where it has nothing without them — the team seat, and a Team request filled in again.
+  // except where it has nothing without them — the team seat, and a Team request or send filled in again.
   const teamsLoad = useApiLoad((api, signal) => fetchTeamAudiences(api, signal), `team-audiences:${user.sub ?? ''}`);
   const teamsAnswer = teamsLoad.status === 'success' ? teamsLoad.data : null;
-  const teamRequest = catalog.status === 'success' && (catalog.data.approval?.team_ids?.length ?? 0) > 0;
+  const teamRequest = catalog.status === 'success' && ((catalog.data.approval?.team_ids?.length ?? 0) > 0 || catalog.data.sent?.team_mail === true);
   if (catalog.status === 'loading' || ((seat || teamRequest) && teamsLoad.status === 'loading')) {
     return <StateCard loading title="Şablonlar ve listeler yükleniyor" />;
   }
@@ -343,7 +343,7 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
         </StateCard>
       );
     }
-    const prefill = sendPrefill(sent, { templates, lists, access });
+    const prefill = sendPrefill(sent, { templates, lists, access, teams, teamsUnavailable: teamsUnavailable !== null });
     return (
       <Compose
         key={sent.id}

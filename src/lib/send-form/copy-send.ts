@@ -4,7 +4,9 @@
  * list and the text; nothing goes out by itself. Who is on the list, who may
  * be sent to and how many they are is the form's to ask again, and so are the
  * purpose and its statements. The people a send went to are not brought: one
- * person's mail and a form's respondents start without recipients.
+ * person's mail and a form's respondents start without recipients. A Leader's
+ * Team mail stays Team mail, for who leads that Team; it never turns into a
+ * list's mail to the same group.
  */
 import type { Can } from "../access";
 import type { ComposePrefill } from "../mail-approvals/edit";
@@ -17,10 +19,11 @@ import type { SendAccess } from "./access";
 import { filledFields } from "./drafts";
 import { MAILER_PROVIDED, namedField, variableFields } from "./fields";
 import { FREE_TEMPLATE_KEY } from "./send";
+import type { TeamAudience } from "./teams";
 
 export type CopiedSend = Pick<
   Send,
-  "kind" | "template_id" | "template_name" | "audience" | "body_variables" | "content_sensitive" | "source" | "tracking" | "tracking_skip_reason" | "channels" | "inbox"
+  "kind" | "team_mail" | "template_id" | "template_name" | "audience" | "body_variables" | "content_sensitive" | "source" | "tracking" | "tracking_skip_reason" | "channels" | "inbox"
 >;
 
 export const copySendHref = (id: string) => `${SEND_LIST_PATH}/create?${new URLSearchParams({ from_send: id })}`;
@@ -49,16 +52,38 @@ function fieldNotes(template: MailTemplate, variables: Readonly<Record<string, u
 }
 
 /** The send form as a send fills it, and what could not be filled as it was. */
-export function sendPrefill(send: CopiedSend, { templates, lists, access }: { templates: readonly MailTemplate[]; lists: readonly ListRow[]; access: SendAccess }): ComposePrefill {
+export function sendPrefill(
+  send: CopiedSend,
+  {
+    templates,
+    lists,
+    access,
+    teams = [],
+    teamsUnavailable = false,
+  }: {
+    templates: readonly MailTemplate[];
+    lists: readonly ListRow[];
+    access: SendAccess;
+    /** The Teams the viewer leads. */
+    teams?: readonly TeamAudience[];
+    /** They could not be read now: not the same as leading none. */
+    teamsUnavailable?: boolean;
+  },
+): ComposePrefill {
   const notes: string[] = [];
   const template = templates.find((candidate) => candidate.id === send.template_id) ?? null;
   if (!template) notes.push(`Şablonu (“${templateLabel(send)}”) artık yok ya da arşivlenmiş. Bir şablon seç.`);
 
-  let audience: ComposePrefill["audience"] = null;
+  let audience: ComposePrefill["audience"] = access.list ? "list" : "people";
   let listId: string | null = null;
+  let teamIds: string[] | undefined;
   const { name } = audienceLabel(send.audience);
-  if (send.audience.kind === "mailing_list") {
-    audience = access.list ? "list" : "people";
+  if (send.team_mail) {
+    audience = "team";
+    teamIds = teams.filter((team) => team.id.toLowerCase() === send.audience.mail_list_id?.toLowerCase()).map((team) => team.id);
+    if (teamsUnavailable) notes.push(`“${name}” ekibine giden bir ekip postasıydı, ama ekiplerin şu an okunamadı. Biraz sonra yeniden dene ya da başka bir kitle seç.`);
+    else if (teamIds.length === 0) notes.push(`“${name}” ekibine giden bir ekip postasıydı; bu ekibin lideri görünmüyorsun. Başka bir kitle seç.`);
+  } else if (send.audience.kind === "mailing_list") {
     listId = access.list ? (lists.find((list) => list.id === send.audience.mail_list_id)?.id ?? null) : null;
     if (!access.list) notes.push(`“${name}” listesine gitmişti; listeleri göremezsin. Kişi ekle.`);
     else if (listId === null) notes.push(`Listesi (“${name}”) artık yok ya da arşivlenmiş. Bir liste seç.`);
@@ -80,6 +105,7 @@ export function sendPrefill(send: CopiedSend, { templates, lists, access }: { te
     templateId: template?.id ?? null,
     audience,
     listId,
+    ...(teamIds ? { teamIds } : {}),
     people: [],
     values: filled.values,
     rich: filled.rich,

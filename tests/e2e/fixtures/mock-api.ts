@@ -303,6 +303,8 @@ type SendRecord = {
 
 /** What `GET /mail_tasks/:id` says of a send's channels, its inbox items and the News record it takes its text from. */
 export type SendDeliveryFixture = {
+  /** An approved Team mail request's send to one Team. */
+  team_mail?: boolean;
   channels?: ApprovalChannel[];
   inbox?: ApprovalInbox | null;
   inbox_counts?: { written: number; skipped: Record<string, number> } | null;

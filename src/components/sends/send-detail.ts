@@ -81,7 +81,7 @@ export type OpenCounts = Readonly<{ notReached: number; opened: number; notOpene
  * Açılma görüldü, Açmayan, Yalnız otomatik and — only for a mail with buttons the
  * backend names — Tıklayan. A joined list counts them (`opens`); a list too
  * big to join asks the API for each (`byServer`), uncounted. An older link's
- * Gönderiliyor or Ulaştı still filters, so it is offered while asked for.
+ * Gönderiliyor or Gönderilen still filters, so it is offered while asked for.
  * Ulaşmayan counts the returned mail only where the list shows it too: a
  * joined list, or a backend that counts the skipped and so filters by who was
  * not reached. An older one's queue filter cannot find a mail that went out.
@@ -108,7 +108,8 @@ export function detailFilters(
     if (buttons) filters.push({ value: "clicked", label: "Tıklayan", ...count(opens?.clicked ?? 0) });
   }
   if (current === "processing" || current === "sent") {
-    filters.push({ value: current, label: RECIPIENT_SHOWN_LABEL[current], count: counts[current] });
+    // "sent" keeps the mail that came back too, so it is not Ulaştı.
+    filters.push({ value: current, label: current === "sent" ? "Gönderilen" : RECIPIENT_SHOWN_LABEL.processing, count: counts[current] });
   }
   return filters;
 }

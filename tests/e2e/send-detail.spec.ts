@@ -118,11 +118,11 @@ test("a row leads to the person's mail by mouse and by keyboard, and the way bac
   await expect(page.getByRole("group", { name: "Gösterilen alıcılar" }).getByRole("button", { name: /^Ulaşmayan/ })).toHaveAttribute("aria-pressed", "true");
   await expect(rows(page)).toHaveCount(1 + 5);
 
-  // Sırada is a filter of its own; an older link's Ulaştı still filters.
+  // Sırada is a filter of its own; an older link's Gönderilen still filters.
   await page.getByRole("group", { name: "Gösterilen alıcılar" }).getByRole("button", { name: /^Sırada/ }).click();
   await expect(rows(page)).toHaveCount(1 + 3);
   await page.goto(`/mail-tasks/show/${RETRY_SEND_ID}?status=sent`);
-  await expect(page.getByRole("group", { name: "Gösterilen alıcılar" }).getByRole("button", { name: /^Ulaştı/ })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Gösterilen alıcılar" }).getByRole("button", { name: /^Gönderilen/ })).toBeVisible();
   await expect(rows(page)).toHaveCount(1 + 1);
 });
 

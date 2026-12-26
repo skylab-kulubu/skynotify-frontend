@@ -93,7 +93,8 @@ const RECIPIENT_FILTER_LABEL: Readonly<Record<string, string>> = {
   skipped: "Gönderilmeyen",
   pending: "Sırada",
   processing: "Gönderiliyor",
-  sent: "Ulaştı",
+  // The mail that came back went out too.
+  sent: "Gönderilen",
   opened: "Açılma görüldü",
   not_opened: "Açmayan",
   automated_only: "Yalnız otomatik",

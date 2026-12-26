@@ -10,6 +10,7 @@
  * never sent again without a confirmation that says it may mail someone twice.
  */
 import type { Page } from "@playwright/test";
+import { TEAMS } from "./ekran/veri";
 import { asksFirst, discardQuestion, expect, preview, test } from "./fixtures";
 import { E2E_API_URL } from "./fixtures/env";
 import type { MockSkyNotify } from "./fixtures/mock-api";
@@ -841,6 +842,34 @@ test.describe("Çoğalt", () => {
     await expect(page.getByText("Alıcı taşınmadı. Kişiyi yeniden ekle.")).toBeVisible();
     await expect(page.getByLabel("1. kişinin e-posta adresi")).toHaveValue("");
     await expect(page.getByRole("main")).not.toContainText("Ayşe");
+  });
+
+  test("Team mail is copied as Team mail, and a form's respondents as nobody: Kime is asked", async ({ page, skynotify, signIn }) => {
+    await signIn("sender");
+    const template = reminder(skynotify);
+    const [algolab] = TEAMS;
+    skynotify.setTeamAudiences([algolab]);
+    const group = skynotify.addList({ name: "ALGOLAB", source: "keycloak", groupPath: "/UYELER/ARGE/ALGOLAB", recipients: PARTICIPANTS });
+    const mail = skynotify.addSend({ templateId: template.id, listId: group, variables: LISTED });
+    skynotify.setDelivery(mail, { team_mail: true });
+    // One the viewer does not lead: no list is picked in its place.
+    await page.goto(`/mail-tasks/create?from_send=${mail}`);
+    await expect(page.getByText("“ALGOLAB” ekibine giden bir ekip postasıydı; bu ekibin lideri görünmüyorsun. Başka bir kitle seç.")).toBeVisible();
+    await expect(step(page)).toHaveText(/Kime/);
+
+    skynotify.setTeamAudiences([{ ...algolab, id: group }]);
+    await page.reload();
+    await expect(step(page)).toHaveText(/İçerik/);
+    await expect(page.getByText(/^Kime:\s*AlgoLab/)).toBeVisible();
+    await expect(page.getByText(/ekip postasıydı/)).toHaveCount(0);
+
+    const form = { form_source_id: "3f0c1a52-0000-4000-8000-0000000000f1", form_id: "3f0c1a52-0000-4000-8000-0000000000f2", name: "Başvuru", recipient_count: 3, prepared_at: "2026-09-01T09:00:00Z" };
+    const answered = skynotify.addSend({ templateId: template.id, recipients: PARTICIPANTS, variables: LISTED, form });
+    await page.goto(`/mail-tasks/create?from_send=${answered}`);
+    await expect(page.getByText(/^“Başvuru” formunun yanıtlayanları taşınmadı\./)).toBeVisible();
+    await expect(step(page)).toHaveText(/Kime/);
+    await expect(page.getByRole("radio", { name: /^Liste/ })).toBeChecked();
+    expect(skynotify.sendRequests()).toEqual([]);
   });
 
   test("is offered to no one who only reads sends, and its address opens no form to them", async ({ page, skynotify, signIn }) => {
