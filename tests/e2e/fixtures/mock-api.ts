@@ -297,6 +297,8 @@ type SendRecord = {
   schedule?: ScheduleFixture;
   waiting?: { full_name: string; email: string };
   cancelled_at?: string;
+  /** Its recipients wait until it is resumed (`pauseSend`). */
+  paused?: { paused_at: string; paused_reason: "operator" | "failure_rate" };
   /** Its channels and its News record (`setDelivery`); not said when absent. */
   delivery?: SendDeliveryFixture;
 };
@@ -979,6 +981,11 @@ export class MockSkyNotify {
   /** The send's counts beyond its rows' status: what came back (`undelivered`, null when not known), what was refused. */
   setCounts(id: string, counts: Record<string, number | null>) {
     this.sends.get(id)!.counts = counts;
+  }
+
+  /** The send is paused, by hand or by its failures: in the list, on its page and in Raporlar. */
+  pauseSend(id: string, reason: "operator" | "failure_rate" = "operator") {
+    this.sends.get(id)!.paused = { paused_at: "2026-12-20T09:10:00Z", paused_reason: reason };
   }
 
   /** What Raporlar says of a send in place of what its rows give; a count set to null is one SkyNotify does not know. */
@@ -2511,6 +2518,7 @@ export class MockSkyNotify {
         body_variables: this.shownVariables(send, schedule !== null),
         ...(this.schedulesAt === null ? {} : { schedule }),
         ...(send.cancelled_at ? { cancelled_at: send.cancelled_at } : {}),
+        ...send.paused,
         ...send.delivery,
         content_access: content.access,
         content_sensitive: this.sensitive(send),
@@ -2539,6 +2547,7 @@ export class MockSkyNotify {
       recipients: send.recipients.length,
       sent: count("sent"),
       pending: count("pending"),
+      ...send.paused,
       cancelled_at: send.cancelled_at ?? null,
       tracking_requested: send.report?.tracking != null,
       delivered: count("sent"),

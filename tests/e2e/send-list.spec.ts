@@ -60,6 +60,23 @@ test("the list opens on the sends people make, the automatic mail a tab away, ea
   expect(lists.length).toBeGreaterThan(0);
 });
 
+test("a paused send says so in the list and once on its page, and not that it goes out", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const template = skynotify.addTemplate({ name: "Atölye daveti", subject: "Atölye", mainMode: "html", htmlContent: "<p>x</p>", plainText: "x" });
+  const list = skynotify.addList({ name: "GECEKODU üyeleri", recipients: [{ full_name: "Ece Ak", email: "ece@ornek.com" }] });
+  const send = skynotify.addSend({ templateId: template.id, listId: list, status: "pending" });
+  skynotify.pauseSend(send);
+  await page.goto("/mail-tasks");
+  const row = rows(page).filter({ hasText: "Atölye daveti" });
+  await expect(row).toContainText("Duraklatıldı");
+  await expect(row).not.toContainText("Gönderiliyor");
+  await row.getByRole("link", { name: "Atölye daveti" }).click();
+  await expect(page).toHaveURL(`/mail-tasks/show/${send}`);
+  const title = page.getByRole("heading", { level: 1 }).locator("..");
+  await expect(title.getByText("Duraklatıldı")).toHaveCount(1);
+  await expect(title.getByText("Gönderiliyor")).toHaveCount(0);
+});
+
 test("a search narrows the list and lives in the address", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
   seed(skynotify);

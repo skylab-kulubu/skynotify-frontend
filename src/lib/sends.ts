@@ -268,6 +268,9 @@ export const SEND_STATUS_LABEL: Readonly<Record<SendStatus, string>> = {
   cancelled: "İptal edildi",
 };
 
+/** A send whose recipients wait until it is resumed (sendPaused); no status of the API's. */
+export const SEND_PAUSED_LABEL = "Duraklatıldı";
+
 export const RECIPIENT_STATUS_LABEL: Readonly<Record<RecipientStatus, string>> = {
   pending: "Bekliyor",
   processing: "İşleniyor",
@@ -634,13 +637,20 @@ export function allSkipped(send: Counted): boolean {
   return failed > 0 && recipientSummary(send.recipient_counts).total === failed && skippedCount(send) === failed;
 }
 
+/** Whether a send's recipients wait until it is resumed; a paused send nobody waits for is over. */
+export function sendPaused({ recipient_counts: counts, paused_at, cancelled_at }: Pick<Send, "recipient_counts"> & Partial<Pick<Send, "paused_at" | "cancelled_at">>): boolean {
+  return Boolean(paused_at) && !cancelled_at && counts.pending + counts.processing > 0;
+}
+
 /**
  * What a send's badge says. One whose every recipient was skipped is no
  * trouble though its status is failed: it was cancelled before any mail went,
  * or it went to the inbox, or it was not sent (the backend's
- * mail_task_list_status, which its list filters by).
+ * mail_task_list_status, which its list filters by). A paused one says so,
+ * though the list files it by its recipients.
  */
-export function sendShownStatus(send: Counted & Pick<Send, "status"> & Partial<Pick<Send, "cancelled_at" | "inbox_written">>): SendStatus | "skipped" {
+export function sendShownStatus(send: Counted & Pick<Send, "status"> & Partial<Pick<Send, "paused_at" | "cancelled_at" | "inbox_written">>): SendStatus | "skipped" | "paused" {
+  if (sendPaused(send)) return "paused";
   if (send.status !== "failed" || !allSkipped(send)) return send.status;
   if (send.cancelled_at) return "cancelled";
   return send.inbox_written ? "sent" : "skipped";

@@ -33,6 +33,9 @@ export type SendReport = Readonly<{
   sent: number;
   /** The recipients whose mail has not gone out yet; an older backend does not say (no `cancelled_at` and `tracking_requested` either). */
   pending?: number;
+  /** While set, the pending ones wait until the send is resumed; an older backend does not say. */
+  paused_at?: string | null;
+  paused_reason?: "operator" | "failure_rate" | null;
   cancelled_at?: string | null;
   delivered: number | null;
   /** Hard bounces, the ones refused while sending included. */
@@ -167,25 +170,33 @@ export type ReportFigure = Readonly<{ value: string; note?: string; unknown?: tr
 const unknown: ReportFigure = { value: UNKNOWN, unknown: true };
 const untracked: ReportFigure = { value: UNTRACKED, unknown: true };
 
-/** How far a send got. `skipped`: it skipped every recipient on purpose, so there is nothing to rate. `unsure`: an older backend, which does not say whether anyone still waits. */
-export type ReportState = "done" | "going" | "cancelled" | "scheduled" | "fire_failed" | "empty" | "skipped" | "unsure";
+/** How far a send got. `paused`: some still wait until it is resumed. `skipped`: it skipped every recipient on purpose, so there is nothing to rate. `inbox`: no mail went out, but inbox items did. `unsure`: an older backend, which does not say whether anyone still waits. */
+export type ReportState = "done" | "going" | "paused" | "cancelled" | "scheduled" | "fire_failed" | "empty" | "skipped" | "inbox" | "unsure";
 
-export function reportState({ status, recipients, skipped, pending, cancelled_at }: Pick<SendReport, "status" | "recipients" | "skipped" | "pending" | "cancelled_at">): ReportState {
+export function reportState({
+  status,
+  recipients,
+  skipped,
+  pending,
+  paused_at,
+  cancelled_at,
+  inbox_written,
+}: Pick<SendReport, "status" | "recipients" | "skipped" | "pending" | "paused_at" | "cancelled_at" | "inbox_written">): ReportState {
   if (cancelled_at || status === "cancelled") return "cancelled";
   if (status === "scheduled" || status === "fire_failed") return status;
+  if (paused_at && (pending ?? 0) > 0) return "paused";
   if (status === "sending" || (pending ?? 0) > 0) return "going";
   if (pending === undefined) return "unsure";
+  if (inbox_written && (recipients === 0 || skipped === recipients)) return "inbox";
   if (recipients === 0) return "empty";
   return skipped === recipients ? "skipped" : "done";
 }
 
 /** What the send's badge says when its figures are not final, or when it has none as everyone was skipped; none for the rest. */
-export function reportBadge(send: SendReport): SendStatus | "skipped" | null {
+export function reportBadge(send: SendReport): SendStatus | "skipped" | "paused" | null {
   const state = reportState(send);
   if (state === "going") return "sending";
-  // One that wrote inbox items did go out, as the send list says.
-  if (state === "skipped" && send.inbox_written) return null;
-  return state === "skipped" || state === "cancelled" || state === "scheduled" || state === "fire_failed" ? state : null;
+  return state === "paused" || state === "skipped" || state === "cancelled" || state === "scheduled" || state === "fire_failed" ? state : null;
 }
 
 const PERCENT = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });
@@ -289,11 +300,13 @@ const inSummary = (send: SendReport) => reportState(send) === "done";
 
 const LEFT_OUT: ReadonlyArray<Readonly<{ state: ReportState; label: string }>> = [
   { state: "going", label: "süren" },
+  { state: "paused", label: "duraklatılan" },
   { state: "cancelled", label: "iptal edilen" },
   { state: "scheduled", label: "zamanlanmış" },
   { state: "fire_failed", label: "gönderilemeyen" },
   { state: "empty", label: "alıcısız" },
   { state: "skipped", label: "gönderilmeyen" },
+  { state: "inbox", label: "yalnız kutuya giden" },
 ];
 
 /** How many sends the summary adds up, and how many it leaves out for what; `total` is the filter's. Null when an older backend does not say which are done. */
