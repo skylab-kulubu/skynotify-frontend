@@ -163,6 +163,14 @@ export function lateNote({ schedule }: Scheduled, now: number = Date.now()): str
 
 /** Why the send did not go out, or has not yet, by the API's `schedule.error`. */
 const SCHEDULE_REASON: ReadonlyMap<string, string> = new Map([
+  ["approval_missing", "Gidiş saati onaydan önce geldi."],
+  ["leadership_lost", "İsteyen artık seçilen ekiplerin lideri değil."],
+  ["leadership_unavailable", "İsteyenin ekip liderliği doğrulanamadı."],
+  ["template_republished", "Onaydan sonra şablonun yeni sürümü yayımlandı."],
+  ["not_enabled", "Bu tür gönderim şu an kapalı."],
+  ["record_archived", "Haber yayından kaldırılmış."],
+  ["record_unavailable", "Haber okunamadı."],
+  ["membership_year_over", "Seçilen üyelik yılı artık geçerli değil. Haberi yeniden gönder ve kitleyi yeniden seç."],
   ["sender_not_allowed", "Zamanlayanın bu kitleye gönderim yetkisi artık yok."],
   ["audience_unavailable", "Alıcı listesi arşivlenmiş ya da grup silinmiş."],
   ["audience_empty", "Listede ya da grupta posta gönderilebilecek kimse yok (hesap kapalı, e-posta yok ya da doğrulanmamış)."],
@@ -214,10 +222,15 @@ export function scheduleNotice(send: Pick<Send, "schedule" | "cancelled_at" | "a
   }
 }
 
-/** `revision`: the one the change was made from; the API refuses it (SCHEDULE_CHANGED) when the send was changed since. */
-export type ScheduleChange = Readonly<{ scheduled_at?: string; body_variables?: Record<string, unknown>; revision?: number }>;
+/**
+ * `revision`: the one the change was made from; the API refuses it (SCHEDULE_CHANGED) when the send was changed since.
+ * `refresh_source`: a News send takes its record as the site has it now.
+ */
+export type ScheduleChange = Readonly<{ scheduled_at?: string; body_variables?: Record<string, unknown>; refresh_source?: boolean; revision?: number }>;
 
 export const SCHEDULE_CHANGED = "schedule.changed";
+/** Core approved what the News send mails: only its time changes. */
+export const SCHEDULE_APPROVED = "schedule.approved";
 
 /** Changes a send that waits: its time, its variables (whole), or both. */
 export function changeSchedule(api: ApiClient, id: string, change: ScheduleChange): Promise<Send> {

@@ -29,6 +29,7 @@ import {
   approvalFields,
   approvalRequest,
   composePrefill,
+  approverEdit,
   editedVariables,
   fetchPinnedSource,
   inputFromVariables,
@@ -250,7 +251,52 @@ describe("what an edit changed", () => {
       ],
       editor: { sub: "approver", name: "Mehmet Kaya" },
       note: "Konuyu kısalttım.",
+      delivery: null,
     });
+  });
+
+  it("gives back where it went and what the inbox said before the edit, too", () => {
+    const before = valuesBeforeEdit({
+      body_variables: { Subject: "Konu" },
+      channels: ["email", "inbox"],
+      inbox: { title: "Yeni başlık", summary: "", link: null },
+      history: [
+        event(1, "submitted"),
+        event(2, "edited", [
+          { field: "channels", name: null, before: ["email"], after: ["email", "inbox"] },
+          { field: "inbox", name: null, before: null, after: { title: "Yeni başlık", summary: "", link: null } },
+        ]),
+        event(3, "returned"),
+      ],
+    });
+    assert.deepEqual(before?.delivery, { channels: ["email"], inbox: null });
+    assert.deepEqual(before?.before, { Subject: "Konu" });
+  });
+
+  it("passes over what an erased account emptied, and a change of the time alone", () => {
+    const edits: ApprovalEvent[] = [
+      event(1, "submitted"),
+      event(2, "edited", [{ field: "variable", name: "Subject", before: "Eski", after: "Yeni" }]),
+      event(3, "returned", [], "Konuyu kısalttım."),
+    ];
+    const erased: ApprovalEvent = { ...event(4, "edited", [], "Hesap silindiği için içeriği boşaltıldı."), actor: null };
+    const before = valuesBeforeEdit({ body_variables: {}, history: [...edits, erased] });
+    assert.deepEqual(before?.changes, [{ name: "Subject", before: "Eski", after: "Yeni" }]);
+    assert.equal(before?.editor?.name, "Mehmet Kaya");
+    assert.equal(before?.note, "Konuyu kısalttım.");
+    assert.equal(valuesBeforeEdit({ body_variables: {}, history: [event(1, "submitted"), { ...erased, changes: null }] }), null);
+
+    const time = event(4, "edited", [{ field: "schedule", name: null, before: null, after: "2026-09-25T09:00:00Z" }]);
+    assert.deepEqual(valuesBeforeEdit({ body_variables: { Subject: "Yeni" }, history: [...edits, time] })?.before, { Subject: "Eski" });
+  });
+
+  it("does not take back an older edit when the last one's changes were erased", () => {
+    const before = valuesBeforeEdit({
+      body_variables: { Subject: "Yeni" },
+      history: [event(1, "submitted"), event(2, "edited", [{ field: "variable", name: "Subject", before: "Eski", after: "Ara" }]), event(3, "resubmitted"), event(4, "edited"), event(5, "returned")],
+    });
+    assert.deepEqual(before?.changes, []);
+    assert.deepEqual(before?.before, { Subject: "Yeni" });
   });
 
   it("is nothing when nothing was edited", () => {
@@ -368,6 +414,21 @@ describe("the send form filled from a request", () => {
     assert.equal(composePrefill(approval({ tracking: true }), { templates: [FREE, template()], lists, access: member }).tracking, true);
     assert.equal(composePrefill(approval({ tracking: false }), { templates: [FREE, template()], lists, access: member }).tracking, false);
     assert.equal(composePrefill(approval(), { templates: [FREE, template()], lists, access: member }).tracking, false);
+  });
+
+  it("keeps the channels, the inbox text and the time it asked for", () => {
+    const inbox = { title: "Bahar şenliği", summary: "Cuma 18.00", link: null };
+    const schedule = { scheduled_at: "2026-12-26T10:00:00+03:00", state: "proposed" as const };
+    const fill = (over: Partial<MailApproval>) =>
+      composePrefill(approval(over), { templates: [FREE, template()], lists, access: member, now: new Date("2026-12-25T10:00:00+03:00") });
+    const kept = fill({ channels: ["inbox"], inbox, schedule });
+    assert.deepEqual(kept.delivery, { email: false, inbox: true, title: "Bahar şenliği", summary: "Cuma 18.00", link: "" });
+    assert.equal(kept.scheduledAt, schedule.scheduled_at);
+    assert.deepEqual(kept.notes, []);
+    const mail = fill({ channels: ["email"], inbox: null, schedule: null });
+    assert.deepEqual([mail.delivery, mail.scheduledAt], [undefined, undefined]);
+    assert.match(fill({ channels: ["email", "inbox"], inbox: null }).notes.join(), /Kutu metni silindi/);
+    assert.match(fill({ schedule: { ...schedule, scheduled_at: "2026-12-24T10:00:00+03:00" } }).notes.join(), /İstenen gidiş zamanı \(24 Ara 2026 10:00 \(İstanbul saati\)\) geçti/);
   });
 
   // Ekip postası: a Team request is resubmitted to the Teams the viewer still leads.
@@ -603,5 +664,57 @@ describe("why the mail is not shown both ways", () => {
     );
     assert.equal(pinnedSourceNote({ status: "loading" }), "E-postanın iki hâli hazırlanıyor…");
     assert.equal(pinnedSourceNote({ status: "ready", source: FREE_SOURCE }), null);
+  });
+});
+
+// What the approver's edit sends: only the parts that changed.
+describe("an approver's whole edit", () => {
+  const request = {
+    body_variables: SUBMITTED,
+    channels: ["email", "inbox"] as const,
+    inbox: { title: "Başvurular açıldı", summary: "", link: null },
+  };
+  const fields = approvalFields(template(), SUBMITTED, "free.basic");
+  const initial = inputFromVariables(fields, SUBMITTED).input;
+  const delivery = { email: true, inbox: true, title: "Başvurular açıldı", summary: "", link: "" };
+
+  it("is empty when nothing changed", () => {
+    const edit = approverEdit(request, fields, { initial, current: initial, delivery });
+    assert.ok(edit.ok);
+    assert.deepEqual(edit.body, {});
+  });
+
+  it("sends the inbox text alone when only that changed", () => {
+    const edit = approverEdit(request, fields, { initial, current: initial, delivery: { ...delivery, title: "Başvurular 7 Nisan'da kapanıyor" } });
+    assert.ok(edit.ok);
+    assert.deepEqual(edit.body, { inbox: { title: "Başvurular 7 Nisan'da kapanıyor", summary: "", link: null } });
+    assert.deepEqual(edit.changed, []);
+  });
+
+  it("leaves the mail's fields as they are once it goes to the inbox alone", () => {
+    const emptied = { ...initial, values: { ...initial.values, Subject: "" } };
+    const edit = approverEdit(request, fields, { initial, current: emptied, delivery: { ...delivery, email: false } });
+    assert.ok(edit.ok);
+    assert.deepEqual(edit.body, { channels: ["inbox"] });
+  });
+
+  it("says what is wrong with the fields and with the inbox text together", () => {
+    const values = { EventName: "GECEKODU", TicketUrl: "" };
+    const reminder = approvalFields(template(), values, "event.reminder");
+    const start = inputFromVariables(reminder, values).input;
+    const edit = approverEdit({ ...request, body_variables: values }, reminder, {
+      initial: start,
+      current: { ...start, values: { ...start.values, EventName: " " } },
+      delivery: { ...delivery, title: " " },
+    });
+    assert.deepEqual(edit, { ok: false, problems: { EventName: "Etkinlik adı boş bırakılamaz." }, delivery: { title: "Kutu başlığını yaz." } });
+  });
+
+  it("is the fields' edit alone where the channels are not edited", () => {
+    const current = { ...initial, values: { ...initial.values, Subject: "Yeni" } };
+    const edit = approverEdit({ body_variables: SUBMITTED }, fields, { initial, current, delivery: null });
+    assert.ok(edit.ok);
+    assert.deepEqual(Object.keys(edit.body), ["body_variables"]);
+    assert.equal(edit.delivery, null);
   });
 });

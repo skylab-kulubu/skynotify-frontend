@@ -466,7 +466,7 @@ test("an approver finds a pending request in the menu and the list, and approves
 
   await decision(page).getByRole("button", { name: "Onayla ve gönder…" }).click();
   const confirm = dialog(page, "Onayla ve gönder");
-  await expect(confirm).toContainText("“GECEKODU katılımcıları” listesi (3 alıcı)");
+  await expect(confirm).toContainText("“GECEKODU katılımcıları” listesi (3 kişi)");
   await confirm.getByRole("button", { name: "Onayla ve gönder" }).click();
 
   await expect(notice(page, "Onaylandı")).toHaveText("Onaylandı: gönderime alındı.");
@@ -760,4 +760,22 @@ test("someone without an approver's role sees only their own requests", async ({
 
   await page.goto(`/mail-approvals/show/${theirs}`);
   await expect(page.getByText("İstek bulunamadı")).toBeVisible();
+});
+
+test("the submitter of an approved request reads how many it did not reach, and why no opens are shown", async ({ page, skynotify, signIn }) => {
+  await signIn("member");
+  const free = freeBasic(skynotify);
+  const listId = skynotify.addList({ name: "GECEKODU katılımcıları", recipients: PARTICIPANTS });
+  const result = { sent: 9, skipped: 1, failed: 0, pending: 0, tracking: null };
+  const request = (more: Record<string, unknown>) =>
+    skynotify.addApproval({ templateId: free.id, listId, variables: SUBMITTED, submitter: MEMBER, state: "approved", decided: { kind: "approved", actor: APPROVER }, result: { ...result, ...more } });
+  const small = request({ undelivered: 2, tracking_withheld: true });
+  const older = request({});
+
+  await page.goto(`/mail-approvals/show/${small}`);
+  const outcome = page.getByRole("region", { name: "Sonuç" });
+  await expect(outcome.locator("dl > div")).toHaveText(["Gönderildi9", "Atlandı1", "Başarısız0", "Ulaşmadı2", "Açılma ve tıklama10 kişiden az, gösterilmiyor"]);
+
+  await page.goto(`/mail-approvals/show/${older}`);
+  await expect(outcome.locator("dl > div")).toHaveText(["Gönderildi9", "Atlandı1", "Başarısız0"]);
 });

@@ -5,28 +5,38 @@ import { FormTextArea } from '@/components/common/FormField';
 import { PanelDialog } from '@/components/common/PanelDialog';
 import { DangerActions, PrimaryActions } from '@/components/common/PanelDialog';
 import { approvalAudience, recipientName, type MailApproval } from '@/lib/mail-approvals/approvals';
-import { DECISIONS, type Decision } from '@/lib/mail-approvals/decisions';
-import type { PinnedSource } from '@/lib/mail-approvals/edit';
+import { decisionWords, returnExplains, type Decision, type GoesAt } from '@/lib/mail-approvals/decisions';
+import type { ApproverEdit, PinnedSource } from '@/lib/mail-approvals/edit';
+import { timePassed } from '@/lib/mail-approvals/plan';
+import { orderedChannels } from '@/lib/send-channels';
+import { NO_TIME } from '@/lib/send-schedule';
 import { EMPTY_SUBJECT, isEmptySubject } from '@/lib/mail-render/preview';
 import { peopleSentApart } from '@/lib/send-form/audience';
 import type { VariableField } from '@/lib/send-form/fields';
 import { formatCount } from '@/lib/sends';
 import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
 import { EditComparison } from './EditComparison';
+import { planFacts } from './SendPlan';
+import { TimeChoice, pickedTime, type TimePick } from './TimeChoice';
 
-/** Who it goes to, and how many, in words: several people as the send form's confirmation says them. */
-function audienceText(approval: MailApproval): string {
+/**
+ * Who it goes to, and at most how many, in words: several people as the send
+ * form's confirmation says them. `counted` false: the number is of the
+ * channels before the edit, and is not said.
+ */
+function audienceText(approval: MailApproval, counted: boolean): string {
   if (approval.audience.kind === 'form') return `“${approval.audience.name ?? 'Forms formu'}” formunun ${formatCount(approval.audience.recipient_count ?? 0)} yanıtlayanı (sabit alıcılar)`;
   const people = approval.recipients;
   if (people.length > 1) return peopleSentApart(people.length);
   const audience = approvalAudience(approval);
   if (audience.kind === 'person') return audience.detail ? `${audience.name} <${audience.detail}>` : audience.name;
-  const count = approval.recipient_count === null ? 'alıcı sayısı bilinmiyor' : `${formatCount(approval.recipient_count)} alıcı`;
+  const most = approval.channel_counts ? 'en çok ' : '';
+  const count = !counted ? null : approval.recipient_count === null ? 'kişi sayısı bilinmiyor' : `${most}${formatCount(approval.recipient_count)} kişi`;
   if (audience.kind === 'team') {
     const teams = audience.more ? `${formatCount(audience.more + 1)} ekip` : `“${audience.name}” ekibi`;
-    return `${teams} (${count}; birden çok ekipte olana tek posta)`;
+    return `${teams} (${count ? `${count}; ` : ''}birden çok ekipte olana tek posta)`;
   }
-  return `“${audience.name}” ${audience.kind === 'group' ? 'kulüp grubu' : 'listesi'} (${count})`;
+  return `“${audience.name}” ${audience.kind === 'group' ? 'kulüp grubu' : 'listesi'}${count ? ` (${count})` : ''}`;
 }
 
 /**
@@ -49,22 +59,32 @@ export function DecisionDialog({
   decision: Decision | null;
   approval: MailApproval;
   /** The approver's edit, for approveEdited and return. */
-  edited: Readonly<Record<string, unknown>> | null;
+  edited: Extract<ApproverEdit, { ok: true }> | null;
   fields: readonly VariableField[];
   pinned: PinnedSource;
   recipient: Readonly<{ full_name: string; email: string }>;
   busy: boolean;
   onCancel: () => void;
-  /** A note, or a rejection's reason, trimmed; empty for none. */
-  onConfirm: (decision: Decision, text: string) => void;
+  /** A note, or a rejection's reason, trimmed; empty for none. `goes`: when, for a request with a time of its own. What is wrong with that time, when the server says so. */
+  onConfirm: (decision: Decision, text: string, goes: GoesAt | null) => Promise<string | null>;
 }) {
   const [text, setText] = useState('');
   const [tried, setTried] = useState(false);
+  const schedule = approval.schedule ?? null;
+  const passed = timePassed(approval);
+  // A time that passed cannot be kept: the approver picks another, or now.
+  const [pick, setPick] = useState<TimePick>({ kind: passed ? 'other' : 'requested', when: NO_TIME });
+  const [timeProblem, setTimeProblem] = useState<string | null>(null);
   const leaving = useAskBeforeLosing(text, { sending: busy });
   if (decision === null) return null;
 
-  const words = DECISIONS[decision];
+  const approves = decision === 'approve' || decision === 'approveEdited';
+  const asksTime = approves && schedule !== null;
+  const words = decisionWords(decision, { later: schedule !== null && !(asksTime && pick.kind === 'now') });
+  const title = decisionWords(decision, { later: schedule !== null }).title;
   const people = approval.recipients;
+  const channels = edited?.delivery?.channels ?? approval.channels;
+  const sameChannels = orderedChannels(channels).join() === orderedChannels(approval.channels).join();
   const missingReason = words.text?.required === true && text.trim() === '';
   const close = busy ? () => {} : onCancel;
   // An edit's subject is said in the comparison; one refused goes nowhere.
@@ -74,12 +94,14 @@ export function DecisionDialog({
   function confirm() {
     if (!decision) return;
     setTried(true);
-    if (missingReason) return;
-    onConfirm(decision, text.trim());
+    const picked = asksTime ? pickedTime(pick) : null;
+    setTimeProblem(picked && !picked.ok ? picked.problem : null);
+    if (missingReason || (picked && !picked.ok)) return;
+    void onConfirm(decision, text.trim(), picked?.ok ? picked.goes : null).then(setTimeProblem);
   }
 
   return (
-    <PanelDialog isOpen onClose={close} title={words.title} size={words.withEdit ? 'wide' : 'md'}>
+    <PanelDialog isOpen onClose={close} title={title} size={words.withEdit ? 'wide' : 'md'}>
       <div className="space-y-3">
         <dl className="space-y-2">
           <div>
@@ -88,13 +110,24 @@ export function DecisionDialog({
           </div>
           <div>
             <dt className="text-xs text-subtle-foreground">Kime</dt>
-            <dd className="break-words text-foreground">{audienceText(approval)}</dd>
+            <dd className="break-words text-foreground">{audienceText(approval, sameChannels)}</dd>
             {people.length > 1 && approval.audience.kind !== 'form' ? (
               <dd className="mt-1 max-h-32 overflow-y-auto text-xs text-muted-foreground">
                 {people.map(recipientName).join(', ')}
               </dd>
             ) : null}
           </div>
+          {words.refusal
+            ? null
+            : planFacts({ ...approval, channels })
+                // The time is picked below, and one sent at once is said there.
+                .filter(({ label }) => label !== 'Gidiş' || (schedule !== null && !asksTime))
+                .map(({ label, value }) => (
+                  <div key={label}>
+                    <dt className="text-xs text-subtle-foreground">{label}</dt>
+                    <dd className="break-words text-foreground">{value}</dd>
+                  </div>
+                ))}
         </dl>
 
         {subjectEmpty ? <p className="text-xs text-warning">{EMPTY_SUBJECT}</p> : null}
@@ -102,7 +135,12 @@ export function DecisionDialog({
         {words.withEdit ? (
           <EditComparison
             before={approval.body_variables}
-            after={edited}
+            after={edited?.variables ?? null}
+            delivery={
+              edited?.delivery && approval.channels
+                ? { before: { channels: approval.channels, inbox: approval.inbox ?? null }, after: edited.delivery }
+                : null
+            }
             fields={fields}
             pinned={pinned}
             recipient={recipient}
@@ -110,7 +148,11 @@ export function DecisionDialog({
           />
         ) : null}
 
-        <p className="text-xs text-muted-foreground">{words.explains}</p>
+        {asksTime ? (
+          <TimeChoice requested={passed ? null : schedule.scheduled_at} value={pick} onChange={setPick} problem={timeProblem} disabled={busy} />
+        ) : null}
+
+        <p className="text-xs text-muted-foreground">{decision === 'return' ? returnExplains(schedule) : words.explains}</p>
 
         {words.text ? (
           <FormTextArea
@@ -126,9 +168,9 @@ export function DecisionDialog({
         ) : null}
       </div>
       {words.refusal ? (
-        <DangerActions onCancel={onCancel} onConfirm={confirm} confirmLabel={words.title} pendingLabel={words.pending} isPending={busy} />
+        <DangerActions onCancel={onCancel} onConfirm={confirm} cancelLabel="Vazgeç" confirmLabel={words.title} pendingLabel={words.pending} isPending={busy} />
       ) : (
-        <PrimaryActions onCancel={onCancel} onConfirm={confirm} confirmLabel={words.title} pendingLabel={words.pending} isPending={busy} />
+        <PrimaryActions onCancel={onCancel} onConfirm={confirm} cancelLabel="Vazgeç" confirmLabel={words.title} pendingLabel={words.pending} isPending={busy} />
       )}
       {leaving}
     </PanelDialog>

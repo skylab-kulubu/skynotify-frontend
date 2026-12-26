@@ -103,7 +103,7 @@ test("where the page goes to the sign-in by itself, an edited request is asked f
   expect(await asksFirst(page)).toBe(false);
   await reject.getByRole("textbox").fill("Tarih yanlış.");
   await expect.poll(() => asksFirst(page)).toBe(place === "panel");
-  await reject.getByRole("button", { name: "İptal" }).click();
+  await reject.getByRole("button", { name: "Vazgeç" }).click();
   await expect.poll(() => asksFirst(page)).toBe(false);
 });
 

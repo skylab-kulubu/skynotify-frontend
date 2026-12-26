@@ -25,7 +25,7 @@ const CDN = "https://cdn.yildizskylab.com";
 const PRODUCTION_REALM = "https://e.yildizskylab.com/realms/e-skylab";
 const SANDBOX_REALM = "https://e.yildizskylab.com/realms/e-skylab-sandbox";
 
-const ADMIN = { id: "admin", name: "Yönetim", description: "Üyeler ve etkinlikler", icon: "shield-check", url: "https://admin.yildizskylab.com" };
+const ADMIN = { id: "admin", name: "Yönetim", description: "Kişiler ve etkinlikler", icon: "shield-check", url: "https://admin.yildizskylab.com" };
 const FORMS = { id: "forms", name: "Forms", description: "Formlar ve başvurular", icon: "clipboard-list", url: "https://forms.yildizskylab.com/admin" };
 const NOTIFY = { id: "notify", name: "Notify", description: "E-posta ve bildirim gönderimi", icon: "send", url: "https://notify.yildizskylab.com" };
 const MAIL = { id: "mail", name: "Mail", description: "Kulüp e-postası", icon: "mail", url: "https://mail.yildizskylab.com" };
@@ -140,7 +140,7 @@ describe("the switcher's rows", () => {
     );
     assert.deepEqual(
       { ...consoles[0], icon: undefined },
-      { id: "admin", label: "Yönetim", href: "https://admin.yildizskylab.com", description: "Üyeler ve etkinlikler", icon: undefined },
+      { id: "admin", label: "Yönetim", href: "https://admin.yildizskylab.com", description: "Kişiler ve etkinlikler", icon: undefined },
     );
     assert.ok(!("description" in consoles[5]) && !("icon" in consoles[5]));
   });

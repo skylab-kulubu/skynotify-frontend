@@ -1055,7 +1055,8 @@
       "{{if .Location}}",
       "{{if .OccurredAt}}",
       "{{if .SecureAccountUrl}}",
-      "{{if eq .EventTitle `Bir yönetici hesabını değiştirdi`}}"
+      "{{if eq .EventTitle `Bir yönetici hesabını değiştirdi`}}",
+      "{{if eq .EventTitle `Giriş hesabı bağlandı`}}"
     ]
   },
   "account.primary-email-changed": {
@@ -2036,6 +2037,8 @@
       "AudienceName",
       "AudienceKind",
       "RecipientCount",
+      "Channels",
+      "ScheduledAt",
       "PreviewUrl",
       "ApproveUrl"
     ],
@@ -2045,39 +2048,47 @@
       "ApproveUrl",
       "AudienceKind",
       "AudienceName",
+      "Channels",
       "PreviewUrl",
       "RecipientCount",
       "RequesterName",
+      "ScheduledAt",
       "TemplateName"
     ],
     "referenced": [
       "ApproveUrl",
       "AudienceKind",
       "AudienceName",
+      "Channels",
       "PreviewUrl",
       "RecipientCount",
       "RequesterName",
+      "ScheduledAt",
       "TemplateName",
       "UnsubscribeUrl"
     ],
     "actions": [
       "{{.ApproveUrl}}",
       "{{.AudienceName}}",
+      "{{.Channels}}",
       "{{.PreviewUrl}}",
       "{{.RecipientCount}}",
       "{{.RequesterName}}",
+      "{{.ScheduledAt}}",
       "{{.TemplateName}}",
       "{{.UnsubscribeUrl}}",
       "{{else if eq .AudienceKind `people`}}",
       "{{else if eq .AudienceKind `single`}}",
+      "{{if .Channels}}",
       "{{if .PreviewUrl}}",
+      "{{if .ScheduledAt}}",
       "{{if .UnsubscribeUrl}}",
       "{{if eq .AudienceKind `mailing_list`}}",
       "{{if eq .AudienceKind `people`}}"
     ]
   },
   "mail.approval-resolved": {
-    "subject": "{{if eq .Decision `approved`}}Gönderimin onaylandı ve gitti{{else if eq .Decision `rejected`}}Gönderimin reddedildi{{else if eq .Decision `returned`}}Gönderimin sana geri döndü{{else if eq .Decision `expired`}}Gönderimin süresi doldu{{else if eq .Decision `declined`}}Gönderimdeki düzenleme kabul edilmedi{{else}}Gönderim isteğin sonuçlandı{{end}}",
+    "subject": "{{if eq .Decision `approved`}}{{if .ScheduledAt}}Gönderimin onaylandı ve zamanlandı{{else}}Gönderimin onaylandı ve gitti{{end}}{{else if eq .Decision `rejected`}}Gönderimin reddedildi{{else if eq .Decision `returned`}}Gönderimin sana geri döndü{{else if eq .Decision `expired`}}Gönderimin süresi doldu{{else if eq .Decision `declined`}}Gönderimdeki düzenleme kabul edilmedi{{else if eq .Decision `cancelled`}}Gönderimin iptal edildi{{else}}Gönderim isteğin sonuçlandı{{end}}",
     "system": false,
     "contentSensitive": false,
     "variables": [
@@ -2085,6 +2096,8 @@
       "AudienceName",
       "AudienceKind",
       "RecipientCount",
+      "Channels",
+      "ScheduledAt",
       "Decision",
       "DecidedBy",
       "DecisionNote",
@@ -2096,46 +2109,55 @@
     "sampleKeys": [
       "AudienceKind",
       "AudienceName",
+      "Channels",
       "DeadlineAt",
       "DecidedBy",
       "Decision",
       "DecisionNote",
       "RecipientCount",
       "RequestUrl",
+      "ScheduledAt",
       "TemplateName"
     ],
     "referenced": [
       "AudienceKind",
       "AudienceName",
+      "Channels",
       "DeadlineAt",
       "DecidedBy",
       "Decision",
       "DecisionNote",
       "RecipientCount",
       "RequestUrl",
+      "ScheduledAt",
       "TemplateName",
       "UnsubscribeUrl"
     ],
     "actions": [
       "{{.AudienceName}}",
+      "{{.Channels}}",
       "{{.DeadlineAt}}",
       "{{.DecidedBy}}",
       "{{.DecisionNote}}",
       "{{.Decision}}",
       "{{.RecipientCount}}",
       "{{.RequestUrl}}",
+      "{{.ScheduledAt}}",
       "{{.TemplateName}}",
       "{{.UnsubscribeUrl}}",
       "{{else if eq .AudienceKind `people`}}",
       "{{else if eq .AudienceKind `single`}}",
+      "{{else if eq .Decision `cancelled`}}",
       "{{else if eq .Decision `declined`}}",
       "{{else if eq .Decision `expired`}}",
       "{{else if eq .Decision `rejected`}}",
       "{{else if eq .Decision `returned`}}",
+      "{{if .Channels}}",
       "{{if .DeadlineAt}}",
       "{{if .DecisionNote}}",
       "{{if .RecipientCount}}",
       "{{if .RequestUrl}}",
+      "{{if .ScheduledAt}}",
       "{{if .UnsubscribeUrl}}",
       "{{if eq .AudienceKind `mailing_list`}}",
       "{{if eq .AudienceKind `people`}}",
@@ -2672,6 +2694,109 @@
       "{{if .TeamCount}}",
       "{{if eq .Notice `summary`}}",
       "{{range .Items}}"
+    ]
+  },
+  "club.membership-recorded": {
+    "subject": "{{.YearLabel}} SKY LAB üyeliğin işlendi",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "YearLabel",
+      "Amount",
+      "ReceivedOn",
+      "EndedOn"
+    ],
+    "requiredVariables": [
+      "YearLabel"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Amount",
+      "EndedOn",
+      "ReceivedOn",
+      "YearLabel"
+    ],
+    "referenced": [
+      "Amount",
+      "EndedOn",
+      "ReceivedOn",
+      "UnsubscribeUrl",
+      "YearLabel"
+    ],
+    "actions": [
+      "{{.Amount}}",
+      "{{.EndedOn}}",
+      "{{.ReceivedOn}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.YearLabel}}",
+      "{{if .EndedOn}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "club.membership-invite": {
+    "subject": "{{.YearLabel}} SKY LAB üyeliğin işlendi, hesabını aç",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "YearLabel",
+      "Amount",
+      "ReceivedOn",
+      "EndedOn",
+      "RegisterURL"
+    ],
+    "requiredVariables": [
+      "YearLabel",
+      "RegisterURL"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Amount",
+      "EndedOn",
+      "ReceivedOn",
+      "RegisterURL",
+      "YearLabel"
+    ],
+    "referenced": [
+      "Amount",
+      "EndedOn",
+      "ReceivedOn",
+      "RegisterURL",
+      "UnsubscribeUrl",
+      "YearLabel"
+    ],
+    "actions": [
+      "{{.Amount}}",
+      "{{.EndedOn}}",
+      "{{.ReceivedOn}}",
+      "{{.RegisterURL}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.YearLabel}}",
+      "{{if .EndedOn}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
+  "club.membership-cancelled": {
+    "subject": "{{.YearLabel}} SKY LAB üyelik kaydın iptal edildi",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "YearLabel"
+    ],
+    "requiredVariables": [
+      "YearLabel"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "YearLabel"
+    ],
+    "referenced": [
+      "UnsubscribeUrl",
+      "YearLabel"
+    ],
+    "actions": [
+      "{{.UnsubscribeUrl}}",
+      "{{.YearLabel}}",
+      "{{if .UnsubscribeUrl}}"
     ]
   },
   "club.news": {
@@ -3969,6 +4094,58 @@
       "{{end -}}",
       "{{if .EventBannerUrl}}",
       "{{if .OwnerTeam}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{if and .Theme (eq .Theme `artlab`)}}"
+    ]
+  },
+  "competition.result-published": {
+    "subject": "{{printf `%.60s` .CompetitionName}}{{if ne (printf `%.60s` .CompetitionName) .CompetitionName}}…{{end}}: sonuç açıklandı",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "CompetitionId",
+      "CompetitionName",
+      "EventId",
+      "EventName",
+      "ResultUrl",
+      "OwnerTeam",
+      "Theme",
+      "EventBannerUrl"
+    ],
+    "requiredVariables": [
+      "CompetitionName"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "CompetitionId",
+      "CompetitionName",
+      "EventBannerUrl",
+      "EventId",
+      "EventName",
+      "OwnerTeam",
+      "ResultUrl",
+      "Theme"
+    ],
+    "referenced": [
+      "CompetitionName",
+      "EventBannerUrl",
+      "EventName",
+      "OwnerTeam",
+      "ResultUrl",
+      "Theme",
+      "UnsubscribeUrl"
+    ],
+    "actions": [
+      "{{.CompetitionName}}",
+      "{{.EventBannerUrl}}",
+      "{{.EventName}}",
+      "{{.OwnerTeam}}",
+      "{{.ResultUrl}}",
+      "{{.UnsubscribeUrl}}",
+      "{{end -}}",
+      "{{if .EventBannerUrl}}",
+      "{{if .OwnerTeam}}",
+      "{{if .ResultUrl}}",
       "{{if .UnsubscribeUrl}}",
       "{{if and .Theme (eq .Theme `artlab`)}}"
     ]

@@ -33,6 +33,10 @@ describe("a refused approval action", () => {
       text: "İstek bu işlem hazırlanırken değişti. İstek yeniden yüklendi; son hâline bakıp tekrar dene.",
       reload: true,
     });
+    assert.deepEqual(approvalRefusal(refusal(409, "mail_approval.changed", { revision: 3 }), "approve"), {
+      text: "İstek sen açtıktan sonra değişti; kararın uygulanmadı. Şimdi son hâlini görüyorsun, ona bakıp karar ver.",
+      reload: true,
+    });
   });
 
   it("says an expired request is final, and what state a request moved to", () => {
@@ -101,7 +105,7 @@ describe("a refused approval action", () => {
       reload: true,
     });
     assert.deepEqual(approvalRefusal(refusal(502, "server.service_unavailable"), "submit"), {
-      text: "Sunucu bir hatayla yanıt verdi (HTTP 502). İstek açılmış olabilir; yeniden sunmadan önce Onaylar listesine bak.",
+      text: "Sunucu bir hatayla yanıt verdi (HTTP 502). İstek sunulmuş olabilir. Bu sayfadan yeniden sunarsan önce ona bakılır. Sayfadan ayrılırsan yeniden sunmadan önce Onaylar listesine bak.",
       reload: false,
     });
   });
@@ -284,5 +288,23 @@ describe("a refused Team request", () => {
   it("says how many Teams a request takes", () => {
     const tooMany = refusal(400, "validation.error", { errors: [{ field: "team_ids", code: "max_length", params: { max: 50 } }] });
     assert.equal(approvalRefusal(tooMany, "submit").text, "Bir istekte en çok 50 ekip olur.");
+  });
+});
+
+describe("a refusal over the time or the channels", () => {
+  it("reads the request again once it no longer waits, and says what is wrong with a time", () => {
+    const moved = approvalRefusal(refusal(409, "mail_approval.state_conflict", { state: "approved" }), "cancel");
+    assert.equal(moved.reload, true);
+    assert.match(moved.text, /artık gidiş saatini beklemiyor/);
+    assert.equal(approvalRefusal(refusal(409, "mail_approval.schedule_passed"), "approve").reload, true);
+    assert.match(approvalRefusal(refusal(409, "mail_approval.schedule_passed"), "accept").text, /Kabul etme ve yeniden sun/);
+    assert.equal(approvalRefusal(refusal(400, "schedule.too_soon"), "reschedule").reload, false);
+  });
+
+  it("names the part of the inbox text and what is wrong with it", () => {
+    const text = (params: Record<string, unknown>) => approvalRefusal(refusal(400, "send.inbox_invalid", params), "approveEdited").text;
+    assert.equal(text({ part: "title", reason: "too_long" }), "Kutu başlığı en çok 200 karakter olur.");
+    assert.equal(text({ part: "summary", reason: "contact" }), "Kutu özeti e-posta adresi ya da telefon numarası içeremez.");
+    assert.equal(text({ part: "link", reason: "?" }), "Kutu bağlantısı kabul edilmedi.");
   });
 });

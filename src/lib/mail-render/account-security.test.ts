@@ -44,6 +44,7 @@ describe("account.security-alert", () => {
       } else {
         assert.match(shown, /haberin yoksa hesabını güvene al: .* geçiş anahtarını \(passkey\) ve cihazı kaldır\. Giremiyorsan info@yildizskylab\.com adresine yaz\..*Hesabımı Güvene Al/);
         assert.doesNotMatch(shown, /Beklemiyorsan|Hesabıma Git/);
+        assert.equal(shown.includes("Bağlanan hesabı kaldırmamız için de bu adrese yaz."), EventTitle === "Giriş hesabı bağlandı");
       }
     });
   }
@@ -61,7 +62,7 @@ describe("account.security-alert", () => {
 
   it("the title list in the template's note is the one the cases cover", async () => {
     const source = await readFile(join(import.meta.dirname, "../../../emails/account-security-alert.tsx"), "utf8");
-    assert.equal(titles.length, 10);
+    assert.equal(titles.length, 12);
     for (const title of titles) assert.ok(source.includes(title), title);
   });
 });

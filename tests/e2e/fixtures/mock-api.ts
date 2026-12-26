@@ -148,7 +148,8 @@ import type { Page, Route } from "@playwright/test";
 import { referencedVariables } from "../../../src/lib/mail-render/go-template";
 import { fillSampleValues } from "../../../src/lib/mail-render/preview";
 import { accessOf } from "../../../src/lib/roles";
-import type { SendEngineState } from "../../../src/lib/sends";
+import type { SendReport } from "../../../src/lib/send-reports";
+import type { Send, SendEngineState } from "../../../src/lib/sends";
 import { isVariableName } from "../../../src/lib/template-editor/required-variables";
 import type { VariableLabel } from "../../../src/lib/variable-labels";
 import { E2E_API_URL } from "./env";
@@ -282,6 +283,8 @@ type SendRecord = {
   counts?: Record<string, number | null>;
   /** Its opens and clicks, when a test tracked it (`trackSend`). */
   tracking?: TrackingFixture;
+  /** What Raporlar says of it (`setReport`). */
+  report?: Partial<SendReport>;
   /** It keeps no record of its recipient (erase_after_send, `keepNoRecord`): never tracked. */
   eraseAfterSend?: boolean;
   /** Who opened its masked content, newest first (`recordContentViews`). */
@@ -294,6 +297,16 @@ type SendRecord = {
   schedule?: ScheduleFixture;
   waiting?: { full_name: string; email: string };
   cancelled_at?: string;
+  /** Its channels and its News record (`setDelivery`); not said when absent. */
+  delivery?: SendDeliveryFixture;
+};
+
+/** What `GET /mail_tasks/:id` says of a send's channels, its inbox items and the News record it takes its text from. */
+export type SendDeliveryFixture = {
+  channels?: ApprovalChannel[];
+  inbox?: ApprovalInbox | null;
+  inbox_counts?: { written: number; skipped: Record<string, number> } | null;
+  source?: { kind: "news"; audience_type?: string; ref: string; slug: string; version: number; current_version: number | null; current_state: string; changed: boolean };
 };
 
 /** A scheduled send's `schedule`, as `GET /mail_tasks/:id` gives it. */
@@ -395,13 +408,13 @@ const ERASED_NOTE = "[silindi]";
 
 const PLAUSIBLE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export type ApprovalState = "pending" | "returned" | "approved" | "rejected" | "declined" | "expired";
+export type ApprovalState = "pending" | "returned" | "approved" | "rejected" | "declined" | "expired" | "withdrawn";
 
-type ApprovalChange = { field: "variable" | "template" | "audience"; name: string | null; before: unknown; after: unknown };
+type ApprovalChange = { field: "variable" | "template" | "audience" | "channels" | "inbox" | "schedule"; name: string | null; before: unknown; after: unknown };
 
 export type ApprovalEventRecord = {
   seq: number;
-  kind: "submitted" | "resubmitted" | "edited" | "returned" | "accepted" | "declined" | "approved" | "rejected" | "expired";
+  kind: "submitted" | "resubmitted" | "edited" | "returned" | "accepted" | "declined" | "approved" | "rejected" | "expired" | "withdrawn" | "dropped" | "schedule_failed" | "cancelled" | "sent";
   actor: { sub: string; name: string } | null;
   note: string | null;
   changes: ApprovalChange[];
@@ -411,6 +424,26 @@ export type ApprovalEventRecord = {
 
 /** Someone a request goes to. */
 export type ApprovalRecipient = { full_name: string; email: string };
+
+export type ApprovalChannel = "email" | "inbox";
+export type ApprovalInbox = { title: string; summary: string; link: string | null };
+export type ApprovalScheduleFixture = {
+  scheduled_at: string;
+  state: "proposed" | "scheduled" | "fired" | "fire_failed" | "cancelled";
+  fired_at: string | null;
+  attempts: number;
+  error: string | null;
+  next_attempt_at: string | null;
+};
+
+/** What a request says of its channels and its time, once `openApprovalChannels` made the mock say it. */
+type ApprovalPlan = {
+  channels?: ApprovalChannel[];
+  inbox?: ApprovalInbox | null;
+  /** At most how many people each channel reaches; the list's or the people's number when absent. */
+  counts?: { email: number | null; inbox: number | null };
+  schedule?: ApprovalScheduleFixture | null;
+};
 
 /** A request for approval as the mock keeps it. */
 export type ApprovalRecord = {
@@ -434,7 +467,9 @@ export type ApprovalRecord = {
   history: ApprovalEventRecord[];
   /** A group's members the send would leave out; not said when absent. */
   groupSkipped?: { disabled: number; no_email: number; unverified: number };
-};
+  /** How its sends went; not said when absent. */
+  result?: Record<string, unknown>;
+} & ApprovalPlan;
 
 const PEOPLE_LIMIT = 100;
 
@@ -577,6 +612,9 @@ export class MockSkyNotify {
   private listRefusal: Answer | null = null;
   private readonly approvals = new Map<string, ApprovalRecord>();
   private readonly approvalRefusals = new Map<string, Answer>();
+  private approvalChannels: { inbox: boolean; schedule: boolean } | null = null;
+  private submissionLost = false;
+  private approvalRevisions = false;
   private notificationProblem: string | null = null;
   private senderPaused = false;
   /** What the summary's `engine` says; null for a version that does not tell the engine's state. */
@@ -594,6 +632,7 @@ export class MockSkyNotify {
   private sendDrafts: Map<string, DraftFixture> | null = null;
   private teamAudiences: unknown[] | null = null;
   private newsAvailability: Record<string, unknown> | null = null;
+  private approvedNews = new Set<string>();
   /** Engellenen adresler (skynotify-backend registerSuppressionRoutes): what the suppression routes answer. */
   private suppressionRows: SuppressionFixture[] = [];
   private softBounceRows: Record<string, unknown>[] = [];
@@ -913,6 +952,16 @@ export class MockSkyNotify {
     Object.assign(this.sends.get(id)!.schedule!, changes);
   }
 
+  /** Where a send goes besides mail, and the News record it is of. */
+  setDelivery(id: string, delivery: SendDeliveryFixture) {
+    this.sends.get(id)!.delivery = delivery;
+  }
+
+  /** Core approves what a scheduled News send mails: from then on only its time changes. */
+  approveNews(id: string) {
+    this.approvedNews.add(id);
+  }
+
   /** Someone else edits a scheduled send meanwhile. */
   editElsewhere(id: string, { variables, at }: { variables?: Record<string, unknown>; at?: string }) {
     const send = this.sends.get(id)!;
@@ -930,6 +979,11 @@ export class MockSkyNotify {
   /** The send's counts beyond its rows' status: what came back (`undelivered`, null when not known), what was refused. */
   setCounts(id: string, counts: Record<string, number | null>) {
     this.sends.get(id)!.counts = counts;
+  }
+
+  /** What Raporlar says of a send in place of what its rows give; a count set to null is one SkyNotify does not know. */
+  setReport(id: string, report: Partial<SendReport>) {
+    this.sends.get(id)!.report = report;
   }
 
   /** The send asked for tracking and got it; its read routes answer `fixture`. */
@@ -1036,6 +1090,8 @@ export class MockSkyNotify {
     if (list === undefined || (list !== null && (list.archived_at !== null || list.recipients.length === 0))) return refuse(422, "mail_task_draft.audience_unavailable");
     if (list === null && people.length === 0) return refuse(422, "mail_task_draft.incomplete");
     const body = { body_variables: draft.body_variables, tracking: draft.tracking };
+    const unfit = this.inboxRefusal(draft as Record<string, unknown>, list);
+    if (unfit) return unfit;
     const to = list ? [undefined] : people;
     return to.map((person) =>
       at
@@ -1073,6 +1129,7 @@ export class MockSkyNotify {
     if (sent) return refuse(409, "mail_task_draft.sent", { task_ids: sent.tasks.map((task) => task.id) });
     if (method === "PUT") {
       const { revision, ...content } = body;
+      if ((this.channelsOf(content).includes("inbox") || content.inbox) && !this.approvalChannels?.inbox) return refuse(400, "send.inbox_not_enabled");
       if (!draft && (found || revision !== 0)) return refuse(404, "server.not_found");
       if (draft && draft.revision !== revision) return refuse(409, "mail_task_draft.changed", { revision: draft.revision });
       this.writeDraft(content, id, viewer.sub);
@@ -1187,6 +1244,12 @@ export class MockSkyNotify {
     /** What happened after the submission, in order: an approver's edit and its return, say. */
     decided?: Decided | Decided[];
     groupSkipped?: ApprovalRecord["groupSkipped"];
+    result?: ApprovalRecord["result"];
+    channels?: ApprovalChannel[];
+    inbox?: ApprovalInbox | null;
+    counts?: ApprovalPlan["counts"];
+    /** The time it goes, from now, and more of its schedule. */
+    schedule?: { in: number } & Partial<ApprovalScheduleFixture>;
   }): string {
     const id = this.nextId("5d1e7c2a");
     const submitted = Date.now() - (input.submittedAgo ?? 23 * 3600_000);
@@ -1207,11 +1270,17 @@ export class MockSkyNotify {
       task_ids: [],
       history: [],
       groupSkipped: input.groupSkipped,
+      result: input.result,
+      channels: input.channels ?? ["email"],
+      inbox: input.inbox ?? null,
+      counts: input.counts,
+      schedule: input.schedule ? this.approvalSchedule(input.schedule, input.state === "approved" ? "scheduled" : "proposed") : null,
     };
     this.record(record, "submitted", input.submitter, { at });
     const decided = input.decided === undefined ? [] : Array.isArray(input.decided) ? input.decided : [input.decided];
     decided.forEach((event, index) => {
-      const sent = event.kind === "approved" || event.kind === "accepted";
+      // One with a time of its own opened no send yet.
+      const sent = (event.kind === "approved" || event.kind === "accepted") && !record.schedule;
       if (sent) record.task_ids = this.sendsOf(record, "sent");
       this.record(record, event.kind, event.actor, {
         note: event.note ?? null,
@@ -1224,13 +1293,49 @@ export class MockSkyNotify {
     return id;
   }
 
+  private approvalSchedule({ in: from, ...more }: { in: number } & Partial<ApprovalScheduleFixture>, state: ApprovalScheduleFixture["state"]): ApprovalScheduleFixture {
+    return { scheduled_at: new Date(Date.now() + from).toISOString(), state, fired_at: null, attempts: 0, error: null, next_attempt_at: null, ...more };
+  }
+
+  /**
+   * SkyNotify says the channels and the time of a request (skynotify-backend
+   * docs/zamanlanmis-gonderim.md, docs/inbox.md); before that it says neither, and
+   * takes neither. `inbox`: whether a send or a request may be given the inbox;
+   * `schedule`: whether the send form may ask for a request's time.
+   */
+  openApprovalChannels({ inbox = true, schedule = false }: { inbox?: boolean; schedule?: boolean } = {}) {
+    this.approvalChannels = { inbox, schedule };
+  }
+
+  /** The next request for approval is opened, and its answer is lost on the way. */
+  loseNextSubmission() {
+    this.submissionLost = true;
+  }
+
+  /**
+   * SkyNotify says a request's `revision`, refuses a decision made on an older
+   * one and lets its submitter take a pending request back; before that it
+   * does none of it.
+   */
+  openApprovalRevisions() {
+    this.approvalRevisions = true;
+  }
+
+  /** Someone else rejected the request and its submitter submitted it again, as `more`, while a page had it open. */
+  rejectAndResubmit(id: string, by: Person, more: Partial<Pick<ApprovalRecord, "body_variables" | "schedule">>) {
+    const record = this.approval(id);
+    this.record(record, "rejected", by, { note: "Düzelt." });
+    Object.assign(record, more);
+    this.record(record, "resubmitted", record.submitter as Person);
+  }
+
   approval(id: string): ApprovalRecord {
     const record = this.approvals.get(id);
     if (!record) throw new Error(`no approval ${id}`);
     return record;
   }
 
-  /** The next `action` (submit, resubmit, approve, return, reject, accept, decline) gets this answer instead. */
+  /** The next `action` (submit, resubmit, approve, return, reject, accept, decline, cancel, schedule, withdraw) gets this answer instead. */
   refuseApproval(action: string, answer: Answer) {
     this.approvalRefusals.set(action, answer);
   }
@@ -1271,7 +1376,7 @@ export class MockSkyNotify {
 
   /** What the page asked of Mail onayı that writes, in order. */
   approvalRequests(): Recorded[] {
-    return this.requests.filter((request) => request.method === "POST" && request.path.startsWith("/mail_approvals"));
+    return this.requests.filter((request) => (request.method === "POST" || request.method === "PATCH") && request.path.startsWith("/mail_approvals"));
   }
 
   /** The sends the page asked to open, in order (counting who a send would not reach opens none). */
@@ -1464,6 +1569,10 @@ export class MockSkyNotify {
     if (method === "GET" && path === "/news_sends/availability" && this.newsAvailability) {
       return { status: 200, body: this.newsAvailability };
     }
+    const newsId = method === "GET" ? /^\/news_sends\/([^/]+)$/.exec(path)?.[1] : undefined;
+    if (newsId && this.sends.get(newsId)?.delivery?.source) {
+      return { status: 200, body: { id: newsId, approval: this.approvedNews.has(newsId) ? { approved_in: "core", approved_by: APPROVER.sub, requested_by: null, self_approved: false, expected_version: 2 } : null } };
+    }
 
     // What the panel's module asks in place of the token's roles (skynotify-backend #239); Notify's own site never does.
     if (method === "GET" && path === "/me/access") {
@@ -1580,9 +1689,9 @@ export class MockSkyNotify {
     if (method === "POST" && path === "/mail_tasks/single") {
       return can("skynotify:mails:send", "skynotify:mails:write") ? this.openSingleSend(asFields(body)) : refuse(403, "server.forbidden");
     }
-    // The same sends as a file: the same filters, no paging and no order.
-    if (method === "GET" && (path === "/mail_tasks" || path === "/mail_tasks.csv")) {
-      if (path.endsWith(".csv") && !can("skynotify:mails:read")) return refuse(403, "server.forbidden");
+    // The same sends as a file: the same filters, no paging and no order. And with what came of each: Raporlar, at most 100 a page.
+    if (method === "GET" && (path === "/mail_tasks" || path === "/mail_tasks.csv" || path === "/mail_tasks/report")) {
+      if (path !== "/mail_tasks" && !can("skynotify:mails:read")) return refuse(403, "server.forbidden");
       // kind takes one value or several, comma separated (skynotify-backend feat/kind-coklu); q matches the template and the list;
       // from/to are calendar days in Europe/Istanbul; sent_by a subject; _sort created_at or open_rate, _order asc or desc (B1).
       const kinds = (query.get("kind") ?? "").split(",").map((kind) => kind.trim()).filter(Boolean);
@@ -1606,7 +1715,7 @@ export class MockSkyNotify {
       const sentBy = query.get("sent_by");
       const search = query.get("q")?.trim().toLocaleLowerCase("tr-TR") ?? "";
       const rate = (send: SendRecord): number | null => {
-        const report = send.tracking?.summary.report as { unique_likely_human_opens?: number; tracked_recipients?: number } | null | undefined;
+        const report = (send.report?.tracking ?? send.tracking?.summary.report) as { unique_likely_human_opens?: number; tracked_recipients?: number } | null | undefined;
         return report?.tracked_recipients ? (report.unique_likely_human_opens ?? 0) / report.tracked_recipients : null;
       };
       const sends = [...this.sends.keys()]
@@ -1616,6 +1725,7 @@ export class MockSkyNotify {
         .filter((send) => from === null || Date.parse(send.created_at) >= from)
         .filter((send) => to === null || Date.parse(send.created_at) <= to)
         .filter((send) => sentBy === null || send.sent_by === sentBy)
+        .filter((send) => !query.get("template_id") || send.template.id === query.get("template_id"))
         // status: the send's own (sent, sending, failed), as readSend works it out.
         .filter((send) => !query.get("status") || (this.readSend(send.id, false).body as { status?: string }).status === query.get("status"))
         .filter(
@@ -1638,9 +1748,15 @@ export class MockSkyNotify {
       if (path.endsWith(".csv")) {
         return csvFile("gonderimler", [["Tarih", "Şablon", "Alıcı"], ...sends.map((send) => [send.created_at, send.template.name, String(send.recipients.length)])]);
       }
+      if (path === "/mail_tasks/report") {
+        if (Number(query.get("_end") ?? 10) - Number(query.get("_start") ?? 0) > 100) return refuse(400, "validation.error");
+        return this.page(sends.map((send) => this.reportOf(send)), query);
+      }
       return this.page(sends.map((send) => this.readSend(send.id, false).body), query);
     }
-    if (method === "GET" && path === "/mail_tasks/tracking-mode" && this.trackingMode) return { status: 200, body: this.trackingMode };
+    if (method === "GET" && path === "/mail_tasks/tracking-mode" && (this.trackingMode || this.approvalChannels)) {
+      return { status: 200, body: { ...this.trackingMode, ...(this.approvalChannels ? { inbox_available: this.approvalChannels.inbox, approval_schedule_available: this.approvalChannels.schedule } : {}) } };
+    }
     if (method === "GET" && path === "/mail_tasks/summary") {
       return can("skynotify:mails:read") ? this.sendSummary(query) : refuse(403, "server.forbidden");
     }
@@ -1910,6 +2026,8 @@ export class MockSkyNotify {
     const list = typeof body.mail_list_id === "string" ? this.lists.get(body.mail_list_id) : undefined;
     if (!template || !list || list.archived_at !== null) return refuse(404, "server.not_found");
     if (list.source === "keycloak" && list.recipients.length === 0) return refuse(404, "server.not_found");
+    const wrong = this.inboxRefusal(body, list);
+    if (wrong) return wrong;
     return this.open(template, list, list.recipients, body);
   }
 
@@ -1972,6 +2090,8 @@ export class MockSkyNotify {
     const template = this.sendableTemplate(body.template_id);
     const list = toList && typeof body.mail_list_id === "string" ? this.lists.get(body.mail_list_id) : null;
     if (!template || list === undefined || (toList && (list === null || list.archived_at !== null))) return refuse(404, "server.not_found");
+    const unfit = this.inboxRefusal(body, list);
+    if (unfit) return unfit;
     const name = typeof body.recipient_full_name === "string" ? body.recipient_full_name : "";
     const at = new Date(String(body.scheduled_at)).toISOString();
     return this.openScheduled(template, list, toList ? undefined : { full_name: name, email }, body, at, viewer.sub);
@@ -2022,11 +2142,15 @@ export class MockSkyNotify {
     // From the time it was scheduled for, also while it is tried again after it.
     if (Date.parse(send.schedule!.scheduled_at) - this.schedulesAt! <= 2 * 60_000) return refuse(409, "schedule.firing_soon");
     if (body.revision !== undefined && body.revision !== send.schedule!.revision) return refuse(409, "schedule.changed", { revision: send.schedule!.revision });
+    if (body.refresh_source === true && this.approvedNews.has(id) && send.delivery?.source?.changed) return refuse(409, "schedule.approved");
     if (body.scheduled_at !== undefined) {
       const wrong = this.scheduleTimeRefusal(body.scheduled_at);
       if (wrong) return wrong;
       Object.assign(send.schedule!, { scheduled_at: new Date(String(body.scheduled_at)).toISOString(), error: null, next_attempt_at: null });
     }
+    // A News send takes its record as the site has it now.
+    const source = send.delivery?.source;
+    if (body.refresh_source === true && source) Object.assign(source, { version: source.current_version ?? source.version, changed: false });
     if (body.body_variables !== undefined) {
       const missing = Object.keys(send.body_variables).filter((name) => !(name in asFields(body.body_variables)));
       if (missing.length > 0) return refuse(400, "schedule.variables_missing", { missing });
@@ -2387,12 +2511,42 @@ export class MockSkyNotify {
         body_variables: this.shownVariables(send, schedule !== null),
         ...(this.schedulesAt === null ? {} : { schedule }),
         ...(send.cancelled_at ? { cancelled_at: send.cancelled_at } : {}),
+        ...send.delivery,
         content_access: content.access,
         content_sensitive: this.sensitive(send),
         content_expires_at: content.expires_at,
         tracking: send.tracking !== undefined,
         ...this.skipReason(send),
       },
+    };
+  }
+
+  /** A send with what came of it (`GET /mail_tasks/report`): counts from its rows, unless `setReport` says otherwise. */
+  private reportOf(send: SendRecord): SendReport {
+    const { id, created_at, status, template_id, template_name, template_key, audience } = this.readSend(send.id, false).body as Send;
+    const count = (wanted: QueueStatus) => send.recipients.filter((recipient) => recipient.status === wanted).length;
+    const kind = sendKind(send);
+    return {
+      id,
+      created_at,
+      status,
+      kind,
+      template_id,
+      template_name,
+      template_key,
+      audience,
+      purpose: kind === "bulk" ? "duyuru" : "islem",
+      recipients: send.recipients.length,
+      sent: count("sent"),
+      pending: count("pending"),
+      cancelled_at: send.cancelled_at ?? null,
+      tracking_requested: send.report?.tracking != null,
+      delivered: count("sent"),
+      undelivered: 0,
+      refused: 0,
+      tracking: null,
+      unsubscribed: kind === "bulk" ? 0 : null,
+      ...send.report,
     };
   }
 
@@ -2479,6 +2633,7 @@ export class MockSkyNotify {
     const nobody = { mail_list_id: null, name: null, source: null, recipient_full_name: null, recipient_email: null };
     const item = {
       id: record.id,
+      ...(this.approvalRevisions ? { revision: record.history.length } : {}),
       state: this.stateOf(record),
       submitter: { sub: record.submitter.sub, name: record.submitter.name, email: record.submitter.email },
       template: {
@@ -2501,6 +2656,7 @@ export class MockSkyNotify {
       updated_at: record.updated_at,
       task_ids: record.task_ids,
       last_event: record.history.at(-1) ?? null,
+      ...(this.approvalChannels ? { channels: record.channels ?? ["email"], inbox: record.inbox ?? null, schedule: record.schedule ?? null } : {}),
     };
     return whole ? { ...item, ...this.approvalDetail(record, list) } : item;
   }
@@ -2511,16 +2667,25 @@ export class MockSkyNotify {
     const renderedFor = record.recipients[0] ?? { full_name: record.submitter.name, email: record.submitter.email ?? "" };
     const values = { ...record.body_variables, FullName: renderedFor.full_name, Email: renderedFor.email };
     const subject = fillSampleValues(version.subject, values, { as: "text" });
+    const people = list ? list.recipients.length : record.recipients.length;
+    const channels = record.channels ?? ["email"];
+    const mails = !this.approvalChannels || channels.includes("email");
     return {
+      ...(this.approvalChannels
+        ? { channel_counts: record.counts ?? { email: channels.includes("email") ? people : null, inbox: channels.includes("inbox") ? people : null } }
+        : {}),
       recipient_count: list ? list.recipients.length : record.recipients.length,
       ...(record.groupSkipped ? { group_skipped: record.groupSkipped } : {}),
-      preview: {
-        subject,
-        subject_empty: subject.trim() === "",
-        html: fillSampleValues(version.html_content, values),
-        plain_text: fillSampleValues(version.plain_text_content, values, { as: "text" }),
-        rendered_for: renderedFor,
-      },
+      ...(record.result ? { result: record.result } : {}),
+      preview: mails
+        ? {
+            subject,
+            subject_empty: subject.trim() === "",
+            html: fillSampleValues(version.html_content, values),
+            plain_text: fillSampleValues(version.plain_text_content, values, { as: "text" }),
+            rendered_for: renderedFor,
+          }
+        : null,
       preview_error: null,
       preview_recipient: renderedFor,
       history: record.history,
@@ -2539,7 +2704,7 @@ export class MockSkyNotify {
   private checkSubmission(
     body: Record<string, unknown>,
     can: (...roles: string[]) => boolean,
-  ): { ok: true; row: Row; list: ListFixture | null; recipients: ApprovalRecipient[]; variables: Record<string, unknown> } | { ok: false; answer: Answer } {
+  ): { ok: true; row: Row; list: ListFixture | null; recipients: ApprovalRecipient[]; variables: Record<string, unknown>; goes: Pick<ApprovalRecord, "channels" | "inbox" | "schedule"> } | { ok: false; answer: Answer } {
     const invalid = (...errors: Array<{ field: string; code: string; params?: Record<string, unknown> }>) => ({
       ok: false as const,
       answer: refuse(400, "validation.error", { errors }),
@@ -2579,9 +2744,43 @@ export class MockSkyNotify {
     const list = listId ? this.lists.get(listId) : null;
     if (listId && (!list || list.archived_at !== null)) return { ok: false, answer: refuse(422, "mail_approval.audience_unavailable") };
     const variables = asFields(body.body_variables);
-    const missing = this.emptyRequired(row, variables);
+    const wrong = this.inboxRefusal(body, list ?? null) ?? this.askedTimeRefusal(body.scheduled_at);
+    if (wrong) return { ok: false, answer: wrong };
+    const channels = this.channelsOf(body);
+    const missing = channels.includes("email") ? this.emptyRequired(row, variables) : [];
     if (missing.length > 0) return { ok: false, answer: refuse(422, "mail_approval.required_variables_missing", { missing }) };
-    return { ok: true, row, list: list ?? null, recipients, variables };
+    const { title, summary, link } = asFields(body.inbox);
+    const goes: Pick<ApprovalRecord, "channels" | "inbox" | "schedule"> = {
+      channels,
+      inbox: channels.includes("inbox") ? { title: String(title), summary: String(summary ?? ""), link: String(link ?? "") || null } : null,
+      schedule: typeof body.scheduled_at === "string" ? { scheduled_at: new Date(body.scheduled_at).toISOString(), state: "proposed", fired_at: null, attempts: 0, error: null, next_attempt_at: null } : null,
+    };
+    return { ok: true, row, list: list ?? null, recipients, variables, goes };
+  }
+
+  private channelsOf(body: Record<string, unknown>): ("email" | "inbox")[] {
+    const named = Array.isArray(body.channels) ? body.channels : ["email"];
+    return (["email", "inbox"] as const).filter((channel) => named.includes(channel));
+  }
+
+  /** What the API finds wrong with a send to the inbox (skynotify-backend docs/inbox.md); null for mail alone. */
+  private inboxRefusal(body: Record<string, unknown>, list: ListFixture | null): Answer | null {
+    if (!this.channelsOf(body).includes("inbox")) return body.inbox ? refuse(400, "send.inbox_unused") : null;
+    if (!this.approvalChannels?.inbox) return refuse(400, "send.inbox_not_enabled");
+    if (list?.source !== "keycloak") return refuse(400, "send.inbox_needs_accounts");
+    const { title, summary, link } = asFields(body.inbox);
+    const invalid = (part: string, reason: string) => refuse(400, "send.inbox_invalid", { part, reason });
+    if (typeof title !== "string" || title.trim() === "") return invalid("title", "empty");
+    if (/@/.test(`${title} ${String(summary ?? "")}`)) return invalid(/@/.test(title) ? "title" : "summary", "contact");
+    return link && !/^(\/|https:\/\/([a-z-]+\.)?yildizskylab\.com)/.test(String(link)) ? invalid("link", "link_not_allowed") : null;
+  }
+
+  /** What the API finds wrong with the time a request asks for. */
+  private askedTimeRefusal(at: unknown): Answer | null {
+    if (at === undefined) return null;
+    if (!this.approvalChannels?.schedule) return refuse(400, "validation.error", { errors: [{ field: "body", code: "unknown_field" }] });
+    const earliest = (this.schedulesAt ?? Date.now()) + 10 * 60_000;
+    return Date.parse(String(at)) < earliest ? refuse(400, "schedule.too_soon", { earliest: new Date(earliest).toISOString() }) : null;
   }
 
   private emptyRequired(row: Row, variables: Record<string, unknown>) {
@@ -2644,6 +2843,7 @@ export class MockSkyNotify {
         listId: check.list?.id ?? null,
         recipients: check.recipients,
         body_variables: check.variables,
+        ...check.goes,
         created_at: at,
         submitted_at: at,
         deadline_at: new Date(now + WEEK).toISOString(),
@@ -2653,12 +2853,16 @@ export class MockSkyNotify {
       };
       this.record(record, "submitted", caller, { at });
       this.approvals.set(record.id, record);
+      if (this.submissionLost) {
+        this.submissionLost = false;
+        return refuse(502, "server.bad_gateway");
+      }
       return { status: 201, body: { ...this.approvalView(record, true), notification: this.notified("mail.approval-requested") } };
     }
 
     if (path === "/mail_approvals" && method === "GET") {
       const state = query.get("state");
-      if (state && !["pending", "returned", "approved", "rejected", "declined", "expired"].includes(state)) {
+      if (state && !["pending", "returned", "approved", "rejected", "declined", "expired", ...(this.approvalRevisions ? ["withdrawn"] : [])].includes(state)) {
         return refuse(400, "validation.error", { errors: [{ field: "state", code: "oneof" }] });
       }
       const own = !readsAll || query.get("mine") === "true";
@@ -2675,13 +2879,17 @@ export class MockSkyNotify {
       return this.page(listed, query);
     }
 
-    const match = /^\/mail_approvals\/([^/]+)(?:\/(approve|return|reject|accept|decline|resubmit))?$/.exec(path);
-    if (!match) return refuse(404, "server.not_found");
+    const match = /^\/mail_approvals\/([^/]+)(?:\/(approve|return|reject|accept|decline|resubmit|cancel|schedule|withdraw))?$/.exec(path);
+    if (!match || (!this.approvalChannels && (match[2] === "cancel" || match[2] === "schedule")) || (!this.approvalRevisions && match[2] === "withdraw")) return refuse(404, "server.not_found");
     const [, id, action] = match;
     const record = this.approvals.get(id);
     if (!record || (!readsAll && record.submitter.sub !== caller.sub)) return refuse(404, "server.not_found");
     if (method === "GET" && !action) return { status: 200, body: this.approvalView(record, true) };
-    if (method !== "POST" || !action) return refuse(405, "server.method_not_allowed");
+    if (method !== (action === "schedule" ? "PATCH" : "POST") || !action) return refuse(405, "server.method_not_allowed");
+    if (action === "cancel" || action === "schedule") {
+      if (!approver && (action === "schedule" || record.submitter.sub !== caller.sub)) return refuse(403, "server.forbidden");
+      return refused(action) ?? this.approvalScheduleRoute(record, action, fields, caller);
+    }
 
     const approverAction = ["approve", "return", "reject"].includes(action);
     if (approverAction && !approver) return refuse(403, "server.forbidden");
@@ -2690,16 +2898,20 @@ export class MockSkyNotify {
     if (early) return early;
 
     const state = this.stateOf(record);
-    const allowed = approverAction ? ["pending"] : action === "resubmit" ? ["rejected", "declined"] : ["returned"];
+    const over = state === "approved" && (record.schedule?.state === "cancelled" || record.schedule?.state === "fire_failed");
+    const allowed = approverAction || action === "withdraw" ? ["pending"] : action === "resubmit" ? ["rejected", "declined", "withdrawn", ...(over ? ["approved"] : [])] : ["returned"];
     if (state === "expired" && record.state !== "expired" && action !== "resubmit") {
       record.state = "expired";
       this.record(record, "expired", null);
       return refuse(409, "mail_approval.expired", { deadline_at: record.deadline_at });
     }
+    const revision = record.history.length;
+    const changed = this.approvalRevisions && !["resubmit", "withdraw"].includes(action) && fields.revision !== undefined && fields.revision !== revision;
     if (action === "approve" && state === "approved" && fields.body_variables === undefined) {
       return { status: 200, body: this.approvalView(record, true) };
     }
     if (!allowed.includes(state)) return refuse(409, "mail_approval.state_conflict", { state, allowed });
+    if (changed) return refuse(409, "mail_approval.changed", { revision });
     const row = this.row(record.templateId);
     const republished = row.published_version_id !== record.versionId;
     if ((action === "approve" || action === "accept") && republished) {
@@ -2713,29 +2925,42 @@ export class MockSkyNotify {
 
     /** An approver's edit, recorded; or what refuses it. */
     const edit = (): Answer | null => {
-      const variables = asFields(fields.body_variables);
+      const variables = fields.body_variables === undefined ? record.body_variables : asFields(fields.body_variables);
       const missing = this.emptyRequired(row, variables);
       if (missing.length > 0) return refuse(422, "mail_approval.required_variables_missing", { missing });
       const changes = this.variableChanges(record.body_variables, variables);
+      if (this.approvalChannels) {
+        const channels = (fields.channels as ApprovalChannel[] | undefined) ?? record.channels ?? ["email"];
+        const inbox = !channels.includes("inbox") ? null : ((fields.inbox as ApprovalInbox | undefined) ?? record.inbox ?? null);
+        if (channels.includes("inbox") && !inbox?.title) return refuse(400, "send.inbox_invalid", { part: "title", reason: "empty" });
+        if (channels.join() !== (record.channels ?? ["email"]).join()) changes.push({ field: "channels", name: null, before: record.channels, after: channels });
+        if (JSON.stringify(inbox) !== JSON.stringify(record.inbox ?? null)) changes.push({ field: "inbox", name: null, before: record.inbox, after: inbox });
+        Object.assign(record, { channels, inbox });
+      }
       if (changes.length === 0) return action === "return" ? refuse(422, "mail_approval.no_edit") : null;
       record.body_variables = variables;
       this.record(record, "edited", caller, { changes });
       return null;
     };
 
+    const edited = [fields.body_variables, ...(this.approvalChannels ? [fields.channels, fields.inbox] : [])].some((part) => part !== undefined);
     switch (action) {
       case "approve": {
-        if (fields.body_variables !== undefined) {
+        const wrong = this.approvalTimeRefusal(record, fields);
+        if (wrong) return wrong;
+        if (edited) {
           const refusal = edit();
           if (refusal) return refusal;
         }
+        this.approvalTime(record, fields, caller);
+        if (record.schedule) return this.approvedForLater(record, "approved", caller, note);
         record.task_ids = this.sendsOf(record);
         record.state = "approved";
         this.record(record, "approved", caller, { note, task_id: record.task_ids[0] });
         return resolved();
       }
       case "return": {
-        if (!isObject(fields.body_variables)) return refuse(400, "validation.error", { errors: [{ field: "body_variables", code: "required" }] });
+        if (!edited) return refuse(400, "validation.error", { errors: [{ field: "body_variables", code: "required" }] });
         const refusal = edit();
         if (refusal) return refusal;
         record.state = "returned";
@@ -2752,10 +2977,19 @@ export class MockSkyNotify {
         return resolved();
       }
       case "accept": {
+        if (record.schedule) {
+          if (Date.parse(record.schedule.scheduled_at) <= Date.now()) return refuse(409, "mail_approval.schedule_passed", { scheduled_at: record.schedule.scheduled_at });
+          return this.approvedForLater(record, "accepted", caller, null);
+        }
         record.task_ids = this.sendsOf(record);
         record.state = "approved";
         this.record(record, "accepted", caller, { task_id: record.task_ids[0] });
         return resolved();
+      }
+      case "withdraw": {
+        record.state = "withdrawn";
+        this.record(record, "withdrawn", caller);
+        return { status: 200, body: this.approvalView(record, true) };
       }
       case "decline": {
         record.state = "declined";
@@ -2787,6 +3021,7 @@ export class MockSkyNotify {
           listId: check.list?.id ?? null,
           recipients: check.recipients,
           body_variables: check.variables,
+          ...check.goes,
           submitted_at: new Date().toISOString(),
           deadline_at: new Date(Date.now() + WEEK).toISOString(),
         });
@@ -2794,6 +3029,54 @@ export class MockSkyNotify {
         return { status: 200, body: { ...this.approvalView(record, true), notification: this.notified("mail.approval-requested") } };
       }
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // A request with a time of its own: approved it waits, and goes at that time
+
+  /** What the API finds wrong with the time an approval or a change names; one that passed without another is refused. */
+  private approvalTimeRefusal(record: ApprovalRecord, fields: Record<string, unknown>): Answer | null {
+    if (!this.approvalChannels || fields.send_now === true) return null;
+    if (fields.scheduled_at !== undefined) {
+      const earliest = Date.now() + 10 * 60_000;
+      return Date.parse(String(fields.scheduled_at)) < earliest ? refuse(400, "schedule.too_soon", { earliest: new Date(earliest).toISOString() }) : null;
+    }
+    const at = record.schedule?.scheduled_at;
+    return at && Date.parse(at) <= Date.now() ? refuse(409, "mail_approval.schedule_passed", { scheduled_at: at }) : null;
+  }
+
+  /** The time the approver names, recorded; now has none. */
+  private approvalTime(record: ApprovalRecord, fields: Record<string, unknown>, caller: Person) {
+    const before = record.schedule?.scheduled_at ?? null;
+    const after = fields.send_now === true ? null : typeof fields.scheduled_at === "string" ? new Date(fields.scheduled_at).toISOString() : before;
+    if (before === after) return;
+    record.schedule = after ? { scheduled_at: after, state: "proposed", fired_at: null, attempts: 0, error: null, next_attempt_at: null } : null;
+    this.record(record, "edited", caller, { changes: [{ field: "schedule", name: null, before, after }] });
+  }
+
+  private approvedForLater(record: ApprovalRecord, kind: "approved" | "accepted", caller: Person, note: string | null): Answer {
+    record.state = "approved";
+    record.schedule!.state = "scheduled";
+    this.record(record, kind, caller, { note });
+    return { status: 200, body: { ...this.approvalView(record, true), notification: this.notified("mail.approval-resolved") } };
+  }
+
+  /** `POST …/cancel` and `PATCH …/schedule`: while an approved request waits, and no longer. */
+  private approvalScheduleRoute(record: ApprovalRecord, action: "cancel" | "schedule", fields: Record<string, unknown>, caller: Person): Answer {
+    if (record.state !== "approved" || record.schedule?.state !== "scheduled") return refuse(409, "mail_approval.state_conflict", { state: record.state, allowed: ["approved"] });
+    if (action === "cancel") {
+      record.schedule.state = "cancelled";
+      this.record(record, "cancelled", caller);
+      return { status: 200, body: this.approvalView(record, true) };
+    }
+    const wrong = this.approvalTimeRefusal(record, fields);
+    if (wrong) return wrong;
+    const before = record.schedule.scheduled_at;
+    // One sent now goes within half a minute: until then it waits, its time come.
+    const after = fields.send_now === true ? new Date().toISOString() : new Date(String(fields.scheduled_at)).toISOString();
+    record.schedule = { scheduled_at: after, state: "scheduled", fired_at: null, attempts: 0, error: null, next_attempt_at: null };
+    this.record(record, "edited", caller, { changes: [{ field: "schedule", name: null, before, after }] });
+    return { status: 200, body: this.approvalView(record, true) };
   }
 
   private saveDraft(templateId: string, body: Record<string, unknown>): Answer {
