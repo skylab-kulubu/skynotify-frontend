@@ -1,0 +1,41 @@
+name: Olcum
+on:
+  push:
+    branches: ['olcum/**']
+permissions:
+  contents: read
+jobs:
+  olcum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        yer: [site, panel]
+    env:
+      CI: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          check-latest: true
+          cache: yarn
+      - run: yarn install --immutable
+      - run: yarn playwright install --only-shell chromium
+      - if: matrix.yer == 'site'
+        run: |
+          node_modules/.bin/tsx olcum-sunucu.ts > sunucu.log 2>&1 &
+          for _ in $(seq 90); do curl -sf -o /dev/null http://localhost:3013/login && break; sleep 2; done
+          tail -5 sunucu.log
+          bash olcum.sh olcum.site.config.ts 1/5
+      - if: matrix.yer == 'panel'
+        run: |
+          (yarn editor:assets && cd module && yarn install --immutable && yarn build && yarn build:panel) > kur.log 2>&1 || { tail -40 kur.log; exit 1; }
+          bash olcum.sh olcum.panel.config.ts 2/4
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: olcum-${{ matrix.yer }}
+          path: olcum/
+          retention-days: 7
