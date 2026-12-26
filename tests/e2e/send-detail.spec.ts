@@ -32,7 +32,7 @@ test("YK pauses, resumes and cancels a send, the cancel asked first, and opens i
   await signIn("yk");
   const fixture = await waitingSend(page);
 
-  await expect(toolbar(page).getByRole("button")).toHaveText(["Postayı gör", "Başarısızları yeniden dene (2)", "Duraklat", "İptal et"]);
+  await expect(toolbar(page).getByRole("button")).toHaveText(["Postayı gör", "Başarısızları yeniden dene (2)", "Duraklat", "İptal et", "Çoğalt"]);
   await toolbar(page).getByRole("button", { name: "Duraklat" }).click();
   await expect(page.getByText(/tarihinde duraklatıldı\. Bekleyen alıcılara posta gitmiyor/)).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 }).locator("..").getByText("Duraklatıldı")).toBeVisible();
@@ -65,12 +65,12 @@ test("one who sends to lists controls their own send only", async ({ page, skyno
   void skynotify;
   await signIn("sender");
   await waitingSend(page);
-  await expect(toolbar(page).getByRole("button")).toHaveText(["Postayı gör", "Başarısızları yeniden dene (2)", "Duraklat", "İptal et"]);
+  await expect(toolbar(page).getByRole("button")).toHaveText(["Postayı gör", "Başarısızları yeniden dene (2)", "Duraklat", "İptal et", "Çoğalt"]);
 
   await waitingSend(page, (fixture) => {
     fixture.sentBy = "0c9e4f6a-1b2d-4c3e-8f7a-9d0e1f2a3b4c";
   });
-  await expect(toolbar(page).getByRole("button")).toHaveText(["Postayı gör"]);
+  await expect(toolbar(page).getByRole("button")).toHaveText(["Postayı gör", "Çoğalt"]);
   await expect(page.getByRole("button", { name: /Duraklat|İptal et|yeniden dene/ })).toHaveCount(0);
 });
 

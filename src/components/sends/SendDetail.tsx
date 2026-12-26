@@ -10,9 +10,9 @@
 // the filter and the page of the recipients live in the address.
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CalendarClock, Eye, Inbox, Pencil, SearchX } from 'lucide-react';
+import { CalendarClock, Copy, Eye, Inbox, Pencil, SearchX } from 'lucide-react';
 import { Button, OverflowActions, Section, StateCard, type OverflowAction } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useConsole } from '@/components/layout/ConsoleContext';
@@ -23,6 +23,7 @@ import { useFlashNotice, type NoticeData } from '@/lib/notice';
 import { mailRecipientLabel } from '@/lib/people';
 import { editLabel } from '@/lib/schedule-edit';
 import { changesSchedule } from '@/lib/send-controls';
+import { copiesSend, copySendHref } from '@/lib/send-form/copy-send';
 import { editableUntil, goesAt, lateNote, neverWentOut, sendWaits } from '@/lib/send-schedule';
 import {
   sendAudienceLabel,
@@ -119,6 +120,7 @@ function SendView({
   /** Reads the send again quietly; what it answered, or null. */
   onRefresh: () => Promise<Send | null>;
 }) {
+  const router = useRouter();
   const { access: { can }, user } = useConsole();
   const unsent = neverWentOut(send);
   const tracked = !unsent && sendTracked(send);
@@ -159,6 +161,8 @@ function SendView({
     ...(resend.action ? [{ ...resend.action, disabled: controls.busy }] : []),
     ...(changes ? [{ key: 'edit', label: editLabel(send), icon: Pencil, disabled: late || editing || controls.busy, onSelect: () => setEditing(true) }] : []),
     ...controls.actions,
+    // Last: it folds into "⋯" before what is done to the send itself.
+    ...(copiesSend(send, can) ? [{ key: 'copy', label: 'Çoğalt', icon: Copy, onSelect: () => router.push(copySendHref(send.id)) }] : []),
   ];
 
   useSectionFromTab();

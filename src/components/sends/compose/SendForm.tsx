@@ -12,7 +12,8 @@
 // declined one (`/mail-approvals/edit/:id`) or starts a new one from it
 // (`?from_approval=<id>`, after it expired).
 //
-// A send left unfinished is opened from its draft (`?draft=<id>`).
+// A send left unfinished is opened from its draft (`?draft=<id>`), and one
+// that was made fills a new form (`?from_send=<id>`, "Çoğalt").
 //
 // Who may open it: anyone with access (access.ts requiredPermission); a
 // template to send needs approval.submit.
@@ -21,7 +22,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, SearchX } from 'lucide-react';
-import { PrefillIntro } from '@/components/mail-approvals/PrefillIntro';
+import { PrefillIntro, PrefillNotes } from '@/components/mail-approvals/PrefillIntro';
 import { Button, Notice, StateCard } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
 import { PermissionGate } from '@/components/layout/PermissionGate';
@@ -32,6 +33,9 @@ import { APPROVAL_LIST_PATH, APPROVAL_PEOPLE_LIMIT, APPROVAL_STATE_LABEL, approv
 import { composePrefill, resubmission } from '@/lib/mail-approvals/edit';
 import type { ListRow } from '@/lib/mailing-lists';
 import { sendAccess } from '@/lib/send-form/access';
+import { copyRefusal, sendPrefill } from '@/lib/send-form/copy-send';
+import { fetchSend, SEND_LIST_PATH, sendHref, templateLabel } from '@/lib/sends';
+import { formatClubTime } from '@/lib/format';
 import { DRAFTS_PATH, draftHref, draftPrefill, fetchDraft } from '@/lib/send-form/drafts';
 import { fetchSendableLists, fetchSendableTemplates, freeTemplate } from '@/lib/send-form/send';
 import { fetchFreeTemplate, fetchTeamAudiences, teamsOf } from '@/lib/send-form/teams';
@@ -54,7 +58,8 @@ export function SendForm() {
   const params = useSearchParams();
   const approval = params.get('from_approval');
   const draft = params.get('draft');
-  const from: From | null = approval ? { kind: 'copy', id: approval } : draft ? { kind: 'draft', id: draft } : null;
+  const sent = params.get('from_send');
+  const from: From | null = approval ? { kind: 'copy', id: approval } : draft ? { kind: 'draft', id: draft } : sent ? { kind: 'send', id: sent } : null;
   const { user, access: { can }, setTabTitle } = useConsole();
   const seat = useTeamSeat();
   // The tab says what the team seat's form is; the page's metadata names the send form for everyone.
@@ -193,9 +198,9 @@ export function ResubmitForm({ id }: { id: string }) {
   );
 }
 
-type From = Readonly<{ kind: 'copy' | 'resubmit' | 'draft'; id: string }>;
+type From = Readonly<{ kind: 'copy' | 'resubmit' | 'draft' | 'send'; id: string }>;
 
-/** The templates and lists to pick from, and the request or the draft the form is filled from, loaded once. */
+/** The templates and lists to pick from, and the request, the draft or the send the form is filled from, loaded once. */
 function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from: From | null; forms?: FormsRecipients; formSource?: PreparedFormSource; startOnNews?: boolean }) {
   const router = useRouter();
   const { access: { can }, user } = useConsole();
@@ -210,15 +215,16 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
   // The team seat sends free.basic only.
   const catalog = useApiLoad(
     async (api, signal) => {
-      const [templates, lists, approval, draft] = await Promise.all([
+      const [templates, lists, approval, draft, sent] = await Promise.all([
         seat
           ? fetchFreeTemplate(api, signal).then((free): MailTemplate[] => (free ? [free] : []))
           : fetchSendableTemplates(api, signal),
         access.list ? fetchSendableLists(api, signal) : Promise.resolve<ListRow[]>([]),
-        from && from.kind !== 'draft' ? fetchApproval(api, from.id, signal) : Promise.resolve(null),
+        from?.kind === 'copy' || from?.kind === 'resubmit' ? fetchApproval(api, from.id, signal) : Promise.resolve(null),
         from?.kind === 'draft' ? fetchDraft(api, from.id, signal) : Promise.resolve(null),
+        from?.kind === 'send' ? fetchSend(api, from.id, signal) : Promise.resolve(null),
       ]);
-      return { templates, lists, approval, draft };
+      return { templates, lists, approval, draft, sent };
     },
     `${seat ? 'seat' : access.list ? 'templates+lists' : 'templates'}:${from?.kind ?? ''}:${from?.id ?? ''}:${round}`,
   );
@@ -236,6 +242,15 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
         <StateCard icon={SearchX} title="Taslak bulunamadı" description="Gönderilmiş ya da silinmiş olabilir.">
           <Link href={DRAFTS_PATH} className="text-skylab-300 text-sm hover:underline">
             Taslaklara dön
+          </Link>
+        </StateCard>
+      );
+    }
+    if (from?.kind === 'send' && (isBrokenLink(catalog.error) || catalog.error.status === 404)) {
+      return (
+        <StateCard icon={SearchX} title="Gönderim bulunamadı" description={isBrokenLink(catalog.error) ? catalog.error.message : 'Bu adreste bir gönderim yok.'}>
+          <Link href={SEND_LIST_PATH} className="text-skylab-300 text-sm hover:underline">
+            Gönderimlere dön
           </Link>
         </StateCard>
       );
@@ -258,7 +273,7 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
     );
   }
 
-  const { templates, lists, approval, draft } = catalog.data;
+  const { templates, lists, approval, draft, sent } = catalog.data;
   const teams = teamsAnswer ? teamsOf(teamsAnswer) : [];
   const teamsUnavailable = teamsAnswer?.status === 'unavailable' ? teamsAnswer.message : null;
   if (seat && teams.length === 0) {
@@ -317,7 +332,38 @@ function ComposeCatalog({ from, forms, formSource, startOnNews = false }: { from
       />
     );
   }
-  if (!from || !approval || from.kind === 'draft') return <Compose access={access} templates={templates} lists={lists} {...team} startOnNews={startOnNews} />;
+  if (sent) {
+    const refusal = copyRefusal(sent);
+    if (refusal) {
+      return (
+        <StateCard icon={AlertTriangle} tone="warning" title="Bu gönderim çoğaltılamaz" description={refusal}>
+          <Link href={sendHref(sent.id)} className="text-skylab-300 text-sm hover:underline">
+            Gönderime dön
+          </Link>
+        </StateCard>
+      );
+    }
+    const prefill = sendPrefill(sent, { templates, lists, access });
+    return (
+      <Compose
+        key={sent.id}
+        access={access}
+        templates={templates}
+        lists={lists}
+        {...team}
+        prefill={prefill}
+        intro={
+          <div className="space-y-3">
+            <Notice tone="info">
+              “{templateLabel(sent)}” gönderiminden dolduruldu ({formatClubTime(sent.schedule?.scheduled_at ?? sent.created_at)}).
+            </Notice>
+            <PrefillNotes notes={prefill.notes} />
+          </div>
+        }
+      />
+    );
+  }
+  if (!from || !approval || from.kind === 'draft' || from.kind === 'send') return <Compose access={access} templates={templates} lists={lists} {...team} startOnNews={startOnNews} />;
   if (from.kind === 'copy' && approval.audience.kind === 'form') {
     return <StateCard icon={AlertTriangle} tone="warning" title="Forms alıcılarını yeniden hazırla" description="Önceki isteğin kaynağı yeniden kullanılamaz. Formun yanıtlarından yeni bir gönderim hazırla.">
       <FormSourceCopy audience={approval.audience} />

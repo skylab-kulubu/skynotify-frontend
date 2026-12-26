@@ -758,3 +758,135 @@ test("while someone may be sent to again, the summary that names them is asked f
   await expect(summary).toContainText("1 kişinin hepsine gönderim açıldı.");
   await expect.poll(() => asksFirst(page)).toBe(false);
 });
+
+test.describe("Çoğalt", () => {
+  const LISTED = { EventName: "GECEKODU", DetailsUrl: "https://example.test/gecekodu" };
+
+  test("a send fills a new form: its list counted again, nothing sent until it is confirmed", async ({ page, skynotify, signIn }) => {
+    await signIn("sender");
+    const template = reminder(skynotify);
+    const list = skynotify.addList({ name: "GECEKODU katılımcıları", recipients: PARTICIPANTS });
+    const old = skynotify.addSend({ templateId: template.id, listId: list, variables: LISTED });
+    // Whoever left the list since is not sent to.
+    skynotify.leaveList(list, "zeynep@ornek.com");
+
+    await page.goto(`/mail-tasks/show/${old}`);
+    await page.getByRole("toolbar", { name: "Gönderim eylemleri" }).getByRole("button", { name: "Çoğalt" }).press("Enter");
+    await expect(page).toHaveURL(`/mail-tasks/create?from_send=${old}`);
+    await expect(page.getByText(/^“Etkinlik hatırlatması” gönderiminden dolduruldu \(.+\)\.$/)).toBeVisible();
+    await expect(page.getByText(/^Kime:\s*GECEKODU katılımcıları\s*2 kişi$/)).toBeVisible();
+    await expect(page.getByLabel("Etkinlik adı")).toHaveValue("GECEKODU");
+    // Nothing was written: nothing to ask on the way out, no draft kept.
+    await expect.poll(() => asksFirst(page)).toBe(false);
+
+    await page.getByLabel("Etkinlik adı").fill("ARTLAB");
+    await next(page);
+    await expect(review(page)).toContainText("GECEKODU katılımcıları · 2 kişi");
+    expect(skynotify.sendRequests()).toEqual([]);
+    await send(page).click();
+    await dialog(page).getByRole("button", { name: "Gönder", exact: true }).click();
+    await expect(page).toHaveURL(/\/mail-tasks\/show\/(?!.*from_send)/);
+    expect(skynotify.sendRequests().map((request) => request.body)).toEqual([
+      expect.objectContaining({ template_id: template.id, mail_list_id: list, body_variables: { ...LISTED, EventName: "ARTLAB" } }),
+    ]);
+  });
+
+  test("a template and a list that are gone are said to be, and the text waits for the next template", async ({ page, skynotify, signIn }) => {
+    await signIn("sender");
+    const template = reminder(skynotify);
+    skynotify.addTemplate({
+      name: "Kısa hatırlatma",
+      key: "event.short",
+      subject: "{{.EventName}}",
+      mainMode: "html",
+      html: "<p>…</p>",
+      htmlContent: "<p>{{.EventName}}</p>",
+      plainText: "{{.EventName}}",
+    });
+    const list = skynotify.addList({ name: "Eski liste", recipients: PARTICIPANTS });
+    const old = skynotify.addSend({ templateId: template.id, listId: list, variables: LISTED });
+    skynotify.archiveTemplate(template.id);
+    skynotify.archiveList(list);
+
+    await page.goto(`/mail-tasks/create?from_send=${old}`);
+    await expect(page.getByText("Şablonu (“Etkinlik hatırlatması”) artık yok ya da arşivlenmiş. Bir şablon seç.")).toBeVisible();
+    await expect(page.getByText("Listesi (“Eski liste”) artık yok ya da arşivlenmiş. Bir liste seç.")).toBeVisible();
+    await expect(step(page)).toHaveText(/Kime/);
+    await next(page);
+    await expect(page.getByText("Gönderilecek listeyi seç.")).toBeVisible();
+
+    skynotify.addList({ name: "Yeni liste", recipients: PARTICIPANTS });
+    await page.reload();
+    await page.getByRole("group", { name: "Liste", exact: true }).getByRole("radio", { name: "Yeni liste" }).check();
+    await next(page);
+    await page.getByRole("group", { name: "Şablon", exact: true }).getByRole("radio", { name: /Kısa hatırlatma/ }).check();
+    await expect(page.getByLabel("Etkinlik adı")).toHaveValue("GECEKODU");
+    expect(skynotify.sendRequests()).toEqual([]);
+  });
+
+  test("the person a send went to is not brought along", async ({ page, skynotify, signIn }) => {
+    await signIn("sender");
+    const template = skynotify.addTemplate({
+      name: "Etkinlik hatırlatması",
+      key: "event.reminder",
+      subject: "{{.EventName}} yarın",
+      mainMode: "html",
+      html: "<p>…</p>",
+      htmlContent: "<p>{{.EventName}}</p>",
+      plainText: "{{.EventName}}",
+      contentSensitive: false,
+    });
+    const old = skynotify.addSend({ templateId: template.id, recipients: PARTICIPANTS.slice(0, 1), variables: { EventName: "GECEKODU" } });
+    await page.goto(`/mail-tasks/create?from_send=${old}`);
+    await expect(page.getByText("Alıcı taşınmadı. Kişiyi yeniden ekle.")).toBeVisible();
+    await expect(page.getByLabel("1. kişinin e-posta adresi")).toHaveValue("");
+    await expect(page.getByRole("main")).not.toContainText("Ayşe");
+  });
+
+  test("is offered to no one who only reads sends, and its address opens no form to them", async ({ page, skynotify, signIn }) => {
+    const template = reminder(skynotify);
+    const list = skynotify.addList({ name: "GECEKODU katılımcıları", recipients: PARTICIPANTS });
+    const old = skynotify.addSend({ templateId: template.id, listId: list, variables: LISTED });
+    await signIn("dk");
+    await page.goto(`/mail-tasks/show/${old}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Postayı gör" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Çoğalt" })).toHaveCount(0);
+    await page.goto(`/mail-tasks/create?from_send=${old}`);
+    await expect(page.getByRole("main")).toContainText(/yetki/i);
+    await expect(page.getByLabel("Etkinlik adı")).toHaveCount(0);
+
+    // Who may write a send but reads none gets the API's refusal, not the send.
+    await signIn("personSender");
+    await page.goto(`/mail-tasks/create?from_send=${old}`);
+    await expect(page.getByLabel("Etkinlik adı")).toHaveCount(0);
+    await expect(page.getByRole("main")).not.toContainText("GECEKODU");
+  });
+
+  test("a send that is gone, and one whose content is one person's, open no form", async ({ page, skynotify, signIn }) => {
+    await signIn("sender");
+    const template = reminder(skynotify);
+    await page.goto("/mail-tasks/create?from_send=3f0c1a52-0000-4000-8000-00000000dead");
+    await expect(page.getByText("Gönderim bulunamadı")).toBeVisible();
+    // The mock reads a one-person send as sensitive.
+    const code = skynotify.addSend({ templateId: template.id, recipients: PARTICIPANTS.slice(0, 1), variables: LISTED });
+    await page.goto(`/mail-tasks/create?from_send=${code}`);
+    await expect(page.getByText("Bu gönderim çoğaltılamaz")).toBeVisible();
+    await page.goto(`/mail-tasks/show/${code}`);
+    await expect(page.getByRole("button", { name: "Postayı gör" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Çoğalt" })).toHaveCount(0);
+  });
+
+  test("the form fits a phone", async ({ page, skynotify, signIn }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await signIn("sender");
+    const template = reminder(skynotify);
+    const list = skynotify.addList({ name: "GECEKODU katılımcıları", recipients: PARTICIPANTS });
+    const old = skynotify.addSend({ templateId: template.id, listId: list, variables: LISTED });
+    await page.goto(`/mail-tasks/show/${old}`);
+    await page.getByRole("button", { name: "Diğer eylemler" }).click();
+    await page.getByRole("menuitem", { name: "Çoğalt" }).click();
+    await expect(page.getByLabel("Etkinlik adı")).toHaveValue("GECEKODU");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  });
+});

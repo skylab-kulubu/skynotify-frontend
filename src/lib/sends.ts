@@ -86,6 +86,8 @@ export type Send = Readonly<{
   mail_list_name: string | null;
   audience: SendAudience;
   status: SendStatus;
+  /** `system`: mail a service or SkyNotify sent (a notification, a ticket, a login code); absent from a backend before it. */
+  kind?: "bulk" | "single" | "system";
   /** Its time, if it was scheduled, also after it went; null for a send that went at once, absent from a backend that cannot schedule. */
   schedule?: SendSchedule | null;
   /** The values it goes with, read with sendVariables: null for a sensitive send and once emptied, not an object from some backends. */

@@ -1219,6 +1219,12 @@ export class MockSkyNotify {
     this.lists.get(id)!.archived_at = this.now();
   }
 
+  /** Takes a person off a list behind the page's back. */
+  leaveList(id: string, email: string) {
+    const list = this.lists.get(id)!;
+    list.recipients = list.recipients.filter((recipient) => recipient.email !== email);
+  }
+
   /** Archives a template behind the page's back. */
   archiveTemplate(id: string) {
     this.row(id).archived_at = this.now();
@@ -2161,9 +2167,9 @@ export class MockSkyNotify {
     return this.readSend(id, false);
   }
 
-  /** A scheduled send's values as an object, none of a sensitive one; a backend before that gave them as base64 text. */
-  private shownVariables(send: SendRecord, scheduled: boolean): unknown {
-    if (!scheduled || this.sensitive(send)) return null;
+  /** A send's values as an object, none of a sensitive or an emptied one; a backend before that gave them as base64 text. */
+  private shownVariables(send: SendRecord): unknown {
+    if (this.sensitive(send) || this.contentAccess(send).access !== "available") return null;
     return this.variablesAsText ? Buffer.from(JSON.stringify(send.body_variables)).toString("base64") : send.body_variables;
   }
 
@@ -2508,7 +2514,7 @@ export class MockSkyNotify {
           : "sent",
         recipient_counts: counts,
         kind: sendKind(send),
-        body_variables: this.shownVariables(send, schedule !== null),
+        body_variables: this.shownVariables(send),
         ...(this.schedulesAt === null ? {} : { schedule }),
         ...(send.cancelled_at ? { cancelled_at: send.cancelled_at } : {}),
         ...send.delivery,
