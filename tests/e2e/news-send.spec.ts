@@ -19,7 +19,9 @@ const COUNTS = {
   skipped: { not_member: 0, not_visible: 1, disabled: 0, no_email: 0, unverified: 0, opted_out: 3, duplicate_email: 0, no_unsubscribe_url: 0 },
 };
 const YEAR = { season_id: "5e0f0000-0000-4000-8000-000000000026", label: "2026–2027" };
-const YEAR_COUNTS = { ...COUNTS, members: 90, followers: 0, total: 90, already_received: 0, skipped: { ...COUNTS.skipped, no_account: 5 }, year: YEAR };
+const YEAR_COUNTS = { ...COUNTS, members: 90, followers: 0, without_account: 5, total: 95, already_received: 0, skipped: { ...COUNTS.skipped, no_account: 0 }, year: YEAR };
+/** From a backend that does not write to members without an account. */
+const OLDER_YEAR_COUNTS = { ...COUNTS, members: 90, followers: 0, total: 90, already_received: 0, skipped: { ...COUNTS.skipped, no_account: 5 }, year: YEAR };
 const SOURCE = { ref: "inscribed:news:1", slug: SLUG, version: 3, kind: "haber" };
 
 /** skynotify-backend's /news_sends routes, as the form reads them; what it posted, kept. */
@@ -242,7 +244,7 @@ test("the year's members are picked with the keyboard, counted with who has no a
   await next(page);
   await expect(audience(page, "2026–2027 yılı üyeleri")).toBeVisible();
   await expect(audiences(page).getByRole("radio", { checked: true })).toHaveCount(0);
-  await expect(page.getByText("SKY LAB hesabı olan herkes")).toBeVisible();
+  await expect(page.getByText("SKY LAB hesabı olanlar ve bu yılın üyeleri")).toBeVisible();
   await expect(page.getByText("Bu yılın ücretini ödeyenler")).toBeVisible();
   const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).exclude("iframe").analyze();
   expect(accessibility.violations, JSON.stringify(accessibility.violations, null, 2)).toEqual([]);
@@ -250,18 +252,46 @@ test("the year's members are picked with the keyboard, counted with who has no a
   await audience(page, "Kayıtlı herkes").focus();
   await page.keyboard.press("ArrowDown");
   await expect(audience(page, "2026–2027 yılı üyeleri")).toBeChecked();
-  await expect(page.getByText(/90\s*kişiye gider/)).toBeVisible();
-  await expect(page.getByText("5 üye hesabını açmadığı için almayacak.")).toBeVisible();
+  await expect(page.getByText("95 kişi: 90 hesabı olan, 5 hesabını açmamış üye.")).toBeVisible();
+  await expect(page.getByText(/almayacak/)).toHaveCount(0);
   await next(page);
   await next(page);
 
   const review = page.getByRole("region", { name: "Gözden geçir" });
   await expect(review).toContainText(/Kitle\s*2026–2027 yılı üyeleri/);
-  await expect(review).toContainText("5 üye hesabını açmadığı için almayacak.");
+  await expect(review).toContainText(/Alıcı\s*95 kişi: 90 hesabı olan, 5 hesabını açmamış üye/);
   await review.getByRole("checkbox").check();
   await review.getByRole("button", { name: "Haberden gönder" }).click();
   await expect(page).toHaveURL(`/mail-tasks/show/${SEND_ID}`);
   expect(posted.filter(({ path }) => path === "")).toMatchObject([{ body: { audience: { type: "year_members", teams: [], season_id: YEAR.season_id } } }]);
+});
+
+test("an older server's count still says who is left out for having no account", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("yk");
+  await newsBackend(page, {}, { year: true });
+  await page.route(`${E2E_API_URL}/news_sends/count`, (route) =>
+    route.request().postDataJSON().audience.type === "year_members" ? route.fulfill({ json: { counts: OLDER_YEAR_COUNTS, already_sent_task_id: null, source: SOURCE, inbox: null } }) : route.fallback());
+  await page.goto(`/mail-tasks/create?source=news&slug=${SLUG}`);
+  await next(page);
+  await audience(page, "2026–2027 yılı üyeleri").click();
+  await expect(page.getByText(/90\s*kişiye gider\./)).toBeVisible();
+  await expect(page.getByText("5 üye hesabını açmadığı için almayacak.")).toBeVisible();
+});
+
+test("who got it already is taken off the count, and the audience's members without an account are told apart after it", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("yk");
+  await newsBackend(page, {}, { year: true });
+  await page.route(`${E2E_API_URL}/news_sends/count`, (route) =>
+    route.request().postDataJSON().audience.type === "members" ? route.fulfill({ json: { counts: { ...YEAR_COUNTS, year: null, members: 412, total: 417, already_received: 185 }, already_sent_task_id: null, source: SOURCE, inbox: null } }) : route.fallback());
+  await page.goto(`/mail-tasks/create?source=news&slug=${SLUG}`);
+  await next(page);
+  await audience(page, "Kayıtlı herkes").click();
+  await expect(page.getByText(/232\s*kişiye gider \(185 kişi zaten aldı, atlanacak\)\. Kitle: 412 hesabı olan, 5 hesabını açmamış üye\./)).toBeVisible();
+  await next(page);
+  await next(page);
+  await expect(page.getByRole("region", { name: "Gözden geçir" })).toContainText(/Alıcı\s*232 kişi \(185 kişi zaten aldı, atlanacak\)\. Kitle: 412 hesabı olan, 5 hesabını açmamış üye/);
 });
 
 test("a year that could not be read is said and asked again", async ({ page, skynotify, signIn }) => {
