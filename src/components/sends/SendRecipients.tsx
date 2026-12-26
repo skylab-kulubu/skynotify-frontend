@@ -100,11 +100,11 @@ function Quiet({ children }: { children: string }) {
   return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
 }
 
-/** A failed row's reason and its retries by hand, in plain words; a dash for none. */
-function Reasons({ row, dash = true }: { row: RecipientRow; dash?: boolean }) {
+/** A failed row's reason and its retries by hand, in plain words: in its own column (a dash for none), or smaller `under` the name. */
+function Reasons({ row, under = false }: { row: RecipientRow; under?: boolean }) {
   const reasons = rowReasons(row);
-  if (reasons.length === 0) return dash ? <Quiet>—</Quiet> : null;
-  return <span className="block text-xs whitespace-normal text-muted-foreground tabular-nums">{reasons.join(' · ')}</span>;
+  if (reasons.length === 0) return under ? null : <Quiet>—</Quiet>;
+  return <span className={`block whitespace-normal text-muted-foreground tabular-nums ${under ? 'text-2xs' : 'text-xs'}`}>{reasons.join(' · ')}</span>;
 }
 
 /**
@@ -124,7 +124,7 @@ function Person({ row, reasons, reasonsAlways, opened }: { row: RecipientRow; re
       <PersonName name={row.recipient_full_name} email={row.recipient_email} />
       {reasons ? (
         <span className={reasonsAlways ? undefined : 'xl:hidden'}>
-          <Reasons row={row} dash={false} />
+          <Reasons row={row} under />
         </span>
       ) : null}
       {opened ? <span className="text-2xs text-subtle-foreground tabular-nums xl:hidden">açtı {opened}</span> : null}
