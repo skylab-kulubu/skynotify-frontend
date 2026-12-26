@@ -620,7 +620,7 @@ export class MockSkyNotify {
   /** What the summary's `engine` says; null for a version that does not tell the engine's state. */
   private engine: SendEngineFixture | null = null;
   private bulkHeldUntil: string | null = null;
-  private csv: "open" | "busy" | "absent" = "open";
+  private csv: "open" | "unfiltered" | "busy" | "absent" = "open";
   private readonly recipientDetails = new Map<string, Record<string, unknown>>();
   private csvDownloads: CsvDownloadFixture[] | null = null;
   /** The tests left this hour once `openTestMails` ran; null for a version that sends none. */
@@ -910,8 +910,8 @@ export class MockSkyNotify {
     this.bulkHeldUntil = bulkHeldUntil;
   }
 
-  /** What the CSV routes do: answer, say another download runs (429), or are not there (a backend before them). */
-  setCsv(state: "open" | "busy" | "absent") {
+  /** What the CSV routes do: answer, answer with everyone whatever the filter (a backend before it), say another download runs (429), or are not there (a backend before them). */
+  setCsv(state: "open" | "unfiltered" | "busy" | "absent") {
     this.csv = state;
   }
 
@@ -1829,7 +1829,7 @@ export class MockSkyNotify {
       if (!can("skynotify:mails:read")) return refuse(403, "server.forbidden");
       const send = this.sends.get(recipientsCsvMatch[1]);
       if (!send) return refuse(404, "server.not_found");
-      return csvFile("gonderim-alicilari", [["Ad", "E-posta", "Teslim"], ...send.recipients.map((recipient) => [recipient.full_name, recipient.email, recipient.status])]);
+      return this.recipientsFile(send, query, viewer);
     }
     const sendMatch = /^\/mail_tasks\/([^/]+)(\/queue)?$/.exec(path);
     if (method === "GET" && sendMatch) return this.readSend(sendMatch[1], Boolean(sendMatch[2]));
@@ -2550,6 +2550,22 @@ export class MockSkyNotify {
     };
   }
 
+  /** `GET /mail_tasks/:id/recipients.csv`: everyone, or the ones `status` and `filter` keep, which the file's name says. */
+  private recipientsFile(send: SendRecord, query: URLSearchParams, viewer: Viewer): Answer {
+    const status = this.csv === "unfiltered" ? null : query.get("status");
+    const filter = this.csv === "unfiltered" ? null : query.get("filter");
+    let rows = send.recipients;
+    if (status) rows = rows.filter((recipient) => recipient.status === (status === "not_reached" ? "failed" : status));
+    if (filter) {
+      const answer = this.trackingRead(send.id, true, new URLSearchParams({ filter, page_size: "100" }), viewer);
+      if (answer.status !== 200) return answer;
+      const kept = new Set((answer.body as { items: { recipient_email: string }[] }).items.map((item) => item.recipient_email));
+      rows = rows.filter((recipient) => kept.has(recipient.email));
+    }
+    const name = ["gonderim-alicilari", ...[status, filter].filter(Boolean).map((word) => word!.replaceAll("_", "-"))].join("-");
+    return csvFile(name, [["Ad", "E-posta", "Teslim"], ...rows.map((recipient) => [recipient.full_name, recipient.email, recipient.status])]);
+  }
+
   /** `GET /mail_tasks/:id/tracking` and `…/tracking/recipients`, as internal/handlers/tracking_read.go answers them. */
   private trackingRead(id: string, recipients: boolean, query: URLSearchParams, viewer: Viewer): Answer {
     const send = this.sends.get(id);
@@ -2580,7 +2596,7 @@ export class MockSkyNotify {
       .filter((row) =>
         filter === "" ? true
         : filter === "opened" ? opened(row)
-        : filter === "not_opened" ? !opened(row)
+        : filter === "not_opened" ? row.tracked && !opened(row)
         : filter === "clicked" ? row.last_clicked_at !== null
         : filter === "automated_only" ? row.automated_only && row.open_count > 0
         : false,

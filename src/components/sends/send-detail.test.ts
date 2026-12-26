@@ -1,9 +1,32 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clickedButtonsText, detailFilters, detailHref, keptBy, mailButtonNames, openCounts, readDetailView, showsReasons, shownRange } from "./send-detail";
+import type { SendRecipientCounts } from "@/lib/sends";
+import { clickedButtonsText, detailFilters, detailHref, keptBy, mailButtonNames, openCounts, readDetailView, recipientsFile, showsReasons, shownRange } from "./send-detail";
 
 const NEWS = "https://yildizskylab.com/haber/eylul-bulteni";
 const EVENT = "https://yildizskylab.com/etkinlik/gecekodu";
+
+describe("a send's recipients as a file", () => {
+  const counts = { pending: 0, processing: 0, sent: 9, failed: 3, undelivered: 1, skipped: 1 };
+  const file = (filter: Parameters<typeof recipientsFile>[1], recipient_counts: SendRecipientCounts = counts) => {
+    const { source, label } = recipientsFile({ id: "g1", recipient_counts }, filter);
+    return [label, source.query ?? null, source.narrowed ?? false];
+  };
+
+  it("are all of them without a filter", () => {
+    assert.deepEqual(file("all"), ["Bütün alıcıları indir", null, false]);
+  });
+
+  it("are the ones the filter shows, asked for with the word its list is asked with", () => {
+    assert.deepEqual(file("failed"), ["Ulaşmayanları indir", { status: "not_reached" }, true]);
+    assert.deepEqual(file("skipped"), ["Gönderilmeyenleri indir", { status: "skipped" }, true]);
+    assert.deepEqual(file("pending"), ["Sıradakileri indir", { status: "pending" }, true]);
+    assert.deepEqual(file("not_opened"), ["Açmayanları indir", { filter: "not_opened" }, true]);
+    assert.deepEqual(file("clicked"), ["Tıklayanları indir", { filter: "clicked" }, true]);
+    // An older backend's list has every failed row, the skipped ones too.
+    assert.deepEqual(file("failed", { ...counts, skipped: undefined }), ["Ulaşmayanları indir", { status: "failed" }, true]);
+  });
+});
 
 describe("a send's recipient filters", () => {
   const counts = { pending: 2, processing: 1, sent: 9, failed: 3, undelivered: 1 };

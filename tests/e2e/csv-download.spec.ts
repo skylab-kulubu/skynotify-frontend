@@ -1,9 +1,9 @@
 /**
  * "CSV indir" on the send list and the blocked addresses, "Bütün alıcıları
  * indir" on a send: the file has the list's own filters and the API's name
- * (a send's recipients come whole, whatever the list shows); a
- * second download at once, and a backend without the routes, are said under
- * the button. The counts on a send: a returned mail SkyNotify does not know
+ * (a send's recipients under a filter: tracking-report.spec.ts); a second
+ * download at once, and a backend without the routes, are said under the
+ * button. The counts on a send: a returned mail SkyNotify does not know
  * of is "bilinmiyor", not zero.
  */
 import { readFileSync } from "node:fs";

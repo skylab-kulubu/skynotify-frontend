@@ -3,10 +3,13 @@
  * recipients have, whether the table has a Neden or a Tıkladı column, what a
  * Tıkladı cell says, and which part of the page an old tab address asks for.
  */
+import type { CsvSource } from "@/lib/csv-download";
 import { linkNames, mailButtons, type LinkFacts } from "@/components/common/links";
 import {
   formatCount,
+  queueStatus,
   readRecipientView,
+  recipientsCsv,
   recipientShownStatus,
   RECIPIENT_SHOWN_LABEL,
   returnedCount,
@@ -46,6 +49,25 @@ export function detailHref(id: string, view: Partial<DetailView>): string {
   const params = new URLSearchParams({ status: view.status });
   if (view.page && view.page > 1) params.set("page", String(view.page));
   return `${sendHref(id)}?${params.toString()}`;
+}
+
+const FILE_LABEL: Readonly<Record<DetailFilter, string>> = {
+  all: "Bütün alıcıları indir",
+  failed: "Ulaşmayanları indir",
+  skipped: "Gönderilmeyenleri indir",
+  pending: "Sıradakileri indir",
+  processing: "Gönderilmekte olanları indir",
+  sent: "Ulaşanları indir",
+  opened: "Açılması görülenleri indir",
+  not_opened: "Açmayanları indir",
+  automated_only: "Yalnız otomatik açılanları indir",
+  clicked: "Tıklayanları indir",
+};
+
+/** The recipients a filter shows, as a CSV file, and its button's name. */
+export function recipientsFile(send: Pick<Send, "id" | "recipient_counts">, filter: DetailFilter): Readonly<{ source: CsvSource; label: string }> {
+  const query = filter === "all" ? undefined : tracksOpens(filter) ? { filter } : { status: queueStatus(filter, send.recipient_counts) };
+  return { source: recipientsCsv(send.id, query), label: FILE_LABEL[filter] };
 }
 
 export type FilterOption = Readonly<{ value: DetailFilter; label: string; count?: number }>;

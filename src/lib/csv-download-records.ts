@@ -25,6 +25,8 @@ export type CsvDownloadRecord = Readonly<{
   /** Only the filters given; `q` and `sent_by` say that one was given, never what. */
   filters: Readonly<{
     status?: string;
+    /** `recipients`: by their opens and clicks. */
+    filter?: string;
     from?: string;
     /** The first instant after the last day asked for. */
     before?: string;
@@ -83,11 +85,32 @@ function daysText(from: string, to: string): string {
   return to ? `${to} ve öncesi` : "";
 }
 
+/** The filters of a send's page, by the API's words for them. */
+const RECIPIENT_FILTER_LABEL: Readonly<Record<string, string>> = {
+  not_reached: "Ulaşmayan",
+  // An older send's page asked for every failed row under the same filter.
+  failed: "Ulaşmayan",
+  skipped: "Gönderilmeyen",
+  pending: "Sırada",
+  processing: "Gönderiliyor",
+  sent: "Ulaştı",
+  opened: "Açılma görüldü",
+  not_opened: "Açmayan",
+  automated_only: "Yalnız otomatik",
+  clicked: "Tıklayan",
+};
+
+function statusText(kind: CsvDownloadRecord["kind"], status: string): string {
+  const labels: Readonly<Record<string, string>> = kind === "recipients" ? RECIPIENT_FILTER_LABEL : SEND_FILTER_LABEL;
+  return labels[status] ?? status;
+}
+
 /** What narrowed the file: "Toplu · Sorunlu · 1 Kas – 30 Kas · arama"; empty for a whole list. */
-export function csvFiltersText({ filters, created_at }: Pick<CsvDownloadRecord, "filters" | "created_at">): string {
+export function csvFiltersText({ kind, filters, created_at }: Pick<CsvDownloadRecord, "kind" | "filters" | "created_at">): string {
   return [
     filters.kind && kindsText(filters.kind),
-    filters.status && (SEND_FILTER_LABEL[filters.status as keyof typeof SEND_FILTER_LABEL] ?? filters.status),
+    filters.status && statusText(kind, filters.status),
+    filters.filter && (RECIPIENT_FILTER_LABEL[filters.filter] ?? filters.filter),
     filters.reason && (REASON_FILTERS.find((option) => option.value === filters.reason)?.label ?? filters.reason),
     daysText(
       dayText(clubDay(Date.parse(filters.from ?? "")), created_at),
