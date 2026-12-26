@@ -504,7 +504,7 @@ function Result({ approval }: { approval: MailApproval }) {
       <SectionTitle id="result-title">Sonuç</SectionTitle>
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {facts.map((fact) => (
-          <div key={fact.term} className="min-w-0 rounded-md border border-border-subtle bg-card px-3.5 py-3">
+          <div key={fact.term} className={`min-w-0 rounded-md border border-border-subtle bg-card px-3.5 py-3 ${fact.wide ? 'sm:col-span-2' : ''}`}>
             <dt className="text-2xs text-subtle-foreground">{fact.term}</dt>
             <dd className="mt-1 text-sm text-secondary-foreground tabular-nums">{fact.value}</dd>
           </div>

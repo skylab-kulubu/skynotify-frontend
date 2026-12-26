@@ -27,4 +27,10 @@ describe("who got no inbox item", () => {
     assert.equal(inboxSkippedTotal(counts), 7);
     assert.deepEqual(inboxSkips({ skipped: {} }), []);
   });
+
+  it("is counted without the reasons when they are withheld", () => {
+    const counts = { skipped: { no_account: null, preference: null, disabled: null, already_received: null, reason_withheld: 2 } };
+    assert.deepEqual(inboxSkips(counts), []);
+    assert.equal(inboxSkippedTotal(counts), 2);
+  });
 });

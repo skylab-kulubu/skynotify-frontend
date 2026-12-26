@@ -14,10 +14,14 @@ export type SendChannels = readonly NotificationChannel[];
 /** What an inbox item says: plain text, with an in-app path or a club address to open. */
 export type InboxMessage = Readonly<{ title: string; summary: string; link: string | null }>;
 
-/** The inbox items written, and who got none, by why. Whether an item was read is not told. */
+/**
+ * The inbox items written, and who got none, by why. Whether an item was read
+ * is not told. A Team's leader reads of a few people only how many got none:
+ * the reasons are null and everyone is in `reason_withheld`.
+ */
 export type InboxCounts = Readonly<{
   written: number;
-  skipped: Readonly<Partial<Record<InboxSkip, number>>>;
+  skipped: Readonly<Partial<Record<InboxSkip, number | null> & { reason_withheld: number }>>;
 }>;
 
 export type InboxSkip = "no_account" | "preference" | "no_consent" | "disabled" | "already_received";
@@ -53,7 +57,7 @@ export function inboxSkips({ skipped }: Pick<InboxCounts, "skipped">): string[] 
 }
 
 /** How many got none. */
-export const inboxSkippedTotal = ({ skipped }: Pick<InboxCounts, "skipped">) => Object.values(skipped).reduce((sum, count) => sum + (count ?? 0), 0);
+export const inboxSkippedTotal = ({ skipped }: Pick<InboxCounts, "skipped">) => Object.values(skipped).reduce<number>((sum, count) => sum + (count ?? 0), 0);
 
 /** The most an inbox item says, in characters. */
 export const INBOX_LIMITS = { title: 200, summary: 1000 } as const;
