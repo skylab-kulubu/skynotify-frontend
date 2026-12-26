@@ -154,7 +154,7 @@ export function sendPlan(
 
   const fieldWarned = sendFieldWarnings(fields, draft.fields, { free: draft.what === "free" && mail });
   const peopleWarned = people?.warnings ?? [];
-  const unnamed = draft.audience === "form" && nameExpected ? (draft.formSource?.unnamed_count ?? 0) : 0;
+  const unnamed = draft.audience === "form" && mail && nameExpected ? (draft.formSource?.unnamed_count ?? 0) : 0;
   const warnings: SendWarnings = {
     fields: fieldWarned,
     people: peopleWarned,
@@ -336,8 +336,8 @@ function checkAdvice({ canSeeSends }: Checking): string {
 export function sendFailure(error: unknown, to: "list" | "person" | "form", checking: Checking): SendFailure {
   const refusal = asApiError(error);
   const { status } = refusal;
-  // core's preferences could not be read (ticket 09): nothing was queued, so it may be sent again as it is.
-  if (refusal.code === "mail_task.preference_unavailable") return { kind: "notSent", reason: refusal.message, code: refusal.code };
+  // core's preferences, or whose accounts the respondents' addresses are, could not be read: nothing was queued, so it may be sent again as it is.
+  if (refusal.code === "mail_task.preference_unavailable" || refusal.code === "send.inbox_accounts_unavailable") return { kind: "notSent", reason: refusal.message, code: refusal.code };
   if (status === 0 || status === 408 || status >= 500) {
     const cause = status === 0 ? "Sunucudan yanıt gelmedi." : `Sunucu bir hatayla yanıt verdi (HTTP ${status}).`;
     const open = to === "list" ? "Gönderim açılmış olabilir." : "Bu kişiye gönderim açılmış olabilir.";

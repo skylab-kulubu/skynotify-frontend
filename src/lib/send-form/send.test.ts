@@ -551,6 +551,12 @@ describe("what the form offers and shows", () => {
     const source = { id: "a16bec36-7243-4bb7-82dd-c3c4a2315a78", form_id: LIST_ID, form_title: "Kayıt", recipient_count: 40, unnamed_count: 3, prepared_at: "2026-10-17T00:00:00Z" };
     const form = sendPlan(draft({ what: "free", template: FREE, fields: named, audience: "form", formSource: source, list: null }));
     assert.ok(form.warnings.lines.includes(unnamedRespondents(3)));
+    // The inbox alone greets nobody by name.
+    const greeting = { ...FREE, subject: "Sayın {{.FullName}}" };
+    const linesOf = (email: boolean) =>
+      sendPlan(draft({ what: "free", template: greeting, fields: named, audience: "form", formSource: source, list: null, delivery: { email, inbox: true, title: "Buluşma", summary: "", link: "" } })).warnings.lines;
+    assert.ok(linesOf(true).includes(unnamedRespondents(3)));
+    assert.deepEqual(linesOf(false), []);
     const unnamedLine = (fields: SendDraft["fields"]) =>
       sendPlan(draft({ what: "free", template: FREE, fields, audience: "form", formSource: source, list: null })).warnings.lines.some((line) =>
         line.startsWith("Forms kaynağında"),

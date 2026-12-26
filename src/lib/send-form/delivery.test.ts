@@ -28,6 +28,9 @@ describe("the channels the form offers", () => {
       // Picked for a group and then sent elsewhere, it goes by mail.
       assert.equal(inboxAlone(deliveryFor(INBOX, offer)), false);
     }
+    // The people of a legacy transfer are respondents too: they are not told that respondents have it.
+    const legacy = channelOffer({ available: true, audience: "people", list: null, legacyPeople: true });
+    assert.equal(legacy?.closed, "Forms'tan eski yolla aktarılan kişilere yalnız e-posta gider.");
   });
 });
 
@@ -127,7 +130,11 @@ describe("the channels on Gözden geçir", () => {
       ["duyuru", "Yalnız hesabı olan ve duyuruyu alabilen yanıtlayanlara yazılır."],
       ["islem", "Yalnız hesabı olan yanıtlayanlara yazılır."],
     ]) {
-      assert.deepEqual(channelLines({ ...deliveryFields(INBOX), form_source_id: "kaynak", purpose }, null), [{ label: "Kutu", count: null, notes: [note] }]);
+      const form = { form_source_id: "kaynak", purpose };
+      assert.deepEqual(channelLines({ ...deliveryFields({ ...INBOX, email: true }), ...form }, null)?.at(-1), { label: "Kutu", count: null, notes: [note] });
+      assert.deepEqual(channelLines({ ...deliveryFields(INBOX), ...form }, null), [
+        { label: "Kutu", count: null, notes: [note, "E-posta gitmez; hesabı olmayan yanıtlayanlar hiçbir şey almaz."] },
+      ]);
     }
   });
 });

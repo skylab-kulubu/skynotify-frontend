@@ -30,12 +30,16 @@ export function channelOffer({
   available,
   audience,
   list,
+  legacyPeople = false,
 }: {
   available: boolean;
   audience: "list" | "people" | "form" | "team";
   list: Pick<ListRow, "external"> | null;
+  /** The people came from a legacy Forms transfer: respondents, but known by address alone. */
+  legacyPeople?: boolean;
 }): ChannelOffer | null {
   if (!available) return null;
+  if (legacyPeople) return { closed: "Forms'tan eski yolla aktarılan kişilere yalnız e-posta gider." };
   const accounts = audience === "team" || audience === "form" || (audience === "list" && list?.external === true);
   return { closed: accounts ? null : "Kutu yalnız kulüp gruplarına, ekiplere ve form yanıtlayanlarına açık." };
 }
@@ -50,6 +54,9 @@ export const inboxAlone = ({ email, inbox }: Pick<DeliveryInput, "email" | "inbo
 /** Who of a form's respondents gets an inbox item: SkyNotify knows them by address, and asks core as it sends. */
 const formInbox = (purpose: unknown) =>
   purpose === "islem" ? "Yalnız hesabı olan yanıtlayanlara yazılır." : "Yalnız hesabı olan ve duyuruyu alabilen yanıtlayanlara yazılır.";
+
+/** Said when such a send goes to the inbox alone. */
+const FORM_INBOX_ALONE = "E-posta gitmez; hesabı olmayan yanıtlayanlar hiçbir şey almaz.";
 
 /** A channel on Gözden geçir: how many it reaches, and who it does not, by why. */
 export type ChannelLine = Readonly<{ label: string; count: string | null; notes: readonly string[] }>;
@@ -67,7 +74,7 @@ export function channelLines(request: Partial<DeliveryFields> & Readonly<{ team_
       notes: skips?.reasons ? [count!.not_sent > 0 ? `${people(count!.not_sent)} almayacak: ${skips.reasons}` : skips.reasons] : [],
     });
   }
-  const uncounted = request.form_source_id ? [formInbox(request.purpose)] : request.team_ids ? ["Kutu sayısı sunduktan sonra istekte görünür."] : [];
+  const uncounted = request.form_source_id ? [formInbox(request.purpose), ...(goesByMail(request) ? [] : [FORM_INBOX_ALONE])] : request.team_ids ? ["Kutu sayısı sunduktan sonra istekte görünür."] : [];
   lines.push({ label: "Kutu", count: count?.inbox ? people(count.inbox.written) : null, notes: count?.inbox ? inboxSkips(count.inbox) : uncounted });
   return lines;
 }

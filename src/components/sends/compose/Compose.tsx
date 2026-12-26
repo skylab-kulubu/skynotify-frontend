@@ -279,7 +279,8 @@ export function Compose({
   const modeRead = trackingState.status === 'success';
   const inboxWaits = prefill?.delivery?.inbox === true && (!modeRead || trackingMode.inbox === null);
   const timeWaits = prefill?.scheduledAt !== undefined && (!modeRead || trackingMode.approvalSchedule === null);
-  const offer = channelOffer({ available: trackingMode.inbox === true || inboxWaits, audience, list });
+  const legacyPeople = legacyForms && audience === 'people';
+  const offer = channelOffer({ available: trackingMode.inbox === true || inboxWaits, audience, list, legacyPeople });
   const delivery = deliveryFor(pickedDelivery, offer);
   // The inbox alone sends no mail: no fields, no subject, no tracking, no test. The request still names a template.
   const noMail = inboxAlone(delivery);
@@ -293,7 +294,6 @@ export function Compose({
   // Team mail's purpose is the server's, always shown fixed; only its statement is the sender's.
   // The people of a legacy Forms transfer get no duyuru, and a send that names no purpose is one: theirs is
   // always named, the mode known or not. A backend that takes no purpose ignores it.
-  const legacyPeople = legacyForms && audience === 'people';
   const purposeShown = (trackingMode.purpose || legacyPeople) && !team;
   // Team mail is asked nothing below.
   const purposeAudience: PurposeAudience = audience === 'team' ? 'list' : legacyPeople ? 'formPeople' : audience;
@@ -377,7 +377,7 @@ export function Compose({
     skipKey,
   );
   const skips = !skipRequest ? null : skipCount.status === 'loading' ? ('counting' as const) : skipCount.status === 'success' && skipCount.data ? skipLine(skipCount.data) : null;
-  const goes = check.ok && (check.plan.kind === 'list' || check.plan.kind === 'team') ? check.plan.request : null;
+  const goes = check.ok && check.plan.kind !== 'people' ? check.plan.request : null;
   const channels = goes && channelLines(goes, skipRequest && skipCount.status === 'success' ? skipCount.data : null);
 
   useEffect(() => {

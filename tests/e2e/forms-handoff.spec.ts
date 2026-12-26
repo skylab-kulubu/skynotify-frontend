@@ -190,6 +190,57 @@ test("a duyuru to a Forms source says who it skips; one about the application sk
   await expect(skipped).toHaveCount(0);
 });
 
+test("a send to a Forms source's inbox alone says so, and who gets nothing, before it goes", async ({ context, skynotify, signIn }) => {
+  await signIn("sender");
+  seedSubjectOnly(skynotify);
+  skynotify.openTracking({ purposes: true });
+  skynotify.openApprovalChannels();
+  await mockEverywhere(context, skynotify);
+  const now = Date.now();
+  await context.route(`${E2E_API_URL}/form_mail_sources/${SOURCE_ID}`, (route) =>
+    route.fulfill({
+      json: {
+        id: SOURCE_ID,
+        form_id: FORM_ID,
+        form_title: "Bahar kayıt formu",
+        owner_sub: VIEWER.sub,
+        recipient_count: 12,
+        unnamed_count: 2,
+        response_count: 12,
+        skipped_count: 0,
+        duplicate_count: 0,
+        prepared_at: new Date(now - 60_000).toISOString(),
+        expires_at: new Date(now + 3600_000).toISOString(),
+      },
+    }),
+  );
+  const { notify } = await formsPage(
+    context,
+    (binding) => ({ type: "skyforms:mail:source", ...binding, sourceId: SOURCE_ID, preparedByUserId: VIEWER.sub }),
+    now + 4 * 60_000,
+  );
+
+  const channels = notify.getByRole("group", { name: "Kanallar" });
+  await channels.getByRole("checkbox", { name: /^Uygulama içi kutu/ }).click();
+  await channels.getByRole("checkbox", { name: /^E-posta/ }).click();
+  await notify.getByLabel("Kutu başlığı").fill("Bahar şenliği");
+  await notify.getByRole("button", { name: "Devam", exact: true }).click();
+  const review = notify.getByRole("region", { name: "Gözden geçir", exact: true });
+  const nothing = "E-posta gitmez; hesabı olmayan yanıtlayanlar hiçbir şey almaz.";
+  await expect(review).toContainText(/Kanallar\s*Kutu/);
+  await expect(review).toContainText("Yalnız hesabı olan ve duyuruyu alabilen yanıtlayanlara yazılır.");
+  await expect(review).toContainText(nothing);
+
+  await notify.getByRole("button", { name: "Başvuruyla ilgili bilgi", exact: true }).click();
+  await notify.getByLabel(/^Bu posta alıcının kendi başvurusu ya da işlemi hakkında/).check();
+  await notify.getByRole("button", { name: "Gönder…", exact: true }).click();
+  const dialog = notify.getByRole("dialog");
+  await expect(dialog).toContainText("“Bahar kayıt formu” formunun 12 yanıtlayanı");
+  await expect(dialog).toContainText(/Kanallar\s*Kutu/);
+  await expect(dialog).toContainText("Yalnız hesabı olan yanıtlayanlara yazılır.");
+  await expect(dialog).toContainText(nothing);
+});
+
 test("the people of a legacy transfer get a mail about their application only", async ({ context, skynotify, signIn }) => {
   await signIn("sender");
   seedSubjectOnly(skynotify);

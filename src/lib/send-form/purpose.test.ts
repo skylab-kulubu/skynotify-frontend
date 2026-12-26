@@ -278,6 +278,12 @@ describe("a refused purpose", () => {
       reason: "İletişim tercihleri şu an okunamıyor. Birkaç dakika sonra yeniden dene.",
       code: "mail_task.preference_unavailable",
     });
+    // Nor was one to a Forms source's inbox, when the respondents' accounts could not be read.
+    assert.deepEqual(sendFailure(apiErrorFromResponse(503, JSON.stringify({ code: "send.inbox_accounts_unavailable" })), "form", checking), {
+      kind: "notSent",
+      reason: "Yanıtlayanların hesapları şu an okunamadı. Hiçbir şey gönderilmedi; biraz sonra tekrar dene.",
+      code: "send.inbox_accounts_unavailable",
+    });
     // Any other 503 may still have opened the send.
     assert.equal(sendFailure(apiErrorFromResponse(503, "{}"), "list", checking).kind, "uncertain");
   });

@@ -46,6 +46,9 @@ export function confirmedSend(chosen: Exclude<Confirming, { kind: 'submit' }>): 
   return null;
 }
 
+/** What of a send's request says where it goes. */
+type SentWhere = Partial<DeliveryFields> & Readonly<{ form_source_id?: string; purpose?: string }>;
+
 export const personText = ({ name, email }: PersonRow) => (name ? `${name} <${email}>` : email);
 
 /** The list and how many it mails; with `size` undefined its name alone, where each channel has a count of its own (ChannelCounts). */
@@ -56,18 +59,25 @@ export function audienceText(list: ListRow | null, size: number | null | undefin
   return `“${list.name}” listesi (${count})`;
 }
 
-/** The channels of a send that goes to the inbox, each with how many it reaches once counted; nothing for mail alone. */
-export function ChannelCounts({ goes, counted }: { goes: Partial<DeliveryFields>; counted: readonly ChannelLine[] | null }) {
+/** The channels of a send that goes to the inbox, each with how many it reaches once counted; nothing for mail alone. A form's respondents are not counted: it says who gets an item. */
+export function ChannelCounts({ goes, counted }: { goes: SentWhere; counted: readonly ChannelLine[] | null }) {
   const lines = channelLines(goes, null);
   if (!lines) return null;
   return (
     <div>
       <dt className="text-xs text-subtle-foreground">Kanallar</dt>
-      {lines.map(({ label }) => {
+      {lines.map(({ label, notes }) => {
         const count = counted?.find((line) => line.label === label)?.count;
         return (
           <dd key={label} className="text-foreground">
             {count ? `${label}: ${count}` : label}
+            {goes.form_source_id
+              ? notes.map((note) => (
+                  <span key={note} className="block text-xs text-muted-foreground">
+                    {note}
+                  </span>
+                ))
+              : null}
           </dd>
         );
       })}
@@ -126,7 +136,7 @@ export function ConfirmSend({
   const source = (confirming?.kind === 'send' || confirming?.kind === 'submit') && confirming.plan.kind === 'form' ? confirming.plan.source : null;
   const plan = confirming?.kind === 'send' || confirming?.kind === 'submit' || confirming?.kind === 'resendList' ? confirming.plan : null;
   const toTeams = plan?.kind === 'team';
-  const goes: Partial<DeliveryFields> = plan?.kind === 'list' || plan?.kind === 'team' ? plan.request : {};
+  const goes: SentWhere = plan && plan.kind !== 'people' ? plan.request : {};
   const published = goesByMail(goes) ? `${draftNote ?? 'Yalnız yayımlanmış sürüm gönderilir.'} ` : '';
   const later = submission && time?.value.later === true;
   return (
