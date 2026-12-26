@@ -130,7 +130,7 @@ export function waitedAfterApproval(events: readonly Pick<SendEvent, "kind">[]):
   return events.some(({ kind }) => kind === "approval_sent" || kind === "approval_schedule_failed" || kind === "approval_cancelled");
 }
 
-/** The numbers an event tells, as short parts: "12 alıcı", "10 gönderildi · 2 atlandı". */
+/** The numbers an event tells, as short parts: "12 alıcı", "10 gönderildi · 2 gönderilmedi". */
 export function eventCounts(event: Pick<SendEvent, "kind" | "counts">): string[] {
   const counts = event.counts ?? {};
   const parts: string[] = [];
@@ -158,8 +158,8 @@ export function eventCounts(event: Pick<SendEvent, "kind" | "counts">): string[]
       break;
     case "finished":
       add(counts.sent, "gönderildi");
-      add(counts.failed, "başarısız");
-      add(counts.skipped, "atlandı");
+      add(counts.failed, "ulaşmadı");
+      add(counts.skipped, "gönderilmedi");
       add(counts.cancelled, "iptal");
       add(counts.retries, "alıcı yeniden denendi");
       break;

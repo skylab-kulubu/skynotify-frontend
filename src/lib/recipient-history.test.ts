@@ -75,6 +75,8 @@ describe("Kişi geçmişi", () => {
   it("shows a mail sent to an address that does not exist as not reached", () => {
     assert.equal(historyStatus({ status: "sent", undelivered: false }), "sent");
     assert.equal(historyStatus({ status: "sent", undelivered: true }), "failed");
+    assert.equal(historyStatus({ status: "failed", skipped: true }), "skipped");
+    assert.equal(historyStatus({ status: "failed" }), "failed");
     assert.equal(historyStatus({ status: "processing" }), "processing");
     assert.equal(historyStatus({ status: "unknown" }), "pending");
   });

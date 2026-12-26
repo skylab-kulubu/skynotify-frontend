@@ -77,6 +77,8 @@ describe("mailFailure", () => {
 describe("mailShownStatus", () => {
   it("reads an undelivered mail as not reached, an unknown status as pending", () => {
     assert.equal(mailShownStatus({ status: "sent", undelivered: true }), "failed");
+    assert.equal(mailShownStatus({ status: "failed", undelivered: false, skipped: true }), "skipped");
+    assert.equal(mailShownStatus({ status: "failed", undelivered: false, skipped: false }), "failed");
     assert.equal(mailShownStatus({ status: "processing", undelivered: false }), "processing");
     assert.equal(mailShownStatus({ status: "odd", undelivered: false }), "pending");
   });
@@ -306,6 +308,7 @@ describe("deliveryFacts", () => {
     for (const [failure_class, error, last] of [
       ["same_person", "suppressed: same_person", ["Neden", "Aynı kişinin öteki adresi kullanıldı"]],
       ["preference", "suppressed: no_announcement_consent", ["Neden", "Duyuru izni yok"]],
+      ["preference", "preference: inactive", ["Neden", "Hesabı kapalı"]],
       ["preference", "suppressed: unsubscribed", ["Neden", "Almak istemiyor"]],
       ["preference", "preference: opted_out", ["Neden", "Almak istemiyor"]],
       ["reserved", "reserved_domain: not sent, the address is in a domain", ["Neden", "Örnek adres"]],

@@ -49,10 +49,11 @@ export type RecipientCounts = Readonly<Record<RecipientStatus, number> & { cance
  * null when not known) and a report said the rest later (in sent):
  * returnedCount. suppressed were never sent (in failed); suppressed_but_sent
  * were account mail sent to a suppressed address anyway, flagged (in their
- * status).
+ * status). opted_out, inactive and ambiguous were never sent either (in
+ * failed, not in suppressed).
  */
 export type SendRecipientCounts = RecipientCounts &
-  Readonly<Partial<Record<"suppressed" | "suppressed_but_sent", number>>> &
+  Readonly<Partial<Record<"suppressed" | "suppressed_but_sent" | "opted_out" | "inactive" | "ambiguous", number>>> &
   Readonly<Partial<Record<"undelivered" | "refused", number | null>>>;
 
 /** Who a send went to. Fields that do not apply to the kind are null. */
@@ -271,17 +272,30 @@ export const RECIPIENT_STATUS_LABEL: Readonly<Record<RecipientStatus, string>> =
 };
 
 /** A recipient's status on a send's page: whether the mail reached them. */
-export const RECIPIENT_SHOWN_LABEL: Readonly<Record<RecipientStatus, string>> = {
+export const RECIPIENT_SHOWN_LABEL: Readonly<Record<RecipientShown, string>> = {
   pending: "Sırada",
   processing: "Gönderiliyor",
   sent: "Ulaştı",
   failed: "Ulaşmadı",
+  skipped: "Gönderilmedi",
 };
 
 const RECIPIENT_STATUSES: readonly RecipientStatus[] = ["pending", "processing", "sent", "failed"];
 
 function asRecipientStatus(value: string | null | undefined): RecipientStatus | null {
   return RECIPIENT_STATUSES.find((status) => status === value) ?? null;
+}
+
+/** A recipient's status as the screens show it: `skipped` is a failed row that was not sent on purpose. */
+export type RecipientShown = RecipientStatus | "skipped";
+
+/** The failure classes that were never tried, on purpose; the backend's `skipped`. */
+const SKIPPED_CLASSES = ["suppressed", "preference", "same_person", "reserved", "cancelled"] as const;
+
+/** The status shown for a queue row: one sent to an address that does not exist did not reach them, and one never tried was not sent. */
+export function shownStatus({ status, undelivered, skipped }: Readonly<{ status: RecipientStatus; undelivered?: boolean; skipped?: boolean }>): RecipientShown {
+  if (undelivered) return "failed";
+  return status === "failed" && skipped ? "skipped" : status;
 }
 
 /** A queue row's status; a row without one is pending, as the queue's default is. */
@@ -548,10 +562,11 @@ export function readSendTab(params: URLSearchParams): SendTab {
 }
 
 /**
- * Tümü, Açmayan (a tracked send whose people the viewer sees) and Ulaşmayan;
+ * Tümü, Açmayan (a tracked send whose people the viewer sees), Ulaşmayan and
+ * Gönderilmeyen;
  * a queue status from an older link (Sırada, Gönderiliyor, Ulaştı) still filters.
  */
-export type RecipientFilter = RecipientStatus | "all" | "not_opened";
+export type RecipientFilter = RecipientShown | "all" | "not_opened";
 export type RecipientView = Readonly<{ status: RecipientFilter; page: number }>;
 
 export function sendHref(id: string, view: Partial<RecipientView> & { tab?: SendTab } = {}): string {
@@ -572,18 +587,38 @@ export function recipientMailHref(sendId: string, rowId: string): string {
 /** The recipients an address asks for: a filter and a page. */
 export function readRecipientView(params: URLSearchParams): RecipientView {
   const raw = params.get("status")?.trim().toLowerCase();
-  const status = raw === "not_opened" ? raw : asRecipientStatus(raw);
+  const status = raw === "not_opened" || raw === "skipped" ? raw : asRecipientStatus(raw);
   return { status: status ?? "all", page: pageFromSearch(params.get("page")) };
 }
 
-/** Whether a recipient's mail did not reach them: it failed, or it went out and a report said the address does not exist. */
-export function recipientNotReached(row: Pick<RecipientRow, "status" | "undelivered">): boolean {
-  return recipientStatus(row.status) === "failed" || row.undelivered === true;
+/** A recipient's status as the page shows it (shownStatus). A row without a class (an older backend) counts as tried. */
+export function recipientShownStatus(row: Pick<RecipientRow, "status" | "undelivered" | "failure_class">): RecipientShown {
+  return shownStatus({
+    status: recipientStatus(row.status),
+    undelivered: row.undelivered,
+    skipped: SKIPPED_CLASSES.some((name) => name === row.failure_class),
+  });
 }
 
-/** A recipient's status as the page shows it: one sent to an address that does not exist did not reach them. */
-export function recipientShownStatus(row: Pick<RecipientRow, "status" | "undelivered">): RecipientStatus {
-  return row.undelivered ? "failed" : recipientStatus(row.status);
+type Counted = Pick<Send, "recipient_counts"> & Partial<Pick<Send, "status" | "failures">>;
+
+/**
+ * How many of a send's failed recipients were not sent to on purpose. One
+ * send's page has them by class. The list has no classes: a send that does not
+ * read `failed` has no other failure (the backend's rule), and one that does
+ * is counted by its totals, which leave out the reserved addresses.
+ */
+export function skippedCount({ recipient_counts: counts, status, failures }: Counted): number {
+  if (failures) return SKIPPED_CLASSES.reduce((sum, name) => sum + (failures[name] ?? 0), 0);
+  if (status && status !== "failed") return counts.failed;
+  const { suppressed = 0, opted_out = 0, inactive = 0, ambiguous = 0, cancelled = 0 } = counts;
+  return Math.min(counts.failed, suppressed + opted_out + inactive + ambiguous + cancelled);
+}
+
+/** Whether nobody was tried: every recipient was skipped, which the API's status counts as failed. */
+export function allSkipped(send: Counted): boolean {
+  const { failed } = send.recipient_counts;
+  return failed > 0 && recipientSummary(send.recipient_counts).total === failed && skippedCount(send) === failed;
 }
 
 /** How many of a send's mails came back after they went out (in sent); null when SkyNotify does not know, which is not zero. */
@@ -601,16 +636,19 @@ export function returnedText(counts: SendRecipientCounts): string | null {
   return returned === null && counts.sent > 0 ? "geri dönen bilinmiyor" : null;
 }
 
-/** The four figures over a send: who it reached, who opened and clicked (a tracked send), who it did not reach. */
-export function sendFigures(counts: SendRecipientCounts): {
+/** A send's figures: who it reached, who it was tried for and did not reach, and who it was not sent to on purpose. */
+export function sendFigures(send: Counted): {
   total: number;
   reached: number;
   notReached: number;
+  skipped: number;
   reachedHint: string | undefined;
   notReachedHint: string | undefined;
 } {
+  const counts = send.recipient_counts;
   const { total } = recipientSummary(counts);
   const returned = returnedCount(counts);
+  const skipped = skippedCount(send);
   const waiting = counts.pending + counts.processing;
   const reachedParts: string[] = [];
   if (waiting) reachedParts.push(`${formatCount(waiting)} sırada`);
@@ -624,7 +662,8 @@ export function sendFigures(counts: SendRecipientCounts): {
   return {
     total,
     reached: Math.max(0, counts.sent - (returned ?? 0)),
-    notReached: counts.failed + (returned ?? 0),
+    notReached: counts.failed - skipped + (returned ?? 0),
+    skipped,
     reachedHint: reachedParts.length > 0 ? reachedParts.join(" · ") : undefined,
     notReachedHint: notReachedParts.length > 0 ? notReachedParts.join(" · ") : undefined,
   };
@@ -659,6 +698,26 @@ export function fetchRecipientPage(
   const range = pageRange(view.page, RECIPIENT_PAGE_SIZE);
   const query = view.status === "all" || view.status === "not_opened" ? range : { status: view.status, ...range };
   return api.getPage<RecipientRow>(`/mail_tasks/${id}/queue`, { query, signal });
+}
+
+/** The API's longest page. */
+const LONGEST_PAGE = 100;
+
+/**
+ * One page of the recipients a send was tried for and did not reach, when it
+ * also skipped some: the API's `failed` holds both and no filter leaves the
+ * skipped out, so the failed rows are read whole and paged here.
+ */
+export async function fetchNotReachedPage(api: ApiClient, id: string, page: number, signal?: AbortSignal): Promise<ApiPage<RecipientRow>> {
+  const rows: RecipientRow[] = [];
+  for (let start = 0; ; start += LONGEST_PAGE) {
+    const { items } = await api.getPage<RecipientRow>(`/mail_tasks/${id}/queue`, { query: { status: "failed", _start: start, _end: start + LONGEST_PAGE }, signal });
+    rows.push(...items);
+    if (items.length < LONGEST_PAGE) break;
+  }
+  const items = rows.filter((row) => recipientShownStatus(row) === "failed");
+  const { _start, _end } = pageRange(page, RECIPIENT_PAGE_SIZE);
+  return { items: items.slice(_start, _end), total: items.length };
 }
 
 /** One recipient's mail as it was sent; the access says whether its parts are there. */

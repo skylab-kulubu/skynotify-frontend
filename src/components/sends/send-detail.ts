@@ -7,8 +7,7 @@ import { linkNames, mailButtons, type LinkFacts } from "@/components/common/link
 import {
   formatCount,
   readRecipientView,
-  recipientNotReached,
-  recipientStatus,
+  recipientShownStatus,
   RECIPIENT_SHOWN_LABEL,
   sendHref,
   type RecipientRow,
@@ -54,7 +53,7 @@ export type FilterOption = Readonly<{ value: DetailFilter; label: string; count?
 export type OpenCounts = Readonly<{ notReached: number; opened: number; notOpened: number; automatedOnly: number; clicked: number }>;
 
 /**
- * Tümü, Ulaşmayan, Sırada; for a tracked send whose people the viewer reads,
+ * Tümü, Ulaşmayan, Gönderilmeyen (a send that skipped some), Sırada; for a tracked send whose people the viewer reads,
  * Açılma görüldü, Açmayan, Yalnız otomatik and — only for a mail with buttons the
  * backend names — Tıklayan. A joined list counts them (`opens`); a list too
  * big to join asks the API for each (`byServer`), uncounted. An older link's
@@ -65,12 +64,13 @@ export type OpenCounts = Readonly<{ notReached: number; opened: number; notOpene
 export function detailFilters(
   counts: SendRecipientCounts,
   current: DetailFilter,
-  { opens = null, byServer = false, buttons = false }: { opens?: OpenCounts | null; byServer?: boolean; buttons?: boolean } = {},
+  { skipped = 0, opens = null, byServer = false, buttons = false }: { skipped?: number; opens?: OpenCounts | null; byServer?: boolean; buttons?: boolean } = {},
 ): FilterOption[] {
   const total = counts.pending + counts.processing + counts.sent + counts.failed;
   const filters: FilterOption[] = [
     { value: "all", label: "Tümü", count: total },
-    { value: "failed", label: "Ulaşmayan", count: opens ? opens.notReached : counts.failed },
+    { value: "failed", label: "Ulaşmayan", count: opens ? opens.notReached : counts.failed - skipped },
+    ...(skipped > 0 || current === "skipped" ? [{ value: "skipped", label: "Gönderilmeyen", count: skipped } as const] : []),
     { value: "pending", label: RECIPIENT_SHOWN_LABEL.pending, count: counts.pending },
   ];
   if (opens || byServer) {
@@ -138,7 +138,7 @@ type JoinedTracking = Readonly<{
   automated_only: boolean;
   clicked_links: readonly ClickedLink[];
 }>;
-type JoinedItem = Readonly<{ row: Pick<RecipientRow, "status" | "undelivered">; tracking: JoinedTracking | null }>;
+type JoinedItem = Readonly<{ row: Pick<RecipientRow, "status" | "undelivered" | "failure_class">; tracking: JoinedTracking | null }>;
 
 const opened = (tracking: JoinedTracking | null) => Boolean(tracking && (tracking.first_open_at || tracking.first_likely_human_open_at));
 
@@ -148,8 +148,6 @@ export function keptBy(filter: DetailFilter, item: JoinedItem, buttons: Readonly
   switch (filter) {
     case "all":
       return true;
-    case "failed":
-      return recipientNotReached(row);
     case "opened":
       return opened(tracking);
     case "not_opened":
@@ -160,7 +158,7 @@ export function keptBy(filter: DetailFilter, item: JoinedItem, buttons: Readonly
     case "clicked":
       return Boolean(tracking?.clicked_links.some((link) => buttons.has(link.link_id)));
     default:
-      return recipientStatus(row.status) === filter;
+      return recipientShownStatus(row) === filter;
   }
 }
 

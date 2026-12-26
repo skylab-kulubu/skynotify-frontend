@@ -209,9 +209,13 @@ describe("a recipient's row", () => {
     ]);
   });
 
-  it("tells who never gave their announcement consent from who said no", () => {
+  it("tells who gave no consent, and whose account cannot be asked, from who said no", () => {
     const badge = (error: string | null) => rowRetryBadges({ failure_class: "preference", error })[0]?.label;
     assert.equal(badge("suppressed: no_announcement_consent"), "Duyuru izni yok");
+    assert.equal(badge("suppressed: no_promotional_consent"), "Tanıtım izni yok");
+    assert.equal(badge("preference: inactive"), "Hesabı kapalı");
+    assert.equal(badge("preference: ambiguous"), "Adres birden çok hesapta");
+    assert.equal(badge("preference: opted_out"), "Almak istemiyor");
     assert.equal(badge("suppressed: unsubscribed"), "Almak istemiyor");
     assert.equal(badge(null), "Almak istemiyor");
   });

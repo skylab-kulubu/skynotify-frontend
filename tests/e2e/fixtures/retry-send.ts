@@ -31,6 +31,9 @@ type Row = {
   attempts: number;
 };
 
+/** Never tried, on purpose: the queue's `status=skipped`; its `failed` holds them too. */
+const SKIPPED = ["suppressed", "preference", "reserved", "cancelled"];
+
 const CLASSES = ["transient", "permanent", "suppressed", "preference", "reserved", "render", "cancelled", "uncertain"] as const;
 
 function row(index: number, name: string, status: Row["status"], failure: string | null = null, error: string | null = null, manualRetries = 0): Row {
@@ -141,9 +144,14 @@ export class RetrySend {
     };
   }
 
+  private withStatus(status: string | null) {
+    if (status === "skipped") return this.rows.filter((item) => item.status === "failed" && SKIPPED.includes(item.failure_class ?? ""));
+    return status ? this.rows.filter((item) => item.status === status) : this.rows;
+  }
+
   private queue(search: URLSearchParams) {
     const status = search.get("status");
-    const rows = status ? this.rows.filter((item) => item.status === status) : this.rows;
+    const rows = this.withStatus(status);
     const start = Number(search.get("_start") ?? 0);
     const end = Number(search.get("_end") ?? 25);
     return rows.slice(start, end).map((item) => ({
@@ -203,7 +211,7 @@ export class RetrySend {
     if (method === "GET" && rest === "") return json(200, this.send());
     if (method === "GET" && rest === "/queue") {
       const status = url.searchParams.get("status");
-      const total = status ? this.rows.filter((item) => item.status === status).length : this.rows.length;
+      const total = this.withStatus(status).length;
       return json(200, this.queue(url.searchParams), { "X-Total-Count": String(total) });
     }
     if (method === "GET" && rest === "/events") return json(200, this.events);

@@ -9,9 +9,9 @@ import { SendStatusBadge } from '@/components/sends/StatusBadge';
 import { sendWaits } from '@/lib/send-schedule';
 import { sendAudienceLabel, formatCount, formatSendTime, peopleLabel, sendFigures, templateLabel, type AudienceLabel, type Send } from '@/lib/sends';
 
-/** "12 / 12", and under it "3 ulaşmadı" in red, or "4 sırada" while some wait. */
-export function Delivery({ send }: { send: Pick<Send, 'recipient_counts'> }) {
-  const figures = sendFigures(send.recipient_counts);
+/** "12 / 12", and under it "3 ulaşmadı" in red, or "4 sırada" while some wait; then "2 gönderilmedi", who was skipped. */
+export function Delivery({ send }: { send: Pick<Send, 'recipient_counts' | 'status' | 'failures'> }) {
+  const figures = sendFigures(send);
   if (figures.total === 0) return <span className="text-xs text-muted-foreground">—</span>;
   const waiting = send.recipient_counts.pending + send.recipient_counts.processing;
   return (
@@ -24,6 +24,7 @@ export function Delivery({ send }: { send: Pick<Send, 'recipient_counts'> }) {
       ) : waiting > 0 ? (
         <span className="text-2xs text-warning">{formatCount(waiting)} sırada</span>
       ) : null}
+      {figures.skipped > 0 ? <span className="text-2xs text-muted-foreground">{formatCount(figures.skipped)} gönderilmedi</span> : null}
     </span>
   );
 }

@@ -31,7 +31,7 @@ import { pageRange, readPage, readSearch, viewHref } from "../list-view";
 import { isErasedSubject, personLabel, recipientLabel, samePerson } from "../people";
 import { goesByMail, inboxSkippedTotal, type InboxCounts, type InboxMessage, type SendChannels } from "../send-channels";
 import type { GroupSkipped } from "../send-form/skips";
-import { RECIPIENT_STATUS_LABEL, SEND_LIST_PATH, audienceLabel, formatCount, type AudienceLabel, type SendAudience } from "../sends";
+import { RECIPIENT_SHOWN_LABEL, RECIPIENT_STATUS_LABEL, SEND_LIST_PATH, audienceLabel, formatCount, type AudienceLabel, type SendAudience } from "../sends";
 import type { StoredPurpose } from "../send-form/purpose";
 
 export const APPROVAL_PAGE_SIZE = 25;
@@ -649,7 +649,8 @@ const countOrUnknown = (count: number | null) => (count === null ? "Bilinmiyor" 
 /**
  * The result's numbers as the request's page lists them, with the words of a
  * send's recipient statuses: sent, skipped and failed always, pending while
- * there are any, those it did not reach when the backend counts them, and the
+ * there are any, those refused for good when the backend counts them (in sent or
+ * in failed too, so not the "Ulaşmadı" of a send's page), and the
  * summed opens and clicks when they are given (not when the backend could not
  * read them: tracking null), or why they are withheld. `mail` false, for one
  * that went to the inbox alone, leaves the mail's numbers out. Then the inbox:
@@ -666,11 +667,11 @@ export function approvalResultFacts(
   if (mail) {
     facts.push(
       { term: RECIPIENT_STATUS_LABEL.sent, value: formatCount(result.sent) },
-      { term: "Atlandı", value: formatCount(result.skipped) },
+      { term: RECIPIENT_SHOWN_LABEL.skipped, value: formatCount(result.skipped) },
       { term: RECIPIENT_STATUS_LABEL.failed, value: formatCount(result.failed) },
     );
     if (result.pending > 0) facts.push({ term: RECIPIENT_STATUS_LABEL.pending, value: formatCount(result.pending) });
-    if (result.undelivered !== undefined) facts.push({ term: "Ulaşmadı", value: countOrUnknown(result.undelivered) });
+    if (result.undelivered !== undefined) facts.push({ term: "Kalıcı ret", value: countOrUnknown(result.undelivered) });
   }
   if (result.tracking) {
     facts.push(

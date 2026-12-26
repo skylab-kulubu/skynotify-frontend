@@ -13,7 +13,7 @@ import { ApiError } from "./api/errors";
 import { viewerName } from "./content-views";
 import { formatClubTime } from "./format";
 import { failureClassLabel } from "./send-retry";
-import { sendHref, type RecipientStatus } from "./sends";
+import { sendHref, shownStatus, type RecipientShown, type RecipientStatus } from "./sends";
 import { mailButtons, linkNames, linkTarget, type LinkFacts } from "@/components/common/links";
 
 export type RecipientMailEvent = Readonly<{
@@ -82,10 +82,9 @@ export function fetchRecipientMail(api: ApiClient, sendId: string, rowId: string
 
 const RECIPIENT_STATUSES: readonly RecipientStatus[] = ["pending", "processing", "sent", "failed"];
 
-/** The mail's status as the send's list shows it: sent to an address that does not exist did not reach them. */
-export function mailShownStatus(mail: Pick<RecipientMail, "status" | "undelivered">): RecipientStatus {
-  if (mail.undelivered) return "failed";
-  return RECIPIENT_STATUSES.find((status) => status === mail.status) ?? "pending";
+/** The mail's status as the send's list shows it (shownStatus). */
+export function mailShownStatus(mail: Pick<RecipientMail, "status" | "undelivered" | "skipped">): RecipientShown {
+  return shownStatus({ ...mail, status: RECIPIENT_STATUSES.find((status) => status === mail.status) ?? "pending" });
 }
 
 /** Sent, then came back. A mail refused while it was being sent is `undelivered` too, but it never went. */

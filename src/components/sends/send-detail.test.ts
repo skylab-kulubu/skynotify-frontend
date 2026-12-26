@@ -16,6 +16,15 @@ describe("a send's recipient filters", () => {
     ]);
   });
 
+  it("add Gönderilmeyen for a send that skipped some, out of Ulaşmayan's count", () => {
+    assert.deepEqual(detailFilters(counts, "all", { skipped: 2 }).slice(1, 3), [
+      { value: "failed", label: "Ulaşmayan", count: 1 },
+      { value: "skipped", label: "Gönderilmeyen", count: 2 },
+    ]);
+    assert.equal(detailFilters(counts, "skipped").some((filter) => filter.value === "skipped"), true);
+    assert.deepEqual(readDetailView(new URLSearchParams("status=skipped")), { status: "skipped", page: 1 });
+  });
+
   it("add the open filters where the opens are joined in, counted, and Ulaşmayan counts the returned mail there", () => {
     const opens = { notReached: 4, opened: 6, notOpened: 4, automatedOnly: 2, clicked: 3 };
     assert.deepEqual(
@@ -150,6 +159,13 @@ describe("a joined list's filters", () => {
   it("count no click on a link that is not the mail's button (the frame's, or one before B-2)", () => {
     assert.equal(keptBy("clicked", items[2], buttons), false);
     assert.equal(openCounts(items, new Map()).clicked, 0);
+  });
+
+  it("keep who was skipped apart from who was not reached", () => {
+    const skipped = { row: { status: { mail_queue_status: "failed", valid: true }, failure_class: "same_person" }, tracking: null };
+    assert.equal(keptBy("skipped", skipped, buttons), true);
+    assert.equal(keptBy("failed", skipped, buttons), false);
+    assert.equal(openCounts([...items, skipped], buttons).notReached, 1);
   });
 
   it("keep the queue's filters as they were", () => {

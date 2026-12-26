@@ -50,16 +50,23 @@ export const FAILURE_CLASS_LABEL: Readonly<Record<FailureClass, string>> = {
 };
 
 /**
- * A row's class in words. `preference` holds two different things, told apart
- * by the row's error: the person said no, or never gave their announcement
- * consent. Null for a class the panel does not know.
+ * A row's class in words. `preference` holds different things, told apart by
+ * the row's error: the person said no, or one of PREFERENCE_LABEL. Null for a
+ * class the panel does not know.
  */
 export function failureClassLabel(value: string | null | undefined, error: string | null | undefined): string | null {
   const failure = asFailureClass(value);
   if (!failure) return null;
-  if (failure === "preference" && error?.trim() === "suppressed: no_announcement_consent") return "Duyuru izni yok";
-  return FAILURE_CLASS_LABEL[failure];
+  return (failure === "preference" && PREFERENCE_LABEL[error?.trim() ?? ""]) || FAILURE_CLASS_LABEL[failure];
 }
+
+/** The errors of `preference` where the person did not say no: no consent given, or an account that cannot be asked. */
+const PREFERENCE_LABEL: Readonly<Record<string, string>> = {
+  "suppressed: no_announcement_consent": "Duyuru izni yok",
+  "suppressed: no_promotional_consent": "Tanıtım izni yok",
+  "preference: inactive": "Hesabı kapalı",
+  "preference: ambiguous": "Adres birden çok hesapta",
+};
 
 /** What stays, after a count: "3 kalıcı ret". The backend counts who said no and who never gave consent as one (`preference`). */
 const LEFT_TEXT: Readonly<Record<RetryLeftReason, string>> = {
