@@ -1,3 +1,13 @@
 import { defineConfig } from "@playwright/test";
-import site from "./playwright.config";
-export default defineConfig({ ...site, webServer: undefined, reporter: [["dot"], ["json"]], use: { ...site.use, trace: JSON.parse(process.env.T ?? '"off"') } });
+import base from "./playwright.config";
+export default defineConfig({
+  ...base,
+  webServer: undefined,
+  reporter: [["dot"], ["json"]],
+  use: {
+    ...base.use,
+    trace: JSON.parse(process.env.T ?? '"off"'),
+    launchOptions: { args: JSON.parse(process.env.ARGS ?? "[]") },
+    ...(process.env.DUZ ? { extraHTTPHeaders: { "Accept-Encoding": "identity" } } : {}),
+  },
+});
