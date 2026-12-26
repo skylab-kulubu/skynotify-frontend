@@ -198,7 +198,8 @@ export type ApprovalPreview = Readonly<{
  * `handlers.MailApprovalResult`): its submitter reads it without the send
  * screens' role. No person is in it; a request to people has one total.
  * `tracking` sums the opens and clicks of its tracked sends, null when none
- * was tracked or when the backend could not read them in time.
+ * was tracked, when the backend could not read them in time or when it
+ * withholds them (`tracking_withheld`).
  */
 export type ApprovalResult = Readonly<{
   sent: number;
@@ -207,10 +208,13 @@ export type ApprovalResult = Readonly<{
   failed: number;
   /** Still queued or being sent. */
   pending: number;
-  tracking: Readonly<{ tracked_recipients: number; opened: number; clicked: number }> | null;
+  /** Mail refused for good, in sent or in failed too; null while the bounces are not known. Absent from an older backend. */
+  undelivered?: number | null;
+  /** clicked: null when a send's links could not be told from the theme's. */
+  tracking: Readonly<{ tracked_recipients: number; opened: number; clicked: number | null }> | null;
   /** The inbox items written; null without the inbox, or when they could not be read. Absent from a backend before the channels. */
   inbox?: InboxCounts | null;
-  /** Always false since B8 (nothing is withheld); an older backend's true reads as no tracking. */
+  /** tracking is null because fewer than 10 people were tracked: only for a Team's leader without SkyNotify's role. */
   tracking_withheld?: boolean;
 }>;
 
@@ -638,21 +642,25 @@ export function notificationNote(notification: ApprovalNotification | undefined 
   return say ? say(notification) : `Bildirim e-postası herkese gitmedi (${notification.problem}).`;
 }
 
+const countOrUnknown = (count: number | null) => (count === null ? "Bilinmiyor" : formatCount(count));
+
 /**
  * The result's numbers as the request's page lists them, with the words of a
  * send's recipient statuses: sent, skipped and failed always, pending while
- * there are any, and the summed opens and clicks when they are given (not
- * when the backend could not read them: tracking null). `mail` false, for one
+ * there are any, those it did not reach when the backend counts them, and the
+ * summed opens and clicks when they are given (not when the backend could not
+ * read them: tracking null), or why they are withheld. `mail` false, for one
  * that went to the inbox alone, leaves the mail's numbers out. Then the inbox:
  * how many items were written, and how many got none. Null without a result
  * (any request not approved, or an older backend): the page shows no block.
+ * `wide`: words where the others have a number, so the page gives them more room.
  */
 export function approvalResultFacts(
   result: ApprovalResult | undefined | null,
   { mail = true }: { mail?: boolean } = {},
-): ReadonlyArray<Readonly<{ term: string; value: string }>> | null {
+): ReadonlyArray<Readonly<{ term: string; value: string; wide?: boolean }>> | null {
   if (!result) return null;
-  const facts: { term: string; value: string }[] = [];
+  const facts: { term: string; value: string; wide?: boolean }[] = [];
   if (mail) {
     facts.push(
       { term: RECIPIENT_STATUS_LABEL.sent, value: formatCount(result.sent) },
@@ -660,13 +668,16 @@ export function approvalResultFacts(
       { term: RECIPIENT_STATUS_LABEL.failed, value: formatCount(result.failed) },
     );
     if (result.pending > 0) facts.push({ term: RECIPIENT_STATUS_LABEL.pending, value: formatCount(result.pending) });
+    if (result.undelivered !== undefined) facts.push({ term: "Ulaşmadı", value: countOrUnknown(result.undelivered) });
   }
   if (result.tracking) {
     facts.push(
       { term: "Takip edilen", value: formatCount(result.tracking.tracked_recipients) },
       { term: "Açılma görülen", value: formatCount(result.tracking.opened) },
-      { term: "Tıklayan", value: formatCount(result.tracking.clicked) },
+      { term: "Tıklayan", value: countOrUnknown(result.tracking.clicked) },
     );
+  } else if (result.tracking_withheld) {
+    facts.push({ term: "Açılma ve tıklama", value: "10 kişiden az, gösterilmiyor", wide: true });
   }
   if (result.inbox) {
     facts.push(
