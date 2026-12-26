@@ -228,7 +228,12 @@ jobs:
           key: ${{ steps.pw-cache.outputs.cache-primary-key }}
 
       # The config's webServer builds the panel and starts it on its own port.
+      # Playwright splits by the number of tests; the later files' tests take longer, so the first half
+      # gets more of them. The variable is Playwright's own but undocumented: without it the halves are
+      # equal in number.
       - name: yarn test:e2e
+        env:
+          PWTEST_SHARD_WEIGHTS: "59:41"
         run: yarn test:e2e --project=chromium --shard=${{ matrix.shard }}/2
 
       # The page as the failed step saw it (accessibility snapshot), readable in the log.
