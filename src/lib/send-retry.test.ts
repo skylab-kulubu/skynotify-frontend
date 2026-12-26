@@ -218,9 +218,9 @@ describe("a recipient's row", () => {
 
   it("says that the person got the mail at another of their addresses, not that they have no permission", () => {
     assert.deepEqual(rowRetryBadges({ failure_class: "same_person", error: "suppressed: same_person" }), [
-      { key: "class", label: "Aynı kişiye öteki adresinden gitti", tone: "neutral" },
+      { key: "class", label: "Aynı kişinin öteki adresi kullanıldı", tone: "neutral" },
     ]);
-    assert.equal(failuresText({ ...NONE, permanent: 1, same_person: 2 }), "1 kalıcı ret · 2 öteki adresinden alan");
+    assert.equal(failuresText({ ...NONE, permanent: 1, same_person: 2 }), "1 kalıcı ret · 2 öteki adresi kullanılan");
   });
 
   it("shows nothing for a row that did not fail and was not retried, or a class it does not know", () => {

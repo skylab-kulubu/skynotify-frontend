@@ -298,8 +298,8 @@ describe("deliveryFacts", () => {
     assert.equal(deliveryFacts(noConsent).find((fact) => fact.label === "Neden")?.value, "Duyuru izni yok");
     assert.equal(mailSteps(noConsent, () => null)[0].description, "Duyuru izni yok");
     const samePerson = mail({ status: "failed", skipped: true, failure_class: "same_person", error: "suppressed: same_person", sent_at: null, events: [{ kind: "skipped", at: "2026-09-20T09:15:01Z", reason: "same_person" }] });
-    assert.equal(deliveryFacts(samePerson).find((fact) => fact.label === "Neden")?.value, "Aynı kişiye öteki adresinden gitti");
-    assert.equal(mailSteps(samePerson, () => null)[0].description, "Aynı kişiye öteki adresinden gitti");
+    assert.equal(deliveryFacts(samePerson).find((fact) => fact.label === "Neden")?.value, "Aynı kişinin öteki adresi kullanıldı");
+    assert.equal(mailSteps(samePerson, () => null)[0].description, "Aynı kişinin öteki adresi kullanıldı");
   });
 });
 
