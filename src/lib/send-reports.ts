@@ -28,6 +28,8 @@ export type SendReport = Readonly<{
   recipients: number;
   /** The ones never sent to on purpose; an older backend does not say. */
   skipped?: number;
+  /** The inbox items it wrote; an older backend does not say. */
+  inbox_written?: number;
   sent: number;
   /** The recipients whose mail has not gone out yet; an older backend does not say (no `cancelled_at` and `tracking_requested` either). */
   pending?: number;
@@ -177,11 +179,13 @@ export function reportState({ status, recipients, skipped, pending, cancelled_at
   return skipped === recipients ? "skipped" : "done";
 }
 
-/** What the send's badge says when its figures are not final; none for the rest. */
-export function reportBadge(send: SendReport): SendStatus | null {
+/** What the send's badge says when its figures are not final, or when it has none as everyone was skipped; none for the rest. */
+export function reportBadge(send: SendReport): SendStatus | "skipped" | null {
   const state = reportState(send);
   if (state === "going") return "sending";
-  return state === "cancelled" || state === "scheduled" || state === "fire_failed" ? state : null;
+  // One that wrote inbox items did go out, as the send list says.
+  if (state === "skipped" && send.inbox_written) return null;
+  return state === "skipped" || state === "cancelled" || state === "scheduled" || state === "fire_failed" ? state : null;
 }
 
 const PERCENT = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });
@@ -326,7 +330,7 @@ export function reportTotals(reports: readonly SendReport[]): ReportTotal[] {
       "Çıkış",
       gather(
         sends.filter((send) => send.unsubscribed !== null || send.purpose !== "islem"),
-        (send) => (send.unsubscribed === null ? null : { part: send.unsubscribed, whole: send.recipients }),
+        (send) => (send.unsubscribed === null ? null : { part: send.unsubscribed, whole: meant(send) }),
       ),
     ),
   ];

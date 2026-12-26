@@ -105,6 +105,11 @@ describe("a send's figures", () => {
     const nobody = send({ status: "failed", recipients: 4, skipped: 4, sent: 0, delivered: 0, undelivered: 0, refused: 0, tracking: null, unsubscribed: null });
     for (const figure of [deliveredFigure, openedFigure, clickedFigure, unsubscribedFigure, undeliveredFigure]) assert.deepEqual(figure(nobody), { value: "—" });
     assert.equal(reportTotals([partly, nobody])[0].note, "190 / 200");
+    assert.equal(reportTotals([partly, nobody]).at(-1)?.note, "200 kişi");
+    assert.equal(reportBadge(nobody), "skipped");
+    assert.equal(reportBadge({ ...nobody, inbox_written: 40 }), null);
+    assert.equal(reportBadge({ ...nobody, cancelled_at: "2026-11-20T09:05:00Z" }), "cancelled");
+    assert.equal(reportBadge(partly), null);
     assert.equal(summaryScope([partly, nobody], 2), "1 gönderimin özeti; 1 gönderilmeyen gönderim katılmadı");
   });
 

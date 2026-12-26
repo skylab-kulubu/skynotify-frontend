@@ -96,6 +96,16 @@ test("a send still going and one cancelled on the way have counts and a badge, n
   await expect(summary(page).getByText("izlenmiyor")).toHaveCount(2);
 });
 
+test("a send that skipped everyone says it was not sent, and is in no rate", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const { blind } = seed(skynotify);
+  skynotify.setReport(blind, { status: "failed", recipients: 4, skipped: 4, sent: 0, delivered: 0, undelivered: 0, refused: 0, tracking_requested: false, tracking: null, unsubscribed: null });
+  await page.goto("/reports");
+  await expect(rows(page).filter({ hasText: "Atölye daveti" })).toContainText("Gönderilmedi");
+  await expect(page.getByText("1 gönderimin özeti; 1 gönderilmeyen gönderim katılmadı")).toBeVisible();
+  await expect(summary(page)).toContainText("200 kişi");
+});
+
 test("a server that does not say whether a send is done gets counts, no rate and no summary", async ({ page, skynotify, signIn }) => {
   await signIn("yk");
   const { known } = seed(skynotify);
