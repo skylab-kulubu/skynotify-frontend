@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { json, scriptedClient } from "./api/testing";
-import { addPeople, addedText, addressesOf, fetchListAddresses, newPeople } from "./mailing-list-people";
+import { addPeople, addedText, addressesOf, fetchListAddresses, newPeople, onceEach } from "./mailing-list-people";
 import type { PersonRow } from "./send-form/audience";
 
 const LIST = "11111111-1111-4111-8111-111111111111";
@@ -23,6 +23,16 @@ describe("who is on a list already", () => {
       rows: [row("Ece", "ece@ornek.com"), row("", "ali@")],
       skipped: 1,
     });
+  });
+});
+
+describe("the same person pasted twice", () => {
+  it("is one row, but another name for the address is left to decide", () => {
+    assert.deepEqual(onceEach([row("Can Er", "can@ornek.com"), row("Can Er ", "CAN@ornek.com"), row("C. Er", "can@ornek.com"), row("", "ali@"), row("", "ali@")]), [
+      row("Can Er", "can@ornek.com"),
+      row("C. Er", "can@ornek.com"),
+      row("", "ali@"),
+    ]);
   });
 });
 

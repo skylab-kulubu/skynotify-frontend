@@ -31,6 +31,15 @@ export function newPeople<Row extends PersonRow>(rows: readonly Row[], onList: R
   return { rows: rows.filter((row) => !known(row)), skipped: new Set(rows.filter(known).map((row) => addressKey(row.email))).size };
 }
 
+/** The rows without the ones that repeat both the name and the address of one before. The same address under another name stays, to be decided. */
+export function onceEach<Row extends PersonRow>(rows: readonly Row[]): Row[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const key = `${row.name.trim()}\n${addressKey(row.email)}`;
+    return !seen.has(key) && seen.add(key);
+  });
+}
+
 export type AddOutcome = Readonly<{
   added: readonly PersonRow[];
   /** The API would not take the person as typed. */

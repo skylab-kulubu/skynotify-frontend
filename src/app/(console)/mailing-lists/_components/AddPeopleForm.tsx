@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PasteField, PeopleEditor, personEntry, type PersonEntry } from '@/components/sends/compose/PeopleEditor';
 import { apiErrorMessage } from '@/lib/api/errors';
 import { useApi } from '@/lib/api/react';
-import { addPeople, addedText, addressKey, addressesOf, fetchListAddresses, newPeople } from '@/lib/mailing-list-people';
+import { addPeople, addedText, addressKey, addressesOf, fetchListAddresses, newPeople, onceEach } from '@/lib/mailing-list-people';
 import { parsePeople, peopleProblems, peopleReady } from '@/lib/send-form/audience';
 import { formatCount } from '@/lib/sends';
 import { useAskBeforeLosing } from '@/lib/ui/use-unsaved-changes';
@@ -45,19 +45,21 @@ export function AddPeopleForm({
   const [busy, setBusy] = useState<string | null>(null);
   const leaving = useAskBeforeLosing({ text, rows: (rows ?? []).map(({ name, email }) => ({ name, email })) }, { sending: busy !== null });
 
-  // Each step starts on its first field.
+  // A step starts, and a request ends, on the first field with a problem, however
+  // far down the rows it is, or else on the first field. While a request goes on
+  // the fields are closed: the focus waits on the form.
   const reading = rows === null;
+  const idle = busy === null;
   useEffect(() => {
-    formRef.current?.querySelector<HTMLElement>('textarea, input')?.focus();
-  }, [reading]);
+    const form = formRef.current;
+    const field = idle ? (form?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? form?.querySelector<HTMLElement>('textarea, input')) : form;
+    field?.focus();
+  }, [reading, idle, tried]);
 
-  // On the first field with a problem, however far down the rows it is.
-  useEffect(() => {
-    if (tried > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [tried]);
-
+  /** The dialog closes: its fields and buttons stay closed while it does. */
+  const done = useRef(false);
   const work = (doing: string | null) => {
-    setBusy(doing);
+    if (!done.current) setBusy(doing);
     onBusy(doing !== null);
   };
 
@@ -66,8 +68,9 @@ export function AddPeopleForm({
     setError(null);
     try {
       const addresses = await fetchListAddresses(api, listId);
-      const fresh = newPeople(parsePeople(text), addresses);
+      const fresh = newPeople(onceEach(parsePeople(text)), addresses);
       if (fresh.rows.length === 0 && fresh.skipped > 0) {
+        done.current = true;
         await onDone(addedText(0, fresh.skipped));
         return;
       }
@@ -99,6 +102,7 @@ export function AddPeopleForm({
       const total = added + outcome.added.length;
       const remaining = [...outcome.refused.map(({ person }) => person), ...outcome.left];
       if (remaining.length === 0) {
+        done.current = true;
         await onDone(addedText(total, already));
         return;
       }
@@ -123,8 +127,10 @@ export function AddPeopleForm({
 
   if (rows === null) {
     return (
-      <div ref={formRef} className="space-y-3">
-        <PasteField value={text} onChange={setText} />
+      <div ref={formRef} tabIndex={-1} className="space-y-3 outline-none">
+        <fieldset disabled={!idle} className="min-w-0">
+          <PasteField value={text} onChange={setText} />
+        </fieldset>
         {failure}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onCancel} disabled={busy !== null}>
@@ -145,13 +151,15 @@ export function AddPeopleForm({
     rows: rows.map((row, index) => ({ ...check.rows[index], email: check.rows[index].email ?? refusals.get(addressKey(row.email)) })),
   };
   return (
-    <div ref={formRef} className="space-y-4">
+    <div ref={formRef} tabIndex={-1} className="space-y-4 outline-none">
       {added > 0 || skipped > 0 ? (
         <p role="status" className="text-sm text-muted-foreground">
           {added > 0 ? addedText(added, skipped) : `${formatCount(skipped)} kişi zaten listede; atlandı.`}
         </p>
       ) : null}
-      <PeopleEditor rows={rows} onChange={setRows} check={{ shown: tried > 0 ? shown : null, warnings: [] }} onSend={() => void add()} paste={false} />
+      <fieldset disabled={!idle} className="min-w-0">
+        <PeopleEditor rows={rows} onChange={setRows} check={{ shown: tried > 0 ? shown : null, warnings: [] }} onSend={() => void add()} paste={false} />
+      </fieldset>
       <p className="text-xs leading-relaxed text-subtle-foreground">Adres başka bir listede de varsa adı orada da güncellenir.</p>
       {failure}
       <div className="flex flex-wrap justify-end gap-2">

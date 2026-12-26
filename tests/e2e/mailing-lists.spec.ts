@@ -190,7 +190,7 @@ test("a writer pastes many people at once: whoever is on the list is left out, w
   await add.getByRole("button", { name: "Toplu ekle" }).click();
   await expect(add.getByLabel("Kişileri yapıştır")).toBeFocused();
   await axe(page);
-  await add.getByLabel("Kişileri yapıştır").fill("ALI@ornek.com\nEce Ak <ece@ornek.com>\nveli@ornek.com\nCan Er\tcan@ornek.com\nCan Er\tCAN@ornek.com");
+  await add.getByLabel("Kişileri yapıştır").fill("ALI@ornek.com\nEce Ak <ece@ornek.com>\nveli@ornek.com\nCan Er\tcan@ornek.com\nCan Er\tCAN@ornek.com\nCan E\tcan@ornek.com");
   await add.getByRole("button", { name: "Devam" }).click();
   await expect(add.getByRole("status")).toHaveText("1 kişi zaten listede; atlandı.");
   await expect(add.getByLabel("1. kişinin adı soyadı")).toBeFocused();
@@ -218,6 +218,38 @@ test("a writer pastes many people at once: whoever is on the list is left out, w
   for (const email of ["ece@ornek.com", "veli@ornek.com", "can@ornek.com"]) await expect(page.getByRole("row").filter({ hasText: email })).toHaveCount(1);
   // The name the list had for the one left out is as it was.
   await expect(page.getByRole("row").filter({ hasText: "ali@ornek.com" })).toContainText("Ali Can");
+});
+
+test("while people are read or added the fields are closed, so no change is lost", async ({ page, skynotify, signIn }) => {
+  await signIn("listWriter");
+  const { gecekodu } = seed(skynotify);
+  await page.goto(`/mailing-lists/show/${gecekodu}`);
+  await main(page).getByRole("button", { name: "Alıcı ekle" }).first().click();
+  const add = page.getByRole("dialog", { name: "Alıcı ekle" });
+  await add.getByRole("button", { name: "Toplu ekle" }).click();
+  let answer = () => {};
+  let held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/recipients**", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await add.getByLabel("Kişileri yapıştır").fill("Ece Ak <ece@ornek.com>\nVeli Su <veli@ornek.com>");
+  await add.getByRole("button", { name: "Devam" }).click();
+  await expect(add.getByLabel("Kişileri yapıştır")).toBeDisabled();
+  answer();
+  await expect(add.getByLabel("1. kişinin adı soyadı")).toBeFocused();
+
+  held = new Promise<void>((resolve) => (answer = resolve));
+  await add.getByLabel("1. kişinin adı soyadı").press("Enter");
+  await expect(add.getByRole("button", { name: "Ekleniyor… 0 / 2" })).toBeDisabled();
+  for (const field of [add.getByLabel("1. kişinin adı soyadı"), add.getByRole("button", { name: "2. kişiyi çıkar" }), add.getByRole("button", { name: "Kişi ekle" })]) {
+    await expect(field).toBeDisabled();
+  }
+  // The focus is not left on a closed field, nor outside the dialog.
+  expect(await add.evaluate((dialog) => dialog.contains(document.activeElement) && !document.activeElement?.matches(":disabled"))).toBe(true);
+  answer();
+  await expect(add).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "2 kişi listeye eklendi." })).toBeVisible();
 });
 
 test("pasting only people on the list adds no one and says so", async ({ page, skynotify, signIn }) => {
