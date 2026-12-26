@@ -21,7 +21,7 @@ import {
   retryFailed,
   retryPlan,
   retryResultText,
-  rowReasons,
+  rowRetryBadges,
   uncertainCount,
   type FailureCounts,
   type RetryViewer,
@@ -202,29 +202,34 @@ describe("a refused retry", () => {
 
 describe("a recipient's row", () => {
   it("shows its reason and its retries by hand", () => {
-    assert.deepEqual(rowReasons({ failure_class: "permanent", manual_retries: 0 }), ["Kalıcı ret"]);
-    assert.deepEqual(rowReasons({ failure_class: "uncertain", manual_retries: 2 }), ["Gitmiş olabilir", "Yeniden denendi (2)"]);
+    assert.deepEqual(rowRetryBadges({ failure_class: "permanent", manual_retries: 0 }), [{ key: "class", label: "Kalıcı ret", tone: "danger" }]);
+    assert.deepEqual(rowRetryBadges({ failure_class: "uncertain", manual_retries: 2 }), [
+      { key: "class", label: "Gitmiş olabilir", tone: "warning" },
+      { key: "retries", label: "Yeniden denendi (2)", tone: "neutral" },
+    ]);
   });
 
   it("tells who gave no consent, and whose account cannot be asked, from who said no", () => {
-    const reason = (error: string | null) => rowReasons({ failure_class: "preference", error })[0];
-    assert.equal(reason("suppressed: no_announcement_consent"), "Duyuru izni yok");
-    assert.equal(reason("suppressed: no_promotional_consent"), "Tanıtım izni yok");
-    assert.equal(reason("preference: inactive"), "Hesabı kapalı");
-    assert.equal(reason("preference: ambiguous"), "Adres birden çok hesapta");
-    assert.equal(reason("preference: opted_out"), "Almak istemiyor");
-    assert.equal(reason("suppressed: unsubscribed"), "Almak istemiyor");
-    assert.equal(reason(null), "Almak istemiyor");
+    const badge = (error: string | null) => rowRetryBadges({ failure_class: "preference", error })[0]?.label;
+    assert.equal(badge("suppressed: no_announcement_consent"), "Duyuru izni yok");
+    assert.equal(badge("suppressed: no_promotional_consent"), "Tanıtım izni yok");
+    assert.equal(badge("preference: inactive"), "Hesabı kapalı");
+    assert.equal(badge("preference: ambiguous"), "Adres birden çok hesapta");
+    assert.equal(badge("preference: opted_out"), "Almak istemiyor");
+    assert.equal(badge("suppressed: unsubscribed"), "Almak istemiyor");
+    assert.equal(badge(null), "Almak istemiyor");
   });
 
   it("says that the person got the mail at another of their addresses, not that they have no permission", () => {
-    assert.deepEqual(rowReasons({ failure_class: "same_person", error: "suppressed: same_person" }), ["Aynı kişinin öteki adresi kullanıldı"]);
+    assert.deepEqual(rowRetryBadges({ failure_class: "same_person", error: "suppressed: same_person" }), [
+      { key: "class", label: "Aynı kişinin öteki adresi kullanıldı", tone: "neutral" },
+    ]);
     assert.equal(failuresText({ ...NONE, permanent: 1, same_person: 2 }), "1 kalıcı ret · 2 öteki adresi kullanılan");
   });
 
   it("shows nothing for a row that did not fail and was not retried, or a class it does not know", () => {
-    assert.deepEqual(rowReasons({ failure_class: null, manual_retries: 0 }), []);
-    assert.deepEqual(rowReasons({ failure_class: "toString" }), []);
+    assert.deepEqual(rowRetryBadges({ failure_class: null, manual_retries: 0 }), []);
+    assert.deepEqual(rowRetryBadges({ failure_class: "toString" }), []);
   });
 
   it("every class has a label", () => {

@@ -221,13 +221,30 @@ export function retryErrorText(error: unknown): string {
   }
 }
 
+export type RowBadge = Readonly<{ key: string; label: string; tone: "danger" | "warning" | "neutral" }>;
+
+const CLASS_TONE: Readonly<Record<FailureClass, RowBadge["tone"]>> = {
+  transient: "warning",
+  permanent: "danger",
+  suppressed: "neutral",
+  preference: "neutral",
+  same_person: "neutral",
+  reserved: "neutral",
+  render: "danger",
+  cancelled: "neutral",
+  uncertain: "warning",
+};
+
 function asFailureClass(value: string | null | undefined): FailureClass | null {
   return FAILURE_CLASSES.find((name) => name === value) ?? null;
 }
 
-/** A recipient row's reason and how often it was retried by hand, in words; none for a row with neither. */
-export function rowReasons(row: Pick<RecipientRow, "failure_class" | "manual_retries"> & Partial<Pick<RecipientRow, "error">>): string[] {
-  const label = failureClassLabel(row.failure_class, row.error);
-  const retries = row.manual_retries ?? 0;
-  return [...(label ? [label] : []), ...(retries > 0 ? [`Yeniden denendi (${formatCount(retries)})`] : [])];
+/** A recipient row's reason and how often it was retried by hand, as badges; none for a row with neither. */
+export function rowRetryBadges(row: Pick<RecipientRow, "failure_class" | "manual_retries"> & Partial<Pick<RecipientRow, "error">>): RowBadge[] {
+  const badges: RowBadge[] = [];
+  const failure = asFailureClass(row.failure_class);
+  const label = failureClassLabel(failure, row.error);
+  if (failure && label) badges.push({ key: "class", label, tone: CLASS_TONE[failure] });
+  if ((row.manual_retries ?? 0) > 0) badges.push({ key: "retries", label: `Yeniden denendi (${formatCount(row.manual_retries ?? 0)})`, tone: "neutral" });
+  return badges;
 }

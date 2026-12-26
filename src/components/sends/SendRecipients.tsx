@@ -16,12 +16,12 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { Button, DataList, DataListFooter, FilterPills, Pagination, StateCard, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
+import { Badge, Button, DataList, DataListFooter, FilterPills, Pagination, StateCard, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
 import type { ApiClient } from '@/lib/api/client';
 import { useApiLoad } from '@/lib/api/react';
 import { knownPageCount } from '@/lib/list-view';
 import { mailRecipientLabel } from '@/lib/people';
-import { rowReasons } from '@/lib/send-retry';
+import { rowRetryBadges } from '@/lib/send-retry';
 import {
   fetchAllRecipients,
   fetchRecipientPage,
@@ -100,11 +100,19 @@ function Quiet({ children }: { children: string }) {
   return <span className="text-xs text-muted-foreground tabular-nums">{children}</span>;
 }
 
-/** A failed row's reason and its retries by hand, in plain words: in its own column (a dash for none), or smaller `under` the name. */
-function Reasons({ row, under = false }: { row: RecipientRow; under?: boolean }) {
-  const reasons = rowReasons(row);
-  if (reasons.length === 0) return under ? null : <Quiet>—</Quiet>;
-  return <span className={`block whitespace-normal text-muted-foreground tabular-nums ${under ? 'text-2xs' : 'text-xs'}`}>{reasons.join(' · ')}</span>;
+/** A failed row's reason and its retries by hand, as badges; a dash for none. */
+function RetryBadges({ row, dash = true }: { row: RecipientRow; dash?: boolean }) {
+  const badges = rowRetryBadges(row);
+  if (badges.length === 0) return dash ? <Quiet>—</Quiet> : null;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {badges.map((badge) => (
+        <Badge key={badge.key} tone={badge.tone} size="sm">
+          {badge.label}
+        </Badge>
+      ))}
+    </span>
+  );
 }
 
 /**
@@ -124,7 +132,7 @@ function Person({ row, reasons, reasonsAlways, opened }: { row: RecipientRow; re
       <PersonName name={row.recipient_full_name} email={row.recipient_email} />
       {reasons ? (
         <span className={reasonsAlways ? undefined : 'xl:hidden'}>
-          <Reasons row={row} under />
+          <RetryBadges row={row} dash={false} />
         </span>
       ) : null}
       {opened ? <span className="text-2xs text-subtle-foreground tabular-nums xl:hidden">açtı {opened}</span> : null}
@@ -148,7 +156,7 @@ function columns(joined: boolean, buttons: ReadonlyMap<number, string>, reasons:
     { id: 'person', width: 'minmax(0,2fr)', header: 'Kişi', cell: (item) => <Person row={item.row} reasons={reasons} reasonsAlways={joined} opened={openedUnder(item)} /> },
     { id: 'status', width: '7.5rem', header: 'Durum', cell: (item) => <RecipientStatusBadge status={recipientShownStatus(item.row)} /> },
   ];
-  if (reasons && !joined) list.push({ id: 'reason', width: '13rem', from: 'xl', header: 'Neden', cell: (item) => <Reasons row={item.row} /> });
+  if (reasons && !joined) list.push({ id: 'reason', width: '13rem', from: 'xl', header: 'Neden', cell: (item) => <RetryBadges row={item.row} /> });
   if (!joined) return list;
   list.push({ id: 'opened', width: '9rem', from: 'xl', header: 'Açtı', cell: (item) => <Quiet>{openedText(item.tracking)}</Quiet> });
   // A mail without buttons, or a backend that does not name them (B-2): no Tıkladı column at all.
