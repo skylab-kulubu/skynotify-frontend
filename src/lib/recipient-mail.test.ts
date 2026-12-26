@@ -293,13 +293,28 @@ describe("deliveryFacts", () => {
   it("says an account mail went to a suppressed address, and labels the backend's own reason apart from the relay's reply", () => {
     assert.ok(deliveryFacts(mail({ suppressed_but_sent: true })).some((fact) => fact.label === "Engel"));
     const skipped = deliveryFacts(mail({ status: "failed", skipped: true, failure_class: "suppressed", error: "suppressed: dsn 5.1.1", sent_at: null }));
-    assert.deepEqual(skipped.slice(-2).map((fact) => [fact.label, fact.value]), [["Neden", "Engellenen adres"], ["Ayrıntı", "suppressed: dsn 5.1.1"]]);
+    assert.deepEqual(skipped.slice(-2).map((fact) => [fact.label, fact.value]), [["Neden", "Engellenen adres"], ["Ayrıntı", "dsn 5.1.1"]]);
     const noConsent = mail({ status: "failed", skipped: true, failure_class: "preference", error: "suppressed: no_announcement_consent", sent_at: null, events: [{ kind: "skipped", at: "2026-09-20T09:15:01Z", reason: "preference" }] });
     assert.equal(deliveryFacts(noConsent).find((fact) => fact.label === "Neden")?.value, "Duyuru izni yok");
     assert.equal(mailSteps(noConsent, () => null)[0].description, "Duyuru izni yok");
     const samePerson = mail({ status: "failed", skipped: true, failure_class: "same_person", error: "suppressed: same_person", sent_at: null, events: [{ kind: "skipped", at: "2026-09-20T09:15:01Z", reason: "same_person" }] });
     assert.equal(deliveryFacts(samePerson).find((fact) => fact.label === "Neden")?.value, "Aynı kişinin öteki adresi kullanıldı");
     assert.equal(mailSteps(samePerson, () => null)[0].description, "Aynı kişinin öteki adresi kullanıldı");
+  });
+
+  it("draws no code where Neden says it in words, and keeps what tells more", () => {
+    for (const [failure_class, error, last] of [
+      ["same_person", "suppressed: same_person", ["Neden", "Aynı kişinin öteki adresi kullanıldı"]],
+      ["preference", "suppressed: no_announcement_consent", ["Neden", "Duyuru izni yok"]],
+      ["preference", "suppressed: unsubscribed", ["Neden", "Almak istemiyor"]],
+      ["preference", "preference: opted_out", ["Neden", "Almak istemiyor"]],
+      ["reserved", "reserved_domain: not sent, the address is in a domain", ["Neden", "Örnek adres"]],
+      ["cancelled", "cancelled", ["Neden", "İptal"]],
+      ["render", "render subject: no such field", ["Ayrıntı", "render subject: no such field"]],
+    ] as const) {
+      const fact = deliveryFacts(mail({ status: "failed", failure_class, error, sent_at: null })).at(-1);
+      assert.deepEqual([fact?.label, fact?.value], last, error);
+    }
   });
 });
 
