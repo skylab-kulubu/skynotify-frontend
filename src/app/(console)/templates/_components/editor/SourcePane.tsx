@@ -76,8 +76,8 @@ export function SourceTabs({
             ) : null}
             {!present(mode) ? <span className="text-2xs text-subtle-foreground">yok</span> : null}
             {changed?.(mode) ? (
-              <span className="text-2xs text-warning" title="Kaydedilmemiş değişiklik">
-                ● <span className="sr-only">kaydedilmemiş değişiklik</span>
+              <span className="text-2xs rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-medium text-warning">
+                Kaydedilmedi
               </span>
             ) : null}
           </button>
