@@ -67,6 +67,28 @@ test("who oversees every send retries the failures, the mails that may have gone
   await expect(last).toContainText("3 alıcı yeniden sıraya alındı");
 });
 
+test("the dialog closing after Vazgeç sends nothing when its other button is pressed", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("approver");
+  const fixture = await open(page);
+  await button(page).click();
+  const retry = dialog(page).getByRole("button", { name: "Yeniden dene" });
+  const at = (await retry.boundingBox())!;
+
+  // Twenty times slower, so that the second press lands while the dialog closes
+  const motion = await page.context().newCDPSession(page);
+  await motion.send("Animation.enable");
+  await motion.send("Animation.setPlaybackRate", { playbackRate: 0.05 });
+  await dialog(page).getByRole("button", { name: "Vazgeç" }).click();
+  await expect(dialog(page)).toHaveAttribute("data-ending-style");
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await expect(dialog(page)).toBeVisible();
+
+  await motion.send("Animation.setPlaybackRate", { playbackRate: 1 });
+  await expect(dialog(page)).toHaveCount(0);
+  expect(fixture.retries).toEqual([]);
+});
+
 test("the sender retries their own send's temporary failures; the mails that may have gone out are not offered", async ({ page, skynotify, signIn }) => {
   void skynotify;
   await signIn("sender");
