@@ -11,8 +11,8 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "skylab",
   trigger:
-    "core-backend, panelden yenileme postası gönderilince, geçen yılın bu yıl üye olmamış üyelerine (core-backend docs/club-membership.md); CLUB_MEMBERSHIP_RENEWAL_MAIL açıkken. Duyuru sayılır: duyuruları kapatmış kişiye gitmez, yalnız e-postadır, bulk şeridinden gider. Hesabı olmayan üyeye kaydındaki adresle gider; UnsubscribeUrl onda SkyNotify'ın, hesabı olanda core'un bağlantısıdır. Kişinin adı gövdede yer almaz. Her değişken her zaman gelir; PaymentNote yılın ödeme notu yoksa boştur.",
-  variables: ["YearLabel", "PreviousYearLabel", "Amount", "PaymentNote", "UnsubscribeUrl"],
+    "core-backend, panelden yenileme postası gönderilince, geçen yılın bu yıl üye olmamış üyelerine (core-backend docs/club-membership.md); CLUB_MEMBERSHIP_RENEWAL_MAIL açıkken. Duyuru sayılır: duyuruları kapatmış kişiye gitmez, yalnız e-postadır, bulk şeridinden gider. Hesabı olmayan üyeye kaydındaki adresle gider; UnsubscribeUrl onda SkyNotify'ın, hesabı olanda core'un bağlantısıdır. Kişinin adı gövdede yer almaz. Her değişken her zaman gelir; PaymentLines yılın ödeme notunun satırlarıdır, not yoksa boştur.",
+  variables: ["YearLabel", "PreviousYearLabel", "Amount", "PaymentLines", "UnsubscribeUrl"],
   requiredVariables: [
     { name: "YearLabel", reason: "Üyeliğin hangi yıl için yenileneceğini söyleyen tek alan." },
     { name: "UnsubscribeUrl", reason: "Duyuruları kapatma bağlantısı; duyuru postası çıkış yolu olmadan gönderilmez." },
@@ -22,7 +22,7 @@ export const meta: TemplateMeta = {
     YearLabel: "2027–2028",
     PreviousYearLabel: "2026–2027",
     Amount: "20 TL",
-    PaymentNote: "Kulüp odasında nakit ya da havaleyle ödeyebilirsin.",
+    PaymentLines: ["Kulüp odasında nakit ya da havaleyle:", "IBAN: TR00 0000 0000 0000 0000 0000 00", "Açıklamaya adını ve soyadını yaz."],
   },
 };
 
@@ -47,12 +47,19 @@ export default function ClubMembershipRenewal() {
         <RowsEnd />
       </Rows>
 
-      {ifSet("PaymentNote")}
+      {ifSet("PaymentLines")}
       <Paragraph>
         <Strong>Nasıl ödenir</Strong>
       </Paragraph>
-      <Paragraph style={{ marginTop: "4px", whiteSpace: "pre-line" }}>{v("PaymentNote")}</Paragraph>
+      {/* A <br> for each line: Outlook joins lines only a style keeps apart. */}
+      <Paragraph style={{ marginTop: "4px" }}>
+        {"{{range $i, $s := .PaymentLines}}{{if $i}}"}
+        <br />
+        {"{{end}}{{$s}}{{end}}"}
+      </Paragraph>
       {end}
+
+      <Paragraph>Bu yılın ücretini ödediysen bu e-postayı dikkate alma.</Paragraph>
     </Shell>
   );
 }

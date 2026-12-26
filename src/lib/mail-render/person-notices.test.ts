@@ -203,14 +203,22 @@ describe("club.membership-renewal", () => {
   it("says the year, the fee, how to pay and why it came, and names nobody", async () => {
     const { subject, shown } = await received(KEY);
     assert.equal(subject, "2027–2028 SKY LAB üyeliğini yenile");
-    assert.match(shown, /Üyelik yılı 2027–2028 Ücret 20 TL Nasıl ödenir Kulüp odasında nakit/);
+    assert.match(shown, /Üyelik yılı 2027–2028 Ücret 20 TL Nasıl ödenir /);
+    assert.match(shown, /Bu yılın ücretini ödediysen bu e-postayı dikkate alma\./);
     assert.match(shown, /Bu e-postayı 2026–2027 yılı SKY LAB üyesi olduğun için alıyorsun\./);
     assert.doesNotMatch(`${subject} ${shown}`, /sezon/i);
     assert.ok(!findTemplate(KEY)?.meta.variables.some((name) => /name|mail|id$/i.test(name)));
   });
 
+  it("breaks the payment note's lines in the markup, not by a style", async () => {
+    // The preview leaves a range as written, so this reads the template's own.
+    const { html } = await received(KEY);
+    assert.match(html, /\{\{range \$i, \$s := \.PaymentLines\}\}\{\{if \$i\}\}\s*<br\s*\/?>\s*\{\{end\}\}\{\{\$s\}\}\{\{end\}\}/);
+    assert.doesNotMatch(html, /pre-line/);
+  });
+
   it("leaves the heading out without a payment note", async () => {
-    assert.doesNotMatch((await received(KEY, { PaymentNote: "" })).shown, /Nasıl ödenir/);
+    assert.doesNotMatch((await received(KEY, { PaymentLines: [] })).shown, /Nasıl ödenir/);
   });
 
   it("carries the way out and is an announcement by e-mail alone", async () => {

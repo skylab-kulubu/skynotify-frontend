@@ -2807,7 +2807,7 @@
       "YearLabel",
       "PreviousYearLabel",
       "Amount",
-      "PaymentNote",
+      "PaymentLines",
       "UnsubscribeUrl"
     ],
     "requiredVariables": [
@@ -2817,25 +2817,27 @@
     "sensitiveVariables": null,
     "sampleKeys": [
       "Amount",
-      "PaymentNote",
+      "PaymentLines",
       "PreviousYearLabel",
       "YearLabel"
     ],
     "referenced": [
       "Amount",
-      "PaymentNote",
+      "PaymentLines",
       "PreviousYearLabel",
       "UnsubscribeUrl",
       "YearLabel"
     ],
     "actions": [
+      "{{$s}}",
       "{{.Amount}}",
-      "{{.PaymentNote}}",
       "{{.PreviousYearLabel}}",
       "{{.UnsubscribeUrl}}",
       "{{.YearLabel}}",
-      "{{if .PaymentNote}}",
-      "{{if .UnsubscribeUrl}}"
+      "{{if $i}}",
+      "{{if .PaymentLines}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{range $i, $s := .PaymentLines}}"
     ]
   },
   "club.news": {
