@@ -197,6 +197,8 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   LeaderName: { label: "Ekip lideri" },
   MemberCount: { label: "Üye sayısı" },
   Notice: { label: "Bildirim türü" },
+  PaymentLines: { label: "Nasıl ödenir" },
+  PreviousYearLabel: { label: "Geçen üyelik yılı" },
   ReceivedOn: { label: "Ödeme günü" },
   RegisterURL: { label: "Hesap açma bağlantısı" },
   Role: { label: "Rol" },

@@ -75,9 +75,11 @@ export function SourceTabs({
               </span>
             ) : null}
             {!present(mode) ? <span className="text-2xs text-subtle-foreground">yok</span> : null}
+            {/* Not drawn on a phone, where it would push the tabs onto a second line as one types; the
+                page's heading says it there */}
             {changed?.(mode) ? (
-              <span className="text-2xs text-warning" title="Kaydedilmemiş değişiklik">
-                ● <span className="sr-only">kaydedilmemiş değişiklik</span>
+              <span className="text-2xs rounded border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-medium text-warning max-sm:sr-only">
+                Kaydedilmedi
               </span>
             ) : null}
           </button>

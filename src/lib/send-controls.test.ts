@@ -121,7 +121,7 @@ describe("what the send's page says", () => {
     assert.equal(failing.tone, "danger");
     const cancelled = controlNotice(send({ cancelled_at: "2026-10-27T10:06:00Z", recipient_counts: { pending: 0, processing: 0, sent: 60, failed: 122, cancelled: 122 } }))!;
     assert.match(cancelled.title, /İptal edildi/);
-    assert.match(cancelled.text, /122 alıcı atlandı/);
+    assert.match(cancelled.text, /122 alıcıya gönderilmedi/);
     assert.equal(controlNotice(send()), null);
   });
 

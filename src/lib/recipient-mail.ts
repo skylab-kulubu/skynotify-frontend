@@ -13,7 +13,7 @@ import { ApiError } from "./api/errors";
 import { viewerName } from "./content-views";
 import { formatClubTime } from "./format";
 import { failureClassLabel } from "./send-retry";
-import { sendHref, type RecipientStatus } from "./sends";
+import { sendHref, shownStatus, type RecipientShown, type RecipientStatus } from "./sends";
 import { mailButtons, linkNames, linkTarget, type LinkFacts } from "@/components/common/links";
 
 export type RecipientMailEvent = Readonly<{
@@ -31,7 +31,7 @@ export type RecipientMailEvent = Readonly<{
   recipient_matched?: boolean | null;
   /** suppressed: the failure's codes, "5.1.1". */
   reason_code?: string | null;
-  /** skipped: the row's failure class (suppressed, preference, reserved, cancelled). */
+  /** skipped: the row's failure class (suppressed, preference, same_person, reserved, cancelled). */
   reason?: string | null;
   /** open and click: the client class the request looked like. */
   source_class?: string | null;
@@ -82,10 +82,9 @@ export function fetchRecipientMail(api: ApiClient, sendId: string, rowId: string
 
 const RECIPIENT_STATUSES: readonly RecipientStatus[] = ["pending", "processing", "sent", "failed"];
 
-/** The mail's status as the send's list shows it: sent to an address that does not exist did not reach them. */
-export function mailShownStatus(mail: Pick<RecipientMail, "status" | "undelivered">): RecipientStatus {
-  if (mail.undelivered) return "failed";
-  return RECIPIENT_STATUSES.find((status) => status === mail.status) ?? "pending";
+/** The mail's status as the send's list shows it (shownStatus). */
+export function mailShownStatus(mail: Pick<RecipientMail, "status" | "undelivered" | "skipped">): RecipientShown {
+  return shownStatus({ ...mail, status: RECIPIENT_STATUSES.find((status) => status === mail.status) ?? "pending" });
 }
 
 /** Sent, then came back. A mail refused while it was being sent is `undelivered` too, but it never went. */
@@ -298,14 +297,20 @@ export function deliveryFacts(mail: RecipientMail, now: Date = new Date()): Mail
   if (mail.suppressed_but_sent) facts.push({ label: "Engel", value: "Adres engelli, hesap postası olarak yine gitti." });
   const reason = mail.status === "failed" || mail.skipped ? failureLabel(mail.failure_class, mail.error) : null;
   if (reason) facts.push({ label: "Neden", value: reason });
-  // The relay's reply, or the backend's own reason for a row it did not send (suppressed:…, preference: …, cancelled).
-  if (mail.error?.trim()) facts.push({ label: RELAY_CLASSES.has(mail.failure_class ?? "") || !mail.failure_class ? "Sunucu yanıtı" : "Ayrıntı", value: mail.error.trim() });
+  // The relay's reply, or what the backend's own reason adds to Neden: a suppressed address's evidence ("dsn 5.1.1"), a template's error. A bare code adds nothing.
+  if (mail.error?.trim() && !(reason && CODE_CLASSES.has(mail.failure_class ?? ""))) {
+    const relay = RELAY_CLASSES.has(mail.failure_class ?? "") || !mail.failure_class;
+    facts.push({ label: relay ? "Sunucu yanıtı" : "Ayrıntı", value: mail.error.trim().replace(/^suppressed: /, "") });
+  }
   if (mail.last_failure?.trim() && !mail.error?.trim()) facts.push({ label: "Önceki hata", value: mail.last_failure.trim() });
   return facts;
 }
 
 /** The failure classes whose error is the relay's own reply; the others carry the backend's reason. */
 const RELAY_CLASSES: ReadonlySet<string> = new Set(["transient", "permanent", "uncertain"]);
+
+/** The classes whose error is a code Neden already says in words ("suppressed: same_person", "preference: opted_out", "cancelled"). */
+const CODE_CLASSES: ReadonlySet<string> = new Set(["preference", "same_person", "reserved", "cancelled"]);
 
 const COUNT = new Intl.NumberFormat("tr-TR");
 

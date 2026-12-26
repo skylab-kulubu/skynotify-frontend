@@ -130,7 +130,7 @@ function SendView({
   );
   const report = summary.status === 'success' && summary.data?.tracking_requested ? summary.data : null;
   const people = report ? trackingPeopleView(can, user.sub, send, report) : 'none';
-  const figures = sendFigures(send.recipient_counts);
+  const figures = sendFigures(send);
   const buttons = mailButtonNames(report?.report?.clicks_by_link);
 
   const [mailOpen, setMailOpen] = useState(false);

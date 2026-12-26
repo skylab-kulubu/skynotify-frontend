@@ -45,6 +45,9 @@ test("making the HTML source main keeps the JSX source as it was", async ({ page
   const edited = started.replace("JSX ile yazılmış metin", "HTML ile düzeltilmiş metin");
   await writeSource(page, "html", edited);
   await expect(preview(page, "Posta önizlemesi")).toContainText("HTML ile düzeltilmiş metin");
+  // The tab names the source that is not saved yet
+  await expect(page.getByRole("tab", { name: /HTML/ })).toContainText("Kaydedilmedi");
+  await expect(page.getByRole("tab", { name: /JSX/ })).not.toContainText("Kaydedilmedi");
 
   // Choosing it shows what will be sent, and waits for a confirmation.
   await page.getByRole("button", { name: "Gönderilen kaynak yap" }).click();

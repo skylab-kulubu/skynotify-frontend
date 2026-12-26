@@ -346,6 +346,16 @@ describe("a submission from the send form", () => {
     });
   });
 
+  it("says when a legacy Forms transfer brought the people, and of a list never", () => {
+    const people = planOf(draft({ audience: "people", list: null, people: [{ name: "Ayşe Yılmaz", email: "ayse@ornek.com" }] }));
+    const brought = approvalRequest(people, { lists: true, fromForm: true });
+    assert.equal(brought.ok && "from_form" in brought.request && brought.request.from_form, true);
+    const written = approvalRequest(people, { lists: true });
+    assert.equal(written.ok && "from_form" in written.request, false);
+    const list = approvalRequest(planOf(draft({})), { lists: true, fromForm: true });
+    assert.equal(list.ok && "from_form" in list.request, false);
+  });
+
   // Approvers decide it once; each person gets a send of their own.
   it("to several people is one request, each in the order the form has them, the empty rows left out", () => {
     const plan = planOf(

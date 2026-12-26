@@ -43,10 +43,10 @@ test("YK pauses, resumes and cancels a send, the cancel asked first, and opens i
   const confirm = page.getByRole("alertdialog", { name: "Gönderim iptal edilsin mi?" });
   await expect(confirm).toContainText("Bekleyen 3 alıcıya posta gitmeyecek.");
   await confirm.getByRole("button", { name: "Gönderimi iptal et" }).click();
-  await expect(page.getByText(/tarihinde iptal edildi\. Bekleyen 3 alıcı atlandı\./)).toBeVisible();
+  await expect(page.getByText(/tarihinde iptal edildi\. Bekleyen 3 alıcıya gönderilmedi\./)).toBeVisible();
   await expect(toolbar(page).getByRole("button", { name: /Duraklat|Sürdür|İptal et/ })).toHaveCount(0);
   // The rows are read again: the waiting ones were cancelled.
-  await expect(rows(page).filter({ hasText: "Deneme İki" })).toContainText("Ulaşmadı");
+  await expect(rows(page).filter({ hasText: "Deneme İki" })).toContainText("Gönderilmedi");
   await expect(rows(page).filter({ hasText: "Sırada" })).toHaveCount(0);
   expect(fixture.controls).toEqual(["pause", "resume", "cancel"]);
 });
@@ -91,7 +91,17 @@ test("a row leads to the person's mail by mouse and by keyboard, and the way bac
 
   await page.getByRole("group", { name: "Gösterilen alıcılar" }).getByRole("button", { name: /^Ulaşmayan/ }).click();
   await expect(page).toHaveURL(`/mail-tasks/show/${RETRY_SEND_ID}?status=failed`);
-  await expect(rows(page)).toHaveCount(1 + 6);
+  await expect(rows(page)).toHaveCount(1 + 5);
+
+  // The suppressed address was never tried: it has its own filter, and is no part of Ulaşmayan.
+  const filters = page.getByRole("group", { name: "Gösterilen alıcılar" });
+  await expect(filters.getByRole("button", { name: /^Ulaşmayan/ })).toContainText("5");
+  await filters.getByRole("button", { name: /^Gönderilmeyen/ }).click();
+  await expect(page).toHaveURL(`/mail-tasks/show/${RETRY_SEND_ID}?status=skipped`);
+  await expect(rows(page)).toHaveCount(1 + 1);
+  await expect(rows(page).filter({ hasText: "Deneme Dokuz" })).toContainText("Gönderilmedi");
+  await filters.getByRole("button", { name: /^Ulaşmayan/ }).click();
+  await expect(rows(page)).toHaveCount(1 + 5);
 
   const link = rows(page).filter({ hasText: "Deneme Beş" }).getByRole("link", { name: "Deneme Beş" });
   await expect(link).toHaveAttribute("href", linkTo(`/mail-tasks/show/${RETRY_SEND_ID}/recipients/${RETRY_SEND_ID}-4`));
@@ -106,7 +116,7 @@ test("a row leads to the person's mail by mouse and by keyboard, and the way bac
   await page.getByRole("button", { name: "Gönderime dön" }).click();
   await expect(page).toHaveURL(`/mail-tasks/show/${RETRY_SEND_ID}?status=failed`);
   await expect(page.getByRole("group", { name: "Gösterilen alıcılar" }).getByRole("button", { name: /^Ulaşmayan/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(rows(page)).toHaveCount(1 + 6);
+  await expect(rows(page)).toHaveCount(1 + 5);
 
   // Sırada is a filter of its own; an older link's Ulaştı still filters.
   await page.getByRole("group", { name: "Gösterilen alıcılar" }).getByRole("button", { name: /^Sırada/ }).click();

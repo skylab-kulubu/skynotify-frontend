@@ -29,6 +29,7 @@ import {
   RECIPIENT_PAGE_SIZE,
   recipientMailHref,
   recipientShownStatus,
+  skippedCount,
   type RecipientRow,
   type Send,
 } from '@/lib/sends';
@@ -68,6 +69,7 @@ const EMPTY_TEXT: Readonly<Record<DetailFilter, string>> = {
   automated_only: 'Yalnız otomatik açılan yok.',
   clicked: 'Tıklayan yok.',
   failed: 'Ulaşmayan alıcı yok.',
+  skipped: 'Gönderilmeyen alıcı yok.',
   pending: 'Sırada bekleyen alıcı yok.',
   processing: 'Gönderilen alıcı yok.',
   sent: 'Ulaşan alıcı yok.',
@@ -191,7 +193,7 @@ function JoinedRecipients({ send, buttons }: { send: Send; buttons: ReadonlyMap<
   if (state.status === 'error') return <PagedRecipients send={send} people={false} buttons={new Map()} expired={state.error.status === 410} />;
 
   const items = state.data;
-  const filters = detailFilters(send.recipient_counts, view.status, { opens: openCounts(items, buttons), buttons: buttons.size > 0 });
+  const filters = detailFilters(send.recipient_counts, view.status, { skipped: skippedCount(send), opens: openCounts(items, buttons), buttons: buttons.size > 0 });
   // A filter the list does not offer (Tıklayan on a mail without buttons) lists everyone.
   const status: DetailFilter = filters.some((filter) => filter.value === view.status) ? view.status : 'all';
   const filtered = items.filter((item) => keptBy(status, item, buttons));
@@ -242,7 +244,7 @@ function PagedRecipients({
   const byServer = people && !gone && kept.status === 'success';
   // An open filter the list cannot run (not tracked, gone, not read yet) lists everyone.
   const view: DetailView = tracksOpens(asked.status) && !byServer ? { status: 'all', page: asked.page } : asked;
-  const filters = detailFilters(send.recipient_counts, view.status, { byServer, buttons: buttons.size > 0 });
+  const filters = detailFilters(send.recipient_counts, view.status, { skipped: skippedCount(send), byServer, buttons: buttons.size > 0 });
   const offered = filters.some((filter) => filter.value === view.status) ? view : { status: 'all' as const, page: view.page };
 
   return (
@@ -257,12 +259,12 @@ function PagedRecipients({
   );
 }
 
-/** The queue's page: Tümü, Ulaşmayan, Sırada, or an older link's status. */
+/** The queue's page: Tümü, Ulaşmayan, Gönderilmeyen, Sırada, or an older link's status. */
 function QueuePage({ send, view, filters }: { send: Send; view: DetailView; filters: readonly FilterOption[] }) {
   const router = useRouter();
   const status = view.status as Exclude<DetailFilter, TrackingDetailFilter | 'not_opened'>;
   const state = useApiLoad(
-    (api, signal) => fetchRecipientPage(api, send.id, { status, page: view.page }, signal),
+    (api, signal) => fetchRecipientPage(api, send.id, { status, page: view.page }, signal, send.recipient_counts),
     `${send.id}:${status}:${view.page}:${send.retry_rounds ?? 0}:${send.cancelled_at ?? ''}`,
   );
   const lastPage =

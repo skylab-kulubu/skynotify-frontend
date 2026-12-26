@@ -21,9 +21,10 @@ const FORMS_WRITTEN = new Set(["forms.status-changed", "forms.attempt-update", "
 /**
  * A duyuru to many (club.news, duyuru-haber 06): its footer says why this
  * reader got it, in core's words for them (SPEC §5.7: AudienceReason,
- * CategoryLabel), beside their way out of that category.
+ * CategoryLabel), beside their way out of that category. The renewal mail is one
+ * too, to last year's members (person-notices.test.ts holds the wording).
  */
-const ANNOUNCEMENTS = new Set(["club.news"]);
+const ANNOUNCEMENTS = new Set(["club.news", "club.membership-renewal"]);
 
 /**
  * The mail to an address whose owner may have no account: its footer says in
