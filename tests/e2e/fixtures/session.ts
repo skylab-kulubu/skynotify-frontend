@@ -72,6 +72,8 @@ export const ROLES = {
   ],
   /** /ROLLER/SKYNOTIFY-LISTS-WRITE on top of a member: makes, renames and archives lists, adds and removes recipients. */
   listWriter: ["skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:lists:write"],
+  /** The same on top of YK's reads: keeps lists and reads the sends that went to them. */
+  readingListWriter: ["skynotify:access", "skynotify:templates:read", "skynotify:lists:read", "skynotify:lists:write", "skynotify:mails:read"],
   /** A team's LIDERLER or KOORDINATORLER (the seed's access + templates:read): composes, every send goes for approval. */
   leader: ["skynotify:access", "skynotify:templates:read"],
   /** A Leader without skynotify:access (the team seat, ekip-postasi 06): no role; their Teams come from the mock's setTeamAudiences. */

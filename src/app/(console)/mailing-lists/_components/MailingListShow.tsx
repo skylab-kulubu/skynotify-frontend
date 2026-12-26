@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useState, type ReactNode } from 'react';
 import { AlertTriangle, Archive, Lock, MoreHorizontal, Pencil, RotateCcw, Send, UserPlus } from 'lucide-react';
 import {
   AppShellFill,
@@ -13,6 +13,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
+  FilterPills,
   IconButton,
   MenuItem,
   MenuLinkItem,
@@ -50,6 +51,7 @@ import { flashNotice, useFlashNotice, type NoticeData } from '@/lib/notice';
 import { formatDateTime } from '@/lib/format';
 import { composeHref } from '@/lib/sends';
 import { ListLoadFailure } from './ListLoadFailure';
+import { ListSends } from './ListSends';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { NavButton } from '@/components/common/NavButton';
 import { usePhone } from '@/lib/ui/use-phone';
@@ -66,6 +68,13 @@ export function MailingListShow({ id }: { id: string }) {
   if (state.status === 'error') return <ListLoadFailure error={state.error} onRetry={() => void state.reload()} />;
   return <ListDetail key={state.data.archived_at ?? 'current'} list={state.data} onRestored={() => void state.reload()} />;
 }
+
+/** The list's parts: its recipients, and with `?tab=gonderimler` the sends that went to it. */
+const PARTS = [
+  { value: 'recipients', label: 'Alıcılar' },
+  { value: 'sends', label: 'Gönderimler' },
+] as const;
+type ListPart = (typeof PARTS)[number]['value'];
 
 /** Says the list is archived: no send to it, nothing on it changes until it is restored. */
 function ArchivedListNotice({ list }: { list: MailingList }) {
@@ -121,6 +130,26 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
   const [adding, setAdding] = useState(false);
   const phone = usePhone();
 
+  // Who reads no sends has the recipients alone, and nothing to choose.
+  const tab = useSearchParams().get('tab');
+  const part: ListPart = can['send.read'] && tab === 'gonderimler' ? 'sends' : 'recipients';
+  const showPart = (next: ListPart) => router.push(`${listHref.show(list.id)}${next === 'sends' ? '?tab=gonderimler' : ''}`, { scroll: false });
+  // The window opens over the recipients.
+  const add = () => {
+    if (part !== 'recipients') showPart('recipients');
+    setAdding(true);
+  };
+  const parts = can['send.read']
+    ? (count: number | null) => (
+        <FilterPills
+          aria-label="Listenin bölümleri"
+          value={part}
+          options={PARTS.map((option) => ({ ...option, count: option.value === part ? (count ?? undefined) : undefined }))}
+          onValueChange={showPart}
+        />
+      )
+    : null;
+
   const header =
     actions.compose || actions.change || actions.restore ? (
       <div className="flex items-center gap-2">
@@ -140,7 +169,7 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
         ) : null}
         {actions.change ? (
           <>
-            <Button variant="primary" size="sm" className="hidden sm:inline-flex" onClick={() => setAdding(true)}>
+            <Button variant="primary" size="sm" className="hidden sm:inline-flex" onClick={add}>
               <UserPlus className="h-4 w-4" aria-hidden />
               Alıcı ekle
             </Button>
@@ -156,7 +185,7 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
                   </MenuLinkItem>
                 ) : null}
                 {phone ? (
-                  <MenuItem icon={UserPlus} onClick={() => setAdding(true)}>
+                  <MenuItem icon={UserPlus} onClick={add}>
                     Alıcı ekle
                   </MenuItem>
                 ) : null}
@@ -201,14 +230,19 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
         </p>
       ) : null}
 
-      <Recipients
-        list={list}
-        external={row.external}
-        archived={row.archivedAt !== null}
-        editable={actions.change}
-        adding={adding}
-        onAdding={setAdding}
-      />
+      {part === 'sends' && parts ? (
+        <ListSends listId={list.id} parts={parts} />
+      ) : (
+        <Recipients
+          list={list}
+          external={row.external}
+          archived={row.archivedAt !== null}
+          editable={actions.change}
+          adding={adding}
+          onAdding={setAdding}
+          parts={parts}
+        />
+      )}
 
       <ArchiveListDialog
         list={archiveOpen ? list : null}
@@ -229,6 +263,7 @@ function Recipients({
   editable,
   adding,
   onAdding,
+  parts,
 }: {
   list: MailingList;
   external: boolean;
@@ -237,6 +272,8 @@ function Recipients({
   /** Alıcı ekle, opened from the header. */
   adding: boolean;
   onAdding: (open: boolean) => void;
+  /** The choice between the list's parts, given this one's count; it stands for the heading. */
+  parts: ((count: number | null) => ReactNode) | null;
 }) {
   const api = useApi();
   const [page, setPage] = useState(1);
@@ -337,7 +374,8 @@ function Recipients({
   return (
     <section aria-labelledby="recipients-heading" className="flex flex-col gap-3 md:min-h-0 md:flex-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="recipients-heading" className="text-sm font-medium text-foreground">
+        {parts?.(state.status === 'success' ? state.data.total : null)}
+        <h2 id="recipients-heading" className={parts ? 'sr-only' : 'text-sm font-medium text-foreground'}>
           Alıcılar
           {state.status === 'success' ? <span className="ml-2 font-normal text-subtle-foreground tabular-nums">{state.data.total}</span> : null}
         </h2>

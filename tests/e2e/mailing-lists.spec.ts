@@ -180,3 +180,62 @@ test("where the page goes to the sign-in by itself, a list's name and a new reci
   await add.getByRole("button", { name: "İptal" }).click();
   await expect.poll(() => asksFirst(page)).toBe(false);
 });
+
+test("a list shows the sends that went to it, for whoever reads sends", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const { gecekodu, group } = seed(skynotify);
+  const template = (name: string) => skynotify.addTemplate({ name, subject: name, mainMode: "html", htmlContent: "<p>Merhaba</p>", plainText: "Merhaba" }).id;
+  const [bulletin, reminder] = [template("Eylül bülteni"), template("Etkinlik hatırlatması")];
+  const sent = skynotify.addSend({ templateId: bulletin, listId: gecekodu, createdAt: "2026-09-21T09:00:00Z" });
+  skynotify.addSend({ templateId: reminder, listId: gecekodu, createdAt: "2026-09-20T09:00:00Z", status: "failed" });
+  skynotify.addSend({ templateId: bulletin, listId: group, createdAt: "2026-09-22T09:00:00Z" });
+
+  await page.goto(`/mailing-lists/show/${gecekodu}`);
+  const parts = page.getByRole("group", { name: "Listenin bölümleri" });
+  await parts.getByRole("button", { name: "Gönderimler" }).click();
+  await expect(page).toHaveURL(/tab=gonderimler$/);
+  const table = page.getByRole("table", { name: "Gönderimler" });
+  await expect(table.getByRole("columnheader")).toContainText(["Gönderim", "Durum", "Teslim", "Tarih"]);
+  await expect(table.getByRole("columnheader", { name: "Kime" })).toHaveCount(0);
+  await expect(table.getByRole("row")).toHaveCount(3);
+  await expect(table.getByRole("row").nth(1)).toContainText("Eylül bülteni");
+  await expect(table.getByRole("row").nth(1)).toContainText("Gönderildi");
+  await expect(table.getByRole("row").nth(2)).toContainText("Sorunlu");
+  await axe(page);
+  await table.getByRole("link", { name: "Eylül bülteni" }).click();
+  await expect(page).toHaveURL(new RegExp(`/mail-tasks/show/${sent}$`));
+  // Back lands on the list's sends; Alıcılar shows its people again.
+  await page.goBack();
+  await expect(table).toBeVisible();
+  await parts.getByRole("button", { name: "Alıcılar" }).click();
+  await expect(page).toHaveURL(new RegExp(`/mailing-lists/show/${gecekodu}$`));
+  await expect(page.getByRole("table", { name: "Alıcılar" })).toContainText("Ali Can");
+
+  // A club group's too; on a phone nothing scrolls sideways.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/mailing-lists/show/${group}?tab=gonderimler`);
+  await expect(table.getByRole("row")).toHaveCount(2);
+  await expect(table.getByText("22 Eyl 2026 12:00", { exact: true }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+});
+
+test("a list nothing went to says so, and who does not read sends is offered none", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const { gecekodu } = seed(skynotify);
+  await page.goto(`/mailing-lists/show/${gecekodu}?tab=gonderimler`);
+  await expect(main(page).getByText("Bu listeye gönderim yok.")).toBeVisible();
+
+  await signIn("listWriter");
+  await page.goto(`/mailing-lists/show/${gecekodu}?tab=gonderimler`);
+  await expect(page.getByRole("table", { name: "Alıcılar" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Listenin bölümleri" })).toHaveCount(0);
+});
+
+test("adding someone from the list's sends goes to its recipients", async ({ page, skynotify, signIn }) => {
+  await signIn("readingListWriter");
+  const { gecekodu } = seed(skynotify);
+  await page.goto(`/mailing-lists/show/${gecekodu}?tab=gonderimler`);
+  await main(page).getByRole("button", { name: "Alıcı ekle" }).click();
+  await expect(page.getByRole("dialog", { name: "Alıcı ekle" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/mailing-lists/show/${gecekodu}$`));
+});

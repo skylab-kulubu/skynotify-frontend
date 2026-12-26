@@ -529,6 +529,11 @@ export function fetchSendPage(api: ApiClient, view: SendListView, viewer: string
   return api.getPage<Send>("/mail_tasks", { query: { ...listQuery(view, viewer), ...pageRange(view.page, SEND_PAGE_SIZE) }, signal });
 }
 
+/** The sends that went to a list or a club group, of every kind, newest first. */
+export function fetchListSends(api: ApiClient, listId: string, page: number, signal?: AbortSignal): Promise<ApiPage<Send>> {
+  return api.getPage<Send>("/mail_tasks", { query: { list_id: listId, ...pageRange(page, SEND_PAGE_SIZE) }, signal });
+}
+
 /** How many sends the other tab holds under the same filters: one row asked for, its total read. */
 export async function fetchSendCount(
   api: ApiClient,
