@@ -5,6 +5,8 @@ import { createContext, useContext, type ReactNode } from 'react';
 
 const SIZE = {
   md: '',
+  /** Rows of a name and an address side by side. */
+  rows: 'sm:max-w-2xl',
   /** Holds content side by side (two mails, say) and scrolls within the screen. */
   wide: 'sm:max-w-6xl',
 } as const;

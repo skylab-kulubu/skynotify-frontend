@@ -61,6 +61,15 @@ describe("the people a send goes to", () => {
   });
 });
 
+describe("rows for a list", () => {
+  it("each need a name, and the same address twice is not said of a send", () => {
+    const check = peopleProblems([row("", "ayse@ornek.com"), row("Ali", "ali@ornek.com"), row("Ali", "ALI@ornek.com"), row("", "")], { forList: true });
+    assert.deepEqual(check.rows, [{ name: "Ad soyad gir." }, {}, { email: "Bu adres 2. satırda da var." }, {}]);
+    assert.equal(peopleReady(check), false);
+    assert.equal(peopleReady(peopleProblems([row("", "ayse@ornek.com")], { forList: true })), false);
+  });
+});
+
 describe("people pasted in at once", () => {
   it("are read one per line, or split by commas and semicolons, as 'Ad <adres>', 'Ad⇥adres' or a bare address", () => {
     assert.deepEqual(

@@ -13,8 +13,8 @@ import { formatCount } from "../sends";
 
 export type PersonRow = Readonly<{ name: string; email: string }>;
 
-/** What keeps one row from being sent to. */
-export type RowProblems = Readonly<{ email?: string }>;
+/** What keeps one row from being sent to; `name` only for a list, which holds no one without one. */
+export type RowProblems = Readonly<{ name?: string; email?: string }>;
 
 export type PeopleCheck = Readonly<{
   /** The filled rows, trimmed: the people sent to once nothing is wrong. */
@@ -28,6 +28,8 @@ export type PeopleCheck = Readonly<{
 }>;
 
 export const NAME_EXPECTED = "Bu posta alıcıyı adıyla anıyor; adı boş giderse selamlama eksik kalır.";
+
+const NAME_MISSING = "Ad soyad gir.";
 
 export const EMAIL_MISSING = "E-posta adresini yaz.";
 
@@ -43,8 +45,11 @@ export const sentRowIndexes = (rows: readonly PersonRow[]): number[] => rows.fla
 /** "3 kişi, her biri ayrı bir gönderim": people as a confirmation counts them. */
 export const peopleSentApart = (count: number) => `${formatCount(count)} kişi, her biri ayrı bir gönderim`;
 
-/** `nameExpected`: the mail uses the recipient's name. */
-export function peopleProblems(rows: readonly PersonRow[], { nameExpected = false }: { nameExpected?: boolean } = {}): PeopleCheck {
+/** `nameExpected`: the mail uses the recipient's name. `forList`: the people go on a mailing list, no mail to them. */
+export function peopleProblems(
+  rows: readonly PersonRow[],
+  { nameExpected = false, forList = false }: { nameExpected?: boolean; forList?: boolean } = {},
+): PeopleCheck {
   const seen = new Map<string, number>();
   const people: PersonRow[] = [];
   const warnings = rows.map((row) =>
@@ -55,7 +60,8 @@ export function peopleProblems(rows: readonly PersonRow[], { nameExpected = fals
     const name = row.name.trim();
     const email = row.email.trim();
     people.push({ name, email });
-    const found: { email?: string } = {};
+    const found: { name?: string; email?: string } = {};
+    if (forList && name === "") found.name = NAME_MISSING;
     if (email === "") {
       found.email = EMAIL_MISSING;
     } else if (!isPlausibleEmail(email)) {
@@ -65,15 +71,15 @@ export function peopleProblems(rows: readonly PersonRow[], { nameExpected = fals
       const key = email.toLowerCase();
       const first = seen.get(key);
       if (first === undefined) seen.set(key, index);
-      else found.email = repeatedAddress(first);
+      else found.email = forList ? `Bu adres ${first + 1}. satırda da var.` : repeatedAddress(first);
     }
     return found;
   });
   return { people, rows: problems, warnings, none: people.length === 0 };
 }
 
-/** Whether the people may be sent to: someone, and nothing wrong with any row. */
-export const peopleReady = (check: PeopleCheck) => !check.none && check.rows.every((row) => !row.email);
+/** Whether the people may be sent to, or put on a list: someone, and nothing wrong with any row. */
+export const peopleReady = (check: PeopleCheck) => !check.none && check.rows.every((row) => !row.email && !row.name);
 
 /**
  * People pasted in at once: one per line, or split by commas and
