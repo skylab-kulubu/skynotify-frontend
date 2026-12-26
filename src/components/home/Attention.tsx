@@ -9,7 +9,7 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { AlertTriangle, CalendarX, CircleSlash, ChevronRight, ClipboardCheck, Loader, RotateCw, Undo2 } from 'lucide-react';
+import { AlertTriangle, CalendarX, CirclePause, CircleSlash, ChevronRight, ClipboardCheck, Loader, RotateCw, Undo2 } from 'lucide-react';
 import { Button, ListItem, ListPanel, RelativeTime, Section } from '@skylab-kulubu/skylcn-ui';
 import { useCan } from '@/components/layout/ConsoleContext';
 import type { ApiPage } from '@/lib/api/client';
@@ -32,9 +32,12 @@ import {
   readSendListView,
   sendFigures,
   allSkipped,
+  pausedLabel,
   RECIPIENT_SHOWN_LABEL,
+  SEND_STATUS_LABEL,
   sendHref,
   sendListHref,
+  sendShownStatus,
   templateLabel,
   type Send,
 } from '@/lib/sends';
@@ -108,11 +111,7 @@ export function Attention({
     if (query.status !== 'success' || !query.data) return;
     const items = query.data.items.slice(0, ATTENTION_ROWS);
     const total = query.data.total ?? query.data.items.length;
-    groups.push(...items.map((send) => {
-      // The API counts one whose every recipient was skipped among the failed too.
-      const row = kind === 'failed' && allSkipped(send) ? { icon: <CircleSlash className="h-4 w-4 text-muted-foreground" aria-hidden />, lead: RECIPIENT_SHOWN_LABEL.skipped } : { icon, lead };
-      return <SendRow key={`${kind}-${send.id}`} send={send} {...row} />;
-    }));
+    groups.push(...items.map((send) => <SendRow key={`${kind}-${send.id}`} send={send} {...(ownWords(send) ?? { icon, lead })} />));
     if (total > items.length) groups.push(<MoreRow key={`${kind}-more`} href={href} label={moreLabel(total, kind)} />);
     shown += items.length;
   };
@@ -142,6 +141,16 @@ export function Attention({
       </ListPanel>
     </Section>
   );
+}
+
+/** What the send list says of a send in place of its group's word: the API files a paused or a cancelled one by its recipients, and one that skipped them all among the failed. */
+function ownWords(send: Send): { icon: ReactNode; lead: string } | null {
+  const status = sendShownStatus(send);
+  if (status === 'paused') {
+    return { icon: <CirclePause className={`h-4 w-4 ${send.paused_reason === 'failure_rate' ? 'text-destructive' : 'text-warning'}`} aria-hidden />, lead: pausedLabel(send.paused_reason) };
+  }
+  const lead = status === 'cancelled' ? SEND_STATUS_LABEL.cancelled : allSkipped(send) ? RECIPIENT_SHOWN_LABEL.skipped : null;
+  return lead ? { icon: <CircleSlash className="h-4 w-4 text-muted-foreground" aria-hidden />, lead } : null;
 }
 
 /**

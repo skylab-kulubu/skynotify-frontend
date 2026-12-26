@@ -507,7 +507,7 @@ describe("a send's figures", () => {
     assert.equal(sendShownStatus({ ...send, inbox_written: 0 }), "skipped");
     assert.equal(sendShownStatus({ ...send, inbox_written: 40 }), "sent");
     assert.equal(sendShownStatus({ ...send, inbox_written: 40, cancelled_at: "2026-12-26T10:00:00Z" }), "cancelled");
-    assert.equal(sendShownStatus({ ...send, recipient_counts: { ...nobody, skipped: 1 }, cancelled_at: "2026-12-26T10:00:00Z" }), "failed");
+    assert.equal(sendShownStatus({ ...send, recipient_counts: { ...nobody, skipped: 1 }, cancelled_at: "2026-12-26T10:00:00Z" }), "cancelled");
     assert.equal(sendShownStatus({ recipient_counts: { ...nobody, sent: 1 }, status: "sent" }), "sent");
   });
 });

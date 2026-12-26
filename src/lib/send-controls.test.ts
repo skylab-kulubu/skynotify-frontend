@@ -117,7 +117,7 @@ describe("what the send's page says", () => {
   it("a paused send, by hand or by its failures; a cancelled one", () => {
     assert.match(controlNotice(send({ paused_at: "2026-10-27T10:05:00Z", paused_reason: "operator" }))!.title, /Duraklatıldı/);
     const failing = controlNotice(send({ paused_at: "2026-10-27T10:05:00Z", paused_reason: "failure_rate" }))!;
-    assert.match(failing.title, /kendiliğinden/i);
+    assert.equal(failing.title, "Otomatik duraklatıldı");
     assert.equal(failing.tone, "danger");
     const cancelled = controlNotice(send({ cancelled_at: "2026-10-27T10:06:00Z", recipient_counts: { pending: 0, processing: 0, sent: 60, failed: 122, cancelled: 122 } }))!;
     assert.match(cancelled.title, /İptal edildi/);

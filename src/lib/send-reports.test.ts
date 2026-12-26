@@ -161,9 +161,9 @@ describe("a send's figures", () => {
     assert.equal(openedFigure(older(send({ tracking: null }))).value, "bilinmiyor");
   });
 
-  it("has a badge for a send not done, and none for a finished one", () => {
+  it("has a badge for a send not done or with a failure, and none for one that went well", () => {
     assert.equal(reportBadge(send()), null);
-    assert.equal(reportBadge(send({ status: "failed" })), null);
+    for (const failed of [send({ status: "failed" }), older(send({ status: "failed" })), send({ status: "failed", recipients: 0, sent: 0 })]) assert.equal(reportBadge(failed), "failed");
     assert.equal(reportBadge(older(send())), null);
     for (const status of ["scheduled", "cancelled", "fire_failed"] as const) assert.equal(reportBadge(unqueued(status)), status);
   });

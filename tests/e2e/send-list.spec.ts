@@ -77,6 +77,21 @@ test("a paused send says so in the list and once on its page, and not that it go
   await expect(title.getByText("Gönderiliyor")).toHaveCount(0);
 });
 
+test("a send cancelled on the way says so in the list and once on its page", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const template = skynotify.addTemplate({ name: "Atölye daveti", subject: "Atölye", mainMode: "html", htmlContent: "<p>x</p>", plainText: "x" });
+  const send = skynotify.addSend({ templateId: template.id, listId: skynotify.addList({ name: "GECEKODU üyeleri", recipients: [{ full_name: "Ece Ak", email: "ece@ornek.com" }] }) });
+  skynotify.cancelSend(send);
+  await page.goto("/mail-tasks");
+  const row = rows(page).filter({ hasText: "Atölye daveti" });
+  await expect(row).toContainText("İptal edildi");
+  await expect(row).not.toContainText("Gönderildi");
+  await row.getByRole("link", { name: "Atölye daveti" }).click();
+  const title = page.getByRole("heading", { level: 1 }).locator("..");
+  await expect(title.getByText("İptal edildi")).toHaveCount(1);
+  await expect(title.getByText("Gönderildi")).toHaveCount(0);
+});
+
 test("a search narrows the list and lives in the address", async ({ page, skynotify, signIn }) => {
   await signIn("watcher");
   seed(skynotify);

@@ -9,19 +9,16 @@
 import { useState, type ReactNode } from 'react';
 import { ConfirmDialog, Notice, type OverflowAction } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
-import { ToneBadge } from '@/components/common/ToneBadge';
 import { useApi } from '@/lib/api/react';
 import { CONTROL_LABEL, cancelConfirmText, controlNotice, controlRefusal, controlSend, sendControls, type SendControl } from '@/lib/send-controls';
 import { neverWentOut, scheduleNotice } from '@/lib/send-schedule';
 import { sendPaused, type Send } from '@/lib/sends';
 import { PausedBadge } from './StatusBadge';
 
-/** "İptal edildi" or "Duraklatıldı" beside the send's status, unless the status says it: one cancelled before its time, one whose recipients wait. */
+/** "Duraklatıldı" beside the status of a paused send nobody waits for: its status says what came of it. */
 export function SendControlBadge({ send }: { send: Send }) {
-  if (neverWentOut(send)) return null;
-  if (send.cancelled_at) return <ToneBadge tone="idle" label="İptal edildi" />;
-  if (send.paused_at && !sendPaused(send)) return <PausedBadge reason={send.paused_reason} />;
-  return null;
+  if (neverWentOut(send) || !send.paused_at || send.cancelled_at || sendPaused(send)) return null;
+  return <PausedBadge reason={send.paused_reason} />;
 }
 
 export function SendControlNotice({ send }: { send: Send }) {

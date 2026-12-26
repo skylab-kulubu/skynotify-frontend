@@ -98,7 +98,7 @@ export const SEND_COLUMNS: DataListColumn<Send>[] = [
     ),
   },
   { id: 'audience', width: 'minmax(0,1.6fr)', from: 'md', header: 'Kime', cell: (send) => <AudienceCell send={send} /> },
-  { id: 'status', width: '7.5rem', header: 'Durum', cell: (send) => <SendStatusBadge send={send} /> },
+  { id: 'status', width: '8.25rem', header: 'Durum', cell: (send) => <SendStatusBadge send={send} /> },
   { id: 'delivery', width: '7rem', from: 'lg', header: 'Teslim', cell: (send) => <Delivery send={send} /> },
   {
     id: 'created_at',

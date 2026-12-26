@@ -50,7 +50,7 @@ function FiguresLine({ send }: { send: SendReport }) {
   );
 }
 
-/** Why the send's figures are not final (it still goes out, waits to be resumed, or was cancelled), or that it was sent to nobody. */
+/** What the send list says of the send, but for one that went well. */
 function StateBadge({ send }: { send: SendReport }) {
   const status = reportBadge(send);
   if (status === 'skipped') return <RecipientStatusBadge status={status} />;

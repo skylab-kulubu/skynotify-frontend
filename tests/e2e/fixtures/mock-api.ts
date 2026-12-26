@@ -988,6 +988,11 @@ export class MockSkyNotify {
     this.sends.get(id)!.paused = { paused_at: "2026-12-20T09:10:00Z", paused_reason: reason };
   }
 
+  /** Cancels a send on its way, whatever its recipients' status. */
+  cancelSend(id: string) {
+    this.sends.get(id)!.cancelled_at = "2026-12-20T09:20:00Z";
+  }
+
   /** What Raporlar says of a send in place of what its rows give; a count set to null is one SkyNotify does not know. */
   setReport(id: string, report: Partial<SendReport>) {
     this.sends.get(id)!.report = report;

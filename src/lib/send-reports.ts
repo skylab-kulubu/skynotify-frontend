@@ -192,12 +192,12 @@ export function reportState({
   return skipped === recipients ? "skipped" : "done";
 }
 
-/** What the send's badge says when its figures are not final, or when it has none as everyone was skipped; none for the rest. */
+/** What the send's badge says, in the send list's words (sendShownStatus); none for one that went well. */
 export function reportBadge(send: SendReport): SendStatus | "skipped" | "paused" | null {
   const state = reportState(send);
-  // In the send list's words: one with a failure is "Sorunlu" while the rest still goes out.
-  if (state === "going") return send.status === "failed" ? "failed" : "sending";
-  return state === "paused" || state === "skipped" || state === "cancelled" || state === "scheduled" || state === "fire_failed" ? state : null;
+  if (state === "paused" || state === "skipped" || state === "cancelled" || state === "scheduled" || state === "fire_failed") return state;
+  if (state !== "inbox" && send.status === "failed") return "failed";
+  return state === "going" ? "sending" : null;
 }
 
 const PERCENT = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });

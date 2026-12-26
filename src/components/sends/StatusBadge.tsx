@@ -1,4 +1,4 @@
-import { RECIPIENT_SHOWN_LABEL, SEND_PAUSED_LABEL, SEND_STATUS_LABEL, sendShownStatus, type RecipientShown, type Send, type SendStatus } from '@/lib/sends';
+import { RECIPIENT_SHOWN_LABEL, SEND_STATUS_LABEL, pausedLabel, sendShownStatus, type RecipientShown, type Send, type SendStatus } from '@/lib/sends';
 import { ToneBadge, type Tone } from '@/components/common/ToneBadge';
 
 const SEND_TONE: Readonly<Record<SendStatus, Tone>> = {
@@ -29,7 +29,7 @@ export function SendStatusBadge({ send }: { send: Pick<Send, 'status'> & Partial
 
 /** In red when the send paused itself, as too many of its recipients failed. */
 export function PausedBadge({ reason }: { reason: Send['paused_reason'] }) {
-  return <ToneBadge tone={reason === 'failure_rate' ? 'bad' : 'busy'} label={SEND_PAUSED_LABEL} />;
+  return <ToneBadge tone={reason === 'failure_rate' ? 'bad' : 'busy'} label={pausedLabel(reason)} />;
 }
 
 export function RecipientStatusBadge({ status }: { status: RecipientShown }) {

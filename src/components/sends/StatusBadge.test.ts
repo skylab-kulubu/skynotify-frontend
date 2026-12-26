@@ -22,11 +22,17 @@ describe("a send's status in the lists", () => {
   it("is paused while its recipients wait to be resumed, also one that has failures", () => {
     const paused = { paused_at: "2026-12-26T10:00:00Z", recipient_counts: { pending: 4, processing: 0, sent: 1, failed: 0 } };
     assert.equal(badge({ status: "sending", ...paused }), "Duraklatıldı");
-    assert.equal(badge({ status: "failed", ...paused, recipient_counts: { ...paused.recipient_counts, failed: 2 }, paused_reason: "failure_rate" }), "Duraklatıldı");
+    assert.equal(badge({ status: "failed", ...paused, recipient_counts: { ...paused.recipient_counts, failed: 2 }, paused_reason: "failure_rate" }), "Otomatik duraklatıldı");
     // Nobody waits: resuming it sends nothing, and it reads as what came of it.
     assert.equal(badge({ status: "sent", ...paused, recipient_counts: { pending: 0, processing: 0, sent: 5, failed: 0 } }), "Gönderildi");
-    assert.equal(badge({ status: "sending", ...paused, cancelled_at: "2026-12-26T10:05:00Z" }), "Gönderiliyor");
+    assert.equal(badge({ status: "sending", ...paused, cancelled_at: "2026-12-26T10:05:00Z" }), "İptal edildi");
     assert.equal(badge({ status: "sending", ...paused, paused_at: null }), "Gönderiliyor");
+  });
+
+  it("is cancelled for one cancelled on the way, whoever it reached before", () => {
+    const cancelled = { cancelled_at: "2026-12-26T10:05:00Z", recipient_counts: { pending: 0, processing: 0, sent: 4, failed: 8, cancelled: 8 } };
+    for (const status of ["sent", "failed", "sending"] as const) assert.equal(badge({ status, ...cancelled }), "İptal edildi");
+    assert.equal(badge({ status: "sent", ...cancelled, cancelled_at: undefined }), "Gönderildi");
   });
 
   it("is in red when the send paused itself", () => {
