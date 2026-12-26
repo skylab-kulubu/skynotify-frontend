@@ -115,6 +115,14 @@ describe("a persistent Forms audience", () => {
     assert.deepEqual(JSON.parse(calls[0].body!), checked.plan.request);
     assert.deepEqual(approvalRequest(checked.plan, { lists: false }), { ok: true, request: checked.plan.request });
   });
+  it("carries the inbox channel and its text when picked, to a send and to a request alike", () => {
+    const checked = sendPlan(draft({ audience: "form", formSource: source, list: null, delivery: { email: true, inbox: true, title: "Buluşma", summary: "", link: "" } }));
+    assert.ok(checked.ok && checked.plan.kind === "form");
+    const { request } = checked.plan;
+    assert.deepEqual(request.channels, ["email", "inbox"]);
+    assert.deepEqual(request.inbox, { title: "Buluşma", summary: "", link: "" });
+    assert.deepEqual(approvalRequest(checked.plan, { lists: false }), { ok: true, request });
+  });
   it("keeps the manual approval limit at 100 and refuses a missing source", () => {
     const manual = sendPlan(draft({ audience: "people", list: null, people: Array.from({ length: 101 }, (_, i) => ({ name: "Fixture", email: `fixture${i}@example.test` })) }));
     assert.ok(manual.ok);
@@ -543,6 +551,12 @@ describe("what the form offers and shows", () => {
     const source = { id: "a16bec36-7243-4bb7-82dd-c3c4a2315a78", form_id: LIST_ID, form_title: "Kayıt", recipient_count: 40, unnamed_count: 3, prepared_at: "2026-10-17T00:00:00Z" };
     const form = sendPlan(draft({ what: "free", template: FREE, fields: named, audience: "form", formSource: source, list: null }));
     assert.ok(form.warnings.lines.includes(unnamedRespondents(3)));
+    // The inbox alone greets nobody by name.
+    const greeting = { ...FREE, subject: "Sayın {{.FullName}}" };
+    const linesOf = (email: boolean) =>
+      sendPlan(draft({ what: "free", template: greeting, fields: named, audience: "form", formSource: source, list: null, delivery: { email, inbox: true, title: "Buluşma", summary: "", link: "" } })).warnings.lines;
+    assert.ok(linesOf(true).includes(unnamedRespondents(3)));
+    assert.deepEqual(linesOf(false), []);
     const unnamedLine = (fields: SendDraft["fields"]) =>
       sendPlan(draft({ what: "free", template: FREE, fields, audience: "form", formSource: source, list: null })).warnings.lines.some((line) =>
         line.startsWith("Forms kaynağında"),

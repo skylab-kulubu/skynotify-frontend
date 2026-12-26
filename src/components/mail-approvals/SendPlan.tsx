@@ -23,6 +23,11 @@ export function planFacts(approval: MailApproval, now: Date = new Date()): Fact[
             value: reach.map((channel) => (
               <span key={channel.channel} className="block">
                 {reachText(channel)}
+                {channel.notes.map((note) => (
+                  <span key={note} className="block text-xs text-muted-foreground">
+                    {note}
+                  </span>
+                ))}
               </span>
             )),
           },

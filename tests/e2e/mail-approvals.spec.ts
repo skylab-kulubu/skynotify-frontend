@@ -769,13 +769,13 @@ test("the submitter of an approved request reads how many it did not reach, and 
   const result = { sent: 9, skipped: 1, failed: 0, pending: 0, tracking: null };
   const request = (more: Record<string, unknown>) =>
     skynotify.addApproval({ templateId: free.id, listId, variables: SUBMITTED, submitter: MEMBER, state: "approved", decided: { kind: "approved", actor: APPROVER }, result: { ...result, ...more } });
-  const small = request({ undelivered: 2, tracking_withheld: true });
+  const small = request({ undelivered: 2, returned: 2, tracking_withheld: true });
   const older = request({});
 
   await page.goto(`/mail-approvals/show/${small}`);
   const outcome = page.getByRole("region", { name: "Sonuç" });
-  await expect(outcome.locator("dl > div")).toHaveText(["Gönderildi9", "Atlandı1", "Başarısız0", "Ulaşmadı2", "Açılma ve tıklama10 kişiden az, gösterilmiyor"]);
+  await expect(outcome.locator("dl > div")).toHaveText(["Ulaştı7", "Ulaşmadı22 kalıcı ret", "Gönderilmedi1", "Açılma ve tıklama10 kişiden az, gösterilmiyor"]);
 
   await page.goto(`/mail-approvals/show/${older}`);
-  await expect(outcome.locator("dl > div")).toHaveText(["Gönderildi9", "Atlandı1", "Başarısız0"]);
+  await expect(outcome.locator("dl > div")).toHaveText(["Ulaştı9", "Ulaşmadı0geri dönen bilinmiyor", "Gönderilmedi1"]);
 });

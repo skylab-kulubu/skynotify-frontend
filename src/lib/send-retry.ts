@@ -18,13 +18,13 @@ import type { ApiClient } from "./api/client";
 import { asApiError } from "./api/errors";
 import { formatCount, type RecipientRow, type Send } from "./sends";
 
-export const FAILURE_CLASSES = ["transient", "permanent", "suppressed", "preference", "reserved", "render", "cancelled", "uncertain"] as const;
+export const FAILURE_CLASSES = ["transient", "permanent", "suppressed", "preference", "same_person", "reserved", "render", "cancelled", "uncertain"] as const;
 
 /** Why a failed recipient did not get the mail; null on a row that did not fail. */
 export type FailureClass = (typeof FAILURE_CLASSES)[number];
 
-/** A send's failed recipients by class (`GET /mail_tasks/{id}` `failures`): every class is there. */
-export type FailureCounts = Readonly<Record<FailureClass, number>>;
+/** A send's failed recipients by class (`GET /mail_tasks/{id}` `failures`): every class is there, `same_person` not from an older backend. */
+export type FailureCounts = Readonly<Record<Exclude<FailureClass, "same_person">, number> & { same_person?: number }>;
 
 /** Why a failed row stayed where it was after a retry: its class, or why a temporary failure could not go back. */
 export type RetryLeftReason = Exclude<FailureClass, "transient"> | "content_gone" | "attachment_gone" | "exhausted";
@@ -42,6 +42,7 @@ export const FAILURE_CLASS_LABEL: Readonly<Record<FailureClass, string>> = {
   permanent: "Kalıcı ret",
   suppressed: "Engellenen adres",
   preference: "Almak istemiyor",
+  same_person: "Aynı kişinin öteki adresi kullanıldı",
   reserved: "Örnek adres",
   render: "Oluşturulamadı",
   cancelled: "İptal",
@@ -49,22 +50,30 @@ export const FAILURE_CLASS_LABEL: Readonly<Record<FailureClass, string>> = {
 };
 
 /**
- * A row's class in words. `preference` holds two different things, told apart
- * by the row's error: the person said no, or never gave their announcement
- * consent. Null for a class the panel does not know.
+ * A row's class in words. `preference` holds different things, told apart by
+ * the row's error: the person said no, or one of PREFERENCE_LABEL. Null for a
+ * class the panel does not know.
  */
 export function failureClassLabel(value: string | null | undefined, error: string | null | undefined): string | null {
   const failure = asFailureClass(value);
   if (!failure) return null;
-  if (failure === "preference" && error?.trim() === "suppressed: no_announcement_consent") return "Duyuru izni yok";
-  return FAILURE_CLASS_LABEL[failure];
+  return (failure === "preference" && PREFERENCE_LABEL[error?.trim() ?? ""]) || FAILURE_CLASS_LABEL[failure];
 }
+
+/** The errors of `preference` where the person did not say no: no consent given, or an account that cannot be asked. */
+const PREFERENCE_LABEL: Readonly<Record<string, string>> = {
+  "suppressed: no_announcement_consent": "Duyuru izni yok",
+  "suppressed: no_promotional_consent": "Tanıtım izni yok",
+  "preference: inactive": "Hesabı kapalı",
+  "preference: ambiguous": "Adres birden çok hesapta",
+};
 
 /** What stays, after a count: "3 kalıcı ret". The backend counts who said no and who never gave consent as one (`preference`). */
 const LEFT_TEXT: Readonly<Record<RetryLeftReason, string>> = {
   permanent: "kalıcı ret",
   suppressed: "engellenen adres",
   preference: "tercihi kapalı ya da izni yok",
+  same_person: "öteki adresi kullanılan",
   reserved: "örnek adres",
   render: "oluşturulamadı",
   cancelled: "iptal",
@@ -78,6 +87,7 @@ const LEFT_ORDER: readonly RetryLeftReason[] = [
   "permanent",
   "suppressed",
   "preference",
+  "same_person",
   "reserved",
   "render",
   "cancelled",
@@ -218,6 +228,7 @@ const CLASS_TONE: Readonly<Record<FailureClass, RowBadge["tone"]>> = {
   permanent: "danger",
   suppressed: "neutral",
   preference: "neutral",
+  same_person: "neutral",
   reserved: "neutral",
   render: "danger",
   cancelled: "neutral",

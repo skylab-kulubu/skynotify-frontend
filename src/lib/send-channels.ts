@@ -24,7 +24,7 @@ export type InboxCounts = Readonly<{
   skipped: Readonly<Partial<Record<InboxSkip, number | null> & { reason_withheld: number }>>;
 }>;
 
-export type InboxSkip = "no_account" | "preference" | "disabled" | "already_received";
+export type InboxSkip = "no_account" | "preference" | "no_consent" | "disabled" | "already_received";
 
 const ORDER: SendChannels = ["email", "inbox"];
 
@@ -46,6 +46,7 @@ export const goesByMail = (item: Readonly<{ channels?: SendChannels | null }>) =
 const SKIP_LABEL: Readonly<Record<InboxSkip, string>> = {
   no_account: "hesabı yok",
   preference: "bu bildirimi kapatmış",
+  no_consent: "duyuru izni yok",
   disabled: "hesabı kapalı",
   already_received: "daha önce almış",
 };

@@ -25,6 +25,7 @@ import {
   purposeOf,
   sourceOf,
   teamOptions,
+  wordedFor,
   type CategoryKind,
   type Purpose,
   type PurposeAudience,
@@ -55,6 +56,7 @@ export function PurposePart({
   lists,
   categoryProblem,
   listConsent = false,
+  mail = true,
   problem,
   disabled,
 }: {
@@ -69,6 +71,8 @@ export function PurposePart({
   categoryProblem: string | null;
   /** The backend holds a list's guests to their announcement consent: the own event box is offered for a list. */
   listConsent?: boolean;
+  /** Whether it sends mail: to the inbox alone, the statements are about the notification. */
+  mail?: boolean;
   /** What keeps the send from going, once the sender has tried. */
   problem: string | null;
   disabled: boolean;
@@ -90,11 +94,11 @@ export function PurposePart({
         ) : null}
         {purpose === 'islem' ? (
           <Statement checked={choice.transactional} onChange={(checked) => set({ transactional: checked })} disabled={disabled}>
-            {TRANSACTIONAL_STATEMENT}
+            {wordedFor(TRANSACTIONAL_STATEMENT, { mail })}
           </Statement>
         ) : (
           <Statement checked={choice.commercialAbsent} onChange={(checked) => set({ commercialAbsent: checked })} disabled={disabled}>
-            {COMMERCIAL_STATEMENT}
+            {wordedFor(COMMERCIAL_STATEMENT, { mail })}
           </Statement>
         )}
         {shownProblem ? <p role="alert" className="text-xs text-destructive">{shownProblem}</p> : null}
@@ -130,7 +134,7 @@ export function PurposePart({
           {categoryProblem ? <p role="alert" className="text-xs text-destructive">{categoryProblem}</p> : null}
           {ownEventOffered(audience, listConsent) ? (
             <Statement checked={choice.ownEvent} onChange={(checked) => set({ ownEvent: checked })} disabled={disabled}>
-              {OWN_EVENT_STATEMENT}
+              {wordedFor(OWN_EVENT_STATEMENT, { mail })}
             </Statement>
           ) : null}
         </>

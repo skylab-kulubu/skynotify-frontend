@@ -59,7 +59,7 @@ export function controlNotice(send: Send): ControlNotice | null {
     return {
       tone: "info",
       title: "İptal edildi",
-      text: `${formatClubTime(send.cancelled_at)} tarihinde iptal edildi. ${skipped > 0 ? `Bekleyen ${formatCount(skipped)} alıcı atlandı.` : "Bekleyen alıcı yoktu."}`,
+      text: `${formatClubTime(send.cancelled_at)} tarihinde iptal edildi. ${skipped > 0 ? `Bekleyen ${formatCount(skipped)} alıcıya gönderilmedi.` : "Bekleyen alıcı yoktu."}`,
     };
   }
   if (!send.paused_at) return null;

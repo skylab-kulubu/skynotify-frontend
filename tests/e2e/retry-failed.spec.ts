@@ -50,7 +50,8 @@ test("who oversees every send retries the failures, the mails that may have gone
   await expect(page.getByText("3 alıcı yeniden sıraya alındı. Denenmeyen: 1 kalıcı ret · 1 engellenen adres · 1 deneme hakkı bitti.")).toBeVisible();
 
   // Teslim, the rows and the button are read again: nothing is left to retry.
-  await expect(figures).toContainText(/Ulaşmadı\s*3/);
+  await expect(figures).toContainText(/Ulaşmadı\s*2/);
+  await expect(figures).toContainText(/Gönderilmedi\s*1/);
   await expect(figures).not.toContainText("gitmiş olabilir");
   await expect(button(page)).toHaveCount(0);
   await expect(rows(page).filter({ hasText: "Deneme Altı" })).toContainText("Sırada");

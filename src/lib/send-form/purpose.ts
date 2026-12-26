@@ -99,6 +99,10 @@ export const OWN_EVENT_STATEMENT = "Bu posta listenin oluşturulduğu etkinlik y
 /** A short sponsor thanks or logo does not make a mail promotional. The same words as duyuru-haber 08's send from a news item. */
 export const COMMERCIAL_STATEMENT = "Postanın asıl amacı tanıtım değildir. Kısa sponsor teşekkürü ve logo serbesttir.";
 
+/** A statement or a note above for a send to the inbox alone: it is no mail but a notification. */
+export const wordedFor = (text: string, { mail }: { mail: boolean }): string =>
+  mail ? text : text.replace("Postanın", "Bildirimin").replace("Bu posta ", "Bu bildirim ").replace(" Posta ", " Bildirim ");
+
 /** Guests with no account and no valid announcement consent are skipped: what the dispatcher writes `suppressed: no_announcement_consent`, in words. */
 export const GUESTS_SKIPPED = "Hesabı olmayan ve geçerli duyuru izni bulunmayan alıcılar atlanır.";
 /** The same of a Forms source's respondents: there everyone in no Team, not in the club's management and not a member of the membership year (core's `member` and `yearMember`) needs the consent, with an account or without. */

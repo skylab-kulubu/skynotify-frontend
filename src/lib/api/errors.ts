@@ -184,11 +184,12 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["mail_task_draft.audience_unavailable", "Liste arşivlenmiş ya da listede, grupta kimse yok."],
   // The in-app inbox among a send's channels; mail-approvals/refusals.ts says which part of the text was refused.
   ["send.inbox_not_enabled", "Uygulama içi kutuya gönderim şu an kapalı."],
-  ["send.inbox_needs_accounts", "Uygulama içi kutuya yalnız kulüp grubu ve ekip gönderimleri yazılır."],
+  ["send.inbox_needs_accounts", "Uygulama içi kutuya yalnız kulüp grubu, ekip ve form gönderimleri yazılır."],
   ["send.inbox_not_supported", "Bu gönderim uygulama içi kutuya yazılamaz."],
   ["send.inbox_promotional", "Tanıtım içeren gönderim uygulama içi kutuya yazılmaz."],
   ["send.inbox_invalid", "Kutu metni kabul edilmedi."],
   ["send.inbox_unused", "Kutu metni yalnız uygulama içi kutu seçiliyken gönderilir."],
+  ["send.inbox_accounts_unavailable", "Yanıtlayanların hesapları şu an okunamadı. Hiçbir şey gönderilmedi; biraz sonra tekrar dene."],
   ["send.inbox_no_recipients", "Uygulama içi kutuya yazılabilecek kimse yok."],
   ["send.channels_invalid", "Gönderim kanalı geçersiz."],
   ["news_send.already_scheduled", "Bu haber bu kitleye zaten zamanlanmış."],
