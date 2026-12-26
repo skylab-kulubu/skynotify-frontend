@@ -2249,7 +2249,7 @@ export class MockSkyNotify {
 
   /** Whether the send is sensitive, as skynotify-backend decides it: its template says, or else a single mail is. */
   private sensitive(send: SendRecord): boolean {
-    const bulk = send.list !== null || send.approved;
+    const bulk = send.list !== null || send.form !== undefined || send.approved;
     return send.template.content_sensitive ?? !bulk;
   }
 
