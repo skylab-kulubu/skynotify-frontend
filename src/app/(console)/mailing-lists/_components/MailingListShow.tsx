@@ -391,14 +391,15 @@ function Recipients({
         isOpen={adding}
         listId={list.id}
         onClose={() => onAdding(false)}
-        onAdded={async (recipient) => {
+        onChanged={() => state.reload()}
+        onAdded={async (text) => {
           // The API answers 201 whether the address was added or already on
           // the list, and orders recipients by when the recipient record was
           // first created, so the row may be on any page: refresh this one
           // (and the total) and say only what is sure.
           await state.reload();
           onAdding(false);
-          setNotice({ tone: 'success', text: `${recipient.full_name} (${recipient.email}) listede.` });
+          setNotice({ tone: 'success', text });
         }}
       />
 

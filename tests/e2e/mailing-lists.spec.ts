@@ -50,7 +50,7 @@ test("a list writer makes a list, adds and removes a recipient, renames it, arch
   const add = page.getByRole("dialog", { name: "Alıcı ekle" });
   await add.getByLabel("Ad soyad").fill("Zeynep Kara");
   await add.getByLabel("E-posta").fill("zeynep@ornek.com");
-  await add.getByRole("button", { name: "Ekle" }).click();
+  await add.getByRole("button", { name: "Ekle", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Zeynep Kara (zeynep@ornek.com) listede." })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "zeynep@ornek.com" })).toBeVisible();
   await axe(page);
@@ -179,4 +179,58 @@ test("where the page goes to the sign-in by itself, a list's name and a new reci
   await expect.poll(() => asksFirst(page)).toBe(goesByItself);
   await add.getByRole("button", { name: "İptal" }).click();
   await expect.poll(() => asksFirst(page)).toBe(false);
+});
+
+test("a writer pastes many people at once: whoever is on the list is left out, what is missing is asked for, what fails stays", async ({ page, skynotify, signIn }) => {
+  await signIn("listWriter");
+  const { gecekodu } = seed(skynotify);
+  await page.goto(`/mailing-lists/show/${gecekodu}`);
+  await main(page).getByRole("button", { name: "Alıcı ekle" }).first().click();
+  const add = page.getByRole("dialog", { name: "Alıcı ekle" });
+  await add.getByRole("button", { name: "Toplu ekle" }).click();
+  await expect(add.getByLabel("Kişileri yapıştır")).toBeFocused();
+  await axe(page);
+  await add.getByLabel("Kişileri yapıştır").fill("ALI@ornek.com\nEce Ak <ece@ornek.com>\nveli@ornek.com\nCan Er\tcan@ornek.com\nCan Er\tCAN@ornek.com");
+  await add.getByRole("button", { name: "Devam" }).click();
+  await expect(add.getByRole("status")).toHaveText("1 kişi zaten listede; atlandı.");
+  await expect(add.getByLabel("1. kişinin adı soyadı")).toBeFocused();
+  await expect(add.getByLabel(/kişinin e-posta adresi$/)).toHaveCount(4);
+
+  // A bare address has no name, and the list holds no one twice: nothing is added yet.
+  await add.getByRole("button", { name: "Ekle", exact: true }).click();
+  await expect(add.getByText("Ad soyad gir.")).toBeVisible();
+  await expect(add.getByLabel("2. kişinin adı soyadı")).toBeFocused();
+  await expect(add.getByText("Bu adres 3. satırda da var.")).toBeVisible();
+  await axe(page);
+  await add.getByLabel("2. kişinin adı soyadı").fill("Veli Su");
+  await add.getByRole("button", { name: "4. kişiyi çıkar" }).click();
+
+  // The second person's answer is lost: the first is on the list, the rest wait in the rows.
+  let asked = 0;
+  await page.route("**/recipients", (route) => (route.request().method() === "POST" && ++asked === 2 ? route.fulfill({ status: 503, body: "{}" }) : route.fallback()));
+  await add.getByRole("button", { name: "Ekle", exact: true }).click();
+  await expect(add.getByRole("status")).toHaveText("1 kişi listeye eklendi, 1 kişi zaten listedeydi.");
+  await expect(add.getByRole("alert")).toBeVisible();
+  await expect(add.getByLabel(/kişinin e-posta adresi$/)).toHaveCount(2);
+  await add.getByRole("button", { name: "Ekle", exact: true }).click();
+  await expect(add).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "3 kişi listeye eklendi, 1 kişi zaten listedeydi." })).toBeVisible();
+  for (const email of ["ece@ornek.com", "veli@ornek.com", "can@ornek.com"]) await expect(page.getByRole("row").filter({ hasText: email })).toHaveCount(1);
+  // The name the list had for the one left out is as it was.
+  await expect(page.getByRole("row").filter({ hasText: "ali@ornek.com" })).toContainText("Ali Can");
+});
+
+test("pasting only people on the list adds no one and says so", async ({ page, skynotify, signIn }) => {
+  await signIn("listWriter");
+  const { gecekodu } = seed(skynotify);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/mailing-lists/show/${gecekodu}`);
+  await page.getByRole("button", { name: "Listenin öteki işlemleri" }).click();
+  await page.getByRole("menuitem", { name: "Alıcı ekle" }).click();
+  const add = page.getByRole("dialog", { name: "Alıcı ekle" });
+  await add.getByRole("button", { name: "Toplu ekle" }).click();
+  await add.getByLabel("Kişileri yapıştır").fill("ali@ornek.com, ayse@ornek.com");
+  await add.getByRole("button", { name: "Devam" }).click();
+  await expect(add).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Kimse eklenmedi, 2 kişi zaten listedeydi." })).toBeVisible();
 });
