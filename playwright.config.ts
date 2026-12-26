@@ -14,6 +14,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
+  // One of the runner's four cores is left to the server; a fourth worker makes the run no shorter
+  workers: process.env.CI ? 3 : undefined,
   reporter: process.env.CI ? "github" : "list",
   timeout: 60_000,
   expect: { timeout: 15_000 },
@@ -21,7 +23,9 @@ export default defineConfig({
     baseURL: E2E_BASE_URL,
     locale: "tr-TR",
     timezoneId: "Europe/Istanbul",
-    trace: "retain-on-failure",
+    // The page at each step, its requests and its console. Not the film strip: drawing every frame of
+    // every test took a fifth of the run, for the few that fail
+    trace: { mode: "retain-on-failure", screenshots: false },
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [

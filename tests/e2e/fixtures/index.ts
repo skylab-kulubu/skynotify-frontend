@@ -49,15 +49,24 @@ export const test = base.extend<Fixtures>({
 });
 
 type Monaco = {
-  editor: { getModels(): { uri: { path: string }; getValue(): string; setValue(value: string): void }[] };
+  editor: {
+    getModels(): { uri: { path: string }; getValue(): string; setValue(value: string): void }[];
+    getEditors(): { getContainerDomNode(): HTMLElement }[];
+  };
 };
 
-/** Waits for the code editor to hold a model for `mode`: Monaco loads after the page. */
+/**
+ * Waits for the code editor to hold a model for `mode`: Monaco loads after the page. The model is there a
+ * moment before the editor is shown and the form listens to it; a text set in between is on the screen
+ * but never reaches the form.
+ */
 async function modelFor(page: Page, mode: "jsx" | "html") {
   await page.waitForFunction((prefix) => {
     const monaco = (window as unknown as { monaco?: Monaco }).monaco;
-    return monaco?.editor.getModels().some((candidate) => candidate.uri.path.startsWith(prefix)) ?? false;
+    if (!monaco?.editor.getModels().some((candidate) => candidate.uri.path.startsWith(prefix))) return false;
+    return monaco.editor.getEditors().every((editor) => editor.getContainerDomNode().style.display !== "none");
   }, `/${mode}/`);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve))));
 }
 
 /**
