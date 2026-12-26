@@ -9,7 +9,9 @@ import type { ApiError } from "./api/errors";
 import { CHANNEL_LABEL, type NotificationChannel } from "./notification-types";
 import { formatCount } from "./sends";
 
-export type SendChannels = readonly NotificationChannel[];
+/** A send has no push: only a service's notification goes to a phone. */
+export type SendChannel = Exclude<NotificationChannel, "push">;
+export type SendChannels = readonly SendChannel[];
 
 /** What an inbox item says: plain text, with an in-app path or a club address to open. */
 export type InboxMessage = Readonly<{ title: string; summary: string; link: string | null }>;
