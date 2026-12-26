@@ -47,6 +47,17 @@ describe("the channels of a request", () => {
     ]);
   });
 
+  it("say who of a form's respondents gets an item, in the words of Gözden geçir, until it went", () => {
+    const inbox = (over: Partial<Parameters<typeof channelReach>[0]>) =>
+      channelReach({ state: "pending", channels: ["email", "inbox"], channel_counts: { email: 24, inbox: 24 }, audience: { kind: "form" } as never, purpose: "duyuru", ...over })?.at(-1)?.notes;
+    const members = "Yalnız hesabı olan ve duyuruyu alabilen yanıtlayanlara yazılır.";
+    assert.deepEqual(inbox({}), [members]);
+    assert.deepEqual(inbox({ channels: ["inbox"] }), [members, "E-posta gitmez; hesabı olmayan yanıtlayanlar hiçbir şey almaz."]);
+    assert.deepEqual(inbox({ purpose: "islem" }), ["Yalnız hesabı olan yanıtlayanlara yazılır."]);
+    assert.deepEqual(inbox({ state: "approved" }), []);
+    assert.deepEqual(inbox({ audience: { kind: "mailing_list" } as never }), []);
+  });
+
   it("say so when the number could not be read", () => {
     assert.deepEqual(texts({ state: "pending", channels: ["inbox"], channel_counts: { email: null, inbox: null } }), ["Uygulama içi kutu: kişi sayısı bilinmiyor"]);
   });

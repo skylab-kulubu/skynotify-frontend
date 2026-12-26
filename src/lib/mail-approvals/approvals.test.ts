@@ -412,6 +412,10 @@ describe("who a request goes to", () => {
       "Önizleme Ayşe Yılmaz <ayse@ornek.com> için; listedeki herkes kendi adıyla alır.",
     );
     assert.equal(
+      previewNote({ recipients: [], preview_recipient: submitter, audience: { kind: "form" } }),
+      "Önizleme Ayşe Yılmaz <ayse@ornek.com> için; yanıtlayan herkes kendi adıyla alır.",
+    );
+    assert.equal(
       previewNote({ recipients: [PEOPLE[0]], preview_recipient: PEOPLE[0] }),
       "Önizleme Ali Can <ali@ornek.com> için.",
     );

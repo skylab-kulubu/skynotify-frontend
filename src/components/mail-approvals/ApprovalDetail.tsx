@@ -28,7 +28,7 @@ import { approvalViewer, viewerActions, type ViewerActions } from '@/lib/mail-ap
 import { formatClubTime } from '@/lib/format';
 import { templateHref } from '@/lib/templates';
 import { fetchTrackingMode } from '@/lib/send-form/tracking';
-import { approvalPurposeText, categoryTeam, ownEventText, statementText } from '@/lib/send-form/purpose';
+import { approvalPurposeText, categoryTeam, ownEventText, statementText, wordedFor } from '@/lib/send-form/purpose';
 import { fetchList, listHref } from '@/lib/mailing-lists';
 import { membersLeftOut } from '@/lib/send-form/skips';
 import { TEAM_PURPOSE_TEXT, droppedTeamIds, namedTeams } from '@/lib/send-form/teams';
@@ -415,8 +415,8 @@ function ApprovalView({
                     value: (
                       <>
                         <span className="block whitespace-normal">{purpose}</span>
-                        {statement ? <span className="text-2xs block whitespace-normal text-subtle-foreground">Beyan: {statement}</span> : null}
-                        {ownEvent ? <span className="text-2xs block whitespace-normal text-subtle-foreground">Beyan: {ownEvent}</span> : null}
+                        {statement ? <span className="text-2xs block whitespace-normal text-subtle-foreground">Beyan: {wordedFor(statement, { mail: goesByMail(approval) })}</span> : null}
+                        {ownEvent ? <span className="text-2xs block whitespace-normal text-subtle-foreground">Beyan: {wordedFor(ownEvent, { mail: goesByMail(approval) })}</span> : null}
                       </>
                     ),
                   },

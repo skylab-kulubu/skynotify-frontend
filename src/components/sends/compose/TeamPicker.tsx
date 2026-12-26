@@ -8,7 +8,7 @@
 // ChoiceList's radios, so a screen reader hears the group.
 
 import { useId, type ReactNode } from 'react';
-import { COMMERCIAL_STATEMENT } from '@/lib/send-form/purpose';
+import { COMMERCIAL_STATEMENT, wordedFor } from '@/lib/send-form/purpose';
 import { membersLeftOut } from '@/lib/send-form/skips';
 import {
   TEAM_ADDRESSES_NOTE,
@@ -132,6 +132,7 @@ export function TeamPurpose({
   problem,
   disabled,
   addressesNote = true,
+  mail = true,
 }: {
   commercialAbsent: boolean;
   onCommercialAbsent: (checked: boolean) => void;
@@ -139,6 +140,8 @@ export function TeamPurpose({
   disabled: boolean;
   /** Say the sender sees no address: not to one who reads lists, who does. */
   addressesNote?: boolean;
+  /** Whether it sends mail: to the inbox alone, the statement is about the notification. */
+  mail?: boolean;
 }): ReactNode {
   return (
     <div className="space-y-3">
@@ -155,7 +158,7 @@ export function TeamPurpose({
           disabled={disabled}
           className="accent-skylab-500 mt-0.5 h-4 w-4 shrink-0 cursor-pointer"
         />
-        <span>{COMMERCIAL_STATEMENT}</span>
+        <span>{wordedFor(COMMERCIAL_STATEMENT, { mail })}</span>
       </label>
       {problem ? (
         <p role="alert" className="text-xs text-destructive">

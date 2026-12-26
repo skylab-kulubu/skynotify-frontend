@@ -55,8 +55,11 @@ export const inboxAlone = ({ email, inbox }: Pick<DeliveryInput, "email" | "inbo
 const formInbox = (purpose: unknown) =>
   purpose === "islem" ? "Yalnız hesabı olan yanıtlayanlara yazılır." : "Yalnız hesabı olan ve duyuruyu alabilen yanıtlayanlara yazılır.";
 
-/** Said when such a send goes to the inbox alone. */
-const FORM_INBOX_ALONE = "E-posta gitmez; hesabı olmayan yanıtlayanlar hiçbir şey almaz.";
+/** The same for a send or a request, and what the inbox alone leaves out. */
+export const formInboxNotes = (item: Readonly<{ channels?: SendChannels | null; purpose?: unknown }>): string[] => [
+  formInbox(item.purpose),
+  ...(goesByMail(item) ? [] : ["E-posta gitmez; hesabı olmayan yanıtlayanlar hiçbir şey almaz."]),
+];
 
 /** A channel on Gözden geçir: how many it reaches, and who it does not, by why. */
 export type ChannelLine = Readonly<{ label: string; count: string | null; notes: readonly string[] }>;
@@ -74,7 +77,7 @@ export function channelLines(request: Partial<DeliveryFields> & Readonly<{ team_
       notes: skips?.reasons ? [count!.not_sent > 0 ? `${people(count!.not_sent)} almayacak: ${skips.reasons}` : skips.reasons] : [],
     });
   }
-  const uncounted = request.form_source_id ? [formInbox(request.purpose), ...(goesByMail(request) ? [] : [FORM_INBOX_ALONE])] : request.team_ids ? ["Kutu sayısı sunduktan sonra istekte görünür."] : [];
+  const uncounted = request.form_source_id ? formInboxNotes(request) : request.team_ids ? ["Kutu sayısı sunduktan sonra istekte görünür."] : [];
   lines.push({ label: "Kutu", count: count?.inbox ? people(count.inbox.written) : null, notes: count?.inbox ? inboxSkips(count.inbox) : uncounted });
   return lines;
 }

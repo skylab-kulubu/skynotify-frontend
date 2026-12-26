@@ -230,9 +230,11 @@ test("a send to a Forms source's inbox alone says so, and who gets nothing, befo
   await expect(review).toContainText(/Kanallar\s*Kutu/);
   await expect(review).toContainText("Yalnız hesabı olan ve duyuruyu alabilen yanıtlayanlara yazılır.");
   await expect(review).toContainText(nothing);
+  await expect(notify.getByText("Bildirim başvuruyla ilgiliyse “Başvuruyla ilgili bilgi”yi seçin.", { exact: false })).toBeVisible();
+  await expect(notify.getByLabel(/^Bildirimin asıl amacı tanıtım değildir/)).toBeVisible();
 
   await notify.getByRole("button", { name: "Başvuruyla ilgili bilgi", exact: true }).click();
-  await notify.getByLabel(/^Bu posta alıcının kendi başvurusu ya da işlemi hakkında/).check();
+  await notify.getByLabel(/^Bu bildirim alıcının kendi başvurusu ya da işlemi hakkında/).check();
   await notify.getByRole("button", { name: "Gönder…", exact: true }).click();
   const dialog = notify.getByRole("dialog");
   await expect(dialog).toContainText("“Bahar kayıt formu” formunun 12 yanıtlayanı");

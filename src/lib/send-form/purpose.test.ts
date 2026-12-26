@@ -15,6 +15,7 @@ import {
   categoryText,
   categoryTeam,
   guestsSkippedNote,
+  wordedFor,
   listConsentAvailable,
   ownEventText,
   ownEventOffered,
@@ -111,6 +112,16 @@ describe("a send's purpose", () => {
         `${NON_MEMBERS_SKIPPED} Posta başvuruyla ilgiliyse “Başvuruyla ilgili bilgi”yi seçin.`,
       );
       assert.equal(guestsSkippedNote({ purpose: "islem" }, "form", null, listConsent), null);
+    }
+  });
+
+  it("calls a send to the inbox alone a notification, not a mail", () => {
+    const note = guestsSkippedNote({ purpose: "duyuru" }, "form", null, false)!;
+    assert.equal(wordedFor(note, { mail: false }), `${NON_MEMBERS_SKIPPED} Bildirim başvuruyla ilgiliyse “Başvuruyla ilgili bilgi”yi seçin.`);
+    assert.equal(wordedFor(COMMERCIAL_STATEMENT, { mail: false }), "Bildirimin asıl amacı tanıtım değildir. Kısa sponsor teşekkürü ve logo serbesttir.");
+    for (const text of [note, COMMERCIAL_STATEMENT, TRANSACTIONAL_STATEMENT, OWN_EVENT_STATEMENT]) {
+      assert.equal(wordedFor(text, { mail: true }), text);
+      assert.doesNotMatch(wordedFor(text, { mail: false }), /posta/i);
     }
   });
 

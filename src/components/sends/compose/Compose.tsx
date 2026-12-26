@@ -65,6 +65,7 @@ import {
   CLUB,
   PURPOSE_START,
   guestsSkippedNote,
+  wordedFor,
   purposeFields,
   purposeOf,
   purposeProblem,
@@ -687,11 +688,13 @@ export function Compose({
         bulkLaneNote({ mode: trackingMode, audience, purpose: purpose?.purpose ?? null, direct }),
       ].filter((note) => note !== null)
     : [];
-  const guestsNote = purpose ? guestsSkippedNote(purpose, purposeAudience, list, trackingMode.listConsent) : null;
+  const guestsSkipped = purpose ? guestsSkippedNote(purpose, purposeAudience, list, trackingMode.listConsent) : null;
+  const guestsNote = guestsSkipped && wordedFor(guestsSkipped, { mail: !noMail });
   // What is rarely changed waits under "Diğer seçenekler": the category and the own event statement, and tracking.
   const categoryOffered = purposeShown && purposeOf(purposeChoice, purposeAudience) === 'duyuru';
   const moreOffered = categoryOffered || trackingShown;
   const purposeProps = {
+    mail: !noMail,
     choice: purposeChoice,
     onChoice: setPurposeChoice,
     audience: purposeAudience,
@@ -926,6 +929,7 @@ export function Compose({
                   problem={attempts > 0 ? purposeBlock : null}
                   disabled={busy}
                   addressesNote={!access.list}
+                  mail={!noMail}
                 />
               ) : purposeShown ? (
                 <PurposePart part="main" {...purposeProps} />

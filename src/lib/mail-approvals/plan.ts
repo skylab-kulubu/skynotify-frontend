@@ -7,6 +7,7 @@
 import type { ApiClient } from "../api/client";
 import { CHANNEL_LABEL, type NotificationChannel } from "../notification-types";
 import { INBOX_LIMITS, goesByMail, goesToInbox, orderedChannels, type InboxMessage, type SendChannels } from "../send-channels";
+import { formInboxNotes } from "../send-form/delivery";
 import { scheduleReason, scheduleWords } from "../send-schedule";
 import { formatCount } from "../sends";
 import { approvedSchedule, isWaiting, type ApprovalItem, type ApprovalSchedule, type MailApproval } from "./approvals";
@@ -16,14 +17,15 @@ type Goes = Pick<ApprovalItem, "channels" | "inbox">;
 /** The inbox text was erased with an account it named: nothing goes until it is written again. */
 export const inboxTextMissing = (item: Goes) => goesToInbox(item) && item.inbox == null;
 
-export type ChannelReach = Readonly<{ channel: NotificationChannel; label: string; reach: string | null }>;
+export type ChannelReach = Readonly<{ channel: NotificationChannel; label: string; reach: string | null; notes: readonly string[] }>;
 
 /**
  * Each channel, with "en çok N kişi" while the request can still go: the
- * numbers are before preferences and suppressed addresses. Once it went, its
- * result has the real ones. Null for a backend before the channels.
+ * numbers are before preferences and suppressed addresses, and the inbox of a
+ * form's respondents says who gets an item. Once it went, its result has the
+ * real ones. Null for a backend before the channels.
  */
-export function channelReach(approval: Pick<MailApproval, "channels" | "channel_counts" | "state" | "schedule">): ChannelReach[] | null {
+export function channelReach(approval: Pick<MailApproval, "channels" | "channel_counts" | "state" | "schedule"> & Partial<Pick<MailApproval, "audience" | "purpose">>): ChannelReach[] | null {
   const channels = orderedChannels(approval.channels);
   if (channels.length === 0) return null;
   const counts = approval.channel_counts;
@@ -34,6 +36,7 @@ export function channelReach(approval: Pick<MailApproval, "channels" | "channel_
       channel,
       label: CHANNEL_LABEL[channel],
       reach: !ahead || !counts ? null : typeof count === "number" ? `en çok ${formatCount(count)} kişi` : "kişi sayısı bilinmiyor",
+      notes: ahead && channel === "inbox" && approval.audience?.kind === "form" ? formInboxNotes(approval) : [],
     };
   });
 }

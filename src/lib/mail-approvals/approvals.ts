@@ -434,7 +434,7 @@ export function approvalAudience(item: Pick<ApprovalItem, "audience" | "recipien
   return { kind: "people", name: named.map(recipientName).join(", "), detail: null, listId: null, more: people.length - named.length };
 }
 
-type Previewed = Pick<MailApproval, "recipients" | "preview_recipient">;
+type Previewed = Pick<MailApproval, "recipients" | "preview_recipient"> & Readonly<{ audience?: Pick<MailApproval["audience"], "kind"> }>;
 
 /** Whom the preview is for: "Ali Can <ali@…>", the address alone, or a name with no address. */
 function previewedFor(approval: Previewed): string {
@@ -443,13 +443,13 @@ function previewedFor(approval: Previewed): string {
   return address ? `${name} <${address}>` : name;
 }
 
-/** What the preview says of whose name it reads with: everyone on a list or among several people gets their own. */
+/** What the preview says of whose name it reads with: everyone on a list, of a form's respondents or among several people gets their own. */
 export function previewNote(approval: Previewed): string {
   const who = previewedFor(approval);
   const people = approval.recipients.length;
   if (people === 1) return `Önizleme ${who} için.`;
   if (people > 1) return `Önizleme ilk kişi, ${who} için; herkes kendi adıyla alır.`;
-  return `Önizleme ${who} için; listedeki herkes kendi adıyla alır.`;
+  return `Önizleme ${who} için; ${approval.audience?.kind === "form" ? "yanıtlayan" : "listedeki"} herkes kendi adıyla alır.`;
 }
 
 /** What is said when the server could not render the preview: for whom, and why. */
