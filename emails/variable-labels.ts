@@ -82,6 +82,10 @@ export const VARIABLE_LABELS: Readonly<Record<string, VariableLabelEntry>> = {
   // Events.
   EventId: { label: "Etkinlik kimliği" },
   EventName: { label: "Etkinlik adı" },
+  Message: { label: "Mesaj metni" },
+  Paragraphs: { label: "Mesajın satırları" },
+  OrganizerName: { label: "Düzenleyenin adı" },
+  PreferencesUrl: { label: "Etkinlik mesajı tercihleri bağlantısı" },
   EventDate: { label: "Etkinlik tarihi" },
   EventStart: { label: "Etkinlik başlangıcı" },
   EventUrl: { label: "Etkinlik bağlantısı" },

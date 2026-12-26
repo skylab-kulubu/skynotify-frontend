@@ -44,6 +44,7 @@ import AccountDeletionInProgress, { meta as accountDeletionInProgress } from "./
 
 import EventTicketCreated, { meta as eventTicketCreated } from "./event-ticket-created";
 import EventReminder, { meta as eventReminder } from "./event-reminder";
+import EventMessage, { meta as eventMessage } from "./event-message";
 import EventUpdated, { meta as eventUpdated } from "./event-updated";
 import EventChanged, { meta as eventChanged } from "./event-changed";
 import EventTicketCancelled, { meta as eventTicketCancelled } from "./event-ticket-cancelled";
@@ -156,6 +157,7 @@ export const templates: EmailTemplate[] = [
 
   { meta: eventTicketCreated, Component: EventTicketCreated },
   { meta: eventReminder, Component: EventReminder },
+  { meta: eventMessage, Component: EventMessage },
   { meta: eventUpdated, Component: EventUpdated },
   { meta: eventChanged, Component: EventChanged },
   { meta: eventTicketCancelled, Component: EventTicketCancelled },

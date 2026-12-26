@@ -23,7 +23,8 @@ const FORMS_WRITTEN = new Set(["forms.status-changed", "forms.attempt-update", "
  * reader got it, in core's words for them (SPEC §5.7: AudienceReason,
  * CategoryLabel), beside their way out of that category.
  */
-const ANNOUNCEMENTS = new Set(["club.news"]);
+// An optional event message also explains why the recipient got it.
+const ANNOUNCEMENTS = new Set(["club.news", "event.message"]);
 
 /**
  * The mail to an address whose owner may have no account: its footer says in

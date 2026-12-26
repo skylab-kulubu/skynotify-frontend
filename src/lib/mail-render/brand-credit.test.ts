@@ -42,6 +42,7 @@ const BRAND_OF: Record<string, Brand> = {
   "account.deletion-in-progress": "account",
   "event.ticket-created": "skylab",
   "event.reminder": "skylab",
+  "event.message": "skylab",
   "event.updated": "skylab",
   "event.changed": "skylab",
   "event.ticket-cancelled": "skylab",
