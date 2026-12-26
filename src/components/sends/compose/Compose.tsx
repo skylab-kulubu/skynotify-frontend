@@ -185,7 +185,7 @@ export function Compose({
   prefill?: ComposePrefill | null;
   /** Said under the header: what the form was filled from, and why. */
   intro?: ReactNode;
-  /** The people came from a legacy Forms transfer (Eski aktarım): sent at once only as a Forms source is (directSend). */
+  /** The people came from a legacy Forms transfer (Eski aktarım), now or in the request the form was filled from: sent at once only as a Forms source is (directSend). */
   legacyForms?: boolean;
   /** The Teams the viewer leads (ekip-postasi 05): Ekibim is offered while there are any. */
   teams?: readonly TeamAudience[];
@@ -405,7 +405,7 @@ export function Compose({
   const said = { what: whatLabel, subjectEmpty: !noMail && isEmptySubject(subject) };
   const draftNote = template ? publishedOnlyNote(template) : null;
   const busy = sending.progress !== null || submitting.busy;
-  const forApproval = check.ok ? approvalRequest(check.plan, { lists: access.list }) : null;
+  const forApproval = check.ok ? approvalRequest(check.plan, { lists: access.list, fromForm: legacyPeople }) : null;
   const approvalProblem = intent === 'submit' && attempts > 0 && forApproval && !forApproval.ok ? forApproval.problem : null;
   const audienceNote = approvalNote(access, audience, { resubmit: resubmit !== null, legacyForms });
   const refusal = submitting.failure ? refusalNow(submitting.failure, people) : null;

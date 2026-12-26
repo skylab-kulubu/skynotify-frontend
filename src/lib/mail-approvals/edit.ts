@@ -348,7 +348,7 @@ export type ApprovalRequest = (
   | ((
       | ({ template_id: string; mail_list_id: string; body_variables: Record<string, string>; tracking?: boolean } & Partial<DeliveryFields>)
       | ({ template_id: string; form_source_id: string; body_variables: Record<string, string> } & Partial<DeliveryFields>)
-      | { template_id: string; recipients: ApprovalRecipient[]; body_variables: Record<string, string>; tracking?: boolean }
+      | { template_id: string; recipients: ApprovalRecipient[]; from_form?: true; body_variables: Record<string, string>; tracking?: boolean }
     ) &
       Partial<PurposeFields>)
   | TeamApprovalRequest
@@ -374,8 +374,10 @@ export function approvalCrowd(count: number, { lists }: { lists: boolean }): str
  * A send plan as one request for approval: its people — each of the form's
  * filled rows, in order — or its list. More people than a request takes
  * are pointed to a list; `lists` says whether the viewer can pick one.
+ * `fromForm`: a legacy Forms transfer brought the people. The request keeps
+ * it, so that the form filled from it again offers them no duyuru either.
  */
-export function approvalRequest(plan: SendPlan, { lists }: { lists: boolean }): { ok: true; request: ApprovalRequest } | { ok: false; problem: string } {
+export function approvalRequest(plan: SendPlan, { lists, fromForm = false }: { lists: boolean; fromForm?: boolean }): { ok: true; request: ApprovalRequest } | { ok: false; problem: string } {
   if (plan.kind === "list" || plan.kind === "form" || plan.kind === "team") return { ok: true, request: plan.request };
   const crowd = approvalCrowd(plan.requests.length, { lists });
   if (crowd) return { ok: false, problem: crowd };
@@ -389,6 +391,7 @@ export function approvalRequest(plan: SendPlan, { lists }: { lists: boolean }): 
     request: {
       template_id: first.template_id,
       recipients: plan.requests.map((request) => ({ email: request.recipient_email, full_name: request.recipient_full_name })),
+      ...(fromForm ? { from_form: true as const } : {}),
       body_variables: first.body_variables,
       ...(first.tracking ? { tracking: true } : {}),
       ...purposeFields,

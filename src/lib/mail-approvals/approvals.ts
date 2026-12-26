@@ -145,6 +145,8 @@ export type ApprovalItem = Readonly<{
   audience: SendAudience;
   /** The people, in the order submitted; empty for a list. */
   recipients: readonly ApprovalRecipient[];
+  /** A legacy Forms transfer brought the people: no duyuru to them. Absent from a backend before it. */
+  from_form?: boolean;
   /** As submitted, or as an approver edited them. */
   body_variables: Readonly<Record<string, unknown>> | null;
   created_at: string;
