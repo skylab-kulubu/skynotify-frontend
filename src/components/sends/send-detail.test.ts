@@ -20,6 +20,7 @@ describe("a send's recipients as a file", () => {
   it("are the ones the filter shows, asked for with the word its list is asked with", () => {
     assert.deepEqual(file("failed"), ["Ulaşmayanları indir", { status: "not_reached" }, true]);
     assert.deepEqual(file("skipped"), ["Gönderilmeyenleri indir", { status: "skipped" }, true]);
+    assert.deepEqual(file("sent"), ["Gönderilenleri indir", { status: "sent" }, true]);
     assert.deepEqual(file("pending"), ["Sıradakileri indir", { status: "pending" }, true]);
     assert.deepEqual(file("not_opened"), ["Açmayanları indir", { filter: "not_opened" }, true]);
     assert.deepEqual(file("clicked"), ["Tıklayanları indir", { filter: "clicked" }, true]);
@@ -207,6 +208,9 @@ describe("a joined list's filters", () => {
   it("keep the queue's filters as they were", () => {
     assert.equal(items.filter((item) => keptBy("failed", item, buttons)).length, 1);
     assert.equal(items.filter((item) => keptBy("sent", item, buttons)).length, 6);
+    // The mail that came back went out too: the API keeps it, for a bigger send and for the file.
+    const returned = { row: { status: sent, undelivered: true }, tracking: tracking() };
+    assert.deepEqual([keptBy("sent", returned, buttons), keptBy("failed", returned, buttons)], [true, true]);
     assert.equal(items.filter((item) => keptBy("all", item, buttons)).length, 7);
   });
 });

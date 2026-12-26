@@ -11,6 +11,7 @@ import {
   readRecipientView,
   recipientsCsv,
   recipientShownStatus,
+  recipientStatus,
   RECIPIENT_SHOWN_LABEL,
   returnedCount,
   sendHref,
@@ -57,7 +58,7 @@ const FILE_LABEL: Readonly<Record<DetailFilter, string>> = {
   skipped: "Gönderilmeyenleri indir",
   pending: "Sıradakileri indir",
   processing: "Gönderilmekte olanları indir",
-  sent: "Ulaşanları indir",
+  sent: "Gönderilenleri indir",
   opened: "Açılması görülenleri indir",
   not_opened: "Açmayanları indir",
   automated_only: "Yalnız otomatik açılanları indir",
@@ -182,6 +183,9 @@ export function keptBy(filter: DetailFilter, item: JoinedItem, buttons: Readonly
       return Boolean(tracking?.automated_only);
     case "clicked":
       return Boolean(tracking?.clicked_links.some((link) => buttons.has(link.link_id)));
+    case "sent":
+      // An older link's: whose mail went out, one that came back too, as the API filters it for a bigger send and for the file.
+      return recipientStatus(row.status) === "sent";
     default:
       return recipientShownStatus(row) === filter;
   }
