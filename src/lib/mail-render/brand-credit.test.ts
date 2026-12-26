@@ -68,6 +68,7 @@ const BRAND_OF: Record<string, Brand> = {
   "club.membership-recorded": "skylab",
   "club.membership-invite": "skylab",
   "club.membership-cancelled": "skylab",
+  "club.membership-renewal": "skylab",
   "club.news": "skylab",
   "news.review-requested": "skylab",
   "news.approval-requested": "skylab",

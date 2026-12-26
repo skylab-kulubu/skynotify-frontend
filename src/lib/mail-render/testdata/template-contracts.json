@@ -2799,6 +2799,47 @@
       "{{if .UnsubscribeUrl}}"
     ]
   },
+  "club.membership-renewal": {
+    "subject": "{{.YearLabel}} SKY LAB üyeliğini yenile",
+    "system": true,
+    "contentSensitive": false,
+    "variables": [
+      "YearLabel",
+      "PreviousYearLabel",
+      "Amount",
+      "PaymentLines",
+      "UnsubscribeUrl"
+    ],
+    "requiredVariables": [
+      "YearLabel",
+      "UnsubscribeUrl"
+    ],
+    "sensitiveVariables": null,
+    "sampleKeys": [
+      "Amount",
+      "PaymentLines",
+      "PreviousYearLabel",
+      "YearLabel"
+    ],
+    "referenced": [
+      "Amount",
+      "PaymentLines",
+      "PreviousYearLabel",
+      "UnsubscribeUrl",
+      "YearLabel"
+    ],
+    "actions": [
+      "{{$s}}",
+      "{{.Amount}}",
+      "{{.PreviousYearLabel}}",
+      "{{.UnsubscribeUrl}}",
+      "{{.YearLabel}}",
+      "{{if $i}}",
+      "{{if .PaymentLines}}",
+      "{{if .UnsubscribeUrl}}",
+      "{{range $i, $s := .PaymentLines}}"
+    ]
+  },
   "club.news": {
     "subject": "{{.Subject}}",
     "system": true,

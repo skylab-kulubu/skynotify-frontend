@@ -59,6 +59,7 @@ const CONTRACTS: Record<string, string[]> = {
   "club.membership-recorded": ["YearLabel"],
   "club.membership-invite": ["YearLabel", "RegisterURL"],
   "club.membership-cancelled": ["YearLabel"],
+  "club.membership-renewal": ["YearLabel", "UnsubscribeUrl"],
   "club.news": ["ReadMoreUrl", "UnsubscribeUrl"],
   // core-backend internal/newsnotice; a notice of one News reads without any.
   "news.review-requested": ["Items"],

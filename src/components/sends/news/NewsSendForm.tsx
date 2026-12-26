@@ -35,6 +35,7 @@ import {
   audiencePicked,
   fetchNewsYear,
   noAccountNote,
+  withoutAccountText,
   PICK_AUDIENCE,
   yearGone,
   mailReach,
@@ -432,7 +433,7 @@ function NewsCompose({ slug, canSend, offersInbox, schedules }: { slug: string; 
           onValueChange={(type) => pick(type as NewsAudienceType)}
           className={year ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-1 gap-2 sm:grid-cols-2'}
         >
-          <RadioCard value="members" label={EVERYONE} description="SKY LAB hesabı olan herkes" />
+          <RadioCard value="members" label={EVERYONE} description={year ? 'SKY LAB hesabı olanlar ve bu yılın üyeleri' : 'SKY LAB hesabı olan herkes'} />
           {year ? <RadioCard value="year_members" label={yearMembersName(year)} description="Bu yılın ücretini ödeyenler" /> : null}
           <RadioCard value="teams" label="Ekipler" description="Alt ekipleri ve takipçileriyle" />
         </RadioGroup>
@@ -634,8 +635,7 @@ function LiveCount({ state, draft }: { state: ReturnType<typeof useApiLoad<NewsS
   if (state.status === 'loading') return <p className="text-xs text-subtle-foreground">Alıcılar sayılıyor…</p>;
   if (state.status === 'error') return <Notice tone="danger">{state.error.message}</Notice>;
   if (!state.data) return null;
-  const { counts } = state.data;
-  const reach = mailReach(state.data);
+  const split = withoutAccountText(state.data);
   return (
     <div className="space-y-2" aria-live="polite">
       {delivery.inbox && inboxReach(state.data) ? <p className="text-sm text-foreground">Kutu: {inboxReach(state.data)}</p> : null}
@@ -643,8 +643,12 @@ function LiveCount({ state, draft }: { state: ReturnType<typeof useApiLoad<NewsS
         <>
           <p className="text-sm text-foreground">
             {delivery.inbox ? 'E-posta: ' : ''}
-            <span className="font-medium tabular-nums">{formatCount(reach)}</span> {delivery.inbox ? 'kişi' : 'kişiye gider'}
-            {counts.already_received > 0 ? ` (${formatCount(counts.already_received)} kişi zaten aldı, atlanacak)` : ''}.
+            {split?.lead ?? (
+              <>
+                <span className="font-medium tabular-nums">{formatCount(mailReach(state.data))}</span> {delivery.inbox ? 'kişi' : 'kişiye gider'}
+              </>
+            )}
+            {receivedText(state.data)}.{split?.audience ? ` ${split.audience}.` : ''}
           </p>
           <CountBreakdown count={state.data} audience={audience.type} />
         </>
@@ -654,7 +658,10 @@ function LiveCount({ state, draft }: { state: ReturnType<typeof useApiLoad<NewsS
   );
 }
 
-/** The year's members it cannot reach: they paid and have no account yet. */
+/** Who got it already and is left out, after how many it goes to. */
+const receivedText = ({ counts }: NewsSendCount) => (counts.already_received > 0 ? ` (${formatCount(counts.already_received)} kişi zaten aldı, atlanacak)` : '');
+
+/** The year's members an older core leaves out: they paid and have no account yet. */
 function NoAccount({ count }: { count: NewsSendCount }) {
   const note = noAccountNote(count);
   return note ? <p className="text-xs text-warning">{note}</p> : null;
@@ -697,13 +704,15 @@ function Review({
   inboxText: InboxMessage;
 }) {
   const { email, inbox } = draft.delivery;
+  const split = count ? withoutAccountText(count) : null;
   const mailCount = {
     label: inbox ? 'E-posta' : 'Alıcı',
     value: count ? (
       <div className="space-y-1">
         <p>
-          {formatCount(mailReach(count))} kişi
-          {count.counts.already_received > 0 ? ` (${formatCount(count.counts.already_received)} kişi zaten aldı, atlanacak)` : ''}
+          {split?.lead ?? `${formatCount(mailReach(count))} kişi`}
+          {receivedText(count)}
+          {split?.audience ? `. ${split.audience}` : ''}
         </p>
         <CountBreakdown count={count} audience={draft.audience.type} />
       </div>
