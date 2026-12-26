@@ -506,7 +506,10 @@ function Result({ approval }: { approval: MailApproval }) {
         {facts.map((fact) => (
           <div key={fact.term} className={`min-w-0 rounded-md border border-border-subtle bg-card px-3.5 py-3 ${fact.wide ? 'sm:col-span-2' : ''}`}>
             <dt className="text-2xs text-subtle-foreground">{fact.term}</dt>
-            <dd className="mt-1 text-sm text-secondary-foreground tabular-nums">{fact.value}</dd>
+            <dd className="mt-1 text-sm text-secondary-foreground tabular-nums">
+              {fact.value}
+              {fact.note ? <span className="text-2xs mt-0.5 block text-subtle-foreground">{fact.note}</span> : null}
+            </dd>
           </div>
         ))}
       </dl>

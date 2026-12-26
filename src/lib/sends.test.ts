@@ -36,6 +36,7 @@ import {
   sendFigures,
   skippedCount,
   allSkipped,
+  sendShownStatus,
   sendsCsv,
   recipientsCsv,
   readSendListView,
@@ -500,6 +501,14 @@ describe("a send's figures", () => {
     assert.equal(allSkipped({ recipient_counts: { ...nobody, failed: 3 }, status: "failed" }), false);
     assert.equal(allSkipped({ recipient_counts: { ...nobody, sent: 1 }, status: "sent" }), false);
     assert.equal(allSkipped({ recipient_counts: { ...nobody, failed: 0, suppressed: 0 }, status: "failed" }), false);
+    // Its badge: not sent, unless it was cancelled before any mail went or wrote inbox items.
+    const send = { recipient_counts: { ...nobody, skipped: 2 }, status: "failed" } as const;
+    assert.equal(sendShownStatus(send), "skipped");
+    assert.equal(sendShownStatus({ ...send, inbox_written: 0 }), "skipped");
+    assert.equal(sendShownStatus({ ...send, inbox_written: 40 }), "sent");
+    assert.equal(sendShownStatus({ ...send, inbox_written: 40, cancelled_at: "2026-12-26T10:00:00Z" }), "cancelled");
+    assert.equal(sendShownStatus({ ...send, recipient_counts: { ...nobody, skipped: 1 }, cancelled_at: "2026-12-26T10:00:00Z" }), "failed");
+    assert.equal(sendShownStatus({ recipient_counts: { ...nobody, sent: 1 }, status: "sent" }), "sent");
   });
 });
 

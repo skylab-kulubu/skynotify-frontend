@@ -159,8 +159,7 @@ export function eventCounts(event: Pick<SendEvent, "kind" | "counts">): string[]
     case "finished":
       add(counts.sent, "gönderildi");
       add(counts.failed, "ulaşmadı");
-      add(counts.skipped, "gönderilmedi");
-      add(counts.cancelled, "iptal");
+      add((counts.skipped ?? 0) + (counts.cancelled ?? 0), "gönderilmedi");
       add(counts.retries, "alıcı yeniden denendi");
       break;
     default:

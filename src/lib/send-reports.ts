@@ -26,6 +26,8 @@ export type SendReport = Readonly<{
   audience: SendAudience;
   /** Every recipient, the skipped ones included. */
   recipients: number;
+  /** The ones never sent to on purpose; an older backend does not say. */
+  skipped?: number;
   sent: number;
   /** The recipients whose mail has not gone out yet; an older backend does not say (no `cancelled_at` and `tracking_requested` either). */
   pending?: number;
@@ -163,15 +165,16 @@ export type ReportFigure = Readonly<{ value: string; note?: string; unknown?: tr
 const unknown: ReportFigure = { value: UNKNOWN, unknown: true };
 const untracked: ReportFigure = { value: UNTRACKED, unknown: true };
 
-/** How far a send got. `unsure`: an older backend, which does not say whether anyone still waits. */
-export type ReportState = "done" | "going" | "cancelled" | "scheduled" | "fire_failed" | "empty" | "unsure";
+/** How far a send got. `skipped`: it skipped every recipient on purpose, so there is nothing to rate. `unsure`: an older backend, which does not say whether anyone still waits. */
+export type ReportState = "done" | "going" | "cancelled" | "scheduled" | "fire_failed" | "empty" | "skipped" | "unsure";
 
-export function reportState({ status, recipients, pending, cancelled_at }: Pick<SendReport, "status" | "recipients" | "pending" | "cancelled_at">): ReportState {
+export function reportState({ status, recipients, skipped, pending, cancelled_at }: Pick<SendReport, "status" | "recipients" | "skipped" | "pending" | "cancelled_at">): ReportState {
   if (cancelled_at || status === "cancelled") return "cancelled";
   if (status === "scheduled" || status === "fire_failed") return status;
   if (status === "sending" || (pending ?? 0) > 0) return "going";
   if (pending === undefined) return "unsure";
-  return recipients === 0 ? "empty" : "done";
+  if (recipients === 0) return "empty";
+  return skipped === recipients ? "skipped" : "done";
 }
 
 /** What the send's badge says when its figures are not final; none for the rest. */
@@ -197,22 +200,25 @@ function rated(send: SendReport, part: number, whole: number): ReportFigure {
   return reportState(send) === "done" ? { value: shareText(part, whole), note: of } : { value: of };
 }
 
-/** Of every recipient, as Gönderimler counts them. */
+/** The recipients a mail was for: a rate counts no one left out on purpose. */
+const meant = ({ recipients, skipped = 0 }: SendReport) => recipients - skipped;
+
+/** Of every recipient but the skipped. */
 export function deliveredFigure(send: SendReport): ReportFigure {
-  if (send.recipients === 0) return { value: NONE };
-  return send.delivered === null ? unknown : rated(send, send.delivered, send.recipients);
+  if (meant(send) === 0) return { value: NONE };
+  return send.delivered === null ? unknown : rated(send, send.delivered, meant(send));
 }
 
 /** Of the recipients whose mail was tracked, as the send's own page counts them. */
 export function openedFigure(send: SendReport): ReportFigure {
-  if (send.recipients === 0) return { value: NONE };
+  if (meant(send) === 0) return { value: NONE };
   if (send.tracking_requested === false) return untracked;
   if (!send.tracking?.tracked_recipients) return unknown;
   return rated(send, send.tracking.unique_likely_human_opens, send.tracking.tracked_recipients);
 }
 
 export function clickedFigure(send: SendReport): ReportFigure {
-  if (send.recipients === 0) return { value: NONE };
+  if (meant(send) === 0) return { value: NONE };
   if (send.tracking_requested === false) return untracked;
   if (!send.tracking?.tracked_recipients || send.tracking.unique_clickers === null) return unknown;
   return rated(send, send.tracking.unique_clickers, send.tracking.tracked_recipients);
@@ -220,12 +226,12 @@ export function clickedFigure(send: SendReport): ReportFigure {
 
 export function unsubscribedFigure(send: SendReport): ReportFigure {
   if (send.unsubscribed !== null) return { value: formatCount(send.unsubscribed) };
-  return send.recipients === 0 || send.purpose === "islem" ? { value: NONE } : unknown;
+  return meant(send) === 0 || send.purpose === "islem" ? { value: NONE } : unknown;
 }
 
 /** With the bounces unknown, the ones refused while sending are still known: at least that many. */
 export function undeliveredFigure(send: SendReport): ReportFigure {
-  if (send.recipients === 0) return { value: NONE };
+  if (meant(send) === 0) return { value: NONE };
   if (send.undelivered !== null) return { value: formatCount(send.undelivered) };
   return send.refused ? { value: `en az ${formatCount(send.refused)}` } : unknown;
 }
@@ -283,6 +289,7 @@ const LEFT_OUT: ReadonlyArray<Readonly<{ state: ReportState; label: string }>> =
   { state: "scheduled", label: "zamanlanmış" },
   { state: "fire_failed", label: "gönderilemeyen" },
   { state: "empty", label: "alıcısız" },
+  { state: "skipped", label: "gönderilmeyen" },
 ];
 
 /** How many sends the summary adds up, and how many it leaves out for what; `total` is the filter's. Null when an older backend does not say which are done. */
@@ -307,7 +314,7 @@ export function reportTotals(reports: readonly SendReport[]): ReportTotal[] {
   const sends = reports.filter(inSummary);
   if (sends.length === 0) return [];
   return [
-    total("delivered", "Teslim", gather(sends, (send) => (send.delivered === null ? null : { part: send.delivered, whole: send.recipients }))),
+    total("delivered", "Teslim", gather(sends, (send) => (send.delivered === null ? null : { part: send.delivered, whole: meant(send) }))),
     total("opened", "Açılma", gather(sends, ({ tracking }) => tracking && { part: tracking.unique_likely_human_opens, whole: tracking.tracked_recipients }, true)),
     total(
       "clicked",

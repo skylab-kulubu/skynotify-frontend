@@ -43,7 +43,7 @@ test("YK pauses, resumes and cancels a send, the cancel asked first, and opens i
   const confirm = page.getByRole("alertdialog", { name: "Gönderim iptal edilsin mi?" });
   await expect(confirm).toContainText("Bekleyen 3 alıcıya posta gitmeyecek.");
   await confirm.getByRole("button", { name: "Gönderimi iptal et" }).click();
-  await expect(page.getByText(/tarihinde iptal edildi\. Bekleyen 3 alıcı atlandı\./)).toBeVisible();
+  await expect(page.getByText(/tarihinde iptal edildi\. Bekleyen 3 alıcıya gönderilmedi\./)).toBeVisible();
   await expect(toolbar(page).getByRole("button", { name: /Duraklat|Sürdür|İptal et/ })).toHaveCount(0);
   // The rows are read again: the waiting ones were cancelled.
   await expect(rows(page).filter({ hasText: "Deneme İki" })).toContainText("Gönderilmedi");

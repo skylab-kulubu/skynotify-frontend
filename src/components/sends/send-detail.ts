@@ -54,7 +54,7 @@ export type FilterOption = Readonly<{ value: DetailFilter; label: string; count?
 export type OpenCounts = Readonly<{ notReached: number; opened: number; notOpened: number; automatedOnly: number; clicked: number }>;
 
 /**
- * Tümü, Ulaşmayan, Gönderilmeyen (a send that skipped some), Sırada; for a tracked send whose people the viewer reads,
+ * Tümü, Ulaşmayan, Gönderilmeyen (a send that skipped some), Sırada (until it is done); for a tracked send whose people the viewer reads,
  * Açılma görüldü, Açmayan, Yalnız otomatik and — only for a mail with buttons the
  * backend names — Tıklayan. A joined list counts them (`opens`); a list too
  * big to join asks the API for each (`byServer`), uncounted. An older link's
@@ -74,7 +74,7 @@ export function detailFilters(
     { value: "all", label: "Tümü", count: total },
     { value: "failed", label: "Ulaşmayan", count: opens ? opens.notReached : counts.failed - skipped + returned },
     ...(skipped > 0 || current === "skipped" ? [{ value: "skipped", label: "Gönderilmeyen", count: skipped } as const] : []),
-    { value: "pending", label: RECIPIENT_SHOWN_LABEL.pending, count: counts.pending },
+    ...(counts.pending + counts.processing > 0 || current === "pending" ? [{ value: "pending", label: RECIPIENT_SHOWN_LABEL.pending, count: counts.pending } as const] : []),
   ];
   if (opens || byServer) {
     const count = (value: number) => (opens ? { count: value } : {});

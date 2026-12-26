@@ -514,18 +514,18 @@ describe("whether a request asks for tracking", () => {
 });
 
 describe("an approved request's result", () => {
-  const base = { sent: 1532, skipped: 3, failed: 1, pending: 0, tracking: null, tracking_withheld: false };
-  it("lists sent, skipped and failed, pending only while there are any", () => {
+  const base = { sent: 1532, skipped: 3, failed: 1, pending: 0, undelivered: 0, returned: 0, tracking: null, tracking_withheld: false };
+  it("lists who it reached, did not reach and was not sent to, and who waits only while there are any", () => {
     assert.deepEqual(approvalResultFacts(base), [
-      { term: "Gönderildi", value: "1.532" },
+      { term: "Ulaştı", value: "1.532" },
+      { term: "Ulaşmadı", value: "1" },
       { term: "Gönderilmedi", value: "3" },
-      { term: "Başarısız", value: "1" },
     ]);
     assert.deepEqual(approvalResultFacts({ ...base, sent: 0, skipped: 0, failed: 0, pending: 4 })?.map((f) => `${f.term} ${f.value}`), [
-      "Gönderildi 0",
+      "Ulaştı 0",
+      "Ulaşmadı 0",
       "Gönderilmedi 0",
-      "Başarısız 0",
-      "Bekliyor 4",
+      "Sırada 4",
     ]);
   });
   it("adds the summed opens and clicks when they are given", () => {
@@ -537,15 +537,31 @@ describe("an approved request's result", () => {
     ]);
   });
   it("shows no tracking line when the backend could not read them, and says when it withholds them", () => {
-    assert.deepEqual(approvalResultFacts({ ...base, tracking: null, tracking_withheld: false })?.map((f) => f.term), ["Gönderildi", "Gönderilmedi", "Başarısız"]);
+    assert.deepEqual(approvalResultFacts({ ...base, tracking: null, tracking_withheld: false })?.map((f) => f.term), ["Ulaştı", "Ulaşmadı", "Gönderilmedi"]);
     assert.deepEqual(approvalResultFacts({ ...base, tracking: null, tracking_withheld: true })?.slice(3), [{ term: "Açılma ve tıklama", value: "10 kişiden az, gösterilmiyor", wide: true }]);
   });
-  it("says how many it did not reach, or that this is not known; nothing from an older backend", () => {
-    assert.deepEqual(approvalResultFacts({ ...base, undelivered: 2 })?.slice(3), [{ term: "Kalıcı ret", value: "2" }]);
-    assert.deepEqual(approvalResultFacts({ ...base, undelivered: 0 })?.slice(3), [{ term: "Kalıcı ret", value: "0" }]);
-    assert.deepEqual(approvalResultFacts({ ...base, undelivered: null })?.slice(3), [{ term: "Kalıcı ret", value: "Bilinmiyor" }]);
-    assert.equal(approvalResultFacts(base)?.some((f) => f.term === "Kalıcı ret"), false);
-    assert.equal(approvalResultFacts({ ...base, undelivered: 2, inbox: { written: 5, skipped: {} } } as never, { mail: false })?.some((f) => f.term === "Kalıcı ret"), false);
+  it("counts the returned mail as not reached, so 10 people add up", () => {
+    const ten = { ...base, sent: 6, skipped: 2, failed: 2 };
+    assert.deepEqual(approvalResultFacts({ ...ten, undelivered: 1, returned: 1 }), [
+      { term: "Ulaştı", value: "5" },
+      { term: "Ulaşmadı", value: "3", note: "1 kalıcı ret" },
+      { term: "Gönderilmedi", value: "2" },
+    ]);
+    // Refused while sending: in failed already, so nothing moves.
+    assert.deepEqual(approvalResultFacts({ ...ten, undelivered: 1, returned: 0 })?.map((f) => f.value), ["6", "2", "2"]);
+  });
+  it("says it does not know who came back, and does not guess", () => {
+    const notes = (more: object) => approvalResultFacts({ ...base, ...more })?.slice(0, 2);
+    const unmoved = (note: string) => [
+      { term: "Ulaştı", value: "1.532" },
+      { term: "Ulaşmadı", value: "1", note },
+    ];
+    assert.deepEqual(notes({ undelivered: null, returned: null }), unmoved("geri dönen bilinmiyor"));
+    // An older backend counts the refused, not which of them went out first; one before it neither.
+    assert.deepEqual(notes({ undelivered: 2, returned: undefined }), unmoved("2 kalıcı ret · geri dönen bilinmiyor"));
+    assert.deepEqual(notes({ undelivered: undefined, returned: undefined }), unmoved("geri dönen bilinmiyor"));
+    assert.equal(notes({ undelivered: 0, returned: undefined })?.[1].note, undefined);
+    assert.equal(notes({ sent: 0, undelivered: null, returned: null })?.[1].note, undefined);
   });
   it("does not say nobody clicked when the clicks are not known", () => {
     assert.deepEqual(approvalResultFacts({ ...base, tracking: { tracked_recipients: 12, opened: 4, clicked: null } })?.at(-1), { term: "Tıklayan", value: "Bilinmiyor" });
@@ -574,7 +590,7 @@ describe("a request with channels and a time of its own", () => {
 
   it("counts the inbox items beside the mail, or alone", () => {
     const result = { sent: 3, skipped: 0, failed: 0, pending: 0, tracking: null, inbox: { written: 5, skipped: { no_account: 1 } } } as never;
-    assert.deepEqual(approvalResultFacts(result)?.map(({ term, value }) => `${term} ${value}`), ["Gönderildi 3", "Gönderilmedi 0", "Başarısız 0", "Kutuya yazıldı 5", "Kutuya yazılmadı 1"]);
+    assert.deepEqual(approvalResultFacts(result)?.map(({ term, value }) => `${term} ${value}`), ["Ulaştı 3", "Ulaşmadı 0", "Gönderilmedi 0", "Kutuya yazıldı 5", "Kutuya yazılmadı 1"]);
     assert.deepEqual(approvalResultFacts(result, { mail: false })?.map(({ term }) => term), ["Kutuya yazıldı", "Kutuya yazılmadı"]);
   });
 

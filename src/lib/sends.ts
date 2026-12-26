@@ -136,6 +136,8 @@ export type Send = Readonly<{
   inbox?: InboxMessage | null;
   /** The inbox items written, and who got none; null without the inbox and until a scheduled send goes. On the send's own page only. */
   inbox_counts?: InboxCounts | null;
+  /** How many inbox items it wrote, on the list too; absent from a backend before the channels. */
+  inbox_written?: number;
 }>;
 
 /**
@@ -632,6 +634,18 @@ export function allSkipped(send: Counted): boolean {
   return failed > 0 && recipientSummary(send.recipient_counts).total === failed && skippedCount(send) === failed;
 }
 
+/**
+ * What a send's badge says. One whose every recipient was skipped is no
+ * trouble though its status is failed: it was cancelled before any mail went,
+ * or it went to the inbox, or it was not sent (the backend's
+ * mail_task_list_status, which its list filters by).
+ */
+export function sendShownStatus(send: Counted & Pick<Send, "status"> & Partial<Pick<Send, "cancelled_at" | "inbox_written">>): SendStatus | "skipped" {
+  if (send.status !== "failed" || !allSkipped(send)) return send.status;
+  if (send.cancelled_at) return "cancelled";
+  return send.inbox_written ? "sent" : "skipped";
+}
+
 /** How many of a send's mails came back after they went out (in sent); null when SkyNotify does not know, which is not zero. */
 export function returnedCount(counts: SendRecipientCounts): number | null {
   if (counts.undelivered === null) return null;
@@ -639,12 +653,14 @@ export function returnedCount(counts: SendRecipientCounts): number | null {
   return Math.max(0, (counts.undelivered ?? 0) - (counts.refused ?? 0));
 }
 
+export const RETURNED_UNKNOWN = "geri dönen bilinmiyor";
+
 /** "4 geri döndü", or that nobody knows; null when none came back. */
 export function returnedText(counts: SendRecipientCounts): string | null {
   const returned = returnedCount(counts);
   if (returned) return `${formatCount(returned)} geri döndü`;
   // A mail that never went out cannot come back.
-  return returned === null && counts.sent > 0 ? "geri dönen bilinmiyor" : null;
+  return returned === null && counts.sent > 0 ? RETURNED_UNKNOWN : null;
 }
 
 /** A send's figures: who it reached, who it was tried for and did not reach, and who it was not sent to on purpose. */

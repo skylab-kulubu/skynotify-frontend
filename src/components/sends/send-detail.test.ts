@@ -16,6 +16,14 @@ describe("a send's recipient filters", () => {
     ]);
   });
 
+  it("leave Sırada out once nobody waits, unless it is asked for", () => {
+    const done = { ...counts, pending: 0, processing: 0 };
+    assert.deepEqual(detailFilters(done, "all").map((filter) => filter.value), ["all", "failed"]);
+    assert.deepEqual(detailFilters(done, "pending").at(-1), { value: "pending", label: "Sırada", count: 0 });
+    // One still being sent may fail and wait again.
+    assert.equal(detailFilters({ ...done, processing: 1 }, "all").at(-1)?.value, "pending");
+  });
+
   it("add Gönderilmeyen for a send that skipped some, out of Ulaşmayan's count", () => {
     assert.deepEqual(detailFilters(counts, "all", { skipped: 2 }).slice(1, 3), [
       { value: "failed", label: "Ulaşmayan", count: 1 },

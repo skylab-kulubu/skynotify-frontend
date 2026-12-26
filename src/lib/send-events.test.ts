@@ -93,9 +93,9 @@ describe("a retry of the failures (motor 05)", () => {
 describe("the numbers", () => {
   it("tells only the numbers that are there", () => {
     assert.deepEqual(eventCounts(event("queued", { counts: { recipients: 1532 } })), ["1.532 alıcı"]);
-    assert.deepEqual(eventCounts(event("finished", { counts: { sent: 10, failed: 0, skipped: 2, cancelled: 0, retries: 1 } })), [
+    assert.deepEqual(eventCounts(event("finished", { counts: { sent: 10, failed: 0, skipped: 2, cancelled: 3, retries: 1 } })), [
       "10 gönderildi",
-      "2 gönderilmedi",
+      "5 gönderilmedi",
       "1 alıcı yeniden denendi",
     ]);
     assert.deepEqual(eventCounts(event("cancelled", { counts: { cancelled: 5 } })), ["5 alıcıya gitmedi"]);
