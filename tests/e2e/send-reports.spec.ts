@@ -84,7 +84,7 @@ test("a send still going and one cancelled on the way have counts and a badge, n
   await page.goto("/reports");
   await expect(rows(page)).toHaveCount(3);
   const row = (name: string) => rows(page).filter({ hasText: name });
-  for (const text of ["Gönderiliyor", "38 / 200", "9 / 200"]) await expect(row("Süren duyuru")).toContainText(text);
+  for (const text of ["Sorunlu", "38 / 200", "9 / 200"]) await expect(row("Süren duyuru")).toContainText(text);
   for (const text of ["İptal edildi", "40 / 300", "12 / 300"]) await expect(row("Yarıda kalan duyuru")).toContainText(text);
   for (const name of ["Süren duyuru", "Yarıda kalan duyuru"]) await expect(row(name)).not.toContainText("%");
   // Not everyone: the share does not round up to all of them.

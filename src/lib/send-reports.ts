@@ -195,7 +195,8 @@ export function reportState({
 /** What the send's badge says when its figures are not final, or when it has none as everyone was skipped; none for the rest. */
 export function reportBadge(send: SendReport): SendStatus | "skipped" | "paused" | null {
   const state = reportState(send);
-  if (state === "going") return "sending";
+  // In the send list's words: one with a failure is "Sorunlu" while the rest still goes out.
+  if (state === "going") return send.status === "failed" ? "failed" : "sending";
   return state === "paused" || state === "skipped" || state === "cancelled" || state === "scheduled" || state === "fire_failed" ? state : null;
 }
 

@@ -138,7 +138,8 @@ describe("a send's figures", () => {
     for (const status of ["failed", "sending"] as const) {
       assert.deepEqual(deliveredFigure(going({ status })), { value: "38 / 200" });
       assert.deepEqual(openedFigure(going({ status })), { value: "9 / 200" });
-      assert.equal(reportBadge(going({ status })), "sending");
+      // The word the send list has for it.
+      assert.equal(reportBadge(going({ status })), status);
     }
     assert.deepEqual(undeliveredFigure(going()), { value: "2" });
   });
