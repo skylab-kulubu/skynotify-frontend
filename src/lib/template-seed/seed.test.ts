@@ -15,7 +15,7 @@ import { inboxTypes } from "../../../emails/inbox-types";
 import type { TemplateMeta } from "../../../emails/types";
 import { json, scriptedFetch, type RecordedCall } from "../api/testing";
 import { referencedVariables } from "../mail-render/go-template";
-import { PUSH_TYPES } from "../notification-types";
+import { LOCK_SCREEN_FIELDS, PUSH_TYPES } from "../notification-types";
 import { parseSeedArgs, runSeed, templateSources, type SeedRun, type RepoTemplate } from ".";
 
 const BASE_URL = "https://skynotify.example.test";
@@ -655,13 +655,15 @@ describe("the Template seed's Notification types", () => {
   it("go by push only for the event types whose inbox text may stand on a lock screen", () => {
     const pushed = [...repoTemplates.map(({ meta }) => meta), ...inboxTypes].filter((meta) => (meta.notification?.defaultChannels as string[] | undefined)?.includes("push"));
     assert.deepEqual(pushed.map(({ key }) => key).sort(), [...PUSH_TYPES].sort());
-    // What the inbox text of a pushed type may read: no Ticket code, no reason,
-    // no person's name. Items holds personal links too; feedback.test.ts
-    // locks its loop to the titles.
-    const open = ["EventName", "EventDate", "StartsAt", "Venue", "NewStartsAt", "NewVenue", "ChangeSummary", "CancelledBy", "TeamName", "OwnerTeam", "Items"];
+    // Every name in a sample, an item's too: an operator's inbox text is
+    // checked by it, here and on the server.
+    const names = (value: unknown): string[] =>
+      Array.isArray(value) ? value.flatMap(names) : value && typeof value === "object" ? Object.entries(value).flatMap(([name, inner]) => [name, ...names(inner)]) : [];
     for (const { key, notification } of pushed) {
       const { title, summary, link } = notification!.inbox!;
-      assert.deepEqual(referencedVariables(title + summary).filter((name) => !open.includes(name)), [], key);
+      assert.deepEqual(referencedVariables(title + summary).filter((name) => !LOCK_SCREEN_FIELDS.has(name)), [], key);
+      assert.ok(notification!.sample, `${key}: the template's whole sample would be offered`);
+      assert.deepEqual(names(notification!.sample).filter((name) => !LOCK_SCREEN_FIELDS.has(name)), [], key);
       // The phone opens the Event, and iOS groups an Event's notifications by it.
       assert.equal(link, "/events/{{.EventId}}", key);
     }

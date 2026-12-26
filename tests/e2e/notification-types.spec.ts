@@ -176,6 +176,22 @@ test("push opens with the inbox and holds it open; a type that may not go by pus
   await expect(channel(page, /Anlık bildirim/)).toHaveCount(0);
 });
 
+test("what may not stand on a lock screen is neither offered nor saved", async ({ page, skynotify, signIn }) => {
+  await signIn("writer");
+  seedTicket(skynotify);
+  // As a seed before the samples were narrowed left it: only the console says so.
+  skynotify.addNotificationType({ key: KEY, required: true, default_channels: ["email", "inbox", "push"], inbox: INBOX, sample_variables: { EventName: "GECEKODU 2026", EventId: "e1", TicketCode: "K7M2-QX9F" } });
+  await page.goto(TYPE_PAGE);
+
+  const offered = page.getByRole("group", { name: "Değişken ekle" });
+  await expect(offered.getByRole("button", { name: "Etkinlik adı" })).toBeVisible();
+  await expect(offered.getByRole("button")).toHaveCount(2);
+  await field(page, "Özet").fill("Kodun {{.TicketCode}}");
+  await save(page).click();
+  await expect(page.getByText("“TicketCode” kullanılamaz; bu metin telefonda da görünür.")).toBeVisible();
+  expect(skynotify.requests.filter((request) => request.method === "PATCH")).toHaveLength(0);
+});
+
 test("a type without a template cannot open e-mail, nor close its only channel", async ({ page, skynotify, signIn }) => {
   await signIn("writer");
   skynotify.addNotificationType({ key: "account.closed", default_channels: ["inbox"], inbox: { title: "Hesabın kapandı", summary: "", link: "" }, sample_variables: {} });

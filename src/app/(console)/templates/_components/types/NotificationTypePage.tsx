@@ -30,6 +30,7 @@ import {
   draftOf,
   fetchEmailTemplate,
   fetchNotificationType,
+  insertableVariables,
   laneLabel,
   textProblems,
   typeProblem,
@@ -47,7 +48,7 @@ import { InboxPreviewPanel, InboxTextPanel } from './InboxText';
 import { TypeHistory } from './TypeHistory';
 import { useInboxPreview } from './use-inbox-preview';
 
-const PUSH_HINT = 'Kutu metni telefonda da görünür; kişi kapatabilir.';
+const PUSH_HINT = 'Telefona giden metin kutu metnidir; kişi kapatabilir.';
 
 export function NotificationTypePage({ typeKey }: { typeKey: string }) {
   const state = useApiLoad(async (api, signal) => {
@@ -112,7 +113,7 @@ function TypeEditor({
 
   const { title } = draft.inbox;
   const titled = title.trim() !== '';
-  const own = textProblems(type, draft);
+  const own = textProblems(type, draft, template?.variable_labels);
   // An empty title is said once one was taken out or a save was tried, not while the field waits for its first word.
   const said = tried || titled || title !== draftOf(type).inbox.title ? own : {};
   const preview = useInboxPreview(type, draft.inbox, revision !== null && titled && Object.keys(own).length === 0);
@@ -236,7 +237,7 @@ function TypeEditor({
           {canWrite || type.inbox ? (
             <InboxTextPanel
               text={draft.inbox}
-              sample={type.sample}
+              variables={insertableVariables(type)}
               labels={template?.variable_labels}
               problems={{ ...preview.fields, ...problem?.fields, ...said }}
               shown={preview.shown}

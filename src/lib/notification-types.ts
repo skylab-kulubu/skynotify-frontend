@@ -60,6 +60,31 @@ export const PUSH_TYPES: ReadonlySet<string> = new Set([
   "core.feedback-reminder",
 ]);
 
+/**
+ * What the inbox text of a type that may go by push reads: it stands on a lock
+ * screen too. No Ticket code or link, no reason, note or person's name. Title
+ * is an item's, of the feedback forms (`Items`), whose link is personal.
+ */
+export const LOCK_SCREEN_FIELDS: ReadonlySet<string> = new Set([
+  "EventId",
+  "EventName",
+  "EventDate",
+  "EventStart",
+  "StartsAt",
+  "EndsAt",
+  "Venue",
+  "NewStartsAt",
+  "NewEndsAt",
+  "NewVenue",
+  "ChangeSummary",
+  "ChangedFields",
+  "CancelledBy",
+  "TeamName",
+  "OwnerTeam",
+  "Items",
+  "Title",
+]);
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

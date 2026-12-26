@@ -25,6 +25,12 @@ export const meta: TemplateMeta = {
       summary: "İptal geri alındı. Biletin geçerli.",
       link: `/events/${v("EventId")}`,
     },
+    // Only what may stand on a lock screen (LOCK_SCREEN_FIELDS).
+    sample: {
+      EventId: "6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19",
+      EventName: "GECEKODU 2026",
+      EventStart: "14.03.2026 19:00",
+    },
   },
   sample: {
     EventId: "6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19",
