@@ -2,22 +2,15 @@
 
 import Link from 'next/link';
 import { AlertTriangle, History } from 'lucide-react';
-import { ToneBadge, type Tone } from '@/components/common/ToneBadge';
+import { StatusText } from '@/components/common/StatusText';
 import type { VersionBadge } from '@/lib/template-history/history';
 import { seedRefusalBadge, seedRefusalText } from '@/lib/template-history/seed-refusal';
 import { templateHref, type MailTemplate } from '@/lib/templates';
 import { Notice } from '@skylab-kulubu/skylcn-ui';
 
-/** The sent version is good news, a draft on its way (or stale) wants attention, the rest is history. */
-function badgeTone(badge: VersionBadge): Tone {
-  if (badge.state === 'sent') return 'good';
-  if (badge.state === 'stale' || (badge.state === 'draft' && badge.inProgress)) return 'busy';
-  return 'idle';
-}
-
 /** How a version stands: Gönderilen, Yayımlanmış, Süren taslak, Bayat taslak, Taslak or Atılmış taslak. */
 export function VersionStateBadge({ badge }: { badge: VersionBadge }) {
-  return <ToneBadge tone={badgeTone(badge)} label={badge.label} />;
+  return <StatusText label={badge.label} />;
 }
 
 const LINK_CLASS =

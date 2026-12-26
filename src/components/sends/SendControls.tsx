@@ -9,7 +9,7 @@
 import { useState, type ReactNode } from 'react';
 import { ConfirmDialog, Notice, type OverflowAction } from '@skylab-kulubu/skylcn-ui';
 import { useConsole } from '@/components/layout/ConsoleContext';
-import { ToneBadge } from '@/components/common/ToneBadge';
+import { StatusSeparator, StatusText } from '@/components/common/StatusText';
 import { useApi } from '@/lib/api/react';
 import { CONTROL_LABEL, cancelConfirmText, controlNotice, controlRefusal, controlSend, sendControls, type SendControl } from '@/lib/send-controls';
 import { neverWentOut, scheduleNotice } from '@/lib/send-schedule';
@@ -18,9 +18,13 @@ import type { Send } from '@/lib/sends';
 /** "Duraklatıldı" or "İptal edildi" beside the send's status; one cancelled before its time says so as its status. */
 export function SendControlBadge({ send }: { send: Send }) {
   if (neverWentOut(send)) return null;
-  if (send.cancelled_at) return <ToneBadge tone="idle" label="İptal edildi" />;
-  if (send.paused_at) return <ToneBadge tone={send.paused_reason === 'failure_rate' ? 'bad' : 'busy'} label="Duraklatıldı" />;
-  return null;
+  if (!send.cancelled_at && !send.paused_at) return null;
+  return (
+    <>
+      <StatusSeparator />
+      {send.cancelled_at ? <StatusText label="İptal edildi" /> : <StatusText label="Duraklatıldı" trouble={send.paused_reason === 'failure_rate'} />}
+    </>
+  );
 }
 
 export function SendControlNotice({ send }: { send: Send }) {

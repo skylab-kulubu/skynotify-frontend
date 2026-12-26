@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Archive, BellRing, History, Lock, MoreHorizontal, PenLine, RotateCcw } from 'lucide-react';
 import { Badge, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, IconButton, MenuItem, MenuLinkItem } from '@skylab-kulubu/skylcn-ui';
-import { ToneBadge } from '@/components/common/ToneBadge';
+import { StatusText } from '@/components/common/StatusText';
 import { formatClubTime } from '@/lib/format';
 import { notificationTypeHref, notificationTypeLine, type NotificationTypeSummary } from '@/lib/notification-types';
 import {
@@ -135,7 +135,7 @@ export function TemplateStatus({ row }: { row: TemplateRow }) {
   }
   return (
     <div className="flex min-w-0 flex-col items-start gap-1">
-      <ToneBadge tone={row.published ? 'good' : 'idle'} label={row.published ? 'Yayında' : 'Yayımlanmamış'} />
+      <StatusText label={row.published ? 'Yayında' : 'Yayımlanmamış'} />
       {row.drafts ? <DraftIndicator drafts={row.drafts} /> : null}
     </div>
   );

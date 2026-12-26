@@ -2,26 +2,26 @@
 
 import Link from 'next/link';
 import { RotateCcw, Send as SendIcon } from 'lucide-react';
-import { ToneBadge, type Tone } from '@/components/common/ToneBadge';
+import { StatusText } from '@/components/common/StatusText';
 import { scheduleWords } from '@/lib/send-schedule';
 import { SEND_LIST_PATH, formatCount, sendHref } from '@/lib/sends';
 import type { PersonOutcome } from '@/lib/send-form/send';
 import { Button, Notice } from '@skylab-kulubu/skylcn-ui';
 import { NavButton } from '@/components/common/NavButton';
 
-const BADGE: Readonly<Record<PersonOutcome['status'], { tone: Tone; label: string }>> = {
-  sent: { tone: 'good', label: 'Gönderime alındı' },
-  final: { tone: 'bad', label: 'Açılamadı' },
-  notSent: { tone: 'busy', label: 'Gönderilmedi' },
-  uncertain: { tone: 'busy', label: 'Açılmış olabilir' },
+const LABEL: Readonly<Record<PersonOutcome['status'], string>> = {
+  sent: 'Gönderime alındı',
+  final: 'Açılamadı',
+  notSent: 'Gönderilmedi',
+  uncertain: 'Açılmış olabilir',
 };
 
 /** The same for a send that was scheduled. */
-const LATER_BADGE: typeof BADGE = {
-  sent: { tone: 'idle', label: 'Zamanlandı' },
-  final: { tone: 'bad', label: 'Zamanlanamadı' },
-  notSent: { tone: 'busy', label: 'Zamanlanmadı' },
-  uncertain: { tone: 'busy', label: 'Zamanlanmış olabilir' },
+const LATER_LABEL: typeof LABEL = {
+  sent: 'Zamanlandı',
+  final: 'Zamanlanamadı',
+  notSent: 'Zamanlanmadı',
+  uncertain: 'Zamanlanmış olabilir',
 };
 
 /** The outcomes in one sentence. */
@@ -70,7 +70,7 @@ export function PeopleSummary({
   onRetry: () => void;
   onNew: () => void;
 }) {
-  const badge = later ? LATER_BADGE : BADGE;
+  const label = later ? LATER_LABEL : LABEL;
   const allSent = outcomes.every((outcome) => outcome.status === 'sent');
   return (
     <section aria-labelledby="people-summary-heading" className="space-y-4">
@@ -97,7 +97,7 @@ export function PeopleSummary({
               )}
             </div>
             <div className="flex shrink-0 items-center gap-3">
-              <ToneBadge tone={badge[outcome.status].tone} label={badge[outcome.status].label} />
+              <StatusText label={label[outcome.status]} trouble={outcome.status === 'final'} />
               {outcome.status === 'sent' && canOpen ? (
                 <Link href={sendHref(outcome.sendId)} className="text-skylab-300 text-xs hover:underline">
                   Gönderimi gör

@@ -22,13 +22,14 @@ import {
   ShieldOff,
   type LucideIcon,
 } from 'lucide-react';
-import { Badge, Button, CopyButton, OverflowActions, Section, StateCard, Timeline, type TimelineItem } from '@skylab-kulubu/skylcn-ui';
+import { Button, CopyButton, OverflowActions, Section, StateCard, Timeline, type TimelineItem } from '@skylab-kulubu/skylcn-ui';
 import { Facts } from '@/components/common/Facts';
 import { loadFailureArt } from '@/components/common/load-failure';
 import { NavButton } from '@/components/common/NavButton';
 import type { LinkFacts } from '@/components/common/links';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useCan, useConsole } from '@/components/layout/ConsoleContext';
+import { StatusSeparator, StatusText } from '@/components/common/StatusText';
 import { RecipientStatusBadge } from '@/components/sends/StatusBadge';
 import { SentContentDialog } from '@/components/sends/SentContentDialog';
 import type { ApiError } from '@/lib/api/errors';
@@ -180,9 +181,10 @@ function MailView({ send, mail, sendLinks }: Loaded) {
             <RecipientStatusBadge status={mailShownStatus(mail)} />
             {mailReturned(mail) ? (
               // A phone keeps the name its row: the bounce is the first thing the events and the delivery facts say.
-              <Badge tone="danger" size="md" className="hidden rounded-full sm:inline-flex">
-                Geri döndü
-              </Badge>
+              <span className="hidden items-center gap-1.5 sm:inline-flex">
+                <StatusSeparator />
+                <StatusText label="Geri döndü" trouble />
+              </span>
             ) : null}
           </span>
         }
