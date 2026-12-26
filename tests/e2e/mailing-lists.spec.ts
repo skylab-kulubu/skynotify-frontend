@@ -211,6 +211,14 @@ test("a list shows the sends that went to it, for whoever reads sends", async ({
   await expect(page).toHaveURL(new RegExp(`/mailing-lists/show/${gecekodu}$`));
   await expect(page.getByRole("table", { name: "Alıcılar" })).toContainText("Ali Can");
 
+  // By keyboard the focus stays on the choice, whichever part it shows.
+  await parts.getByRole("button", { name: "Gönderimler" }).press("Enter");
+  await expect(table).toBeVisible();
+  await expect(parts.getByRole("button", { name: "Gönderimler" })).toBeFocused();
+  await parts.getByRole("button", { name: "Alıcılar" }).press("Enter");
+  await expect(page.getByRole("table", { name: "Alıcılar" })).toBeVisible();
+  await expect(parts.getByRole("button", { name: "Alıcılar" })).toBeFocused();
+
   // A club group's too; on a phone nothing scrolls sideways.
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`/mailing-lists/show/${group}?tab=gonderimler`);
@@ -269,7 +277,10 @@ test("a writer pastes many people at once: whoever is on the list is left out, w
   await page.route("**/recipients", (route) => (route.request().method() === "POST" && ++asked === 2 ? route.fulfill({ status: 503, body: "{}" }) : route.fallback()));
   await add.getByRole("button", { name: "Ekle", exact: true }).click();
   await expect(add.getByRole("status")).toHaveText("1 kişi listeye eklendi, 1 kişi zaten listedeydi.");
+  // Why it stopped is said with it, above the rows left.
   await expect(add.getByRole("alert")).toBeVisible();
+  const top = (box: { y: number } | null) => box!.y;
+  expect(top(await add.getByRole("alert").boundingBox())).toBeLessThan(top(await add.getByLabel("1. kişinin adı soyadı").boundingBox()));
   await expect(add.getByLabel(/kişinin e-posta adresi$/)).toHaveCount(2);
   await add.getByRole("button", { name: "Ekle", exact: true }).click();
   await expect(add).toHaveCount(0);

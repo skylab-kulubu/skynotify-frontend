@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, Archive, Lock, MoreHorizontal, Pencil, RotateCcw, Send, UserPlus } from 'lucide-react';
 import {
   AppShellFill,
@@ -139,16 +139,12 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
     if (part !== 'recipients') showPart('recipients');
     setAdding(true);
   };
-  const parts = can['send.read']
-    ? (count: number | null) => (
-        <FilterPills
-          aria-label="Listenin bölümleri"
-          value={part}
-          options={PARTS.map((option) => ({ ...option, count: option.value === part ? (count ?? undefined) : undefined }))}
-          onValueChange={showPart}
-        />
-      )
-    : null;
+  // The part shown says how many it has.
+  const [recipientTotal, setRecipientTotal] = useState<number | null>(null);
+  const [sendTotal, setSendTotal] = useState<number | null>(null);
+  const total = part === 'sends' ? sendTotal : recipientTotal;
+  // Looks through the page of recipients shown: the API pages them and searches none.
+  const [query, setQuery] = useState('');
 
   const header =
     actions.compose || actions.change || actions.restore ? (
@@ -230,19 +226,49 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
         </p>
       ) : null}
 
-      {part === 'sends' && parts ? (
-        <ListSends listId={list.id} parts={parts} />
-      ) : (
-        <Recipients
-          list={list}
-          external={row.external}
-          archived={row.archivedAt !== null}
-          editable={actions.change}
-          adding={adding}
-          onAdding={setAdding}
-          parts={parts}
-        />
-      )}
+      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1">
+        {/* Drawn once for both parts, so the focus stays on the choice. */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {can['send.read'] ? (
+            <FilterPills
+              aria-label="Listenin bölümleri"
+              value={part}
+              options={PARTS.map((option) => ({ ...option, count: option.value === part ? (total ?? undefined) : undefined }))}
+              onValueChange={showPart}
+            />
+          ) : null}
+          {part === 'recipients' ? (
+            <>
+              <h2 id="recipients-heading" className={can['send.read'] ? 'sr-only' : 'text-sm font-medium text-foreground'}>
+                Alıcılar
+                {total !== null ? <span className="ml-2 font-normal text-subtle-foreground tabular-nums">{total}</span> : null}
+              </h2>
+              <SearchInput
+                value={query}
+                onValueChange={setQuery}
+                placeholder="Bu sayfada ad ya da e-posta ara"
+                aria-label="Alıcı ara"
+                autoComplete="off"
+                className="w-full sm:w-64"
+              />
+            </>
+          ) : null}
+        </div>
+        {part === 'sends' ? (
+          <ListSends listId={list.id} onTotal={setSendTotal} />
+        ) : (
+          <Recipients
+            list={list}
+            external={row.external}
+            archived={row.archivedAt !== null}
+            editable={actions.change}
+            adding={adding}
+            onAdding={setAdding}
+            query={query}
+            onTotal={setRecipientTotal}
+          />
+        )}
+      </div>
 
       <ArchiveListDialog
         list={archiveOpen ? list : null}
@@ -263,7 +289,8 @@ function Recipients({
   editable,
   adding,
   onAdding,
-  parts,
+  query,
+  onTotal,
 }: {
   list: MailingList;
   external: boolean;
@@ -272,13 +299,12 @@ function Recipients({
   /** Alıcı ekle, opened from the header. */
   adding: boolean;
   onAdding: (open: boolean) => void;
-  /** The choice between the list's parts, given this one's count; it stands for the heading. */
-  parts: ((count: number | null) => ReactNode) | null;
+  /** What is looked for in the page shown. */
+  query: string;
+  onTotal: (total: number) => void;
 }) {
   const api = useApi();
   const [page, setPage] = useState(1);
-  // Looks through the page shown: the API pages the recipients and searches none.
-  const [query, setQuery] = useState('');
   // Said next to the table it changed, not at the top of a page scrolled past.
   const [notice, setNotice] = useState<NoticeData | null>(null);
   const [toRemove, setToRemove] = useState<Recipient | null>(null);
@@ -290,6 +316,11 @@ function Recipients({
     `${list.id}:${page}`,
   );
   const lastPage = state.status === 'success' ? pageCount(state.data.total, RECIPIENT_PAGE_SIZE) : null;
+
+  const total = state.status === 'success' ? state.data.total : null;
+  useEffect(() => {
+    if (total !== null) onTotal(total);
+  }, [total, onTotal]);
 
   // Removing the last recipient on a later page moves back to the last page there is.
   useLastPage(page, lastPage, setPage);
@@ -373,22 +404,6 @@ function Recipients({
 
   return (
     <section aria-labelledby="recipients-heading" className="flex flex-col gap-3 md:min-h-0 md:flex-1">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {parts?.(state.status === 'success' ? state.data.total : null)}
-        <h2 id="recipients-heading" className={parts ? 'sr-only' : 'text-sm font-medium text-foreground'}>
-          Alıcılar
-          {state.status === 'success' ? <span className="ml-2 font-normal text-subtle-foreground tabular-nums">{state.data.total}</span> : null}
-        </h2>
-        <SearchInput
-          value={query}
-          onValueChange={setQuery}
-          placeholder="Bu sayfada ad ya da e-posta ara"
-          aria-label="Alıcı ara"
-          autoComplete="off"
-          className="w-full sm:w-64"
-        />
-      </div>
-
       {notice ? <OutcomeNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
 
       {state.status === 'error' ? (

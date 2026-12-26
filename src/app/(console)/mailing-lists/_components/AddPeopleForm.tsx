@@ -152,16 +152,20 @@ export function AddPeopleForm({
   };
   return (
     <div ref={formRef} tabIndex={-1} className="space-y-4 outline-none">
-      {added > 0 || skipped > 0 ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {added > 0 ? addedText(added, skipped) : `${formatCount(skipped)} kişi zaten listede; atlandı.`}
-        </p>
+      {added > 0 || skipped > 0 || failure ? (
+        <div className="space-y-1">
+          {added > 0 || skipped > 0 ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {added > 0 ? addedText(added, skipped) : `${formatCount(skipped)} kişi zaten listede; atlandı.`}
+            </p>
+          ) : null}
+          {failure}
+        </div>
       ) : null}
       <fieldset disabled={!idle} className="min-w-0">
         <PeopleEditor rows={rows} onChange={setRows} check={{ shown: tried > 0 ? shown : null, warnings: [] }} onSend={() => void add()} paste={false} />
       </fieldset>
       <p className="text-xs leading-relaxed text-subtle-foreground">Adres başka bir listede de varsa adı orada da güncellenir.</p>
-      {failure}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" onClick={onCancel} disabled={busy !== null}>
           {added > 0 ? 'Kapat' : 'İptal'}

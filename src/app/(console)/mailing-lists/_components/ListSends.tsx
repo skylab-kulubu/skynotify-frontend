@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useEffect } from 'react';
 import { Button, DataList, DataListFooter, Pagination, StateCard, type DataListColumn } from '@skylab-kulubu/skylcn-ui';
 import { loadFailureArt } from '@/components/common/load-failure';
 import { SEND_COLUMNS, SendName } from '@/components/common/send-columns';
@@ -18,13 +18,18 @@ const COLUMNS: DataListColumn<Send>[] = SEND_COLUMNS.filter((column) => column.i
 }));
 
 /** The sends that went to a list, newest first, each a link to its page; the page of them is in the address. */
-export function ListSends({ listId, parts }: { listId: string; parts: (count: number | null) => ReactNode }) {
+export function ListSends({ listId, onTotal }: { listId: string; onTotal: (total: number) => void }) {
   const router = useRouter();
   const path = usePathname();
   const search = useSearchParams();
   const page = readPage(search);
   const state = useApiLoad((api, signal) => fetchListSends(api, listId, page, signal), `${listId}:${page}`);
   const lastPage = state.status === 'success' ? knownPageCount({ total: state.data.total, rows: state.data.items.length }, page, SEND_PAGE_SIZE) : null;
+
+  const total = state.status === 'success' ? state.data.total : null;
+  useEffect(() => {
+    if (total !== null) onTotal(total);
+  }, [total, onTotal]);
 
   function hrefOf(next: number): string {
     const params = new URLSearchParams(search);
@@ -36,7 +41,6 @@ export function ListSends({ listId, parts }: { listId: string; parts: (count: nu
 
   return (
     <section aria-label="Gönderimler" className="flex flex-col gap-3 md:min-h-0 md:flex-1">
-      <div className="flex">{parts(state.status === 'success' ? state.data.total : null)}</div>
       {state.status === 'error' ? (
         <StateCard {...loadFailureArt(state.error)} tone="danger" title="Gönderimler yüklenemedi" description={state.error.message}>
           <Button variant="outline" onClick={() => void state.reload()}>
