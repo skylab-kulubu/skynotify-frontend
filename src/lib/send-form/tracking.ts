@@ -54,21 +54,36 @@ export function trackingAlways(summary: Pick<SendSummary, "tracking_available" |
  * and always (no box, every send tracked); and, read from the same answer,
  * whether a send carries its purpose (purpose.ts), and whether SkyNotify can
  * schedule one (schedule.ts): null when the answer does not say, as to one
- * who may not read the summary.
+ * who may not read the summary. `inbox`: a send may go to the in-app inbox
+ * (delivery.ts); `approvalSchedule`: a request for approval may ask for a
+ * time. An older backend says neither, and neither is offered; null when it
+ * could not be read, which a form filled in with one waits on.
  */
-export type TrackingMode = Readonly<{ available: boolean; always: boolean; purpose: boolean; listConsent: boolean; schedules: boolean | null }>;
+export type TrackingMode = Readonly<{
+  available: boolean;
+  always: boolean;
+  purpose: boolean;
+  listConsent: boolean;
+  schedules: boolean | null;
+  inbox: boolean | null;
+  approvalSchedule: boolean | null;
+}>;
 
 /** What the form assumes while the summary loads, fails or may not be read: no box, nothing asked, no purpose. */
-export const TRACKING_UNKNOWN: TrackingMode = { available: false, always: false, purpose: false, listConsent: false, schedules: false };
+export const TRACKING_UNKNOWN: TrackingMode = { available: false, always: false, purpose: false, listConsent: false, schedules: false, inbox: false, approvalSchedule: false };
 
 type ModeAnswer = Pick<SendSummary, "tracking_available" | "tracking_always" | "purpose_available" | "list_consent_available">;
+/** What `GET /mail_tasks/tracking-mode` alone says. */
+type OffersAnswer = Readonly<{ inbox_available?: boolean; approval_schedule_available?: boolean }>;
 
-const modeOf = (answer: ModeAnswer, schedules: boolean | null): TrackingMode => ({
+const modeOf = (answer: ModeAnswer, schedules: boolean | null, offers: OffersAnswer | null): TrackingMode => ({
   available: trackingAvailable(answer),
   always: trackingAlways(answer),
   purpose: purposeAvailable(answer),
   listConsent: listConsentAvailable(answer),
   schedules,
+  inbox: offers && offers.inbox_available === true,
+  approvalSchedule: offers && offers.approval_schedule_available === true,
 });
 
 /**
@@ -77,24 +92,30 @@ const modeOf = (answer: ModeAnswer, schedules: boolean | null): TrackingMode => 
  * and fails the id as a server error (500) for one with it; 404 in case.
  */
 const BEFORE_TRACKING_MODE: ReadonlySet<number> = new Set([403, 404, 500]);
+const beforeTrackingMode = (error: unknown) => error instanceof ApiError && BEFORE_TRACKING_MODE.has(error.status);
 
 /**
  * SkyNotify's tracking. One who may read the summary (mails:read) reads it from
  * the smallest summary (a day, a send), which every backend answers and a new
- * one says `tracking_always` in. Anyone else asks `GET /mail_tasks/tracking-mode`,
+ * one says `tracking_always` in, and the inbox and a request's time beside it,
+ * which only the mode says. Anyone else asks `GET /mail_tasks/tracking-mode`,
  * which anyone who may use SkyNotify reads (a setting, not a send: someone who
  * only submits for approval sees it too); a backend before it answers 403,
  * 404 or 500, and then the form knows nothing.
  */
 export async function fetchTrackingMode(api: ApiClient, { canReadSummary, signal }: { canReadSummary: boolean; signal?: AbortSignal }): Promise<TrackingMode> {
   if (canReadSummary) {
-    const summary = await api.get<SendSummary>("/mail_tasks/summary", { query: { days: 1, recent: 1 }, signal });
-    return modeOf(summary, canSchedule(summary));
+    const [summary, offers] = await Promise.all([
+      api.get<SendSummary>("/mail_tasks/summary", { query: { days: 1, recent: 1 }, signal }),
+      api.get<OffersAnswer>("/mail_tasks/tracking-mode", { signal }).catch((error: unknown) => (beforeTrackingMode(error) ? {} : null)),
+    ]);
+    return modeOf(summary, canSchedule(summary), offers);
   }
   try {
-    return modeOf(await api.get<ModeAnswer>("/mail_tasks/tracking-mode", { signal }), null);
+    const mode = await api.get<ModeAnswer & OffersAnswer>("/mail_tasks/tracking-mode", { signal });
+    return modeOf(mode, null, mode);
   } catch (error) {
-    if (error instanceof ApiError && BEFORE_TRACKING_MODE.has(error.status)) return TRACKING_UNKNOWN;
+    if (beforeTrackingMode(error)) return TRACKING_UNKNOWN;
     throw error;
   }
 }

@@ -59,7 +59,7 @@ export function FigureStrip({ figures, label = 'Sayılar' }: { figures: readonly
             </dd>
             {figure.note ? <dd className="text-2xs text-muted-foreground truncate tabular-nums">{figure.note}</dd> : null}
           </dl>
-          {figure.trend && figure.trend.length > 1 ? <Sparkline values={figure.trend} className="hidden h-7 w-24 shrink-0 lg:block" /> : null}
+          {figure.trend && figure.trend.length > 1 ? <Sparkline values={figure.trend} className="hidden h-7 w-12 shrink-0 lg:block xl:w-24" /> : null}
         </div>
       ))}
     </section>

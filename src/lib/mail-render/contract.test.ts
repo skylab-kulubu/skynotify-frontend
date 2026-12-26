@@ -55,6 +55,10 @@ const CONTRACTS: Record<string, string[]> = {
   "club.team-invitation": ["TeamName", "ExpiresAt", "InvitationsUrl", "DeclineUrl", "NoticeUrl"],
   "club.access-request": ["Notice", "TeamName"],
   "club.access-review": ["Notice", "PendingCount", "ClosesAt"],
+  // core-backend internal/membership: every variable on every mail.
+  "club.membership-recorded": ["YearLabel"],
+  "club.membership-invite": ["YearLabel", "RegisterURL"],
+  "club.membership-cancelled": ["YearLabel"],
   "club.news": ["ReadMoreUrl", "UnsubscribeUrl"],
   // core-backend internal/newsnotice; a notice of one News reads without any.
   "news.review-requested": ["Items"],
@@ -84,6 +88,8 @@ const CONTRACTS: Record<string, string[]> = {
   "team.status.reminder": ["TeamId"],
   "competition.entry-added": ["EventName"],
   "competition.entry-removed": ["EventName"],
+  // core-backend internal/recordnotice/result.go: CompetitionName on every notice.
+  "competition.result-published": ["CompetitionName"],
   // skymail-backend internal/notices: ClubAddress on every notice (ticket 35).
   "skymail.club-address-added": ["ClubAddress"],
   "skymail.club-address-removed": ["ClubAddress"],

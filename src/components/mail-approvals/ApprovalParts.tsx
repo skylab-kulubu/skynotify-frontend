@@ -6,7 +6,10 @@ import { useCan } from '@/components/layout/ConsoleContext';
 import { formatClubTime } from '@/lib/format';
 import {
   APPROVAL_STATE_LABEL,
+  APPROVED_SCHEDULE_LABEL,
   RECIPIENTS_ANCHOR,
+  answerBy,
+  approvedSchedule,
   deadlineHint,
   effectiveState,
   isWaiting,
@@ -15,6 +18,7 @@ import {
   type ApprovalItem,
   type ApprovalState,
   type ApprovalSubmitter,
+  type ApprovedSchedule,
 } from '@/lib/mail-approvals/approvals';
 import { sendHref } from '@/lib/sends';
 
@@ -25,9 +29,15 @@ const STATE_TONE: Readonly<Record<ApprovalState, Tone>> = {
   rejected: 'bad',
   declined: 'idle',
   expired: 'idle',
+  withdrawn: 'idle',
 };
 
-export function ApprovalStateBadge({ state }: { state: ApprovalState }) {
+const SCHEDULE_TONE: Readonly<Record<ApprovedSchedule, Tone>> = { scheduled: 'busy', fire_failed: 'bad', cancelled: 'idle' };
+
+/** The state; of an approved request with a time of its own, where that stands: waiting, given up or cancelled. */
+export function ApprovalStateBadge({ state, schedule }: { state: ApprovalState } & Pick<ApprovalItem, 'schedule'>) {
+  const stands = approvedSchedule({ state, schedule });
+  if (stands) return <ToneBadge tone={SCHEDULE_TONE[stands]} label={APPROVED_SCHEDULE_LABEL[stands]} />;
   return <ToneBadge tone={STATE_TONE[state]} label={APPROVAL_STATE_LABEL[state]} />;
 }
 
@@ -36,14 +46,15 @@ export function ApprovalStateBadge({ state }: { state: ApprovalState }) {
  * only while it waits for someone. An expired one says so; a decided one has
  * no deadline any more.
  */
-export function Deadline({ item, now = new Date(), inline = false }: { item: Pick<ApprovalItem, 'state' | 'deadline_at'>; now?: Date; inline?: boolean }) {
+export function Deadline({ item, now = new Date(), inline = false }: { item: Pick<ApprovalItem, 'state' | 'deadline_at' | 'schedule'>; now?: Date; inline?: boolean }) {
   const state = effectiveState(item, now);
   if (state === 'expired') return <span className="text-muted-foreground">Süresi doldu</span>;
   if (!isWaiting(state)) return <span className="text-faint-foreground">—</span>;
-  const hint = deadlineHint(item.deadline_at, now);
+  const by = answerBy(item, now);
+  const hint = deadlineHint(by, now);
   return (
     <span className={inline ? 'inline-flex flex-wrap items-baseline gap-x-1.5' : 'flex flex-col'}>
-      <span className="text-secondary-foreground tabular-nums">{formatClubTime(item.deadline_at)}</span>
+      <span className="text-secondary-foreground tabular-nums">{formatClubTime(by)}</span>
       {hint ? <span className={`text-2xs ${hint.urgent ? 'text-warning' : 'text-subtle-foreground'}`}>{hint.text}</span> : null}
     </span>
   );

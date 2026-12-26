@@ -77,3 +77,11 @@ describe("a send someone else changed meanwhile", () => {
     assert.equal(hasChanges(now, draft), false);
   });
 });
+
+describe("a scheduled News send", () => {
+  it("changes its time only: its text is the News record's", () => {
+    const news = { ...send(VALUES), source: { kind: "news", ref: "n", slug: "gecekodu", version: 2, current_version: 3, current_state: "published", changed: true } as never };
+    assert.deepEqual(openEdit(news, SOURCE).fields, []);
+    assert.match(timeOnlyNote(news)!, /haberden gelir/);
+  });
+});

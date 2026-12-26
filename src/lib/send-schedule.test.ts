@@ -89,6 +89,7 @@ describe("a refused time", () => {
     assert.equal(scheduleRefusal(new ApiError(422, "schedule.content_invalid", undefined, { error: "map has no entry" })), "Posta bu içerikle oluşturulamıyor. (map has no entry)");
     assert.equal(scheduleRefusal(new ApiError(400, "schedule.variables_missing", undefined, { missing: ["EventName"] })), "Eksik alan var: Etkinlik adı.");
     assert.equal(scheduleRefusal(new ApiError(409, "schedule.firing_soon")), "Gidişine 2 dakikadan az kaldı; artık değiştirilemez.");
+    assert.equal(scheduleRefusal(new ApiError(409, "schedule.approved")), "Bu gönderim onaylandı; yalnız saati değişir. Metni değiştirmek için iptal edip yeniden kur.");
   });
 });
 
@@ -129,6 +130,7 @@ describe("a scheduled send's page", () => {
     const notice = scheduleNotice(send({ state: "fire_failed", error: "audience_empty" }));
     assert.equal(notice?.tone, "danger");
     assert.match(notice?.text ?? "", /kimse yok \(hesap kapalı, e-posta yok ya da doğrulanmamış\)\. Kimseye posta gitmedi/);
+    assert.equal(scheduleReason("membership_year_over"), "Seçilen üyelik yılı artık geçerli değil. Haberi yeniden gönder ve kitleyi yeniden seç.");
     assert.equal(scheduleReason("yeni_neden"), "Nedeni bilinmiyor.");
   });
 

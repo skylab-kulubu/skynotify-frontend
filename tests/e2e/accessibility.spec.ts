@@ -117,6 +117,7 @@ const SCREENS: readonly Screen[] = [
     ready: (page) => page.getByRole("heading", { name: "Ayşe Yılmaz", level: 1 }),
     themes: BOTH,
   },
+  { name: "Raporlar", profiles: ["yk", "dk"], path: () => "/reports", ready: (page) => firstRow(page, "Gönderim raporları"), themes: BOTH },
   { name: "Kişi geçmişi", profiles: ["watcher", "dk"], path: () => "/people", ready: (page) => page.getByRole("searchbox", { name: "E-posta adresi" }), themes: BOTH },
   {
     name: "Engellenen adresler",

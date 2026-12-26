@@ -78,7 +78,7 @@ test("a request says it in its preview and in the approver's window", async ({ p
 
   await page.getByRole("button", { name: "Onayla ve gönder…" }).click();
   await expect(page.getByRole("dialog", { name: "Onayla ve gönder" })).toContainText(EMPTY);
-  await page.getByRole("dialog").getByRole("button", { name: "İptal" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Vazgeç" }).click();
   // Nothing goes on a rejection.
   await page.getByRole("button", { name: "Reddet…" }).click();
   await expect(page.getByRole("dialog", { name: "Reddet" })).not.toContainText(EMPTY);
