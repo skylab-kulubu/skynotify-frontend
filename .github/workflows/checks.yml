@@ -230,7 +230,7 @@ jobs:
       - name: yarn test:e2e
         if: needs.scope.outputs.code == 'true'
         env:
-          PWTEST_SHARD_WEIGHTS: "152:228:153:186"
+          PWTEST_SHARD_WEIGHTS: "199:236:150:134"
         run: yarn test:e2e --project=chromium --shard=${{ matrix.shard }}/4
 
       - name: Build the panel module
@@ -246,7 +246,7 @@ jobs:
       - name: yarn test:e2e:panel
         if: ${{ !cancelled() && needs.scope.outputs.module == 'true' }}
         env:
-          PWTEST_SHARD_WEIGHTS: "152:151:96:125"
+          PWTEST_SHARD_WEIGHTS: "165:138:107:114"
         run: yarn test:e2e:panel --shard=${{ matrix.shard }}/4
 
       # The page as the failed step saw it (accessibility snapshot), readable in the log.
