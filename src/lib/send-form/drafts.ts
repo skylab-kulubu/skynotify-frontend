@@ -272,6 +272,23 @@ export function sendContent(requests: readonly [ListSendRequest] | readonly Sing
 // ---------------------------------------------------------------------------
 // A draft in the form, and in the list
 
+/** The form's fields as written values fill them, and what is not as it was written; without a template, the values by name, for the one picked next. */
+export function filledFields(template: MailTemplate | null, variables: Readonly<Record<string, unknown>>): FieldInput & Readonly<{ notes: string[] }> {
+  if (template) {
+    const fields = variableFields(template);
+    const { input, inexact } = inputFromVariables(fields, variables);
+    return { ...input, notes: inexact.map((name) => `${fields.find((field) => field.name === name)?.label ?? name} görsel düzenleyiciye birebir aktarılamadı: göndermeden önce bak.`) };
+  }
+  const values: Record<string, string> = {};
+  const rich: Record<string, string> = {};
+  for (const [name, value] of Object.entries(variables)) {
+    const text = typeof value === "string" ? value : "";
+    if (name === FREE_BODY_VARIABLE) rich[name] = visualSource(readFreeBody(text).document);
+    else values[name] = text;
+  }
+  return { values, rich, notes: [] };
+}
+
 /** The send form as a draft fills it, and what could not be filled as it was. */
 export function draftPrefill(draft: StoredDraft, { templates, lists, access }: { templates: readonly MailTemplate[]; lists: readonly ListRow[]; access: SendAccess }): ComposePrefill {
   const notes: string[] = [];
@@ -286,21 +303,8 @@ export function draftPrefill(draft: StoredDraft, { templates, lists, access }: {
 
   const delivery = draftDelivery(draft);
 
-  const variables = draft.body_variables ?? {};
-  let values: Record<string, string> = {};
-  let rich: Record<string, string> = {};
-  if (template) {
-    const fields = variableFields(template);
-    const filled = inputFromVariables(fields, variables);
-    ({ values, rich } = filled.input);
-    for (const name of filled.inexact) notes.push(`${fields.find((field) => field.name === name)?.label ?? name} görsel düzenleyiciye birebir aktarılamadı: göndermeden önce bak.`);
-  } else {
-    for (const [name, value] of Object.entries(variables)) {
-      const text = typeof value === "string" ? value : "";
-      if (name === FREE_BODY_VARIABLE) rich[name] = visualSource(readFreeBody(text).document);
-      else values[name] = text;
-    }
-  }
+  const filled = filledFields(template, draft.body_variables ?? {});
+  notes.push(...filled.notes);
 
   return {
     // A free announcement and a template are chosen apart; with neither yet, a template is what is missing.
@@ -310,8 +314,8 @@ export function draftPrefill(draft: StoredDraft, { templates, lists, access }: {
     audience: draft.mail_list_id && access.list ? "list" : draft.recipients.length > 0 ? "people" : null,
     listId,
     people: draft.recipients.map(({ email, full_name }) => ({ name: full_name, email })),
-    values,
-    rich,
+    values: filled.values,
+    rich: filled.rich,
     notes,
     tracking: draft.tracking,
     purpose: purposeChoiceOf(draft),

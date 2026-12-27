@@ -38,11 +38,13 @@ jobs:
       security-events: write
       id-token: write
       attestations: write
-    uses: skylab-kulubu/e-skylab/.github/workflows/ghcr-yayin.yml@1222fa37b32a430a24e6ea594f1c2f85e4dcb6c8 # v3.2.1
+    uses: skylab-kulubu/e-skylab/.github/workflows/ghcr-yayin.yml@448aa8168a989b5b0e66f06b089c882abac9d70a # v4.0.0
     with:
       imaj: ghcr.io/skylab-kulubu/skynotify-panel-modul
       dockerfile: module/Dockerfile
       platformlar: linux/amd64
+      # sandbox waits for this job of checks.yml
+      gate_isi: checks
       derleme_argumanlari: |
         MODULE_COMMIT=${{ github.sha }}
 

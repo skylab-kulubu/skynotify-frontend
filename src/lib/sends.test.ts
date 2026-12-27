@@ -21,6 +21,7 @@ import {
   fetchRecipientPage,
   fetchSend,
   fetchSendCount,
+  fetchListSends,
   fetchSendPage,
   KIND_TABS,
   peopleLabel,
@@ -318,6 +319,13 @@ describe("a page of sends", () => {
     assert.deepEqual(page, { items: [], total: 31 });
   });
 
+  it("asks for one list's sends, of every kind", async () => {
+    const { api, calls } = scriptedClient(json(200, [], { "X-Total-Count": "26" }));
+
+    assert.deepEqual(await fetchListSends(api, "liste-1", 2), { items: [], total: 26 });
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks?list_id=liste-1&_start=${SEND_PAGE_SIZE}&_end=${2 * SEND_PAGE_SIZE}`);
+  });
+
   it("asks for system mail on the Otomatik postalar tab, with the search, and no status for Tümü", async () => {
     const { api, calls } = scriptedClient(json(200, []));
 
@@ -507,7 +515,7 @@ describe("a send's figures", () => {
     assert.equal(sendShownStatus({ ...send, inbox_written: 0 }), "skipped");
     assert.equal(sendShownStatus({ ...send, inbox_written: 40 }), "sent");
     assert.equal(sendShownStatus({ ...send, inbox_written: 40, cancelled_at: "2026-12-26T10:00:00Z" }), "cancelled");
-    assert.equal(sendShownStatus({ ...send, recipient_counts: { ...nobody, skipped: 1 }, cancelled_at: "2026-12-26T10:00:00Z" }), "failed");
+    assert.equal(sendShownStatus({ ...send, recipient_counts: { ...nobody, skipped: 1 }, cancelled_at: "2026-12-26T10:00:00Z" }), "cancelled");
     assert.equal(sendShownStatus({ recipient_counts: { ...nobody, sent: 1 }, status: "sent" }), "sent");
   });
 });

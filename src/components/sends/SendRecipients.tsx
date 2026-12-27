@@ -60,6 +60,9 @@ import {
  */
 export const JOINED_LIMIT = 100;
 
+export type Listed = Readonly<{ filter: DetailFilter; empty: boolean }>;
+type OnListed = (listed: Listed) => void;
+
 type RecipientItem = Readonly<{ row: RecipientRow; tracking: TrackingRecipient | null }>;
 
 const EMPTY_TEXT: Readonly<Record<DetailFilter, string>> = {
@@ -82,13 +85,26 @@ const EMPTY_TEXT: Readonly<Record<DetailFilter, string>> = {
  * names the mail's own buttons by link id; empty, no Tıkladı column and no
  * Tıklayan filter.
  */
-export function SendRecipients({ send, people, total, buttons }: { send: Send; people: boolean; total: number; buttons: ReadonlyMap<number, string> }) {
+export function SendRecipients({
+  send,
+  people,
+  total,
+  buttons,
+  onListed,
+}: {
+  send: Send;
+  people: boolean;
+  total: number;
+  buttons: ReadonlyMap<number, string>;
+  /** Hears which filter the list shows, and whether nobody is in it. */
+  onListed: (listed: Listed) => void;
+}) {
   // Posta takibi's way back (its send link, "Gönderime dön") returns to this filter and page.
   const view = readDetailView(useSearchParams());
   const here = detailHref(send.id, view);
   useEffect(() => rememberSendView(here), [here]);
-  if (people && total <= JOINED_LIMIT) return <JoinedRecipients send={send} buttons={buttons} />;
-  return <PagedRecipients send={send} people={people} buttons={buttons} />;
+  if (people && total <= JOINED_LIMIT) return <JoinedRecipients send={send} buttons={buttons} onListed={onListed} />;
+  return <PagedRecipients send={send} people={people} buttons={buttons} onListed={onListed} />;
 }
 
 /** "Kişi bazında kayıt 90 gün sonra silindi.": the open filters are gone. */
@@ -173,7 +189,7 @@ function columns(joined: boolean, buttons: ReadonlyMap<number, string>, reasons:
 }
 
 /** A tracked send small enough to hold whole: its queue and its tracking rows, joined, filtered and paged here. */
-function JoinedRecipients({ send, buttons }: { send: Send; buttons: ReadonlyMap<number, string> }) {
+function JoinedRecipients({ send, buttons, onListed }: { send: Send; buttons: ReadonlyMap<number, string>; onListed: OnListed }) {
   const state = useApiLoad(
     async (api: ApiClient, signal: AbortSignal) => {
       const [queue, tracking] = await Promise.all([
@@ -190,7 +206,7 @@ function JoinedRecipients({ send, buttons }: { send: Send; buttons: ReadonlyMap<
 
   if (state.status === 'loading') return <StateCard loading title="Alıcılar yükleniyor" />;
   // Without the tracking rows the queue alone still lists everyone: 90 days on (410) it says why.
-  if (state.status === 'error') return <PagedRecipients send={send} people={false} buttons={new Map()} expired={state.error.status === 410} />;
+  if (state.status === 'error') return <PagedRecipients send={send} people={false} buttons={new Map()} expired={state.error.status === 410} onListed={onListed} />;
 
   const items = state.data;
   const filters = detailFilters(send.recipient_counts, view.status, { skipped: skippedCount(send), opens: openCounts(items, buttons), buttons: buttons.size > 0 });
@@ -214,6 +230,7 @@ function JoinedRecipients({ send, buttons }: { send: Send; buttons: ReadonlyMap<
       pageSize={RECIPIENT_PAGE_SIZE}
       lastPage={lastPage}
       onShow={(next) => router.push(detailHref(send.id, next), { scroll: false })}
+      onListed={onListed}
     />
   );
 }
@@ -228,11 +245,13 @@ function PagedRecipients({
   people,
   buttons,
   expired = false,
+  onListed,
 }: {
   send: Send;
   people: boolean;
   buttons: ReadonlyMap<number, string>;
   expired?: boolean;
+  onListed: OnListed;
 }) {
   const asked = readDetailView(useSearchParams());
   const kept = useApiLoad(
@@ -251,16 +270,16 @@ function PagedRecipients({
     <div className="flex min-w-0 flex-col gap-2">
       {gone ? <ExpiredNote /> : null}
       {tracksOpens(offered.status) ? (
-        <TrackingPage send={send} view={{ status: offered.status, page: offered.page }} filters={filters} buttons={buttons} />
+        <TrackingPage send={send} view={{ status: offered.status, page: offered.page }} filters={filters} buttons={buttons} onListed={onListed} />
       ) : (
-        <QueuePage send={send} view={offered} filters={filters} />
+        <QueuePage send={send} view={offered} filters={filters} onListed={onListed} />
       )}
     </div>
   );
 }
 
 /** The queue's page: Tümü, Ulaşmayan, Gönderilmeyen, Sırada, or an older link's status. */
-function QueuePage({ send, view, filters }: { send: Send; view: DetailView; filters: readonly FilterOption[] }) {
+function QueuePage({ send, view, filters, onListed }: { send: Send; view: DetailView; filters: readonly FilterOption[]; onListed: OnListed }) {
   const router = useRouter();
   const status = view.status as Exclude<DetailFilter, TrackingDetailFilter | 'not_opened'>;
   const state = useApiLoad(
@@ -297,6 +316,7 @@ function QueuePage({ send, view, filters }: { send: Send; view: DetailView; filt
       pageSize={RECIPIENT_PAGE_SIZE}
       lastPage={lastPage ?? 1}
       onShow={(next) => router.push(detailHref(send.id, next), { scroll: false })}
+      onListed={onListed}
     />
   );
 }
@@ -307,11 +327,13 @@ function TrackingPage({
   view,
   filters,
   buttons,
+  onListed,
 }: {
   send: Send;
   view: Readonly<{ status: TrackingDetailFilter | 'not_opened'; page: number }>;
   filters: readonly FilterOption[];
   buttons: ReadonlyMap<number, string>;
+  onListed: OnListed;
 }) {
   const router = useRouter();
   const state = useApiLoad(
@@ -326,7 +348,7 @@ function TrackingPage({
 
   if (state.status === 'error') {
     // Gone since the page asked (410): the queue's list, and the line saying why.
-    if (state.error.status === 410) return <PagedRecipients send={send} people={false} buttons={new Map()} expired />;
+    if (state.error.status === 410) return <PagedRecipients send={send} people={false} buttons={new Map()} expired onListed={onListed} />;
     return (
       <StateCard icon={AlertTriangle} tone="danger" title="Alıcılar yüklenemedi" description={state.error.message}>
         <Button variant="outline" onClick={() => void state.reload()}>
@@ -367,6 +389,7 @@ function TrackingPage({
       pageSize={TRACKING_PAGE_SIZE}
       lastPage={lastPage ?? 1}
       onShow={(next) => router.push(detailHref(send.id, next), { scroll: false })}
+      onListed={onListed}
     />
   );
 }
@@ -395,6 +418,7 @@ function RecipientsView<T>({
   pageSize,
   lastPage,
   onShow,
+  onListed,
 }: {
   sendId: string;
   items: readonly T[];
@@ -408,7 +432,10 @@ function RecipientsView<T>({
   pageSize: number;
   lastPage: number;
   onShow: (view: DetailView) => void;
+  onListed: OnListed;
 }) {
+  const empty = total === 0;
+  useEffect(() => onListed({ filter, empty }), [onListed, filter, empty]);
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="max-w-full overflow-x-auto [&_button]:whitespace-nowrap">

@@ -86,6 +86,10 @@ export type Send = Readonly<{
   mail_list_name: string | null;
   audience: SendAudience;
   status: SendStatus;
+  /** Ekip postası: an approved request to a Leader's Teams, its audience the Team's group; absent from a backend before it, which reads as a send to that group. */
+  team_mail?: boolean;
+  /** `system`: mail a service or SkyNotify sent (a notification, a ticket, a login code); absent from a backend before it. */
+  kind?: "bulk" | "single" | "system";
   /** Its time, if it was scheduled, also after it went; null for a send that went at once, absent from a backend that cannot schedule. */
   schedule?: SendSchedule | null;
   /** The values it goes with, read with sendVariables: null for a sensitive send and once emptied, not an object from some backends. */
@@ -267,6 +271,9 @@ export const SEND_STATUS_LABEL: Readonly<Record<SendStatus, string>> = {
   fire_failed: "Başlatılamadı",
   cancelled: "İptal edildi",
 };
+
+/** What a paused send is called: by hand, or by itself as too many of its recipients failed. */
+export const pausedLabel = (reason: Send["paused_reason"]): string => (reason === "failure_rate" ? "Otomatik duraklatıldı" : "Duraklatıldı");
 
 export const RECIPIENT_STATUS_LABEL: Readonly<Record<RecipientStatus, string>> = {
   pending: "Bekliyor",
@@ -520,13 +527,19 @@ export function sendsCsv(view: Omit<ListQueryView, "sort">, viewer: string | nul
   return { path: "/mail_tasks.csv", query: listQuery({ ...view, sort: DEFAULT_SEND_SORT }, viewer), name: "gonderimler.csv" };
 }
 
-/** Every recipient of a send, as a CSV file; the API takes no filter for it. */
-export function recipientsCsv(id: string): CsvSource {
-  return { path: `/mail_tasks/${encodeURIComponent(id)}/recipients.csv`, name: "gonderim-alicilari.csv" };
+/** A send's recipients as a CSV file: every one of them, or the ones `query` keeps. */
+export function recipientsCsv(id: string, query?: Readonly<{ status: string } | { filter: string }>): CsvSource {
+  const whole = { path: `/mail_tasks/${encodeURIComponent(id)}/recipients.csv`, name: "gonderim-alicilari.csv" };
+  return query ? { ...whole, query, narrowed: true } : whole;
 }
 
 export function fetchSendPage(api: ApiClient, view: SendListView, viewer: string | null, signal?: AbortSignal): Promise<ApiPage<Send>> {
   return api.getPage<Send>("/mail_tasks", { query: { ...listQuery(view, viewer), ...pageRange(view.page, SEND_PAGE_SIZE) }, signal });
+}
+
+/** The sends that went to a list or a club group, of every kind, newest first. */
+export function fetchListSends(api: ApiClient, listId: string, page: number, signal?: AbortSignal): Promise<ApiPage<Send>> {
+  return api.getPage<Send>("/mail_tasks", { query: { list_id: listId, ...pageRange(page, SEND_PAGE_SIZE) }, signal });
 }
 
 /** How many sends the other tab holds under the same filters: one row asked for, its total read. */
@@ -575,7 +588,7 @@ export function readSendTab(params: URLSearchParams): SendTab {
 /**
  * Tümü, Açmayan (a tracked send whose people the viewer sees), Ulaşmayan and
  * Gönderilmeyen;
- * a queue status from an older link (Sırada, Gönderiliyor, Ulaştı) still filters.
+ * a queue status from an older link (Sırada, Gönderiliyor, Gönderilen) still filters.
  */
 export type RecipientFilter = RecipientShown | "all" | "not_opened";
 export type RecipientView = Readonly<{ status: RecipientFilter; page: number }>;
@@ -634,15 +647,23 @@ export function allSkipped(send: Counted): boolean {
   return failed > 0 && recipientSummary(send.recipient_counts).total === failed && skippedCount(send) === failed;
 }
 
+/** Whether a send's recipients wait until it is resumed; a paused send nobody waits for is over. */
+export function sendPaused({ recipient_counts: counts, paused_at, cancelled_at }: Pick<Send, "recipient_counts"> & Partial<Pick<Send, "paused_at" | "cancelled_at">>): boolean {
+  return Boolean(paused_at) && !cancelled_at && counts.pending + counts.processing > 0;
+}
+
 /**
- * What a send's badge says. One whose every recipient was skipped is no
- * trouble though its status is failed: it was cancelled before any mail went,
- * or it went to the inbox, or it was not sent (the backend's
- * mail_task_list_status, which its list filters by).
+ * What a send's badge says, on every screen and in the CSV files. A
+ * cancelled one says so, whoever it reached before, and a paused one too,
+ * though the list files both by their recipients. One whose every recipient
+ * was skipped is no trouble though its status is failed: it went to the
+ * inbox, or it was not sent (the backend's mail_task_list_status, which its
+ * list filters by).
  */
-export function sendShownStatus(send: Counted & Pick<Send, "status"> & Partial<Pick<Send, "cancelled_at" | "inbox_written">>): SendStatus | "skipped" {
-  if (send.status !== "failed" || !allSkipped(send)) return send.status;
+export function sendShownStatus(send: Counted & Pick<Send, "status"> & Partial<Pick<Send, "paused_at" | "cancelled_at" | "inbox_written">>): SendStatus | "skipped" | "paused" {
   if (send.cancelled_at) return "cancelled";
+  if (sendPaused(send)) return "paused";
+  if (send.status !== "failed" || !allSkipped(send)) return send.status;
   return send.inbox_written ? "sent" : "skipped";
 }
 
@@ -716,11 +737,16 @@ export async function fetchSend(api: ApiClient, id: string, signal?: AbortSignal
 }
 
 /**
- * One page of a send's recipients, newest first, filtered by queue status on
- * the server. `failed` is who was tried and not reached, the returned mail
- * included; an older backend (its counts have no `skipped`) has no filter for
- * them and gives every failed row, the skipped ones too.
+ * The API's word for a queue filter. `failed` is who was tried and not
+ * reached, the returned mail included; an older backend (its counts have no
+ * `skipped`) has no filter for them and gives every failed row, the skipped
+ * ones too.
  */
+export function queueStatus(status: RecipientShown, counts?: SendRecipientCounts): string {
+  return status === "failed" && counts?.skipped !== undefined ? "not_reached" : status;
+}
+
+/** One page of a send's recipients, newest first, filtered by queue status on the server. */
 export function fetchRecipientPage(
   api: ApiClient,
   id: string,
@@ -729,8 +755,7 @@ export function fetchRecipientPage(
   counts?: SendRecipientCounts,
 ): Promise<ApiPage<RecipientRow>> {
   const range = pageRange(view.page, RECIPIENT_PAGE_SIZE);
-  const status = view.status === "failed" && counts?.skipped !== undefined ? "not_reached" : view.status;
-  const query = status === "all" || status === "not_opened" ? range : { status, ...range };
+  const query = view.status === "all" || view.status === "not_opened" ? range : { status: queueStatus(view.status, counts), ...range };
   return api.getPage<RecipientRow>(`/mail_tasks/${id}/queue`, { query, signal });
 }
 

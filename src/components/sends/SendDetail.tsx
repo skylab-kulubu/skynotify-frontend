@@ -10,9 +10,9 @@
 // the filter and the page of the recipients live in the address.
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CalendarClock, Eye, Inbox, Pencil, SearchX } from 'lucide-react';
+import { CalendarClock, Copy, Eye, Inbox, Pencil, SearchX } from 'lucide-react';
 import { Button, OverflowActions, Section, StateCard, type OverflowAction } from '@skylab-kulubu/skylcn-ui';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useConsole } from '@/components/layout/ConsoleContext';
@@ -23,6 +23,7 @@ import { useFlashNotice, type NoticeData } from '@/lib/notice';
 import { mailRecipientLabel } from '@/lib/people';
 import { editLabel } from '@/lib/schedule-edit';
 import { changesSchedule } from '@/lib/send-controls';
+import { copiesSend, copySendHref } from '@/lib/send-form/copy-send';
 import { editableUntil, goesAt, lateNote, neverWentOut, sendWaits } from '@/lib/send-schedule';
 import {
   sendAudienceLabel,
@@ -33,7 +34,6 @@ import {
   formatSendTime,
   noRecipientsNote,
   readSendTab,
-  recipientsCsv,
   SEND_LIST_PATH,
   sendFigures,
   sendHref,
@@ -53,8 +53,8 @@ import { ScheduleEdit } from './ScheduleEdit';
 import { SourceChanged } from './SourceChanged';
 import { NeverTrackedBlock, TrackingBlock } from '@/components/send/tracking/TrackingBlock';
 import { DeliveryBlock, SendAsideRest } from './SendAside';
-import { SendRecipients } from './SendRecipients';
-import { mailButtonNames, SECTION_ID } from './send-detail';
+import { SendRecipients, type Listed } from './SendRecipients';
+import { mailButtonNames, recipientsFile, SECTION_ID } from './send-detail';
 
 /** A page of its own for each send: one may lead to another (an extra send), and nothing of the first stays. */
 export function SendDetail({ id }: { id: string }) {
@@ -119,6 +119,7 @@ function SendView({
   /** Reads the send again quietly; what it answered, or null. */
   onRefresh: () => Promise<Send | null>;
 }) {
+  const router = useRouter();
   const { access: { can }, user } = useConsole();
   const unsent = neverWentOut(send);
   const tracked = !unsent && sendTracked(send);
@@ -132,6 +133,10 @@ function SendView({
   const people = report ? trackingPeopleView(can, user.sub, send, report) : 'none';
   const figures = sendFigures(send);
   const buttons = mailButtonNames(report?.report?.clicks_by_link);
+
+  /** What the recipients' list shows, for its file: the address can ask for a filter the list does not have. */
+  const [listed, setListed] = useState<Listed>({ filter: 'all', empty: false });
+  const file = recipientsFile(send, listed.filter);
 
   const [mailOpen, setMailOpen] = useState(false);
   const [mailProblem, setMailProblem] = useState<string | null>(null);
@@ -159,6 +164,8 @@ function SendView({
     ...(resend.action ? [{ ...resend.action, disabled: controls.busy }] : []),
     ...(changes ? [{ key: 'edit', label: editLabel(send), icon: Pencil, disabled: late || editing || controls.busy, onSelect: () => setEditing(true) }] : []),
     ...controls.actions,
+    // Last: it folds into "⋯" before what is done to the send itself.
+    ...(copiesSend(send, can) ? [{ key: 'copy', label: 'Çoğalt', icon: Copy, onSelect: () => router.push(copySendHref(send.id)) }] : []),
   ];
 
   useSectionFromTab();
@@ -225,7 +232,7 @@ function SendView({
               </>
             }
             level={2}
-            action={can['send.read'] && figures.total > 0 ? <DownloadCsv source={recipientsCsv(send.id)} label="Bütün alıcıları indir" /> : undefined}
+            action={can['send.read'] && figures.total > 0 ? <DownloadCsv source={file.source} label={file.label} disabled={listed.empty} /> : undefined}
             className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1"
           >
             {figures.total === 0 ? (
@@ -235,7 +242,7 @@ function SendView({
                 description={noRecipientsNote(send)}
               />
             ) : (
-              <SendRecipients send={send} people={people === 'people'} total={figures.total} buttons={buttons} />
+              <SendRecipients send={send} people={people === 'people'} total={figures.total} buttons={buttons} onListed={setListed} />
             )}
           </Section>
         )}

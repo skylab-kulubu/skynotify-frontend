@@ -14,7 +14,7 @@ import type { ApiClient } from "./api/client";
 import { apiErrorMessage, asApiError } from "./api/errors";
 import { formatClubTime } from "./format";
 import { goesAt, neverWentOut } from "./send-schedule";
-import { formatCount, type Send, type SendSummary } from "./sends";
+import { formatCount, pausedLabel, type Send, type SendSummary } from "./sends";
 
 export type SendControl = "pause" | "resume" | "cancel";
 
@@ -66,13 +66,13 @@ export function controlNotice(send: Send): ControlNotice | null {
   if (send.paused_reason === "failure_rate") {
     return {
       tone: "danger",
-      title: "Kendiliğinden duraklatıldı",
+      title: pausedLabel(send.paused_reason),
       text: "Alıcıların bir kısmına posta gitmedi ve hata oranı eşiği aştı. Başarısız alıcıların hatalarına bak, sonra sürdür ya da iptal et.",
     };
   }
   return {
     tone: "warning",
-    title: "Duraklatıldı",
+    title: pausedLabel(send.paused_reason),
     text: `${formatClubTime(send.paused_at)} tarihinde duraklatıldı. Bekleyen alıcılara posta gitmiyor; sürdürünce kaldığı yerden devam eder.`,
   };
 }

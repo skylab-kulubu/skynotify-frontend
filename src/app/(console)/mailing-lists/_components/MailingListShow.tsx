@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, Archive, Lock, MoreHorizontal, Pencil, RotateCcw, Send, UserPlus } from 'lucide-react';
 import {
   AppShellFill,
@@ -13,6 +13,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
+  FilterPills,
   IconButton,
   MenuItem,
   MenuLinkItem,
@@ -50,6 +51,7 @@ import { flashNotice, useFlashNotice, type NoticeData } from '@/lib/notice';
 import { formatDateTime } from '@/lib/format';
 import { composeHref } from '@/lib/sends';
 import { ListLoadFailure } from './ListLoadFailure';
+import { ListSends } from './ListSends';
 import { OutcomeNotice } from '@/components/common/OutcomeNotice';
 import { NavButton } from '@/components/common/NavButton';
 import { usePhone } from '@/lib/ui/use-phone';
@@ -66,6 +68,13 @@ export function MailingListShow({ id }: { id: string }) {
   if (state.status === 'error') return <ListLoadFailure error={state.error} onRetry={() => void state.reload()} />;
   return <ListDetail key={state.data.archived_at ?? 'current'} list={state.data} onRestored={() => void state.reload()} />;
 }
+
+/** The list's parts: its recipients, and with `?tab=gonderimler` the sends that went to it. */
+const PARTS = [
+  { value: 'recipients', label: 'Alıcılar' },
+  { value: 'sends', label: 'Gönderimler' },
+] as const;
+type ListPart = (typeof PARTS)[number]['value'];
 
 /** Says the list is archived: no send to it, nothing on it changes until it is restored. */
 function ArchivedListNotice({ list }: { list: MailingList }) {
@@ -121,6 +130,22 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
   const [adding, setAdding] = useState(false);
   const phone = usePhone();
 
+  // Who reads no sends has the recipients alone, and nothing to choose.
+  const tab = useSearchParams().get('tab');
+  const part: ListPart = can['send.read'] && tab === 'gonderimler' ? 'sends' : 'recipients';
+  const showPart = (next: ListPart) => router.push(`${listHref.show(list.id)}${next === 'sends' ? '?tab=gonderimler' : ''}`, { scroll: false });
+  // The window opens over the recipients.
+  const add = () => {
+    if (part !== 'recipients') showPart('recipients');
+    setAdding(true);
+  };
+  // The part shown says how many it has.
+  const [recipientTotal, setRecipientTotal] = useState<number | null>(null);
+  const [sendTotal, setSendTotal] = useState<number | null>(null);
+  const total = part === 'sends' ? sendTotal : recipientTotal;
+  // Looks through the page of recipients shown: the API pages them and searches none.
+  const [query, setQuery] = useState('');
+
   const header =
     actions.compose || actions.change || actions.restore ? (
       <div className="flex items-center gap-2">
@@ -140,7 +165,7 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
         ) : null}
         {actions.change ? (
           <>
-            <Button variant="primary" size="sm" className="hidden sm:inline-flex" onClick={() => setAdding(true)}>
+            <Button variant="primary" size="sm" className="hidden sm:inline-flex" onClick={add}>
               <UserPlus className="h-4 w-4" aria-hidden />
               Alıcı ekle
             </Button>
@@ -156,7 +181,7 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
                   </MenuLinkItem>
                 ) : null}
                 {phone ? (
-                  <MenuItem icon={UserPlus} onClick={() => setAdding(true)}>
+                  <MenuItem icon={UserPlus} onClick={add}>
                     Alıcı ekle
                   </MenuItem>
                 ) : null}
@@ -201,14 +226,49 @@ function ListDetail({ list, onRestored }: { list: MailingList; onRestored: () =>
         </p>
       ) : null}
 
-      <Recipients
-        list={list}
-        external={row.external}
-        archived={row.archivedAt !== null}
-        editable={actions.change}
-        adding={adding}
-        onAdding={setAdding}
-      />
+      <div className="flex flex-col gap-3 md:min-h-0 md:flex-1">
+        {/* Drawn once for both parts, so the focus stays on the choice. */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {can['send.read'] ? (
+            <FilterPills
+              aria-label="Listenin bölümleri"
+              value={part}
+              options={PARTS.map((option) => ({ ...option, count: option.value === part ? (total ?? undefined) : undefined }))}
+              onValueChange={showPart}
+            />
+          ) : null}
+          {part === 'recipients' ? (
+            <>
+              <h2 id="recipients-heading" className={can['send.read'] ? 'sr-only' : 'text-sm font-medium text-foreground'}>
+                Alıcılar
+                {total !== null ? <span className="ml-2 font-normal text-subtle-foreground tabular-nums">{total}</span> : null}
+              </h2>
+              <SearchInput
+                value={query}
+                onValueChange={setQuery}
+                placeholder="Bu sayfada ad ya da e-posta ara"
+                aria-label="Alıcı ara"
+                autoComplete="off"
+                className="w-full sm:w-64"
+              />
+            </>
+          ) : null}
+        </div>
+        {part === 'sends' ? (
+          <ListSends listId={list.id} onTotal={setSendTotal} />
+        ) : (
+          <Recipients
+            list={list}
+            external={row.external}
+            archived={row.archivedAt !== null}
+            editable={actions.change}
+            adding={adding}
+            onAdding={setAdding}
+            query={query}
+            onTotal={setRecipientTotal}
+          />
+        )}
+      </div>
 
       <ArchiveListDialog
         list={archiveOpen ? list : null}
@@ -229,6 +289,8 @@ function Recipients({
   editable,
   adding,
   onAdding,
+  query,
+  onTotal,
 }: {
   list: MailingList;
   external: boolean;
@@ -237,11 +299,12 @@ function Recipients({
   /** Alıcı ekle, opened from the header. */
   adding: boolean;
   onAdding: (open: boolean) => void;
+  /** What is looked for in the page shown. */
+  query: string;
+  onTotal: (total: number) => void;
 }) {
   const api = useApi();
   const [page, setPage] = useState(1);
-  // Looks through the page shown: the API pages the recipients and searches none.
-  const [query, setQuery] = useState('');
   // Said next to the table it changed, not at the top of a page scrolled past.
   const [notice, setNotice] = useState<NoticeData | null>(null);
   const [toRemove, setToRemove] = useState<Recipient | null>(null);
@@ -253,6 +316,11 @@ function Recipients({
     `${list.id}:${page}`,
   );
   const lastPage = state.status === 'success' ? pageCount(state.data.total, RECIPIENT_PAGE_SIZE) : null;
+
+  const total = state.status === 'success' ? state.data.total : null;
+  useEffect(() => {
+    if (total !== null) onTotal(total);
+  }, [total, onTotal]);
 
   // Removing the last recipient on a later page moves back to the last page there is.
   useLastPage(page, lastPage, setPage);
@@ -336,21 +404,6 @@ function Recipients({
 
   return (
     <section aria-labelledby="recipients-heading" className="flex flex-col gap-3 md:min-h-0 md:flex-1">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="recipients-heading" className="text-sm font-medium text-foreground">
-          Alıcılar
-          {state.status === 'success' ? <span className="ml-2 font-normal text-subtle-foreground tabular-nums">{state.data.total}</span> : null}
-        </h2>
-        <SearchInput
-          value={query}
-          onValueChange={setQuery}
-          placeholder="Bu sayfada ad ya da e-posta ara"
-          aria-label="Alıcı ara"
-          autoComplete="off"
-          className="w-full sm:w-64"
-        />
-      </div>
-
       {notice ? <OutcomeNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
 
       {state.status === 'error' ? (
@@ -391,14 +444,15 @@ function Recipients({
         isOpen={adding}
         listId={list.id}
         onClose={() => onAdding(false)}
-        onAdded={async (recipient) => {
+        onChanged={() => state.reload()}
+        onAdded={async (text) => {
           // The API answers 201 whether the address was added or already on
           // the list, and orders recipients by when the recipient record was
           // first created, so the row may be on any page: refresh this one
           // (and the total) and say only what is sure.
           await state.reload();
           onAdding(false);
-          setNotice({ tone: 'success', text: `${recipient.full_name} (${recipient.email}) listede.` });
+          setNotice({ tone: 'success', text });
         }}
       />
 

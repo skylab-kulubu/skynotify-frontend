@@ -3,7 +3,7 @@
 // them too; the date has a column of its own from `xl`.
 
 import type { DataListColumn } from '@skylab-kulubu/skylcn-ui';
-import { RecipientStatusBadge, SendStatusBadge } from '@/components/sends/StatusBadge';
+import { PausedBadge, RecipientStatusBadge, SendStatusBadge } from '@/components/sends/StatusBadge';
 import {
   clickedFigure,
   deliveredFigure,
@@ -50,10 +50,11 @@ function FiguresLine({ send }: { send: SendReport }) {
   );
 }
 
-/** Why the send's figures are not final (it still goes out, or it was cancelled), or that it was sent to nobody. */
+/** What the send list says of the send, but for one that went well. */
 function StateBadge({ send }: { send: SendReport }) {
   const status = reportBadge(send);
   if (status === 'skipped') return <RecipientStatusBadge status={status} />;
+  if (status === 'paused') return <PausedBadge reason={send.paused_reason} />;
   return status ? <SendStatusBadge send={{ status }} /> : null;
 }
 

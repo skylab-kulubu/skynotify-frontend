@@ -297,12 +297,16 @@ type SendRecord = {
   schedule?: ScheduleFixture;
   waiting?: { full_name: string; email: string };
   cancelled_at?: string;
+  /** Its recipients wait until it is resumed (`pauseSend`). */
+  paused?: { paused_at: string; paused_reason: "operator" | "failure_rate" };
   /** Its channels and its News record (`setDelivery`); not said when absent. */
   delivery?: SendDeliveryFixture;
 };
 
 /** What `GET /mail_tasks/:id` says of a send's channels, its inbox items and the News record it takes its text from. */
 export type SendDeliveryFixture = {
+  /** An approved Team mail request's send to one Team. */
+  team_mail?: boolean;
   channels?: ApprovalChannel[];
   inbox?: ApprovalInbox | null;
   inbox_counts?: { written: number; skipped: Record<string, number> } | null;
@@ -620,7 +624,7 @@ export class MockSkyNotify {
   /** What the summary's `engine` says; null for a version that does not tell the engine's state. */
   private engine: SendEngineFixture | null = null;
   private bulkHeldUntil: string | null = null;
-  private csv: "open" | "busy" | "absent" = "open";
+  private csv: "open" | "unfiltered" | "busy" | "absent" = "open";
   private readonly recipientDetails = new Map<string, Record<string, unknown>>();
   private csvDownloads: CsvDownloadFixture[] | null = null;
   /** The tests left this hour once `openTestMails` ran; null for a version that sends none. */
@@ -911,8 +915,8 @@ export class MockSkyNotify {
     this.bulkHeldUntil = bulkHeldUntil;
   }
 
-  /** What the CSV routes do: answer, say another download runs (429), or are not there (a backend before them). */
-  setCsv(state: "open" | "busy" | "absent") {
+  /** What the CSV routes do: answer, answer with everyone whatever the filter (a backend before it), say another download runs (429), or are not there (a backend before them). */
+  setCsv(state: "open" | "unfiltered" | "busy" | "absent") {
     this.csv = state;
   }
 
@@ -980,6 +984,16 @@ export class MockSkyNotify {
   /** The send's counts beyond its rows' status: what came back (`undelivered`, null when not known), what was refused. */
   setCounts(id: string, counts: Record<string, number | null>) {
     this.sends.get(id)!.counts = counts;
+  }
+
+  /** The send is paused, by hand or by its failures: in the list, on its page and in Raporlar. */
+  pauseSend(id: string, reason: "operator" | "failure_rate" = "operator") {
+    this.sends.get(id)!.paused = { paused_at: "2026-12-20T09:10:00Z", paused_reason: reason };
+  }
+
+  /** Cancels a send on its way, whatever its recipients' status. */
+  cancelSend(id: string) {
+    this.sends.get(id)!.cancelled_at = "2026-12-20T09:20:00Z";
   }
 
   /** What Raporlar says of a send in place of what its rows give; a count set to null is one SkyNotify does not know. */
@@ -1218,6 +1232,12 @@ export class MockSkyNotify {
   /** Archives a list behind the page's back. */
   archiveList(id: string) {
     this.lists.get(id)!.archived_at = this.now();
+  }
+
+  /** Takes a person off a list behind the page's back. */
+  leaveList(id: string, email: string) {
+    const list = this.lists.get(id)!;
+    list.recipients = list.recipients.filter((recipient) => recipient.email !== email);
   }
 
   /** Archives a template behind the page's back. */
@@ -1727,6 +1747,7 @@ export class MockSkyNotify {
         .filter((send) => to === null || Date.parse(send.created_at) <= to)
         .filter((send) => sentBy === null || send.sent_by === sentBy)
         .filter((send) => !query.get("template_id") || send.template.id === query.get("template_id"))
+        .filter((send) => !query.get("list_id") || send.list?.id === query.get("list_id"))
         // status: the send's own (sent, sending, failed), as readSend works it out.
         .filter((send) => !query.get("status") || (this.readSend(send.id, false).body as { status?: string }).status === query.get("status"))
         .filter(
@@ -1830,7 +1851,7 @@ export class MockSkyNotify {
       if (!can("skynotify:mails:read")) return refuse(403, "server.forbidden");
       const send = this.sends.get(recipientsCsvMatch[1]);
       if (!send) return refuse(404, "server.not_found");
-      return csvFile("gonderim-alicilari", [["Ad", "E-posta", "Teslim"], ...send.recipients.map((recipient) => [recipient.full_name, recipient.email, recipient.status])]);
+      return this.recipientsFile(send, query, viewer);
     }
     const sendMatch = /^\/mail_tasks\/([^/]+)(\/queue)?$/.exec(path);
     if (method === "GET" && sendMatch) return this.readSend(sendMatch[1], Boolean(sendMatch[2]));
@@ -2162,9 +2183,9 @@ export class MockSkyNotify {
     return this.readSend(id, false);
   }
 
-  /** A scheduled send's values as an object, none of a sensitive one; a backend before that gave them as base64 text. */
-  private shownVariables(send: SendRecord, scheduled: boolean): unknown {
-    if (!scheduled || this.sensitive(send)) return null;
+  /** A send's values as an object, none of a sensitive or an emptied one; a backend before that gave them as base64 text. */
+  private shownVariables(send: SendRecord): unknown {
+    if (this.sensitive(send) || this.contentAccess(send).access !== "available") return null;
     return this.variablesAsText ? Buffer.from(JSON.stringify(send.body_variables)).toString("base64") : send.body_variables;
   }
 
@@ -2242,7 +2263,7 @@ export class MockSkyNotify {
 
   /** Whether the send is sensitive, as skynotify-backend decides it: its template says, or else a single mail is. */
   private sensitive(send: SendRecord): boolean {
-    const bulk = send.list !== null || send.approved;
+    const bulk = send.list !== null || send.form !== undefined || send.approved;
     return send.template.content_sensitive ?? !bulk;
   }
 
@@ -2509,9 +2530,10 @@ export class MockSkyNotify {
           : "sent",
         recipient_counts: counts,
         kind: sendKind(send),
-        body_variables: this.shownVariables(send, schedule !== null),
+        body_variables: this.shownVariables(send),
         ...(this.schedulesAt === null ? {} : { schedule }),
         ...(send.cancelled_at ? { cancelled_at: send.cancelled_at } : {}),
+        ...send.paused,
         ...send.delivery,
         content_access: content.access,
         content_sensitive: this.sensitive(send),
@@ -2540,6 +2562,7 @@ export class MockSkyNotify {
       recipients: send.recipients.length,
       sent: count("sent"),
       pending: count("pending"),
+      ...send.paused,
       cancelled_at: send.cancelled_at ?? null,
       tracking_requested: send.report?.tracking != null,
       delivered: count("sent"),
@@ -2549,6 +2572,22 @@ export class MockSkyNotify {
       unsubscribed: kind === "bulk" ? 0 : null,
       ...send.report,
     };
+  }
+
+  /** `GET /mail_tasks/:id/recipients.csv`: everyone, or the ones `status` and `filter` keep, which the file's name says. */
+  private recipientsFile(send: SendRecord, query: URLSearchParams, viewer: Viewer): Answer {
+    const status = this.csv === "unfiltered" ? null : query.get("status");
+    const filter = this.csv === "unfiltered" ? null : query.get("filter");
+    let rows = send.recipients;
+    if (status) rows = rows.filter((recipient) => recipient.status === (status === "not_reached" ? "failed" : status));
+    if (filter) {
+      const answer = this.trackingRead(send.id, true, new URLSearchParams({ filter, page_size: "100" }), viewer);
+      if (answer.status !== 200) return answer;
+      const kept = new Set((answer.body as { items: { recipient_email: string }[] }).items.map((item) => item.recipient_email));
+      rows = rows.filter((recipient) => kept.has(recipient.email));
+    }
+    const name = ["gonderim-alicilari", ...[status, filter].filter(Boolean).map((word) => word!.replaceAll("_", "-"))].join("-");
+    return csvFile(name, [["Ad", "E-posta", "Teslim"], ...rows.map((recipient) => [recipient.full_name, recipient.email, recipient.status])]);
   }
 
   /** `GET /mail_tasks/:id/tracking` and `…/tracking/recipients`, as internal/handlers/tracking_read.go answers them. */
@@ -2581,7 +2620,7 @@ export class MockSkyNotify {
       .filter((row) =>
         filter === "" ? true
         : filter === "opened" ? opened(row)
-        : filter === "not_opened" ? !opened(row)
+        : filter === "not_opened" ? row.tracked && !opened(row)
         : filter === "clicked" ? row.last_clicked_at !== null
         : filter === "automated_only" ? row.automated_only && row.open_count > 0
         : false,

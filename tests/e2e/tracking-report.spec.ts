@@ -9,6 +9,7 @@
  * that never is. Every person here is
  * made up.
  */
+import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { E2E_API_URL } from "./fixtures/env";
@@ -162,6 +163,44 @@ test("a tracking reader sees the counts, the mail's buttons by name, the series 
   expect(skynotify.trackingRecipientRequests().length).toBeGreaterThanOrEqual(1);
   await expect(page.locator("body")).not.toContainText(/\b(okudu|okumadı|okundu|okunmadı)/i);
   await expect(page.locator("body")).not.toContainText(/\d+\. bağlantı/);
+});
+
+test("the recipients' file has the people the filter shows, and is never the whole list under a filter's name", async ({ page, skynotify, signIn }) => {
+  await signIn("dk");
+  const id = trackedSend(skynotify);
+  await page.goto(`/mail-tasks/show/${id}`);
+  const region = page.getByRole("region", { name: "Alıcılar" });
+  await expect(recipients(page).getByRole("row")).toHaveCount(1 + 4);
+  await expect(region.getByRole("button", { name: "Bütün alıcıları indir" })).toBeEnabled();
+
+  // Deneme Dört was not tracked: whether they opened it is not known.
+  await pill(page, /^Açmayan/).click();
+  const button = region.getByRole("button", { name: "Açmayanları indir" });
+  const saved = page.waitForEvent("download");
+  await button.press("Enter");
+  const file = await saved;
+  expect(file.suggestedFilename()).toBe("gonderim-alicilari-not-opened-20261223-1504.csv");
+  const people = readFileSync(await file.path(), "utf8").trim().split("\r\n").slice(1).map((line) => line.split(";")[0]);
+  expect(people).toEqual(["Deneme Üç"]);
+  await expect(recipients(page).getByRole("row")).toHaveCount(1 + people.length);
+
+  // Nobody under the filter, nothing to save.
+  await pill(page, /^Ulaşmayan/).click();
+  await expect(region.getByRole("button", { name: "Ulaşmayanları indir" })).toBeDisabled();
+
+  // A backend before the filter gives everyone.
+  skynotify.setCsv("unfiltered");
+  let whole = false;
+  page.on("download", () => (whole = true));
+  await pill(page, /^Açmayan/).click();
+  await button.click();
+  await expect(region.getByRole("alert")).toHaveText("Süzgeçle indirme henüz kullanıma açılmadı.");
+  expect(whole).toBe(false);
+  await pill(page, /^Tümü/).click();
+  await expect(region.getByRole("alert")).toHaveCount(0);
+  const all = page.waitForEvent("download");
+  await region.getByRole("button", { name: "Bütün alıcıları indir" }).click();
+  expect(readFileSync(await (await all).path(), "utf8")).toContain("Deneme Dört");
 });
 
 test("someone who only reads sends, without the tracking role, sees every recipient with their opens and clicks", async ({ page, skynotify, signIn }) => {

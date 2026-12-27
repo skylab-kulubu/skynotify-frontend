@@ -122,6 +122,24 @@ test("more than three of a kind leaves the rest to the whole list", async ({ pag
   await expect(page).toHaveURL(/\/mail-tasks\?status=failed&from=/);
 });
 
+test("what waits says a paused and a cancelled send as the list does, not that it goes out", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const list = skynotify.addList({ name: "GECEKODU üyeleri", recipients: [{ full_name: "Ece Ak", email: "ece@ornek.com" }, { full_name: "Ali Can", email: "ali@ornek.com" }] });
+  const send = (name: string, status: "pending" | "failed", counts: { pending: number; sent: number; failed: number }) => {
+    const template = skynotify.addTemplate({ name, subject: name, mainMode: "html", htmlContent: "<p>x</p>", plainText: "x" });
+    const id = skynotify.addSend({ templateId: template.id, listId: list, status });
+    skynotify.setCounts(id, counts);
+    return id;
+  };
+  skynotify.pauseSend(send("Atölye daveti", "pending", { pending: 2, sent: 1, failed: 0 }));
+  skynotify.pauseSend(send("Kasım bülteni", "failed", { pending: 2, sent: 1, failed: 3 }), "failure_rate");
+  skynotify.cancelSend(send("Etkinlik hatırlatması", "failed", { pending: 0, sent: 1, failed: 2 }));
+
+  await page.goto("/");
+  await expect(attention(page).getByRole("link")).toHaveText(["İptal edildi: Etkinlik hatırlatması", "Otomatik duraklatıldı: Kasım bülteni", "Duraklatıldı: Atölye daveti"]);
+  await expect(recent(page).getByRole("row").filter({ hasText: "Atölye daveti" })).toContainText("Duraklatıldı");
+});
+
 test("ADMIN decides no request: no row waits for their decision, the rest is YK's", async ({ page, skynotify, signIn }) => {
   await signIn("adminGroup");
   seed(skynotify);

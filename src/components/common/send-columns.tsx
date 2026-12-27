@@ -77,28 +77,33 @@ function goesAt(send: Pick<Send, 'schedule'>): string | null {
 /** On a phone, where Kime goes under the name, its tag in words. */
 const AUDIENCE_TAG: Partial<Record<AudienceLabel['kind'], string>> = { group: ' (Harici)', form: ' (Forms)' };
 
+/** Gönderim: the template and its key. On a phone Kime and the date go under the name; `audience={false}` where every row's is the same. */
+export function SendName({ send, audience = true }: { send: Send; audience?: boolean }) {
+  return (
+    <span className="flex min-w-0 flex-col leading-tight">
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate text-sm font-medium text-foreground">{templateLabel(send)}</span>
+        <ChannelIcons channels={send.channels} />
+      </span>
+      <span className="text-2xs truncate font-mono text-subtle-foreground max-md:hidden">{send.template_key ?? ''}</span>
+      <span className="text-2xs truncate text-subtle-foreground md:hidden">
+        {audience ? `${sendAudienceLabel(send).name}${AUDIENCE_TAG[sendAudienceLabel(send).kind] ?? ''} · ` : null}
+        {goesAt(send) ?? formatSendTime(send.created_at)}
+      </span>
+    </span>
+  );
+}
+
 /** The send table's columns: Gönderim, Kime (md+), Durum, Teslim (lg+), Tarih (sm+, sortable). On a phone Kime and the date go under the name. */
 export const SEND_COLUMNS: DataListColumn<Send>[] = [
   {
     id: 'send',
     width: 'minmax(0,2fr)',
     header: 'Gönderim',
-    cell: (send) => (
-      <span className="flex min-w-0 flex-col leading-tight">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-sm font-medium text-foreground">{templateLabel(send)}</span>
-          <ChannelIcons channels={send.channels} />
-        </span>
-        <span className="text-2xs truncate font-mono text-subtle-foreground max-md:hidden">{send.template_key ?? ''}</span>
-        <span className="text-2xs truncate text-subtle-foreground md:hidden">
-          {sendAudienceLabel(send).name}
-          {AUDIENCE_TAG[sendAudienceLabel(send).kind] ?? ''} · {goesAt(send) ?? formatSendTime(send.created_at)}
-        </span>
-      </span>
-    ),
+    cell: (send) => <SendName send={send} />,
   },
   { id: 'audience', width: 'minmax(0,1.6fr)', from: 'md', header: 'Kime', cell: (send) => <AudienceCell send={send} /> },
-  { id: 'status', width: '7.5rem', header: 'Durum', cell: (send) => <SendStatusBadge send={send} /> },
+  { id: 'status', width: '8.25rem', header: 'Durum', cell: (send) => <SendStatusBadge send={send} /> },
   { id: 'delivery', width: '7rem', from: 'lg', header: 'Teslim', cell: (send) => <Delivery send={send} /> },
   {
     id: 'created_at',
