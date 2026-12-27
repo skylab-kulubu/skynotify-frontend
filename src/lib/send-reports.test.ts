@@ -138,7 +138,8 @@ describe("a send's figures", () => {
     for (const status of ["failed", "sending"] as const) {
       assert.deepEqual(deliveredFigure(going({ status })), { value: "38 / 200" });
       assert.deepEqual(openedFigure(going({ status })), { value: "9 / 200" });
-      assert.equal(reportBadge(going({ status })), "sending");
+      // The word the send list has for it.
+      assert.equal(reportBadge(going({ status })), status);
     }
     assert.deepEqual(undeliveredFigure(going()), { value: "2" });
   });
@@ -160,11 +161,20 @@ describe("a send's figures", () => {
     assert.equal(openedFigure(older(send({ tracking: null }))).value, "bilinmiyor");
   });
 
-  it("has a badge for a send not done, and none for a finished one", () => {
+  it("has a badge for a send not done or with a failure, and none for one that went well", () => {
     assert.equal(reportBadge(send()), null);
-    assert.equal(reportBadge(send({ status: "failed" })), null);
+    for (const failed of [send({ status: "failed" }), older(send({ status: "failed" })), send({ status: "failed", recipients: 0, sent: 0 })]) assert.equal(reportBadge(failed), "failed");
     assert.equal(reportBadge(older(send())), null);
     for (const status of ["scheduled", "cancelled", "fire_failed"] as const) assert.equal(reportBadge(unqueued(status)), status);
+  });
+
+  it("says a send is paused while some wait to be resumed, not that it goes out", () => {
+    const paused = { paused_at: "2026-11-20T09:05:00Z", paused_reason: "failure_rate" } as const;
+    assert.equal(reportBadge(going(paused)), "paused");
+    assert.equal(reportBadge(going({ ...paused, status: "sending" })), "paused");
+    assert.deepEqual(deliveredFigure(going(paused)), { value: "38 / 200" });
+    assert.equal(reportBadge(send(paused)), null);
+    assert.equal(reportBadge(stopped(paused)), "cancelled");
   });
 
   it("tells a send that was never tracked from one whose counts are gone", () => {
@@ -244,6 +254,15 @@ describe("the summary", () => {
     assert.equal(summaryScope([going()], 1), "Özetlenecek gönderim yok; 1 süren gönderim katılmadı");
     assert.deepEqual(reportTotals([older(send())]), []);
     assert.equal(summaryScope([older(send())], 1), null);
+  });
+
+  it("calls neither a paused send going nor one that went to the inbox alone without recipients", () => {
+    const paused = going({ paused_at: "2026-11-20T09:05:00Z" });
+    const inbox = send({ recipients: 0, sent: 0, delivered: 0, undelivered: 0, refused: 0, tracking: null, unsubscribed: null, inbox_written: 40 });
+    const mailSkipped = send({ status: "failed", recipients: 4, skipped: 4, sent: 0, inbox_written: 4 });
+    assert.equal(reportBadge(inbox), null);
+    assert.equal(summaryScope([send(), going(), paused, inbox, mailSkipped], 5), "1 gönderimin özeti; 1 süren, 1 duraklatılan, 2 yalnız kutuya giden gönderim katılmadı");
+    assert.equal(summaryScope([send(), send({ recipients: 0, sent: 0 })], 2), "1 gönderimin özeti; 1 alıcısız gönderim katılmadı");
   });
 
   it("does not count unsubscribes of mails without the link", () => {

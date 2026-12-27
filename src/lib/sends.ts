@@ -268,6 +268,9 @@ export const SEND_STATUS_LABEL: Readonly<Record<SendStatus, string>> = {
   cancelled: "İptal edildi",
 };
 
+/** What a paused send is called: by hand, or by itself as too many of its recipients failed. */
+export const pausedLabel = (reason: Send["paused_reason"]): string => (reason === "failure_rate" ? "Otomatik duraklatıldı" : "Duraklatıldı");
+
 export const RECIPIENT_STATUS_LABEL: Readonly<Record<RecipientStatus, string>> = {
   pending: "Bekliyor",
   processing: "İşleniyor",
@@ -634,15 +637,23 @@ export function allSkipped(send: Counted): boolean {
   return failed > 0 && recipientSummary(send.recipient_counts).total === failed && skippedCount(send) === failed;
 }
 
+/** Whether a send's recipients wait until it is resumed; a paused send nobody waits for is over. */
+export function sendPaused({ recipient_counts: counts, paused_at, cancelled_at }: Pick<Send, "recipient_counts"> & Partial<Pick<Send, "paused_at" | "cancelled_at">>): boolean {
+  return Boolean(paused_at) && !cancelled_at && counts.pending + counts.processing > 0;
+}
+
 /**
- * What a send's badge says. One whose every recipient was skipped is no
- * trouble though its status is failed: it was cancelled before any mail went,
- * or it went to the inbox, or it was not sent (the backend's
- * mail_task_list_status, which its list filters by).
+ * What a send's badge says, on every screen and in the CSV files. A
+ * cancelled one says so, whoever it reached before, and a paused one too,
+ * though the list files both by their recipients. One whose every recipient
+ * was skipped is no trouble though its status is failed: it went to the
+ * inbox, or it was not sent (the backend's mail_task_list_status, which its
+ * list filters by).
  */
-export function sendShownStatus(send: Counted & Pick<Send, "status"> & Partial<Pick<Send, "cancelled_at" | "inbox_written">>): SendStatus | "skipped" {
-  if (send.status !== "failed" || !allSkipped(send)) return send.status;
+export function sendShownStatus(send: Counted & Pick<Send, "status"> & Partial<Pick<Send, "paused_at" | "cancelled_at" | "inbox_written">>): SendStatus | "skipped" | "paused" {
   if (send.cancelled_at) return "cancelled";
+  if (sendPaused(send)) return "paused";
+  if (send.status !== "failed" || !allSkipped(send)) return send.status;
   return send.inbox_written ? "sent" : "skipped";
 }
 
