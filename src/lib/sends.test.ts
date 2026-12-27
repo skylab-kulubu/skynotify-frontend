@@ -21,6 +21,7 @@ import {
   fetchRecipientPage,
   fetchSend,
   fetchSendCount,
+  fetchListSends,
   fetchSendPage,
   KIND_TABS,
   peopleLabel,
@@ -316,6 +317,13 @@ describe("a page of sends", () => {
       `${TEST_BASE_URL}/mail_tasks?kind=bulk%2Csingle&status=failed&_start=${SEND_PAGE_SIZE}&_end=${2 * SEND_PAGE_SIZE}`,
     );
     assert.deepEqual(page, { items: [], total: 31 });
+  });
+
+  it("asks for one list's sends, of every kind", async () => {
+    const { api, calls } = scriptedClient(json(200, [], { "X-Total-Count": "26" }));
+
+    assert.deepEqual(await fetchListSends(api, "liste-1", 2), { items: [], total: 26 });
+    assert.equal(calls[0].url, `${TEST_BASE_URL}/mail_tasks?list_id=liste-1&_start=${SEND_PAGE_SIZE}&_end=${2 * SEND_PAGE_SIZE}`);
   });
 
   it("asks for system mail on the Otomatik postalar tab, with the search, and no status for Tümü", async () => {

@@ -1738,6 +1738,7 @@ export class MockSkyNotify {
         .filter((send) => to === null || Date.parse(send.created_at) <= to)
         .filter((send) => sentBy === null || send.sent_by === sentBy)
         .filter((send) => !query.get("template_id") || send.template.id === query.get("template_id"))
+        .filter((send) => !query.get("list_id") || send.list?.id === query.get("list_id"))
         // status: the send's own (sent, sending, failed), as readSend works it out.
         .filter((send) => !query.get("status") || (this.readSend(send.id, false).body as { status?: string }).status === query.get("status"))
         .filter(

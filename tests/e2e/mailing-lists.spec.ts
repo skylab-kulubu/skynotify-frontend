@@ -50,7 +50,7 @@ test("a list writer makes a list, adds and removes a recipient, renames it, arch
   const add = page.getByRole("dialog", { name: "Alıcı ekle" });
   await add.getByLabel("Ad soyad").fill("Zeynep Kara");
   await add.getByLabel("E-posta").fill("zeynep@ornek.com");
-  await add.getByRole("button", { name: "Ekle" }).click();
+  await add.getByRole("button", { name: "Ekle", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Zeynep Kara (zeynep@ornek.com) listede." })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "zeynep@ornek.com" })).toBeVisible();
   await axe(page);
@@ -179,4 +179,160 @@ test("where the page goes to the sign-in by itself, a list's name and a new reci
   await expect.poll(() => asksFirst(page)).toBe(goesByItself);
   await add.getByRole("button", { name: "İptal" }).click();
   await expect.poll(() => asksFirst(page)).toBe(false);
+});
+
+test("a list shows the sends that went to it, for whoever reads sends", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const { gecekodu, group } = seed(skynotify);
+  const template = (name: string) => skynotify.addTemplate({ name, subject: name, mainMode: "html", htmlContent: "<p>Merhaba</p>", plainText: "Merhaba" }).id;
+  const [bulletin, reminder] = [template("Eylül bülteni"), template("Etkinlik hatırlatması")];
+  const sent = skynotify.addSend({ templateId: bulletin, listId: gecekodu, createdAt: "2026-09-21T09:00:00Z" });
+  skynotify.addSend({ templateId: reminder, listId: gecekodu, createdAt: "2026-09-20T09:00:00Z", status: "failed" });
+  skynotify.addSend({ templateId: bulletin, listId: group, createdAt: "2026-09-22T09:00:00Z" });
+
+  await page.goto(`/mailing-lists/show/${gecekodu}`);
+  const parts = page.getByRole("group", { name: "Listenin bölümleri" });
+  await parts.getByRole("button", { name: "Gönderimler" }).click();
+  await expect(page).toHaveURL(/tab=gonderimler$/);
+  const table = page.getByRole("table", { name: "Gönderimler" });
+  await expect(table.getByRole("columnheader")).toContainText(["Gönderim", "Durum", "Teslim", "Tarih"]);
+  await expect(table.getByRole("columnheader", { name: "Kime" })).toHaveCount(0);
+  await expect(table.getByRole("row")).toHaveCount(3);
+  await expect(table.getByRole("row").nth(1)).toContainText("Eylül bülteni");
+  await expect(table.getByRole("row").nth(1)).toContainText("Gönderildi");
+  await expect(table.getByRole("row").nth(2)).toContainText("Sorunlu");
+  await axe(page);
+  await table.getByRole("link", { name: "Eylül bülteni" }).click();
+  await expect(page).toHaveURL(new RegExp(`/mail-tasks/show/${sent}$`));
+  // Back lands on the list's sends; Alıcılar shows its people again.
+  await page.goBack();
+  await expect(table).toBeVisible();
+  await parts.getByRole("button", { name: "Alıcılar" }).click();
+  await expect(page).toHaveURL(new RegExp(`/mailing-lists/show/${gecekodu}$`));
+  await expect(page.getByRole("table", { name: "Alıcılar" })).toContainText("Ali Can");
+
+  // By keyboard the focus stays on the choice, whichever part it shows.
+  await parts.getByRole("button", { name: "Gönderimler" }).press("Enter");
+  await expect(table).toBeVisible();
+  await expect(parts.getByRole("button", { name: "Gönderimler" })).toBeFocused();
+  await parts.getByRole("button", { name: "Alıcılar" }).press("Enter");
+  await expect(page.getByRole("table", { name: "Alıcılar" })).toBeVisible();
+  await expect(parts.getByRole("button", { name: "Alıcılar" })).toBeFocused();
+
+  // A club group's too; on a phone nothing scrolls sideways.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/mailing-lists/show/${group}?tab=gonderimler`);
+  await expect(table.getByRole("row")).toHaveCount(2);
+  await expect(table.getByText("22 Eyl 2026 12:00", { exact: true }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+});
+
+test("a list nothing went to says so, and who does not read sends is offered none", async ({ page, skynotify, signIn }) => {
+  await signIn("yk");
+  const { gecekodu } = seed(skynotify);
+  await page.goto(`/mailing-lists/show/${gecekodu}?tab=gonderimler`);
+  await expect(main(page).getByText("Bu listeye gönderim yok.")).toBeVisible();
+
+  await signIn("listWriter");
+  await page.goto(`/mailing-lists/show/${gecekodu}?tab=gonderimler`);
+  await expect(page.getByRole("table", { name: "Alıcılar" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Listenin bölümleri" })).toHaveCount(0);
+});
+
+test("adding someone from the list's sends goes to its recipients", async ({ page, skynotify, signIn }) => {
+  await signIn("readingListWriter");
+  const { gecekodu } = seed(skynotify);
+  await page.goto(`/mailing-lists/show/${gecekodu}?tab=gonderimler`);
+  await main(page).getByRole("button", { name: "Alıcı ekle" }).click();
+  await expect(page.getByRole("dialog", { name: "Alıcı ekle" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/mailing-lists/show/${gecekodu}$`));
+});
+
+test("a writer pastes many people at once: whoever is on the list is left out, what is missing is asked for, what fails stays", async ({ page, skynotify, signIn }) => {
+  await signIn("listWriter");
+  const { gecekodu } = seed(skynotify);
+  await page.goto(`/mailing-lists/show/${gecekodu}`);
+  await main(page).getByRole("button", { name: "Alıcı ekle" }).first().click();
+  const add = page.getByRole("dialog", { name: "Alıcı ekle" });
+  await add.getByRole("button", { name: "Toplu ekle" }).click();
+  await expect(add.getByLabel("Kişileri yapıştır")).toBeFocused();
+  await axe(page);
+  await add.getByLabel("Kişileri yapıştır").fill("ALI@ornek.com\nEce Ak <ece@ornek.com>\nveli@ornek.com\nCan Er\tcan@ornek.com\nCan Er\tCAN@ornek.com\nCan E\tcan@ornek.com");
+  await add.getByRole("button", { name: "Devam" }).click();
+  await expect(add.getByRole("status")).toHaveText("1 kişi zaten listede; atlandı.");
+  await expect(add.getByLabel("1. kişinin adı soyadı")).toBeFocused();
+  await expect(add.getByLabel(/kişinin e-posta adresi$/)).toHaveCount(4);
+
+  // A bare address has no name, and the list holds no one twice: nothing is added yet.
+  await add.getByRole("button", { name: "Ekle", exact: true }).click();
+  await expect(add.getByText("Ad soyad gir.")).toBeVisible();
+  await expect(add.getByLabel("2. kişinin adı soyadı")).toBeFocused();
+  await expect(add.getByText("Bu adres 3. satırda da var.")).toBeVisible();
+  await axe(page);
+  await add.getByLabel("2. kişinin adı soyadı").fill("Veli Su");
+  await add.getByRole("button", { name: "4. kişiyi çıkar" }).click();
+
+  // The second person's answer is lost: the first is on the list, the rest wait in the rows.
+  let asked = 0;
+  await page.route("**/recipients", (route) => (route.request().method() === "POST" && ++asked === 2 ? route.fulfill({ status: 503, body: "{}" }) : route.fallback()));
+  await add.getByRole("button", { name: "Ekle", exact: true }).click();
+  await expect(add.getByRole("status")).toHaveText("1 kişi listeye eklendi, 1 kişi zaten listedeydi.");
+  // Why it stopped is said with it, above the rows left.
+  await expect(add.getByRole("alert")).toBeVisible();
+  const top = (box: { y: number } | null) => box!.y;
+  expect(top(await add.getByRole("alert").boundingBox())).toBeLessThan(top(await add.getByLabel("1. kişinin adı soyadı").boundingBox()));
+  await expect(add.getByLabel(/kişinin e-posta adresi$/)).toHaveCount(2);
+  await add.getByRole("button", { name: "Ekle", exact: true }).click();
+  await expect(add).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "3 kişi listeye eklendi, 1 kişi zaten listedeydi." })).toBeVisible();
+  for (const email of ["ece@ornek.com", "veli@ornek.com", "can@ornek.com"]) await expect(page.getByRole("row").filter({ hasText: email })).toHaveCount(1);
+  // The name the list had for the one left out is as it was.
+  await expect(page.getByRole("row").filter({ hasText: "ali@ornek.com" })).toContainText("Ali Can");
+});
+
+test("while people are read or added the fields are closed, so no change is lost", async ({ page, skynotify, signIn }) => {
+  await signIn("listWriter");
+  const { gecekodu } = seed(skynotify);
+  await page.goto(`/mailing-lists/show/${gecekodu}`);
+  await main(page).getByRole("button", { name: "Alıcı ekle" }).first().click();
+  const add = page.getByRole("dialog", { name: "Alıcı ekle" });
+  await add.getByRole("button", { name: "Toplu ekle" }).click();
+  let answer = () => {};
+  let held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/recipients**", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await add.getByLabel("Kişileri yapıştır").fill("Ece Ak <ece@ornek.com>\nVeli Su <veli@ornek.com>");
+  await add.getByRole("button", { name: "Devam" }).click();
+  await expect(add.getByLabel("Kişileri yapıştır")).toBeDisabled();
+  answer();
+  await expect(add.getByLabel("1. kişinin adı soyadı")).toBeFocused();
+
+  held = new Promise<void>((resolve) => (answer = resolve));
+  await add.getByLabel("1. kişinin adı soyadı").press("Enter");
+  await expect(add.getByRole("button", { name: "Ekleniyor… 0 / 2" })).toBeDisabled();
+  for (const field of [add.getByLabel("1. kişinin adı soyadı"), add.getByRole("button", { name: "2. kişiyi çıkar" }), add.getByRole("button", { name: "Kişi ekle" })]) {
+    await expect(field).toBeDisabled();
+  }
+  // The focus is not left on a closed field, nor outside the dialog.
+  expect(await add.evaluate((dialog) => dialog.contains(document.activeElement) && !document.activeElement?.matches(":disabled"))).toBe(true);
+  answer();
+  await expect(add).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "2 kişi listeye eklendi." })).toBeVisible();
+});
+
+test("pasting only people on the list adds no one and says so", async ({ page, skynotify, signIn }) => {
+  await signIn("listWriter");
+  const { gecekodu } = seed(skynotify);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/mailing-lists/show/${gecekodu}`);
+  await page.getByRole("button", { name: "Listenin öteki işlemleri" }).click();
+  await page.getByRole("menuitem", { name: "Alıcı ekle" }).click();
+  const add = page.getByRole("dialog", { name: "Alıcı ekle" });
+  await add.getByRole("button", { name: "Toplu ekle" }).click();
+  await add.getByLabel("Kişileri yapıştır").fill("ali@ornek.com, ayse@ornek.com");
+  await add.getByRole("button", { name: "Devam" }).click();
+  await expect(add).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Kimse eklenmedi, 2 kişi zaten listedeydi." })).toBeVisible();
 });

@@ -26,22 +26,43 @@ export const enterSends = (onSend: () => void) => (event: KeyboardEvent<HTMLInpu
   }
 };
 
+/** The box people are pasted into, as `parsePeople` reads them. */
+export function PasteField({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+  return (
+    <FormTextArea
+      label="Kişileri yapıştır"
+      hint={
+        <>
+          Her satıra bir kişi: <code>Ayşe Yılmaz &lt;ayse@ornek.com&gt;</code>, yalnız adres ya da bir tablodan ad ve adres sütunları.
+        </>
+      }
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      rows={4}
+      className="font-mono"
+      placeholder={'Ayşe Yılmaz <ayse@ornek.com>\nali@ornek.com'}
+    />
+  );
+}
+
 /**
  * Individual people to send to: a name and an address a row, each sent on
  * its own. Many at once can be pasted in — one per line, or a spreadsheet's
- * two columns.
+ * two columns. `paste={false}` where they were pasted a step before.
  */
 export function PeopleEditor({
   rows,
   onChange,
   check,
   onSend,
+  paste = true,
 }: {
   rows: readonly PersonEntry[];
   onChange: (rows: PersonEntry[]) => void;
   /** What is wrong with the rows, shown once the sender has tried to send; what may be a slip, always. */
   check: { shown: Pick<PeopleCheck, 'rows' | 'none'> | null; warnings: readonly (string | null)[] };
   onSend: () => void;
+  paste?: boolean;
 }) {
   const [pasting, setPasting] = useState(false);
   const [pasted, setPasted] = useState('');
@@ -67,6 +88,7 @@ export function PeopleEditor({
               value={row.name}
               onChange={(event) => set(row.id, { name: event.target.value })}
               onKeyDown={enterSends(onSend)}
+              error={check.shown?.rows[index]?.name}
               hint={check.warnings[index] ? <span className="text-warning">{check.warnings[index]}</span> : null}
               placeholder="Ayşe Yılmaz"
               autoComplete="off"
@@ -101,29 +123,19 @@ export function PeopleEditor({
           <Plus className="h-3.5 w-3.5" aria-hidden />
           Kişi ekle
         </Button>
-        <Button variant="outline" onClick={() => setPasting(!pasting)} className="h-8 py-0">
-          <ClipboardPaste className="h-3.5 w-3.5" aria-hidden />
-          Toplu ekle
-        </Button>
+        {paste ? (
+          <Button variant="outline" onClick={() => setPasting(!pasting)} className="h-8 py-0">
+            <ClipboardPaste className="h-3.5 w-3.5" aria-hidden />
+            Toplu ekle
+          </Button>
+        ) : null}
         <span className="text-xs text-subtle-foreground tabular-nums" aria-live="polite">
           {filled > 0 ? `${formatCount(filled)} kişi` : ''}
         </span>
       </div>
       {pasting ? (
         <div className="space-y-2 rounded-lg border border-border p-3">
-          <FormTextArea
-            label="Kişileri yapıştır"
-            hint={
-              <>
-                Her satıra bir kişi: <code>Ayşe Yılmaz &lt;ayse@ornek.com&gt;</code>, yalnız adres ya da bir tablodan ad ve adres sütunları.
-              </>
-            }
-            value={pasted}
-            onChange={(event) => setPasted(event.target.value)}
-            rows={4}
-            className="font-mono"
-            placeholder={'Ayşe Yılmaz <ayse@ornek.com>\nali@ornek.com'}
-          />
+          <PasteField value={pasted} onChange={setPasted} />
           <div className="flex flex-wrap gap-2">
             <Button
               variant="primary"
