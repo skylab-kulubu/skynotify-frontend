@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { templates } from "../../emails";
 import { ApiError } from "./api/errors";
 import { json, scriptedClient } from "./api/testing";
 import {
+  INBOX_FIELDS,
   changeOf,
   channelLock,
   channelsOf,
@@ -21,6 +23,8 @@ import {
   type NotificationTypeDetail,
   type TypeSnapshot,
 } from "./notification-type-edit";
+import { LOCK_SCREEN_FIELDS, PUSH_TYPES } from "./notification-types";
+import type { VariableLabel } from "./variable-labels";
 
 const TITLE = "{{.EventName}} biletin hazır";
 const raw = {
@@ -48,7 +52,7 @@ describe("one Notification type", () => {
     assert.equal(type.revision, 3);
     assert.equal(type.changedBy, "Zeynep Arslan");
     assert.deepEqual(type.inbox, { title: TITLE, summary: "", link: "/events/{{.EventId}}" });
-    assert.deepEqual(insertableVariables(type.sample), ["EventId", "EventName", "Seats"]);
+    assert.deepEqual(insertableVariables(typeOf({ key: "team.poll-opened" })), ["EventId", "EventName", "Seats"]);
   });
 
   it("has no revision from a server that cannot change one", () => {
@@ -139,6 +143,61 @@ describe("the inbox text's length", () => {
     assert.ok(textProblems(emailOnly, { channels: ["email", "inbox"], inbox: none }).title);
     assert.ok(textProblems(emailOnly, { channels: ["email"], inbox: { ...none, summary: "Özet" } }).title);
     assert.ok(textProblems(typeOf(), { channels: ["email"], inbox: { ...none, title: "  " } }).title);
+  });
+});
+
+describe("a text that goes to the phone too", () => {
+  const refused = (name: string) => new RegExp(`^“${name}” kullanılamaz; bu metin telefonda da görünür\\.$`);
+  const pushed = templates.filter(({ meta }) => PUSH_TYPES.has(meta.key));
+  assert.equal(pushed.length, 12);
+
+  for (const { meta } of pushed) {
+    const n = meta.notification!;
+    const labels = meta.variables.map((name) => ({ name, label: name, source: "seed" }) as VariableLabel);
+    // As the type is after the seed, and as it was before it: with the template's whole sample.
+    for (const [when, sample] of [["seeded", n.sample!], ["as before", meta.sample]] as const) {
+      it(`${meta.key}, ${when}: offers and takes only what may stand on a lock screen`, () => {
+        const type = typeOf({ key: meta.key, default_channels: n.defaultChannels, inbox: n.inbox, sample_variables: sample });
+        const draft = draftOf(type);
+        assert.deepEqual(textProblems(type, draft, labels), {});
+        assert.deepEqual(insertableVariables(type).filter((name) => !LOCK_SCREEN_FIELDS.has(name)), []);
+        const kept = meta.variables.filter((name) => !LOCK_SCREEN_FIELDS.has(name));
+        assert.ok(kept.length > 0);
+        for (const name of kept) {
+          for (const field of INBOX_FIELDS) {
+            const inbox = { ...draft.inbox, [field]: `${draft.inbox[field]}{{if .EventName}}{{.${name}}}{{end}}` };
+            assert.match(textProblems(type, { ...draft, inbox }, labels)[field] ?? "", refused(name), `${field}: ${name}`);
+          }
+        }
+      });
+    }
+  }
+
+  it("takes a feedback form's title, not its personal link", () => {
+    const { meta } = templates.find((entry) => entry.meta.key === "core.feedback-request")!;
+    const type = typeOf({ key: meta.key, inbox: meta.notification!.inbox, sample_variables: meta.sample });
+    const { channels, inbox } = draftOf(type);
+    for (const summary of ["{{range $i, $item := .Items}}{{$item.URL}}{{end}}", "{{range .Items}}{{.URL}}{{end}}"]) {
+      assert.match(textProblems(type, { channels, inbox: { ...inbox, summary } }).summary ?? "", refused("URL"));
+    }
+  });
+
+  it("leaves a mistyped name to the server, and a type that cannot go by push alone", () => {
+    const type = typeOf();
+    const { channels, inbox } = draftOf(type);
+    assert.deepEqual(textProblems(type, { channels, inbox: { ...inbox, summary: "{{.Salon}}" } }), {});
+    const other = typeOf({ key: "core.event-cancelled", sample_variables: { CancelReason: "Salon bakımda" } });
+    assert.deepEqual(textProblems(other, { channels, inbox: { ...inbox, summary: "{{.CancelReason}}" } }), {});
+    assert.deepEqual(insertableVariables(other), ["CancelReason"]);
+  });
+
+  it("holds back opening push over a stored text, not closing it", () => {
+    const stored = { inbox: { title: "{{.TicketCode}}", summary: "", link: "" }, sample_variables: { TicketCode: "K7M2" } };
+    const closed = typeOf(stored);
+    assert.match(textProblems(closed, { ...draftOf(closed), channels: ["email", "inbox", "push"] }).title ?? "", refused("TicketCode"));
+    const open = typeOf({ ...stored, default_channels: ["email", "inbox", "push"] });
+    assert.match(textProblems(open, draftOf(open)).title ?? "", refused("TicketCode"));
+    assert.deepEqual(textProblems(open, { ...draftOf(open), channels: ["email", "inbox"] }), {});
   });
 });
 

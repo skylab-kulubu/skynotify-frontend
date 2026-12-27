@@ -10,9 +10,10 @@
  */
 import type { ApiClient } from "@/lib/api/client";
 import { apiErrorMessage, asApiError } from "@/lib/api/errors";
-import { referencedVariables } from "@/lib/mail-render/go-template";
+import { actionInside, blankLiterals, findActions, referencedVariables } from "@/lib/mail-render/go-template";
 import {
   CHANNEL_LABEL,
+  LOCK_SCREEN_FIELDS,
   PUSH_TYPES,
   isRecord,
   notificationTypeSummary,
@@ -21,6 +22,7 @@ import {
 } from "@/lib/notification-types";
 import type { ComparisonFact } from "@/lib/template-history/history";
 import type { MailTemplate, VersionAuthor } from "@/lib/templates";
+import type { VariableLabel } from "@/lib/variable-labels";
 
 export type InboxText = Readonly<{ title: string; summary: string; link: string }>;
 export type InboxField = keyof InboxText;
@@ -130,9 +132,12 @@ export function changeOf(type: NotificationTypeDetail, draft: TypeDraft): TypeCh
 
 const CHANNEL_ORDER: readonly NotificationChannel[] = ["email", "inbox", "push"];
 
-/** The channels a type's page has a switch for: push only where it may be opened, or already is. */
+/** Whether push may be opened for the type, or already is. */
+const mayPush = (type: NotificationTypeDetail) => PUSH_TYPES.has(type.key) || type.defaultChannels.includes("push");
+
+/** The channels a type's page has a switch for. */
 export function channelsOf(type: NotificationTypeDetail): NotificationChannel[] {
-  return CHANNEL_ORDER.filter((channel) => channel !== "push" || PUSH_TYPES.has(type.key) || type.defaultChannels.includes("push"));
+  return CHANNEL_ORDER.filter((channel) => channel !== "push" || mayPush(type));
 }
 
 /** The channels with one opened or closed: e-mail, the inbox, push, then any other as it was. */
@@ -173,14 +178,41 @@ export function characterCount(text: string): number {
 
 export type FieldProblems = Readonly<Partial<Record<InboxField, string>>>;
 
-/** What can be said of the text before the server is asked: an empty title, a text longer than it takes. */
-export function textProblems(type: NotificationTypeDetail, draft: TypeDraft): FieldProblems {
+/**
+ * The first field a text reads that may not stand on a lock screen
+ * (LOCK_SCREEN_FIELDS), an item's ({{$item.URL}}) among them; null when there
+ * is none. A name neither the type's sample nor its template has is a mistyped
+ * one: the server says so.
+ */
+function privateField(type: NotificationTypeDetail, labels: readonly VariableLabel[] | null | undefined, text: string): string | null {
+  const names = findActions(text).flatMap(({ start, end }) => {
+    const code = blankLiterals(actionInside(text.slice(start, end)) ?? "");
+    return [...code.matchAll(/\.([\p{L}_][\p{L}\p{N}_]*)/gu)].map(([, name]) => name);
+  });
+  const mistyped = (name: string) =>
+    type.sample !== null && !(name in type.sample) && !labels?.some((label) => label.name === name) && referencedVariables(text).includes(name);
+  return names.find((name) => !LOCK_SCREEN_FIELDS.has(name) && !mistyped(name)) ?? null;
+}
+
+/**
+ * What can be said of the text before the server is asked: an empty title, a
+ * text longer than it takes, and, where the type may go by push, a field that
+ * may not stand on a lock screen. A stored text with such a field does not
+ * hold back closing push.
+ */
+export function textProblems(type: NotificationTypeDetail, draft: TypeDraft, labels?: readonly VariableLabel[] | null): FieldProblems {
   const problems: Partial<Record<InboxField, string>> = {};
   const needed = draft.channels.includes("inbox") || type.inbox !== null || !sameText(draft.inbox, NO_TEXT);
   if (needed && draft.inbox.title.trim() === "") problems.title = "Başlık boş olamaz.";
   for (const field of INBOX_FIELDS) {
     const { source } = INBOX_LIMITS[field];
     if (characterCount(draft.inbox[field]) > source) problems[field] = `En çok ${source} karakter yazılabilir.`;
+  }
+  if (mayPush(type) && (draft.channels.includes("push") || !sameText(draft.inbox, draftOf(type).inbox))) {
+    for (const field of INBOX_FIELDS) {
+      const name = privateField(type, labels, draft.inbox[field]);
+      if (name) problems[field] ??= `“${name}” kullanılamaz; bu metin telefonda da görünür.`;
+    }
   }
   return problems;
 }
@@ -275,10 +307,15 @@ export async function previewInboxText(
   return rendered;
 }
 
-/** The sample variables a text can print as they are: a list or an object is not a word to put in a sentence. */
-export function insertableVariables(sample: NotificationTypeDetail["sample"]): string[] {
-  return Object.entries(sample ?? {})
+/**
+ * The sample variables a text can print as they are: a list or an object is
+ * not a word to put in a sentence. Where the type may go by push, only what
+ * may stand on a lock screen.
+ */
+export function insertableVariables(type: NotificationTypeDetail): string[] {
+  return Object.entries(type.sample ?? {})
     .filter(([, value]) => typeof value === "string" || typeof value === "number" || typeof value === "boolean")
+    .filter(([name]) => !mayPush(type) || LOCK_SCREEN_FIELDS.has(name))
     .map(([name]) => name)
     .sort();
 }

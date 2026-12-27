@@ -9,11 +9,9 @@ import {
   INBOX_FIELD_LABEL,
   INBOX_LIMITS,
   characterCount,
-  insertableVariables,
   type FieldProblems,
   type InboxField,
   type InboxText,
-  type NotificationTypeDetail,
 } from '@/lib/notification-type-edit';
 import { variableLabel, type VariableLabel } from '@/lib/variable-labels';
 import { Panel } from '../editor/EditorParts';
@@ -42,7 +40,7 @@ function Count({ field, text, shown }: { field: InboxField; text: string; shown:
  */
 export function InboxTextPanel({
   text,
-  sample,
+  variables,
   labels,
   problems,
   shown,
@@ -50,7 +48,8 @@ export function InboxTextPanel({
   onChange,
 }: {
   text: InboxText;
-  sample: NotificationTypeDetail['sample'];
+  /** The variables offered to put in. */
+  variables: readonly string[];
   /** The variables' labels, as the type's template has them. */
   labels?: readonly VariableLabel[] | null;
   problems: FieldProblems;
@@ -61,7 +60,6 @@ export function InboxTextPanel({
 }) {
   const fields = useRef<HTMLDivElement>(null);
   const lastField = useRef<InboxField>('title');
-  const variables = onChange ? insertableVariables(sample) : [];
 
   function insert(name: string) {
     const field = lastField.current;
@@ -96,7 +94,7 @@ export function InboxTextPanel({
           <FormTextArea {...control('summary')} rows={3} onChange={(event) => write('summary', event.target.value)} />
           <FormField {...control('link')} placeholder="/events/{{.EventId}}" onChange={(event) => write('link', event.target.value)} />
         </div>
-        {variables.length > 0 ? (
+        {onChange && variables.length > 0 ? (
           <div role="group" aria-label="Değişken ekle" className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs text-subtle-foreground">Değişken ekle:</span>
             {variables.map((name) => (
