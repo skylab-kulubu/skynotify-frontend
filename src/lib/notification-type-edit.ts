@@ -181,16 +181,16 @@ export type FieldProblems = Readonly<Partial<Record<InboxField, string>>>;
 /**
  * The first field a text reads that may not stand on a lock screen
  * (LOCK_SCREEN_FIELDS), an item's ({{$item.URL}}) among them; null when there
- * is none. A name neither the type's sample nor its template has is a mistyped
- * one: the server says so.
+ * is none. Leave a possible typo in an edited field to the server. A stored
+ * field can outlive its sample or template, so check every name in it.
  */
-function privateField(type: NotificationTypeDetail, labels: readonly VariableLabel[] | null | undefined, text: string): string | null {
+function privateField(type: NotificationTypeDetail, labels: readonly VariableLabel[] | null | undefined, text: string, edited: boolean): string | null {
   const names = findActions(text).flatMap(({ start, end }) => {
     const code = blankLiterals(actionInside(text.slice(start, end)) ?? "");
     return [...code.matchAll(/\.([\p{L}_][\p{L}\p{N}_]*)/gu)].map(([, name]) => name);
   });
   const mistyped = (name: string) =>
-    type.sample !== null && !(name in type.sample) && !labels?.some((label) => label.name === name) && referencedVariables(text).includes(name);
+    edited && type.sample !== null && !(name in type.sample) && !labels?.some((label) => label.name === name) && referencedVariables(text).includes(name);
   return names.find((name) => !LOCK_SCREEN_FIELDS.has(name) && !mistyped(name)) ?? null;
 }
 
@@ -208,10 +208,14 @@ export function textProblems(type: NotificationTypeDetail, draft: TypeDraft, lab
     const { source } = INBOX_LIMITS[field];
     if (characterCount(draft.inbox[field]) > source) problems[field] = `En çok ${source} karakter yazılabilir.`;
   }
-  if (mayPush(type) && (draft.channels.includes("push") || !sameText(draft.inbox, draftOf(type).inbox))) {
+  const push = draft.channels.includes("push");
+  const stored = draftOf(type).inbox;
+  if (mayPush(type) && (push || !sameText(draft.inbox, stored))) {
     for (const field of INBOX_FIELDS) {
-      const name = privateField(type, labels, draft.inbox[field]);
-      if (name) problems[field] ??= `“${name}” kullanılamaz; bu metin telefonda da görünür.`;
+      const name = privateField(type, labels, draft.inbox[field], draft.inbox[field] !== stored[field]);
+      if (name) problems[field] ??= push
+        ? `“${name}” kullanılamaz; bu metin telefonda da görünür.`
+        : `“${name}” kullanılamaz. Anlık bildirim açılırsa bu metin telefonda da görünür.`;
     }
   }
   return problems;

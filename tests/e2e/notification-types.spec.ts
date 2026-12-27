@@ -189,6 +189,22 @@ test("what may not stand on a lock screen is neither offered nor saved", async (
   await field(page, "Özet").fill("Kodun {{.TicketCode}}");
   await save(page).click();
   await expect(page.getByText("“TicketCode” kullanılamaz; bu metin telefonda da görünür.")).toBeVisible();
+  await channel(page, /^Anlık bildirim/).click();
+  await expect(page.getByText("“TicketCode” kullanılamaz. Anlık bildirim açılırsa bu metin telefonda da görünür.")).toBeVisible();
+  expect(skynotify.requests.filter((request) => request.method === "PATCH")).toHaveLength(0);
+});
+
+test("opening push checks the stored text even when the template and the old sample are gone", async ({ page, skynotify, signIn }) => {
+  await signIn("writer");
+  skynotify.addNotificationType({
+    key: KEY,
+    inbox: { ...INBOX, summary: "Kodun {{.TicketCode}}" },
+    sample_variables: { EventName: "GECEKODU 2026", EventId: "e1" },
+  });
+  await page.goto(TYPE_PAGE);
+  await channel(page, /Anlık bildirim/).click();
+  await save(page).click();
+  await expect(page.getByText("“TicketCode” kullanılamaz; bu metin telefonda da görünür.")).toBeVisible();
   expect(skynotify.requests.filter((request) => request.method === "PATCH")).toHaveLength(0);
 });
 

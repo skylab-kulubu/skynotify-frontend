@@ -178,7 +178,7 @@ describe("a text that goes to the phone too", () => {
     const type = typeOf({ key: meta.key, inbox: meta.notification!.inbox, sample_variables: meta.sample });
     const { channels, inbox } = draftOf(type);
     for (const summary of ["{{range $i, $item := .Items}}{{$item.URL}}{{end}}", "{{range .Items}}{{.URL}}{{end}}"]) {
-      assert.match(textProblems(type, { channels, inbox: { ...inbox, summary } }).summary ?? "", refused("URL"));
+      assert.equal(textProblems(type, { channels, inbox: { ...inbox, summary } }).summary, "“URL” kullanılamaz. Anlık bildirim açılırsa bu metin telefonda da görünür.");
     }
   });
 
@@ -198,6 +198,19 @@ describe("a text that goes to the phone too", () => {
     const open = typeOf({ ...stored, default_channels: ["email", "inbox", "push"] });
     assert.match(textProblems(open, draftOf(open)).title ?? "", refused("TicketCode"));
     assert.deepEqual(textProblems(open, { ...draftOf(open), channels: ["email", "inbox"] }), {});
+  });
+
+  it("checks each unchanged field even without the template's labels or the old sample", () => {
+    const type = typeOf({ inbox: { ...raw.inbox, summary: "{{.TicketCode}}" } });
+    const { inbox } = draftOf(type);
+    const channels = ["email", "inbox", "push"];
+    for (const labels of [undefined, null, []]) {
+      assert.match(textProblems(type, { channels, inbox }, labels).summary ?? "", refused("TicketCode"));
+      const edited = { ...inbox, title: "{{.Salon}}" };
+      const problems = textProblems(type, { channels, inbox: edited }, labels);
+      assert.match(problems.summary ?? "", refused("TicketCode"));
+      assert.equal(problems.title, undefined);
+    }
   });
 });
 

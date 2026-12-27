@@ -64,6 +64,8 @@ export const PUSH_TYPES: ReadonlySet<string> = new Set([
  * What the inbox text of a type that may go by push reads: it stands on a lock
  * screen too. No Ticket code or link, no reason, note or person's name. Title
  * is an item's, of the feedback forms (`Items`), whose link is personal.
+ * Keep this list in sync by hand with skynotify-backend's lockScreenFields.
+ * When either list changes, update the other too.
  */
 export const LOCK_SCREEN_FIELDS: ReadonlySet<string> = new Set([
   "EventId",
