@@ -12,7 +12,7 @@ export const meta: TemplateMeta = {
   contentSensitive: true,
   brand: "skylab",
   trigger:
-    "core-backend (üyeye Bildirim olarak: e-posta + kutu; misafire yalnız e-posta), ilk geri bildirim postasından 3 gün sonra, tek sefer, henüz cevaplanmamış ve iptal edilmemiş formlarla; kişi başına günde tek posta (ADR-0069).",
+    "core-backend (üyeye Bildirim olarak: e-posta + kutu + anlık bildirim; misafire yalnız e-posta), ilk geri bildirim postasından 3 gün sonra, tek sefer, henüz cevaplanmamış ve iptal edilmemiş formlarla; kişi başına günde tek posta (ADR-0069).",
   // Same shape as core.feedback-request: Items { Title, URL }, same links.
   variables: ["FirstName", "EventName", "Items", "EventId", "Theme", "EventBannerUrl"],
   requiredVariables: [{ name: "Items", reason: "Formların başlığı ve kişiye özel bağlantısı; kaldırılırsa posta forma ulaştırmaz." }],
@@ -23,7 +23,7 @@ export const meta: TemplateMeta = {
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     inbox: {
       title: `Hatırlatma: ${v("EventName")} geri bildirim formu`,

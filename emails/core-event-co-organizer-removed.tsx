@@ -11,7 +11,7 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "skylab",
   trigger:
-    "core-backend, etkinliğin ortak düzenleyen listesinden bir ekip ya da kişi çıkarılınca (PUT /v1/events/{id}/organizers), 2 dakika sonra, çıkarma hâlâ duruyorsa (CO_ORGANIZER_MAIL=on; docs/co-organizers.md#mails, co_organizer_notifications kuyruğu). Kişiye ya da çıkarılan ekibin liderlerine (kendi LIDERLER/KOORDINATORLER grupları), bildirim olarak (POST /v1/notifications: kutu + e-posta). Her değişken her zaman gelir, boş olabilir: çıkarmada Management ve Visibility hep boştur, kişinin postasında TeamName de; ActorName adı artık gösterilemeyen biri değiştirdiyse boştur. PanelUrl gelir ama kullanılmaz: çıkarılan etkinliği panelde artık açamaz. Ekibe giden iç posta: etkinlik teması uygulanmaz.",
+    "core-backend, etkinliğin ortak düzenleyen listesinden bir ekip ya da kişi çıkarılınca (PUT /v1/events/{id}/organizers), 2 dakika sonra, çıkarma hâlâ duruyorsa (CO_ORGANIZER_MAIL=on; docs/co-organizers.md#mails, co_organizer_notifications kuyruğu). Kişiye ya da çıkarılan ekibin liderlerine (kendi LIDERLER/KOORDINATORLER grupları), bildirim olarak (POST /v1/notifications: kutu + e-posta + anlık bildirim). Her değişken her zaman gelir, boş olabilir: çıkarmada Management ve Visibility hep boştur, kişinin postasında TeamName de; ActorName adı artık gösterilemeyen biri değiştirdiyse boştur. PanelUrl gelir ama kullanılmaz: çıkarılan etkinliği panelde artık açamaz. Ekibe giden iç posta: etkinlik teması uygulanmaz.",
   // core-backend internal/coorganizermail vars (#464): the added mail's set;
   // a removal sends Management and Visibility empty.
   variables: ["EventId", "EventName", "OwnerTeam", "TeamName", "Management", "Visibility", "ActorName", "PanelUrl"],
@@ -20,7 +20,7 @@ export const meta: TemplateMeta = {
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     // Every variable is always there (maybe empty).
     inbox: {

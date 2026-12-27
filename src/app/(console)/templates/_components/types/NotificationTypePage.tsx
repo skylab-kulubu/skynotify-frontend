@@ -26,6 +26,7 @@ import {
   changeNotificationType,
   changeOf,
   channelLock,
+  channelsOf,
   draftOf,
   fetchEmailTemplate,
   fetchNotificationType,
@@ -38,7 +39,7 @@ import {
   type TypeDraft,
   type TypeProblem,
 } from '@/lib/notification-type-edit';
-import { CHANNEL_LABEL, notificationTypeHref, notificationTypeName, textFromSend, type NotificationChannel } from '@/lib/notification-types';
+import { CHANNEL_LABEL, notificationTypeHref, notificationTypeName, textFromSend } from '@/lib/notification-types';
 import { UNKNOWN_AUTHOR, templateHref, type MailTemplate } from '@/lib/templates';
 import { useUnsavedChanges } from '@/lib/ui/use-unsaved-changes';
 import { EditorNote, Panel } from '../editor/EditorParts';
@@ -46,7 +47,7 @@ import { InboxPreviewPanel, InboxTextPanel } from './InboxText';
 import { TypeHistory } from './TypeHistory';
 import { useInboxPreview } from './use-inbox-preview';
 
-const CHANNELS: readonly NotificationChannel[] = ['email', 'inbox'];
+const PUSH_HINT = 'Kutu metni telefonda da görünür; kişi kapatabilir.';
 
 export function NotificationTypePage({ typeKey }: { typeKey: string }) {
   const state = useApiLoad(async (api, signal) => {
@@ -217,13 +218,13 @@ function TypeEditor({
         <div className="min-w-0 space-y-4">
           <section aria-labelledby="channels-heading">
             <Panel title="Kanallar" headingId="channels-heading">
-              {CHANNELS.map((channel) => {
+              {channelsOf(type).map((channel) => {
                 const lock = canWrite ? channelLock(type, draft, channel, template) : null;
                 return (
                   <ToggleRow
                     key={channel}
                     title={CHANNEL_LABEL[channel]}
-                    description={lock ?? undefined}
+                    description={lock ?? (channel === 'push' ? PUSH_HINT : undefined)}
                     checked={draft.channels.includes(channel)}
                     disabled={!canWrite || lock !== null}
                     onCheckedChange={(on) => edit({ channels: withChannel(draft.channels, channel, on) })}

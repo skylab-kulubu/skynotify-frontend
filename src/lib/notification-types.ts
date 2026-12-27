@@ -12,7 +12,7 @@ import { fillSampleValues } from "@/lib/mail-render/preview";
 import type { MailTemplate } from "@/lib/templates";
 import type { VariableLabel } from "@/lib/variable-labels";
 
-export type NotificationChannel = "email" | "inbox";
+export type NotificationChannel = "email" | "inbox" | "push";
 
 export type NotificationTypeSummary = Readonly<{
   key: string;
@@ -36,7 +36,29 @@ export const notificationTypeHref = {
 export const CHANNEL_LABEL: Readonly<Record<NotificationChannel, string>> = {
   email: "E-posta",
   inbox: "Uygulama içi kutu",
+  push: "Anlık bildirim",
 };
+
+/**
+ * The types push may be opened for: the app has a notification channel and
+ * core a preference for them (skynotify-backend internal/push, Sends), and
+ * their inbox text may be read on a lock screen. core.event-cancelled is left
+ * out: its inbox summary is the reason the organizer wrote.
+ */
+export const PUSH_TYPES: ReadonlySet<string> = new Set([
+  "event.ticket-created",
+  "event.ticket-cancelled",
+  "event.waitlist-promoted",
+  "event.updated",
+  "event.changed",
+  "core.event-reinstated",
+  "event.door-staff-added",
+  "core.event-co-organizer-added",
+  "core.event-co-organizer-removed",
+  "event.reminder",
+  "core.feedback-request",
+  "core.feedback-reminder",
+]);
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -48,8 +70,10 @@ export function notificationTypeSummary(value: unknown): NotificationTypeSummary
   if (value.category !== null && typeof value.category !== "string") return null;
   if (value.lane !== "system" && value.lane !== "bulk") return null;
   if (!Array.isArray(value.default_channels)) return null;
-  // A channel this console does not know yet (push, sms) is left out, not a failure.
-  const channels = value.default_channels.filter((channel): channel is NotificationChannel => channel === "email" || channel === "inbox");
+  // A channel this console does not know yet (sms) is left out, not a failure.
+  const channels = value.default_channels.filter(
+    (channel): channel is NotificationChannel => typeof channel === "string" && Object.hasOwn(CHANNEL_LABEL, channel),
+  );
   return {
     key: value.key,
     category: value.category,

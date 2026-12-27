@@ -56,7 +56,7 @@ test("a template that is a Notification type says so in the list", async ({ page
     key: "event.ticket-created",
     category: null,
     required: true,
-    default_channels: ["email", "inbox"],
+    default_channels: ["email", "inbox", "push"],
     lane: "system",
     archived_at: null,
     inbox: { title: "{{.EventName}} biletin hazır", summary: "", link: "/events/{{.EventId}}" },
@@ -64,7 +64,7 @@ test("a template that is a Notification type says so in the list", async ({ page
 
   await page.goto("/templates");
   const ticket = page.getByRole("row").filter({ hasText: "Etkinlik · Bilet Oluşturuldu" });
-  await expect(ticket).toContainText("Bildirim türü: Zorunlu · E-posta, Uygulama içi kutu");
+  await expect(ticket).toContainText("Bildirim türü: Zorunlu · E-posta, Uygulama içi kutu, Anlık bildirim");
   await expect(page.getByRole("row").filter({ hasText: "Serbest Gönderim" })).not.toContainText("Bildirim türü");
 });
 
@@ -152,6 +152,28 @@ test("a required type keeps its e-mail, the inbox closes and keeps its text", as
   await expect(page.getByText(/^Kaydedildi/)).toBeVisible();
   expect(skynotify.requests.find((request) => request.method === "PATCH")?.body).toEqual({ revision: 1, default_channels: ["email"] });
   await expect(field(page, "Başlık")).toHaveValue(INBOX.title);
+});
+
+test("push opens with the inbox and holds it open; a type that may not go by push has no switch", async ({ page, skynotify, signIn }) => {
+  await signIn("writer");
+  seedTicket(skynotify);
+  skynotify.addNotificationType({ key: "core.event-cancelled", required: true, inbox: { title: "{{.EventName}} iptal edildi", summary: "", link: "" }, sample_variables: { EventName: "GECEKODU 2026" } });
+  await page.goto(TYPE_PAGE);
+
+  await channel(page, /Uygulama içi kutu/).click();
+  await expect(channel(page, /Anlık bildirim/)).toBeDisabled();
+  await expect(page.getByText("Önce uygulama içi kutuyu aç.")).toBeVisible();
+  await channel(page, /Uygulama içi kutu/).click();
+  await channel(page, /Anlık bildirim/).click();
+  await expect(channel(page, /Uygulama içi kutu/)).toBeDisabled();
+  await expect(page.getByText("Anlık bildirim açıkken kapatılamaz.")).toBeVisible();
+  await save(page).click();
+  await expect(page.getByText(/^Kaydedildi/)).toBeVisible();
+  expect(skynotify.requests.find((request) => request.method === "PATCH")?.body).toEqual({ revision: 1, default_channels: ["email", "inbox", "push"] });
+
+  await page.goto("/templates/types/core.event-cancelled");
+  await expect(channel(page, /Uygulama içi kutu/)).toBeVisible();
+  await expect(channel(page, /Anlık bildirim/)).toHaveCount(0);
 });
 
 test("a type without a template cannot open e-mail, nor close its only channel", async ({ page, skynotify, signIn }) => {

@@ -82,6 +82,7 @@ describe("what SkyNotify refuses", () => {
     ["a host made of a variable", "a.b", type({ link: "https://{{.Name}}.yildizskylab.com/" }), /link/],
     ["an inbox without a text", "a.b", type({}, { inbox: undefined }), /inbox/],
     ["a text without the inbox", "a.b", type({}, { default_channels: ["email"] }), /inbox/],
+    ["push without the inbox", "a.b", type({}, { default_channels: ["email", "push"], inbox: undefined }), /push/],
     ["a category's shape", "a.b", type({}, { category: "Etkinlik" }), /category/],
     ["a lane it does not know", "a.b", type({}, { lane: "fast" }), /lane/],
   ];

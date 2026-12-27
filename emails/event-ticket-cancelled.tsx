@@ -11,7 +11,7 @@ export const meta: TemplateMeta = {
   contentSensitive: false,
   brand: "skylab",
   trigger:
-    "core-backend, bir bilet iptal edilince bilet sahibine (TICKET_STATUS_MAIL=on; docs/ticket-status-mail.md, ticket_mails kuyruğu, tür cancelled): kişi kendi biletini iptal edince (CancelledBy=holder) ya da düzenleyen panelden \"kişiye bildir\" seçerek iptal edince (CancelledBy=operator, Reason düzenleyenin gerekçesi, boş olabilir). Forms reddi göndermez. Üyeye bildirim olarak (POST /v1/notifications: kutu + e-posta), misafire yalnız bu e-posta (POST /v1/mail_tasks/single). EventId yalnız kutu bağlantısı içindir.",
+    "core-backend, bir bilet iptal edilince bilet sahibine (TICKET_STATUS_MAIL=on; docs/ticket-status-mail.md, ticket_mails kuyruğu, tür cancelled): kişi kendi biletini iptal edince (CancelledBy=holder) ya da düzenleyen panelden \"kişiye bildir\" seçerek iptal edince (CancelledBy=operator, Reason düzenleyenin gerekçesi, boş olabilir). Forms reddi göndermez. Üyeye bildirim olarak (POST /v1/notifications: kutu + e-posta + anlık bildirim), misafire yalnız bu e-posta (POST /v1/mail_tasks/single). EventId yalnız kutu bağlantısı içindir.",
   // core-backend kontenjan-iptal-hatirlatma 04: EventId, EventName, EventDate
   // (empty without a start), OwnerTeam, CancelledBy (holder | operator) and
   // Reason (empty unless the organizer wrote one), always all of them.
@@ -19,7 +19,7 @@ export const meta: TemplateMeta = {
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     inbox: {
       title: `${v("EventName")} biletin iptal edildi`,

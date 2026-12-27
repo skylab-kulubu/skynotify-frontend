@@ -5,6 +5,7 @@ import { json, scriptedClient } from "./api/testing";
 import {
   changeOf,
   channelLock,
+  channelsOf,
   characterCount,
   changeNotificationType,
   draftOf,
@@ -71,8 +72,23 @@ describe("a change", () => {
   });
 
   it("keeps a channel this console does not know", () => {
-    assert.deepEqual(withChannel(["push", "email"], "inbox", true), ["email", "inbox", "push"]);
-    assert.deepEqual(withChannel(["email", "inbox", "push"], "inbox", false), ["email", "push"]);
+    assert.deepEqual(withChannel(["sms", "email"], "inbox", true), ["email", "inbox", "sms"]);
+    assert.deepEqual(withChannel(["email", "inbox", "sms"], "push", true), ["email", "inbox", "push", "sms"]);
+    assert.deepEqual(withChannel(["email", "inbox", "sms"], "inbox", false), ["email", "sms"]);
+  });
+
+  it("offers push where the app takes it and the text may stand on a lock screen, or where it is open", () => {
+    assert.deepEqual(channelsOf(typeOf()), ["email", "inbox", "push"]);
+    for (const key of ["core.event-cancelled", "forms.status-changed"]) assert.deepEqual(channelsOf(typeOf({ key })), ["email", "inbox"]);
+    assert.deepEqual(channelsOf(typeOf({ key: "core.event-cancelled", default_channels: ["email", "inbox", "push"] })), ["email", "inbox", "push"]);
+  });
+
+  it("keeps push and the inbox together, as the server does", () => {
+    const pushed = typeOf({ default_channels: ["email", "inbox", "push"] });
+    assert.match(channelLock(pushed, draftOf(pushed), "inbox", {}) ?? "", /Anlık bildirim açıkken/);
+    assert.equal(channelLock(pushed, draftOf(pushed), "push", {}), null);
+    const mailOnly = typeOf({ default_channels: ["email"] });
+    assert.match(channelLock(mailOnly, draftOf(mailOnly), "push", {}) ?? "", /kutuyu aç/);
   });
 
   it("says why a channel stays as it is", () => {

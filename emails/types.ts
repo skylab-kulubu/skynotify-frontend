@@ -73,10 +73,10 @@ export interface TemplateMeta {
 export interface NotificationTypeMeta {
   /** The preference category; null for none (a required type has none). */
   category: string | null;
-  /** A required type does not look at preferences (a login code, a ticket). */
+  /** A required type does not look at preferences (a login code, a ticket); its push still does. */
   required: boolean;
-  /** The channels it goes by. */
-  defaultChannels: ("email" | "inbox")[];
+  /** The channels it goes by. push says what the inbox item says, on the lock screen, and needs inbox. */
+  defaultChannels: ("email" | "inbox" | "push")[];
   /** system never waits behind a bulk send. */
   lane: "system" | "bulk";
   /**

@@ -12,7 +12,7 @@ export const meta: TemplateMeta = {
   contentSensitive: true,
   brand: "skylab",
   trigger:
-    "core-backend, yer açılıp bekleme listesindeki bilet kendiliğinden etkinleşince ya da düzenleyen \"Öne al\" deyince kişiye (TICKET_STATUS_MAIL=on; docs/ticket-status-mail.md, ticket_mails kuyruğu, tür promoted). event.ticket-created ayrıca gitmez. Değişkenler event.ticket-created'ınkiler: TICKET_PAGE_URL açıkken TicketUrl, TicketQrUrl (PUBLIC_API_ORIGIN boşsa boş) ve TicketCode da gelir; kapalıyken boş gelir ve satırları görünmez. Üyeye bildirim olarak (POST /v1/notifications: kutu + e-posta), misafire yalnız bu e-posta (POST /v1/mail_tasks/single). EventId yalnız kutu bağlantısı içindir. TicketNote ve TicketNoteParts düzenleyenin bilet duyurusudur (ör. WhatsApp grubu; core docs/ticket-note.md), boşsa bölüm görünmez. MapUrl yol tarifidir: Yer satırı ve Yol Tarifi butonu onu açar, boşsa ikisi de düz/yok. TicketNoteLink duyurunun buton adresidir (ilk WhatsApp adresi, yoksa ilk https adresi; boşsa buton yok), TicketNoteWhatsApp doluysa buton \"WhatsApp grubuna katıl\" der.",
+    "core-backend, yer açılıp bekleme listesindeki bilet kendiliğinden etkinleşince ya da düzenleyen \"Öne al\" deyince kişiye (TICKET_STATUS_MAIL=on; docs/ticket-status-mail.md, ticket_mails kuyruğu, tür promoted). event.ticket-created ayrıca gitmez. Değişkenler event.ticket-created'ınkiler: TICKET_PAGE_URL açıkken TicketUrl, TicketQrUrl (PUBLIC_API_ORIGIN boşsa boş) ve TicketCode da gelir; kapalıyken boş gelir ve satırları görünmez. Üyeye bildirim olarak (POST /v1/notifications: kutu + e-posta + anlık bildirim), misafire yalnız bu e-posta (POST /v1/mail_tasks/single). EventId yalnız kutu bağlantısı içindir. TicketNote ve TicketNoteParts düzenleyenin bilet duyurusudur (ör. WhatsApp grubu; core docs/ticket-note.md), boşsa bölüm görünmez. MapUrl yol tarifidir: Yer satırı ve Yol Tarifi butonu onu açar, boşsa ikisi de düz/yok. TicketNoteLink duyurunun buton adresidir (ilk WhatsApp adresi, yoksa ilk https adresi; boşsa buton yok), TicketNoteWhatsApp doluysa buton \"WhatsApp grubuna katıl\" der.",
   // core-backend kontenjan-iptal-hatirlatma 04/07: event.ticket-created's
   // variables (EventUrl aside, which core never sends).
   variables: ["EventId", "EventName", "EventDate", "Venue", "TicketQrUrl", "TicketCode", "TicketUrl", "OwnerTeam", "MapUrl", "TicketNote", "TicketNoteParts", "TicketNoteLink", "TicketNoteWhatsApp", "Theme", "EventBannerUrl"],
@@ -20,7 +20,7 @@ export const meta: TemplateMeta = {
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     inbox: {
       title: `Yer açıldı: ${v("EventName")} biletin hazır`,

@@ -5,8 +5,8 @@
  * of it, and nothing is said here either: the screens read as before.
  */
 import type { ApiClient } from "../api/client";
-import { CHANNEL_LABEL, type NotificationChannel } from "../notification-types";
-import { INBOX_LIMITS, goesByMail, goesToInbox, orderedChannels, type InboxMessage, type SendChannels } from "../send-channels";
+import { CHANNEL_LABEL } from "../notification-types";
+import { INBOX_LIMITS, goesByMail, goesToInbox, orderedChannels, type InboxMessage, type SendChannel, type SendChannels } from "../send-channels";
 import { formInboxNotes } from "../send-form/delivery";
 import { scheduleReason, scheduleWords } from "../send-schedule";
 import { formatCount } from "../sends";
@@ -17,7 +17,7 @@ type Goes = Pick<ApprovalItem, "channels" | "inbox">;
 /** The inbox text was erased with an account it named: nothing goes until it is written again. */
 export const inboxTextMissing = (item: Goes) => goesToInbox(item) && item.inbox == null;
 
-export type ChannelReach = Readonly<{ channel: NotificationChannel; label: string; reach: string | null; notes: readonly string[] }>;
+export type ChannelReach = Readonly<{ channel: SendChannel; label: string; reach: string | null; notes: readonly string[] }>;
 
 /**
  * Each channel, with "en çok N kişi" while the request can still go: the

@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { findTemplate } from "../../../emails";
 import { fillSampleValues, referencedVariables, renderComponent } from ".";
+import { PUSH_TYPES } from "../notification-types";
 
 async function rendered(key: string) {
   const template = findTemplate(key);
@@ -76,7 +77,7 @@ describe("the Ticket status mails and the reminder", () => {
       assert.ok(n, `${key}: Bildirim türü yok`);
       assert.deepEqual(
         { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category },
-        { required: true, lane: "system", channels: ["email", "inbox"], category: null },
+        { required: true, lane: "system", channels: PUSH_TYPES.has(key) ? ["email", "inbox", "push"] : ["email", "inbox"], category: null },
       );
       assert.equal(n.inbox?.link, "/events/{{.EventId}}");
       assert.equal(n.inbox?.title, meta.subject);

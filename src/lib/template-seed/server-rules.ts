@@ -15,7 +15,8 @@
  *    every contract Required variable;
  *  - internal/mailer/mailer.go (htmlFuncs, textFuncs): the functions a mail has;
  *  - internal/handlers/variable_labels.go (labelSet): no blank label;
- *  - internal/handlers/notification.go (PutType): the category's shape;
+ *  - internal/handlers/notification.go (PutType, checkPushChannel): the
+ *    category's shape, and that push needs the inbox;
  *  - internal/handlers/inbox.go (checkInboxVariant, inboxFieldProblem,
  *    validLink) and internal/handlers/notification_type_edit.go
  *    (checkInboxTextActions): the inbox text.
@@ -29,7 +30,7 @@ import { actionInside, blankLiterals, findActions, isVariableName, referencedVar
 
 const TEMPLATE_KEY = /^[a-z0-9][a-z0-9.-]{1,62}[a-z0-9]$/;
 const CATEGORY = /^[a-z0-9][a-z0-9._-]{0,62}[a-z0-9]$/;
-const CHANNELS = ["email", "inbox"];
+const CHANNELS = ["email", "inbox", "push"];
 const LANES = ["system", "bulk"];
 
 /** The longest each inbox field may be: as it is written, and rendered. */
@@ -160,6 +161,7 @@ export function typeRefusals(key: string, body: TypeWrite): string[] {
   refuse(category !== null && !CATEGORY.test(category), "the category's shape");
   refuse(channels.length === 0 || new Set(channels).size !== channels.length || channels.some((channel) => !CHANNELS.includes(channel)), "the channels");
   refuse(!LANES.includes(body.lane), "the lane");
+  refuse(channels.includes("push") && !channels.includes("inbox"), "push goes with the inbox channel");
   refuse(channels.includes("inbox") !== (inbox !== undefined), "an inbox text goes with the inbox channel, and only with it");
   if (!inbox) return refusals;
 

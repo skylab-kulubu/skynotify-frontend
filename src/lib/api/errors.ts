@@ -95,6 +95,7 @@ const BY_CODE: ReadonlyMap<string, string> = new Map([
   ["notification_type.revision_conflict", "Başka biri bu türü değiştirdi. Yeniden yükleyip tekrar dene."],
   ["notification_type.required_email_locked", "Zorunlu türde e-posta kapatılamaz."],
   ["notification_type.email_template_missing", "Bu türün kullanımda bir posta şablonu yok; e-posta açılamaz."],
+  ["notification_type.push_requires_inbox", "Anlık bildirim için uygulama içi kutu da açık olmalı."],
   ["notification_type.inbox_variant_required", "Uygulama içi kutu açıkken kutu metni gerekir."],
   ["notification_type.inbox_variant_invalid", "Kutu metni kaydedilemez."],
   ["notification_type.unknown_variable", "Kutu metni bu türde olmayan bir değişken kullanıyor."],

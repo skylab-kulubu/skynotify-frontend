@@ -15,6 +15,7 @@ import { inboxTypes } from "../../../emails/inbox-types";
 import type { TemplateMeta } from "../../../emails/types";
 import { json, scriptedFetch, type RecordedCall } from "../api/testing";
 import { referencedVariables } from "../mail-render/go-template";
+import { PUSH_TYPES } from "../notification-types";
 import { parseSeedArgs, runSeed, templateSources, type SeedRun, type RepoTemplate } from ".";
 
 const BASE_URL = "https://skynotify.example.test";
@@ -436,7 +437,7 @@ describe("the Template seed's Notification types", () => {
       notification: {
         category: null,
         required: true,
-        defaultChannels: ["email", "inbox"],
+        defaultChannels: ["email", "inbox", "push"],
         lane: "system",
         inbox: { title: "{{.EventName}} biletin hazır", summary: "{{.Venue}}", link: "/events/{{.EventId}}" },
       },
@@ -460,7 +461,7 @@ describe("the Template seed's Notification types", () => {
     assert.deepEqual(bodyOf(calls[1]), {
       category: null,
       required: true,
-      default_channels: ["email", "inbox"],
+      default_channels: ["email", "inbox", "push"],
       lane: "system",
       inbox: { title: "{{.EventName}} biletin hazır", summary: "{{.Venue}}", link: "/events/{{.EventId}}" },
       // Without the recipient's own name: an inbox text cannot read it.
@@ -638,7 +639,7 @@ describe("the Template seed's Notification types", () => {
     const ticketType = typed.find(({ meta }) => meta.key === "event.ticket-created")!.meta.notification!;
     assert.deepEqual(
       { required: ticketType.required, lane: ticketType.lane, channels: ticketType.defaultChannels, category: ticketType.category },
-      { required: true, lane: "system", channels: ["email", "inbox"], category: null },
+      { required: true, lane: "system", channels: ["email", "inbox", "push"], category: null },
     );
     assert.equal(ticketType.inbox?.link, "/events/{{.EventId}}");
     // core-backend tells Ticket holders of an Event's new time or place
@@ -646,9 +647,24 @@ describe("the Template seed's Notification types", () => {
     const updatedType = typed.find(({ meta }) => meta.key === "event.updated")?.meta.notification;
     assert.deepEqual(
       updatedType && { required: updatedType.required, lane: updatedType.lane, channels: updatedType.defaultChannels, category: updatedType.category },
-      { required: true, lane: "system", channels: ["email", "inbox"], category: null },
+      { required: true, lane: "system", channels: ["email", "inbox", "push"], category: null },
     );
     assert.equal(updatedType?.inbox?.link, "/events/{{.EventId}}");
+  });
+
+  it("go by push only for the event types whose inbox text may stand on a lock screen", () => {
+    const pushed = [...repoTemplates.map(({ meta }) => meta), ...inboxTypes].filter((meta) => (meta.notification?.defaultChannels as string[] | undefined)?.includes("push"));
+    assert.deepEqual(pushed.map(({ key }) => key).sort(), [...PUSH_TYPES].sort());
+    // What the inbox text of a pushed type may read: no Ticket code, no reason,
+    // no person's name. Items holds personal links too; feedback.test.ts
+    // locks its loop to the titles.
+    const open = ["EventName", "EventDate", "StartsAt", "Venue", "NewStartsAt", "NewVenue", "ChangeSummary", "CancelledBy", "TeamName", "OwnerTeam", "Items"];
+    for (const { key, notification } of pushed) {
+      const { title, summary, link } = notification!.inbox!;
+      assert.deepEqual(referencedVariables(title + summary).filter((name) => !open.includes(name)), [], key);
+      // The phone opens the Event, and iOS groups an Event's notifications by it.
+      assert.equal(link, "/events/{{.EventId}}", key);
+    }
   });
 
   it("register the four Forms mails as required, e-mail only, system lane types", async () => {
@@ -681,7 +697,7 @@ describe("the Template seed's Notification types", () => {
       const n = repoTemplates.find(({ meta }) => meta.key === key)?.meta.notification;
       assert.deepEqual(
         n && { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category, link: n.inbox?.link },
-        { required: true, lane: "system", channels: ["email", "inbox"], category: null, link: "/events/{{.EventId}}" },
+        { required: true, lane: "system", channels: PUSH_TYPES.has(key) ? ["email", "inbox", "push"] : ["email", "inbox"], category: null, link: "/events/{{.EventId}}" },
         key,
       );
     }
