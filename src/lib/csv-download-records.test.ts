@@ -17,7 +17,7 @@ describe("who downloaded a CSV file", () => {
     assert.equal(calls[0].url, `${TEST_BASE_URL}/csv_downloads?_start=20&_end=40`);
   });
 
-  const text = (filters: CsvDownloadRecord["filters"], created_at = "2026-12-21T09:40:00Z") => csvFiltersText({ filters, created_at });
+  const text = (filters: CsvDownloadRecord["filters"], created_at = "2026-12-21T09:40:00Z") => csvFiltersText({ kind: "sends", filters, created_at });
 
   it("says what narrowed the file, a search and a sender only as given", () => {
     assert.equal(text({}), "");
@@ -28,6 +28,14 @@ describe("who downloaded a CSV file", () => {
     assert.equal(text({ template_id: "t", list_id: "l" }), "tek şablon · tek liste");
     assert.equal(text({ reason: "unsubscribed" }), "Abonelikten çıkan");
     assert.equal(text({ status: "skipped" }), "Gönderilmedi");
+  });
+
+  it("names a send's recipients' filter as its page does", () => {
+    const recipients = (filters: CsvDownloadRecord["filters"]) => csvFiltersText({ kind: "recipients", filters, created_at: "2026-12-21T09:40:00Z" });
+    assert.equal(recipients({}), "");
+    assert.equal(recipients({ status: "not_reached" }), "Ulaşmayan");
+    assert.equal(recipients({ status: "skipped" }), "Gönderilmeyen");
+    assert.equal(recipients({ filter: "not_opened" }), "Açmayan");
   });
 
   it("names the send list's first tab as the list does, not as a filter by two kinds", () => {

@@ -3,11 +3,15 @@
  * recipients have, whether the table has a Neden or a Tıkladı column, what a
  * Tıkladı cell says, and which part of the page an old tab address asks for.
  */
+import type { CsvSource } from "@/lib/csv-download";
 import { linkNames, mailButtons, type LinkFacts } from "@/components/common/links";
 import {
   formatCount,
+  queueStatus,
   readRecipientView,
+  recipientsCsv,
   recipientShownStatus,
+  recipientStatus,
   RECIPIENT_SHOWN_LABEL,
   returnedCount,
   sendHref,
@@ -48,6 +52,25 @@ export function detailHref(id: string, view: Partial<DetailView>): string {
   return `${sendHref(id)}?${params.toString()}`;
 }
 
+const FILE_LABEL: Readonly<Record<DetailFilter, string>> = {
+  all: "Bütün alıcıları indir",
+  failed: "Ulaşmayanları indir",
+  skipped: "Gönderilmeyenleri indir",
+  pending: "Sıradakileri indir",
+  processing: "Gönderilmekte olanları indir",
+  sent: "Gönderilenleri indir",
+  opened: "Açılması görülenleri indir",
+  not_opened: "Açmayanları indir",
+  automated_only: "Yalnız otomatik açılanları indir",
+  clicked: "Tıklayanları indir",
+};
+
+/** The recipients a filter shows, as a CSV file, and its button's name. */
+export function recipientsFile(send: Pick<Send, "id" | "recipient_counts">, filter: DetailFilter): Readonly<{ source: CsvSource; label: string }> {
+  const query = filter === "all" ? undefined : tracksOpens(filter) ? { filter } : { status: queueStatus(filter, send.recipient_counts) };
+  return { source: recipientsCsv(send.id, query), label: FILE_LABEL[filter] };
+}
+
 export type FilterOption = Readonly<{ value: DetailFilter; label: string; count?: number }>;
 
 /** How many of a joined list Ulaşmayan and each open filter keep; null for a send whose opens are not at hand. */
@@ -58,7 +81,7 @@ export type OpenCounts = Readonly<{ notReached: number; opened: number; notOpene
  * Açılma görüldü, Açmayan, Yalnız otomatik and — only for a mail with buttons the
  * backend names — Tıklayan. A joined list counts them (`opens`); a list too
  * big to join asks the API for each (`byServer`), uncounted. An older link's
- * Gönderiliyor or Ulaştı still filters, so it is offered while asked for.
+ * Gönderiliyor or Gönderilen still filters, so it is offered while asked for.
  * Ulaşmayan counts the returned mail only where the list shows it too: a
  * joined list, or a backend that counts the skipped and so filters by who was
  * not reached. An older one's queue filter cannot find a mail that went out.
@@ -85,7 +108,8 @@ export function detailFilters(
     if (buttons) filters.push({ value: "clicked", label: "Tıklayan", ...count(opens?.clicked ?? 0) });
   }
   if (current === "processing" || current === "sent") {
-    filters.push({ value: current, label: RECIPIENT_SHOWN_LABEL[current], count: counts[current] });
+    // "sent" keeps the mail that came back too, so it is not Ulaştı.
+    filters.push({ value: current, label: current === "sent" ? "Gönderilen" : RECIPIENT_SHOWN_LABEL.processing, count: counts[current] });
   }
   return filters;
 }
@@ -160,6 +184,9 @@ export function keptBy(filter: DetailFilter, item: JoinedItem, buttons: Readonly
       return Boolean(tracking?.automated_only);
     case "clicked":
       return Boolean(tracking?.clicked_links.some((link) => buttons.has(link.link_id)));
+    case "sent":
+      // An older link's: whose mail went out, one that came back too, as the API filters it for a bigger send and for the file.
+      return recipientStatus(row.status) === "sent";
     default:
       return recipientShownStatus(row) === filter;
   }

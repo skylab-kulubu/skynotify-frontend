@@ -39,15 +39,21 @@ export function PrefillIntro({ approval, mode, notes }: { approval: MailApproval
           Onaycının düzenlemesini kabul etmedin{decision.note ? ` (“${decision.note}”)` : ''}. Form senin değerlerinle dolduruldu.
         </Notice>
       ) : null}
-      {notes.length > 0 ? (
-        <Notice tone="warning">
-          <ul className="list-disc space-y-0.5 pl-4">
-            {notes.map((note) => (
-              <li key={note}>{note}</li>
-            ))}
-          </ul>
-        </Notice>
-      ) : null}
+      <PrefillNotes notes={notes} />
     </div>
+  );
+}
+
+/** What could not be filled as it was; nothing for none. */
+export function PrefillNotes({ notes }: { notes: readonly string[] }) {
+  if (notes.length === 0) return null;
+  return (
+    <Notice tone="warning">
+      <ul className="list-disc space-y-0.5 pl-4">
+        {notes.map((note) => (
+          <li key={note}>{note}</li>
+        ))}
+      </ul>
+    </Notice>
   );
 }

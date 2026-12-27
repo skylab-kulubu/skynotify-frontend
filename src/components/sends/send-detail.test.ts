@@ -1,9 +1,33 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clickedButtonsText, detailFilters, detailHref, keptBy, mailButtonNames, openCounts, readDetailView, showsReasons, shownRange } from "./send-detail";
+import type { SendRecipientCounts } from "@/lib/sends";
+import { clickedButtonsText, detailFilters, detailHref, keptBy, mailButtonNames, openCounts, readDetailView, recipientsFile, showsReasons, shownRange } from "./send-detail";
 
 const NEWS = "https://yildizskylab.com/haber/eylul-bulteni";
 const EVENT = "https://yildizskylab.com/etkinlik/gecekodu";
+
+describe("a send's recipients as a file", () => {
+  const counts = { pending: 0, processing: 0, sent: 9, failed: 3, undelivered: 1, skipped: 1 };
+  const file = (filter: Parameters<typeof recipientsFile>[1], recipient_counts: SendRecipientCounts = counts) => {
+    const { source, label } = recipientsFile({ id: "g1", recipient_counts }, filter);
+    return [label, source.query ?? null, source.narrowed ?? false];
+  };
+
+  it("are all of them without a filter", () => {
+    assert.deepEqual(file("all"), ["Bütün alıcıları indir", null, false]);
+  });
+
+  it("are the ones the filter shows, asked for with the word its list is asked with", () => {
+    assert.deepEqual(file("failed"), ["Ulaşmayanları indir", { status: "not_reached" }, true]);
+    assert.deepEqual(file("skipped"), ["Gönderilmeyenleri indir", { status: "skipped" }, true]);
+    assert.deepEqual(file("sent"), ["Gönderilenleri indir", { status: "sent" }, true]);
+    assert.deepEqual(file("pending"), ["Sıradakileri indir", { status: "pending" }, true]);
+    assert.deepEqual(file("not_opened"), ["Açmayanları indir", { filter: "not_opened" }, true]);
+    assert.deepEqual(file("clicked"), ["Tıklayanları indir", { filter: "clicked" }, true]);
+    // An older backend's list has every failed row, the skipped ones too.
+    assert.deepEqual(file("failed", { ...counts, skipped: undefined }), ["Ulaşmayanları indir", { status: "failed" }, true]);
+  });
+});
 
 describe("a send's recipient filters", () => {
   const counts = { pending: 2, processing: 1, sent: 9, failed: 3, undelivered: 1 };
@@ -61,8 +85,8 @@ describe("a send's recipient filters", () => {
     assert.equal(detailFilters(counts, "all", { buttons: true }).length, 3);
   });
 
-  it("keep an older link's Gönderiliyor or Ulaştı while it is asked for", () => {
-    assert.deepEqual(detailFilters(counts, "sent").at(-1), { value: "sent", label: "Ulaştı", count: 9 });
+  it("keep an older link's Gönderiliyor or Gönderilen while it is asked for", () => {
+    assert.deepEqual(detailFilters(counts, "sent").at(-1), { value: "sent", label: "Gönderilen", count: 9 });
     assert.deepEqual(detailFilters(counts, "processing").at(-1), { value: "processing", label: "Gönderiliyor", count: 1 });
     assert.equal(detailFilters(counts, "pending").length, 3);
   });
@@ -184,6 +208,9 @@ describe("a joined list's filters", () => {
   it("keep the queue's filters as they were", () => {
     assert.equal(items.filter((item) => keptBy("failed", item, buttons)).length, 1);
     assert.equal(items.filter((item) => keptBy("sent", item, buttons)).length, 6);
+    // The mail that came back went out too: the API keeps it, for a bigger send and for the file.
+    const returned = { row: { status: sent, undelivered: true }, tracking: tracking() };
+    assert.deepEqual([keptBy("sent", returned, buttons), keptBy("failed", returned, buttons)], [true, true]);
     assert.equal(items.filter((item) => keptBy("all", item, buttons)).length, 7);
   });
 });
