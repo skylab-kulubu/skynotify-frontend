@@ -38,7 +38,7 @@ jobs:
       security-events: write
       id-token: write
       attestations: write
-    uses: skylab-kulubu/e-skylab/.github/workflows/ghcr-yayin.yml@448aa8168a989b5b0e66f06b089c882abac9d70a # v4.0.0
+    uses: skylab-kulubu/e-skylab/.github/workflows/ghcr-yayin.yml@195ce6a56cdcb92b8826efe96d64ba8650f87e08 # v6.0.0
     with:
       imaj: ghcr.io/skylab-kulubu/skynotify-panel-modul
       dockerfile: module/Dockerfile

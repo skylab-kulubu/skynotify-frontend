@@ -28,18 +28,18 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN yarn build
 
-FROM node:26.15.1-alpine3.25@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
+FROM node:26.15.1-alpine3.25@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS son
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 # The server needs node alone: npm, corepack and yarn (and the packages npm
 # bundles) leave the runtime image.
-# The base image still has BusyBox 1.38.0-r9; the apk upgrade takes its security
-# fix (CVE-2026-124747, 1.38.0-r12 and later). Drop it once the base image has it.
-# It runs after adduser: it adds a system user (klogd) and would shift nextjs's uid.
+# The apk upgrade takes every security fix that came after the base image; ghcr.yml
+# runs this stage without the build cache, so each build asks again.
+# It runs after adduser: busybox adds a system user (klogd) and would shift nextjs's uid.
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
     /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* \
  && addgroup -S nextjs && adduser -S -G nextjs nextjs \
- && apk upgrade --no-cache busybox busybox-binsh ssl_client
+ && apk upgrade --no-cache
 COPY --from=builder --chown=nextjs:nextjs /app/public ./public
 COPY --from=builder --chown=nextjs:nextjs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nextjs /app/.next/static ./.next/static
