@@ -41,6 +41,7 @@ import AccountPrimaryEmailChanged, { meta as accountPrimaryEmailChanged } from "
 import AccountDeletionRequested, { meta as accountDeletionRequested } from "./account-deletion-requested";
 import AccountDeletionCompleted, { meta as accountDeletionCompleted } from "./account-deletion-completed";
 import AccountDeletionInProgress, { meta as accountDeletionInProgress } from "./account-deletion-in-progress";
+import AccountPlaceLoginLink, { meta as accountPlaceLoginLink } from "./account-place-login-link";
 
 import EventTicketCreated, { meta as eventTicketCreated } from "./event-ticket-created";
 import EventReminder, { meta as eventReminder } from "./event-reminder";
@@ -154,6 +155,7 @@ export const templates: EmailTemplate[] = [
   { meta: accountDeletionRequested, Component: AccountDeletionRequested },
   { meta: accountDeletionCompleted, Component: AccountDeletionCompleted },
   { meta: accountDeletionInProgress, Component: AccountDeletionInProgress },
+  { meta: accountPlaceLoginLink, Component: AccountPlaceLoginLink },
 
   { meta: eventTicketCreated, Component: EventTicketCreated },
   { meta: eventReminder, Component: EventReminder },

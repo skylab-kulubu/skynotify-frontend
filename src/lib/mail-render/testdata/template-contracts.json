@@ -1134,6 +1134,32 @@
     "referenced": [],
     "actions": []
   },
+  "account.place-login-link": {
+    "subject": "YıldızPlace Giriş Bağlantısı",
+    "system": true,
+    "contentSensitive": true,
+    "variables": [
+      "loginLink"
+    ],
+    "requiredVariables": [
+      "loginLink"
+    ],
+    "sensitiveVariables": [
+      "loginLink"
+    ],
+    "sampleKeys": [
+      "loginLink"
+    ],
+    "referenced": [
+      "UnsubscribeUrl",
+      "loginLink"
+    ],
+    "actions": [
+      "{{.UnsubscribeUrl}}",
+      "{{.loginLink}}",
+      "{{if .UnsubscribeUrl}}"
+    ]
+  },
   "event.ticket-created": {
     "subject": "{{.EventName}} biletin hazır",
     "system": false,
