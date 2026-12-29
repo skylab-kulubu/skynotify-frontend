@@ -17,12 +17,19 @@ export const meta: TemplateMeta = {
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     inbox: {
       title: `${v("EventName")}: yarışma kaydın kaldırıldı`,
       summary: "",
       link: `/events/${v("EventId")}`,
+    },
+    sample: {
+      EventId: "6f1c2b9e-4d3a-4b7e-9a51-0c8d2e7f4a19",
+      EventName: "GECEKODU 2027",
+      EventDate: "12.04.2027 10:00",
+      Venue: "YTÜ Davutpaşa Kampüsü, D-Blok",
+      OwnerTeam: "SKY LAB: Bilgisayar Bilimleri Kulübü",
     },
   },
   sample: {

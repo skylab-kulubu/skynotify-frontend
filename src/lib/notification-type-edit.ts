@@ -13,9 +13,10 @@ import { apiErrorMessage, asApiError } from "@/lib/api/errors";
 import { actionInside, blankLiterals, findActions, referencedVariables } from "@/lib/mail-render/go-template";
 import {
   CHANNEL_LABEL,
-  LOCK_SCREEN_FIELDS,
+  FIXED_PHONE_BODY,
   PUSH_TYPES,
   isRecord,
+  mayGoToPhone,
   notificationTypeSummary,
   type NotificationChannel,
   type NotificationTypeSummary,
@@ -135,6 +136,12 @@ const CHANNEL_ORDER: readonly NotificationChannel[] = ["email", "inbox", "push"]
 /** Whether push may be opened for the type, or already is. */
 const mayPush = (type: NotificationTypeDetail) => PUSH_TYPES.has(type.key) || type.defaultChannels.includes("push");
 
+/** What the push switch says of the phone's text. */
+export const pushHint = (type: NotificationTypeDetail) =>
+  FIXED_PHONE_BODY.has(type.key)
+    ? "Telefona kutu başlığı gider, özet gitmez; kişi kapatabilir."
+    : "Telefona giden metin kutu metnidir; kişi kapatabilir.";
+
 /** The channels a type's page has a switch for. */
 export function channelsOf(type: NotificationTypeDetail): NotificationChannel[] {
   return CHANNEL_ORDER.filter((channel) => channel !== "push" || mayPush(type));
@@ -180,18 +187,18 @@ export type FieldProblems = Readonly<Partial<Record<InboxField, string>>>;
 
 /**
  * The first field a text reads that may not stand on a lock screen
- * (LOCK_SCREEN_FIELDS), an item's ({{$item.URL}}) among them; null when there
+ * (mayGoToPhone), an item's ({{$item.URL}}) among them; null when there
  * is none. Leave a possible typo in an edited field to the server. A stored
  * field can outlive its sample or template, so check every name in it.
  */
-function privateField(type: NotificationTypeDetail, labels: readonly VariableLabel[] | null | undefined, text: string, edited: boolean): string | null {
+function privateField(type: NotificationTypeDetail, labels: readonly VariableLabel[] | null | undefined, field: InboxField, text: string, edited: boolean): string | null {
   const names = findActions(text).flatMap(({ start, end }) => {
     const code = blankLiterals(actionInside(text.slice(start, end)) ?? "");
     return [...code.matchAll(/\.([\p{L}_][\p{L}\p{N}_]*)/gu)].map(([, name]) => name);
   });
   const mistyped = (name: string) =>
     edited && type.sample !== null && !(name in type.sample) && !labels?.some((label) => label.name === name) && referencedVariables(text).includes(name);
-  return names.find((name) => !LOCK_SCREEN_FIELDS.has(name) && !mistyped(name)) ?? null;
+  return names.find((name) => !mayGoToPhone(type.key, field, name) && !mistyped(name)) ?? null;
 }
 
 /**
@@ -212,7 +219,7 @@ export function textProblems(type: NotificationTypeDetail, draft: TypeDraft, lab
   const stored = draftOf(type).inbox;
   if (mayPush(type) && (push || !sameText(draft.inbox, stored))) {
     for (const field of INBOX_FIELDS) {
-      const name = privateField(type, labels, draft.inbox[field], draft.inbox[field] !== stored[field]);
+      const name = privateField(type, labels, field, draft.inbox[field], draft.inbox[field] !== stored[field]);
       if (name) problems[field] ??= push
         ? `“${name}” kullanılamaz; bu metin telefonda da görünür.`
         : `“${name}” kullanılamaz. Anlık bildirim açılırsa bu metin telefonda da görünür.`;
@@ -314,12 +321,12 @@ export async function previewInboxText(
 /**
  * The sample variables a text can print as they are: a list or an object is
  * not a word to put in a sentence. Where the type may go by push, only what
- * may stand on a lock screen.
+ * one of its fields may send to the phone.
  */
 export function insertableVariables(type: NotificationTypeDetail): string[] {
   return Object.entries(type.sample ?? {})
     .filter(([, value]) => typeof value === "string" || typeof value === "number" || typeof value === "boolean")
-    .filter(([name]) => !mayPush(type) || LOCK_SCREEN_FIELDS.has(name))
+    .filter(([name]) => !mayPush(type) || INBOX_FIELDS.some((field) => mayGoToPhone(type.key, field, name)))
     .map(([name]) => name)
     .sort();
 }
