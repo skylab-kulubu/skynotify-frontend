@@ -185,7 +185,10 @@ jobs:
             echo "- SkyNotify: \`$SKYNOTIFY_URL\`"
             echo "- Commit: \`$GITHUB_SHA\`"
             echo "- Seçenekler: \`${args[*]}\`"
-            [[ -n "$ONLY" ]] && echo "- Yalnız: \`$ONLY\` (yazılanlar çıktının sonunda; bildirim türü yazılmaz)"
+            if [[ -n "$ONLY" ]]; then
+              if [[ "$DRY_RUN" == true ]]; then note=""; else note="yazılanlar çıktının sonunda; "; fi
+              echo "- Yalnız: \`$ONLY\` (${note}bildirim türü yazılmaz)"
+            fi
             echo "- Çıkış kodu: $status"
             if (( status != 0 )); then
               echo

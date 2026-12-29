@@ -866,6 +866,8 @@ describe("the Template seed of named templates only", () => {
     const commands = output.split("\n").filter((line) => line.includes("emails:seed"));
     assert.equal(commands.length, 3);
     for (const line of commands) assert.match(line, /emails:seed --only=core\.welcome --force/);
+    assert.match(output, /^Seçilenlerin hepsini zorlamak için:/m);
+    assert.doesNotMatch(output, /Her şablonu/);
   });
 
   it("reads --only=<key>[,<key>] (repeatable), with a force inside it", () => {

@@ -460,7 +460,7 @@ export async function runSeed(run: SeedRun): Promise<number> {
   }
   // The commands a refusal names keep the run's --only: without it they would
   // seed everything.
-  reportRefusals(run.print, refusals, run.hideNames ?? false, only ? `${SEED_COMMAND} --only=${only.join(",")}` : SEED_COMMAND);
+  reportRefusals(run.print, refusals, run.hideNames ?? false, only);
   reportTypeRefusals(run.print, typeRefusals, run.hideNames ?? false);
   run.print(
     "\nRepoda olmayan anahtarlar silinmedi — canlı bir servisin çağırdığı şablonu arşivlemek postayı sessizce durdurur.",
@@ -564,10 +564,11 @@ function reportTypeRefusals(print: (line: string) => void, refusals: TypeRefusal
   print("\nZorlamak aynı anahtarlı şablonu da zorlar. Operatörün sürümü Notify'da türün geçmişinde kalır, geri getirilebilir.");
 }
 
-function reportRefusals(print: (line: string) => void, refusals: Refusal[], hideNames: boolean, command: string): void {
+function reportRefusals(print: (line: string) => void, refusals: Refusal[], hideNames: boolean, only?: string[]): void {
   if (refusals.length === 0) {
     return;
   }
+  const command = only ? `${SEED_COMMAND} --only=${only.join(",")}` : SEED_COMMAND;
   print(
     `\n${refusals.length} şablon reddedildi: son seed'den sonra bir operatör değiştirmiş, üzerlerine hiçbir şey yazılmadı.`,
   );
@@ -580,7 +581,7 @@ function reportRefusals(print: (line: string) => void, refusals: Refusal[], hide
   }
   const keys = refusals.map(({ key }) => key).join(",");
   print(`\nReddedilenlerin hepsini zorlamak için: ${command} --force=${keys}`);
-  print(`Her şablonu zorlamak için: ${command} --force-all`);
+  print(`${only ? "Seçilenlerin hepsini" : "Her şablonu"} zorlamak için: ${command} --force-all`);
   print(
     "Zorlamak operatörün çalışmasını silmez: sürümleri Notify'da şablonun geçmişinde kalır ve oradan geri getirilebilir.",
   );
