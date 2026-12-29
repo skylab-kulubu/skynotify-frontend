@@ -29,6 +29,11 @@ on:
         type: string
         default: ""
         required: false
+      only:
+        description: "Yalnız bu şablonları yaz, bildirim türü yazma: anahtar[,anahtar]; boş: hepsi"
+        type: string
+        default: ""
+        required: false
 
 permissions:
   contents: read
@@ -59,6 +64,7 @@ jobs:
       SEED_ENVIRONMENT: ${{ inputs.environment }}
       DRY_RUN: ${{ inputs.dry_run }}
       FORCE: ${{ inputs.force }}
+      ONLY: ${{ inputs.only }}
       SKYNOTIFY_URL: ${{ vars.SKYNOTIFY_URL }}
       KEYCLOAK_TOKEN_URL: ${{ vars.KEYCLOAK_TOKEN_URL }}
       KEYCLOAK_CLIENT_ID: ${{ vars.KEYCLOAK_CLIENT_ID }}
@@ -70,6 +76,11 @@ jobs:
           force_pattern='^(all|[a-z0-9.-]+(,[a-z0-9.-]+)*)$'
           if [[ -n "$FORCE" && ! "$FORCE" =~ $force_pattern ]]; then
             echo "::error::force yalnız boş, 'all' ya da virgülle ayrılmış şablon anahtarları olabilir (ör. core.welcome,event.updated)."
+            exit 1
+          fi
+          only_pattern='^[a-z0-9.-]+(,[a-z0-9.-]+)*$'
+          if [[ -n "$ONLY" && ! "$ONLY" =~ $only_pattern ]]; then
+            echo "::error::only yalnız boş ya da virgülle ayrılmış şablon anahtarları olabilir (ör. core.welcome,event.updated)."
             exit 1
           fi
           case "$DRY_RUN" in
@@ -158,6 +169,7 @@ jobs:
             all) args+=(--force-all) ;;
             *) args+=("--force=$FORCE") ;;
           esac
+          [[ -n "$ONLY" ]] && args+=("--only=$ONLY")
 
           set +e
           yarn emails:seed "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/seed.log"
@@ -173,10 +185,14 @@ jobs:
             echo "- SkyNotify: \`$SKYNOTIFY_URL\`"
             echo "- Commit: \`$GITHUB_SHA\`"
             echo "- Seçenekler: \`${args[*]}\`"
+            if [[ -n "$ONLY" ]]; then
+              if [[ "$DRY_RUN" == true ]]; then note=""; else note="yazılanlar çıktının sonunda; "; fi
+              echo "- Yalnız: \`$ONLY\` (${note}bildirim türü yazılmaz)"
+            fi
             echo "- Çıkış kodu: $status"
             if (( status != 0 )); then
               echo
-              echo "Reddedilen bir şablonu zorlamak için \`force\` girdisine anahtarını (ya da \`all\`) yazıp yeniden çalıştır; çıktıdaki \`corepack yarn …\` komutu yerel kullanım içindir."
+              echo "Reddedilen bir şablonu zorlamak için \`force\` girdisine anahtarını (ya da \`all\`) yazıp yeniden çalıştır${ONLY:+ (\`only\` aynı kalsın)}; çıktıdaki \`corepack yarn …\` komutu yerel kullanım içindir."
             fi
             echo
             echo '```text'

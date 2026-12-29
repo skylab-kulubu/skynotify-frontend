@@ -777,36 +777,36 @@ describe("the seed's command line", () => {
   const keys = ["free.basic", "core.welcome", "keycloak.reset-password"];
 
   it("forces nothing, checks freshness and writes by default", () => {
-    assert.deepEqual(parseSeedArgs([], keys), { ok: true, dryRun: false, allowStale: false,
+    assert.deepEqual(parseSeedArgs([], keys, keys), { ok: true, dryRun: false, allowStale: false,
       hideNames: false, force: { all: false, keys: [] } });
   });
 
   it("reads --dry-run, --force=<key>[,<key>] (repeatable), --force-all, --allow-stale and --hide-names", () => {
-    assert.deepEqual(parseSeedArgs(["--dry-run"], keys), { ok: true, dryRun: true, allowStale: false,
+    assert.deepEqual(parseSeedArgs(["--dry-run"], keys, keys), { ok: true, dryRun: true, allowStale: false,
       hideNames: false, force: { all: false, keys: [] } });
-    assert.deepEqual(parseSeedArgs(["--force=core.welcome,keycloak.reset-password"], keys), {
+    assert.deepEqual(parseSeedArgs(["--force=core.welcome,keycloak.reset-password"], keys, keys), {
       ok: true,
       dryRun: false,
       allowStale: false,
       hideNames: false,
       force: { all: false, keys: ["core.welcome", "keycloak.reset-password"] },
     });
-    assert.deepEqual(parseSeedArgs(["--force=core.welcome", "--force=free.basic,core.welcome", "--"], keys), {
+    assert.deepEqual(parseSeedArgs(["--force=core.welcome", "--force=free.basic,core.welcome", "--"], keys, keys), {
       ok: true,
       dryRun: false,
       allowStale: false,
       hideNames: false,
       force: { all: false, keys: ["core.welcome", "free.basic"] },
     });
-    assert.deepEqual(parseSeedArgs(["--force-all", "--dry-run"], keys), {
+    assert.deepEqual(parseSeedArgs(["--force-all", "--dry-run"], keys, keys), {
       ok: true,
       dryRun: true,
       allowStale: false,
       hideNames: false,
       force: { all: true, keys: [] },
     });
-    assert.deepEqual(parseSeedArgs(["--allow-stale"], keys), { ok: true, dryRun: false, allowStale: true, hideNames: false, force: { all: false, keys: [] } });
-    assert.deepEqual(parseSeedArgs(["--hide-names"], keys), { ok: true, dryRun: false, allowStale: false, hideNames: true, force: { all: false, keys: [] } });
+    assert.deepEqual(parseSeedArgs(["--allow-stale"], keys, keys), { ok: true, dryRun: false, allowStale: true, hideNames: false, force: { all: false, keys: [] } });
+    assert.deepEqual(parseSeedArgs(["--hide-names"], keys, keys), { ok: true, dryRun: false, allowStale: false, hideNames: true, force: { all: false, keys: [] } });
   });
 
   // A mistyped key would otherwise run a seed that forces nothing, and a
@@ -818,12 +818,76 @@ describe("the seed's command line", () => {
     [["--forse=core.welcome"], /--forse/],
   ] as const) {
     it(`refuses ${argv.join(" ")}`, () => {
-      const parsed = parseSeedArgs([...argv], keys);
+      const parsed = parseSeedArgs([...argv], keys, keys);
       assert.equal(parsed.ok, false);
       assert.ok(!parsed.ok);
       assert.match(parsed.message, says);
     });
   }
+});
+
+describe("the Template seed of named templates only", () => {
+  it("writes the named template alone: no other template and no Notification type, its own included", async () => {
+    const templates = await templateSources(repoTemplates);
+    const key = "event.ticket-created";
+    assert.ok(repoTemplates.find(({ meta }) => meta.key === key)?.meta.notification);
+    assert.ok(PUSH_TYPES.size > 0);
+    const { fetch, calls } = scriptedFetch(seeded(key));
+
+    const { exitCode, output } = await run({ templates, inboxTypes, fetch, only: [key] });
+
+    assert.equal(exitCode, 0, output);
+    assert.deepEqual(calls.map((call) => `${call.method} ${call.url}`), [`PUT ${BASE_URL}/v1/templates/by-key/${key}`]);
+    for (const type of PUSH_TYPES) assert.ok(!calls.some(({ url }) => url.includes(`/notification_types/${type}`)), type);
+    assert.match(output, /^Yazılan anahtarlar: event\.ticket-created$/m);
+    assert.match(output, /^1 şablon https:/m);
+  });
+
+  it("lists the named template alone in a dry run", async () => {
+    const templates = [template("free.basic", "Serbest"), template("core.welcome", "Hoş geldin")];
+    const { fetch, calls } = scriptedFetch();
+
+    const { exitCode, output } = await run({ templates, inboxTypes, fetch, dryRun: true, only: ["core.welcome"] });
+
+    assert.equal(exitCode, 0, output);
+    assert.equal(calls.length, 0);
+    assert.deepEqual(output.split("\n").filter((line) => line.startsWith("·")).length, 1);
+    assert.match(output, /^· core\.welcome/m);
+    assert.doesNotMatch(output, /\[bildirim türü\]/);
+  });
+
+  it("names no written key for a refused template, and keeps --only in the commands that force it", async () => {
+    const { fetch } = scriptedFetch(refused("core.welcome", { rules: ["operator_subject"] }));
+
+    const { exitCode, output } = await run({ templates: [template("core.welcome", "Hoş geldin")], fetch, only: ["core.welcome"] });
+
+    assert.equal(exitCode, 1, output);
+    assert.match(output, /^Yazılan anahtarlar: yok$/m);
+    const commands = output.split("\n").filter((line) => line.includes("emails:seed"));
+    assert.equal(commands.length, 3);
+    for (const line of commands) assert.match(line, /emails:seed --only=core\.welcome --force/);
+    assert.match(output, /^Seçilenlerin hepsini zorlamak için:/m);
+    assert.doesNotMatch(output, /Her şablonu/);
+  });
+
+  it("reads --only=<key>[,<key>] (repeatable), with a force inside it", () => {
+    const keys = ["free.basic", "core.welcome", "core.inbox-alone"];
+    const read = (...argv: string[]) => {
+      const parsed = parseSeedArgs(argv, keys, ["free.basic", "core.welcome"]);
+      return parsed.ok ? parsed.only : parsed.message;
+    };
+    assert.deepEqual(read("--only=core.welcome"), ["core.welcome"]);
+    assert.deepEqual(read("--only=core.welcome,core.welcome", "--only=free.basic,core.welcome"), ["core.welcome", "free.basic"]);
+    assert.deepEqual(read("--only=core.welcome", "--force=core.welcome"), ["core.welcome"]);
+    assert.equal(read(), undefined);
+    for (const empty of ["--only", "--only=", "--only=,", "--only=core.welcome,", "--only=core.welcome,,free.basic"]) {
+      assert.match(String(read(empty)), /boş anahtar/, empty);
+    }
+    assert.match(String(read("--only=core.welcom")), /core\.welcom/);
+    // A type without a template is no template: the run writes no type.
+    assert.match(String(read("--only=core.inbox-alone")), /core\.inbox-alone/);
+    assert.match(String(read("--only=core.welcome", "--force=free.basic")), /free\.basic/);
+  });
 });
 
 describe("the sources the seed sends", () => {

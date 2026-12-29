@@ -17,6 +17,8 @@
  *   --dry-run                       nothing is sent; lists what would be
  *   --force=<key>[,<key>]           writes these even over an operator's change
  *   --force-all                     writes every template so
+ *   --only=<key>[,<key>]            writes these templates alone: no other template,
+ *                                   no Notification type
  *   --allow-stale                   seeds even from a checkout behind origin/main
  *   --hide-names                    names no operator in the report (public CI logs)
  *
@@ -62,9 +64,11 @@ function git(args: string[]): string | null {
 }
 
 async function main(): Promise<number> {
+  const templateKeys = templates.map(({ meta }) => meta.key);
   const args = parseSeedArgs(
     process.argv.slice(2),
-    [...templates.map(({ meta }) => meta.key), ...inboxTypes.map(({ key }) => key)],
+    [...templateKeys, ...inboxTypes.map(({ key }) => key)],
+    templateKeys,
   );
   if (!args.ok) {
     console.error(args.message);
@@ -94,6 +98,7 @@ async function main(): Promise<number> {
     inboxTypes,
     dryRun: args.dryRun,
     force: args.force,
+    only: args.only,
     hideNames: args.hideNames,
     fetch,
     print: (line) => console.log(line),
