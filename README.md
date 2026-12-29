@@ -396,6 +396,9 @@ gh workflow run seed-templates.yml --ref main -f environment=sandbox -f dry_run=
 * `force`: operatörün değiştirdiği şablonun ya da bildirim türünün üstüne yazmak için:
   boş, `all`, ya da `anahtar[,anahtar]`. Zorlanmayan ve operatörün değiştirdiği şablon ya
   da tür atlanır; ötekiler yazılır, çalışma sonunda atlananları sayar ve kırmızı biter.
+* `only`: yalnız adı verilen şablonları yazmak için `anahtar[,anahtar]`. Başka şablon ve hiçbir
+  bildirim türü (o şablonunki de) yazılmaz. Boşsa hepsi yazılır; bilinmeyen anahtar hiçbir şey
+  yazmadan hata verir. `force` ile birlikteyse `force` yalnız bu anahtarları zorlar.
 
 Yalnız `main`'den koşar. Çıktı çalışmanın Summary sayfasındadır. Seed, Keycloak'taki
 `skynotify-seed` servis hesabıyla yazar (`skynotify:access` + `skynotify:templates:write`).
@@ -410,7 +413,7 @@ Eski `iletisim.` ve `mail.` adları yönlendirme olarak tutulmaz, geçişle birl
 Yeni adla seed, alan adı ve sertifika canlıya çıktıktan **sonra** koşulur.
 
 Elle koşmak için yerelde `corepack yarn emails:seed`: seçenekler (`--dry-run`,
-`--force=<anahtar>`, `--force-all`, `--allow-stale`, `--hide-names`) ve ortam
+`--force=<anahtar>`, `--force-all`, `--only=<anahtar>`, `--allow-stale`, `--hide-names`) ve ortam
 değişkenleri (`SKYNOTIFY_URL`, `SKYNOTIFY_TOKEN` ya da `KEYCLOAK_TOKEN_URL` +
 `KEYCLOAK_CLIENT_ID` + `KEYCLOAK_CLIENT_SECRET`) `scripts/seed-templates.ts`'in başında.
 
