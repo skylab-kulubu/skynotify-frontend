@@ -31,6 +31,7 @@ import {
   fetchEmailTemplate,
   fetchNotificationType,
   insertableVariables,
+  pushHint,
   laneLabel,
   textProblems,
   typeProblem,
@@ -47,8 +48,6 @@ import { EditorNote, Panel } from '../editor/EditorParts';
 import { InboxPreviewPanel, InboxTextPanel } from './InboxText';
 import { TypeHistory } from './TypeHistory';
 import { useInboxPreview } from './use-inbox-preview';
-
-const PUSH_HINT = 'Telefona giden metin kutu metnidir; kişi kapatabilir.';
 
 export function NotificationTypePage({ typeKey }: { typeKey: string }) {
   const state = useApiLoad(async (api, signal) => {
@@ -225,7 +224,7 @@ function TypeEditor({
                   <ToggleRow
                     key={channel}
                     title={CHANNEL_LABEL[channel]}
-                    description={lock ?? (channel === 'push' ? PUSH_HINT : undefined)}
+                    description={lock ?? (channel === 'push' ? pushHint(type) : undefined)}
                     checked={draft.channels.includes(channel)}
                     disabled={!canWrite || lock !== null}
                     onCheckedChange={(on) => edit({ channels: withChannel(draft.channels, channel, on) })}

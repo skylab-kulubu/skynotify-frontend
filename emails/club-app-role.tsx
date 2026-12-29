@@ -24,13 +24,18 @@ export const meta: TemplateMeta = {
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     // Who made the change stays in the e-mail.
     inbox: {
       title: "Uygulama yetkin değişti",
       summary: `${v("AppName")} · ${v("RoleName")} rolü ${ifEq("Action", "added")}verildi${elseBranch}kaldırıldı${end}`,
       link: "https://my.yildizskylab.com/permissions",
+    },
+    sample: {
+      AppName: "Panel: kısa link ve sertifika",
+      RoleName: "Sertifika verme",
+      Action: "added",
     },
   },
   sample: {

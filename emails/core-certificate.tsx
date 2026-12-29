@@ -19,7 +19,7 @@ export const meta: TemplateMeta = {
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     // The page VerifyURL opens, by its own address: SkyNotify takes no link
     // whose host is a variable.
@@ -27,6 +27,11 @@ export const meta: TemplateMeta = {
       title: `${v("EventName")} sertifikan hazır`,
       summary: "",
       link: `https://yildizskylab.com/sertifika/${v("Serial")}`,
+    },
+    sample: {
+      EventName: "GECEKODU 2026",
+      Serial: "SKY-CERT-2026-0042",
+      OwnerTeam: "WEBLAB",
     },
   },
   sample: {

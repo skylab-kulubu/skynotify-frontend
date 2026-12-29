@@ -58,7 +58,31 @@ export const PUSH_TYPES: ReadonlySet<string> = new Set([
   "event.reminder",
   "core.feedback-request",
   "core.feedback-reminder",
+  // core lets these go by push only while its phone preferences are on.
+  "core.certificate",
+  "core.award-certificate",
+  "core.certificate-revoked",
+  "competition.entry-added",
+  "competition.entry-removed",
+  "club.team-membership",
+  "club.role-membership",
+  "club.group-membership",
+  "club.app-role",
+  "club.management-term",
+  "account.security-alert",
+  "team.task.assigned",
+  "team.task.returned",
+  "team.task.reviewed",
+  "team.task.due-soon",
+  "team.task.changed",
 ]);
+
+/**
+ * The types whose summary the phone does not show: it holds a task's title,
+ * which somebody typed, and SkyNotify sends a fixed sentence in its place
+ * (skynotify-backend internal/push, FixedBody).
+ */
+export const FIXED_PHONE_BODY: ReadonlySet<string> = new Set([...PUSH_TYPES].filter((key) => key.startsWith("team.task.")));
 
 /**
  * What the inbox text of a type that may go by push reads: it stands on a lock
@@ -86,6 +110,37 @@ export const LOCK_SCREEN_FIELDS: ReadonlySet<string> = new Set([
   "Items",
   "Title",
 ]);
+
+/** A type's own fields besides them; by hand with skynotify-backend's lockScreenTypeFields. */
+const LOCK_SCREEN_TYPE_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  "club.team-membership": ["Action", "Role"],
+  "club.role-membership": ["GroupName", "Action"],
+  "club.group-membership": ["GroupName", "Action"],
+  "club.app-role": ["AppName", "RoleName", "Action"],
+  "club.management-term": ["Notice", "Self", "Count", "GroupName"],
+  "account.security-alert": ["EventTitle"],
+  "core.award-certificate": ["AwardName", "CompetitionName"],
+  "core.certificate-revoked": ["AwardName"],
+};
+
+/** What a type's link alone may read: the phone opens it and does not show it (lockScreenLinkFields). */
+const LOCK_SCREEN_LINK_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  "club.management-term": ["GroupId"],
+  "core.certificate": ["Serial"],
+  "core.award-certificate": ["Serial"],
+  "core.certificate-revoked": ["Serial"],
+  ...Object.fromEntries([...FIXED_PHONE_BODY].map((key) => [key, ["TeamId", "TeamTaskId"]])),
+};
+
+/** Whether the type's title, summary or link may read the field when it goes by push. */
+export function mayGoToPhone(key: string, part: "title" | "summary" | "link", name: string): boolean {
+  if (part === "summary" && FIXED_PHONE_BODY.has(key)) return true;
+  return (
+    LOCK_SCREEN_FIELDS.has(name) ||
+    (LOCK_SCREEN_TYPE_FIELDS[key]?.includes(name) ?? false) ||
+    (part === "link" && (LOCK_SCREEN_LINK_FIELDS[key]?.includes(name) ?? false))
+  );
+}
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
