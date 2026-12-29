@@ -831,7 +831,7 @@ describe("the Template seed of named templates only", () => {
     const templates = await templateSources(repoTemplates);
     const key = "event.ticket-created";
     assert.ok(repoTemplates.find(({ meta }) => meta.key === key)?.meta.notification);
-    assert.ok(PUSH_TYPES.length > 0);
+    assert.ok(PUSH_TYPES.size > 0);
     const { fetch, calls } = scriptedFetch(seeded(key));
 
     const { exitCode, output } = await run({ templates, inboxTypes, fetch, only: [key] });
