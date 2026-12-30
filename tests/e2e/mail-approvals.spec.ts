@@ -774,7 +774,7 @@ test("the submitter of an approved request reads how many it did not reach, and 
 
   await page.goto(`/mail-approvals/show/${small}`);
   const outcome = page.getByRole("region", { name: "Sonuç" });
-  await expect(outcome.locator("dl > div")).toHaveText(["Ulaştı7", "Ulaşmadı22 kalıcı ret", "Gönderilmedi1", "Açılma ve tıklama10 kişiden az, gösterilmiyor"]);
+  await expect(outcome.locator("dl > div")).toHaveText(["Ulaştı7", "Ulaşmadı22 geri döndü", "Gönderilmedi1", "Açılma ve tıklama10 kişiden az, gösterilmiyor"]);
 
   await page.goto(`/mail-approvals/show/${older}`);
   await expect(outcome.locator("dl > div")).toHaveText(["Ulaştı9", "Ulaşmadı0geri dönen bilinmiyor", "Gönderilmedi1"]);
