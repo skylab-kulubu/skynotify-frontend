@@ -61,6 +61,26 @@ test("ADMIN retries the failures but is offered no mails that may have gone out"
   await expect(dialog.getByRole("checkbox")).toHaveCount(0);
 });
 
+test("mail that came back is among who was not reached, and its row says why", async ({ page, skynotify, signIn }) => {
+  void skynotify;
+  await signIn("yk");
+  const fixture = new RetrySend();
+  fixture.comesBack(1, "mailbox_full");
+  fixture.comesBack(2, "refused");
+  await fixture.attach(page);
+  await page.goto(`/mail-tasks/show/${RETRY_SEND_ID}`);
+
+  const row = (name: string) => rows(page).filter({ hasText: name });
+  await expect(row("Deneme Bir")).toContainText("Ulaştı");
+  await expect(row("Deneme İki")).toContainText("Ulaşmadı");
+  await expect(row("Deneme İki")).toContainText("Posta kutusu dolu");
+  await expect(page.getByRole("region", { name: "Teslim" })).toContainText("2 geri döndü");
+
+  await page.getByRole("group", { name: "Gösterilen alıcılar" }).getByRole("button", { name: /^Ulaşmayan/ }).click();
+  await expect(row("Deneme Bir")).toHaveCount(0);
+  await expect(row("Deneme Üç")).toContainText("Alıcının sunucusu reddetti");
+});
+
 test("one who sends to lists controls their own send only", async ({ page, skynotify, signIn }) => {
   void skynotify;
   await signIn("sender");
