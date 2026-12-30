@@ -277,7 +277,7 @@ test("on a phone every figure is under the send's name, and nothing runs off the
     await page.goto("/reports");
     await expect(rows(page)).toHaveCount(2);
     const known = rows(page).filter({ hasText: "Kasım bülteni" });
-    for (const text of ["Teslim %95 (190 / 200)", "Açılma %50 (90 / 180)", "Tıklama %10 (18 / 180)", "Çıkış 3", "Kalıcı ret 8"]) await expect(known.getByText(text)).toBeVisible();
+    for (const text of ["Teslim %95 (190 / 200)", "Açılma %50 (90 / 180)", "Tıklama %10 (18 / 180)", "Çıkış 3", "Ulaşmayan 8"]) await expect(known.getByText(text)).toBeVisible();
     await expect(rows(page).filter({ hasText: "Atölye daveti" }).getByText("Teslim bilinmiyor")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }

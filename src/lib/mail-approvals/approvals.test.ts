@@ -544,11 +544,15 @@ describe("an approved request's result", () => {
     const ten = { ...base, sent: 6, skipped: 2, failed: 2 };
     assert.deepEqual(approvalResultFacts({ ...ten, undelivered: 1, returned: 1 }), [
       { term: "Ulaştı", value: "5" },
-      { term: "Ulaşmadı", value: "3", note: "1 kalıcı ret" },
+      { term: "Ulaşmadı", value: "3", note: "1 geri döndü" },
       { term: "Gönderilmedi", value: "2" },
     ]);
-    // Refused while sending: in failed already, so nothing moves.
-    assert.deepEqual(approvalResultFacts({ ...ten, undelivered: 1, returned: 0 })?.map((f) => f.value), ["6", "2", "2"]);
+    // Refused while sending: in failed already, so nothing moves and nothing came back.
+    assert.deepEqual(approvalResultFacts({ ...ten, undelivered: 1, returned: 0 }), [
+      { term: "Ulaştı", value: "6" },
+      { term: "Ulaşmadı", value: "2" },
+      { term: "Gönderilmedi", value: "2" },
+    ]);
   });
   it("says it does not know who came back, and does not guess", () => {
     const notes = (more: object) => approvalResultFacts({ ...base, ...more })?.slice(0, 2);
@@ -558,7 +562,7 @@ describe("an approved request's result", () => {
     ];
     assert.deepEqual(notes({ undelivered: null, returned: null }), unmoved("geri dönen bilinmiyor"));
     // An older backend counts the refused, not which of them went out first; one before it neither.
-    assert.deepEqual(notes({ undelivered: 2, returned: undefined }), unmoved("2 kalıcı ret · geri dönen bilinmiyor"));
+    assert.deepEqual(notes({ undelivered: 2, returned: undefined }), unmoved("geri dönen bilinmiyor"));
     assert.deepEqual(notes({ undelivered: undefined, returned: undefined }), unmoved("geri dönen bilinmiyor"));
     assert.equal(notes({ undelivered: 0, returned: undefined })?.[1].note, undefined);
     assert.equal(notes({ sent: 0, undelivered: null, returned: null })?.[1].note, undefined);

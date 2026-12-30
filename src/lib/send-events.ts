@@ -148,7 +148,7 @@ export function eventCounts(event: Pick<SendEvent, "kind" | "counts">): string[]
       add(counts.cancelled, "alıcıya gitmedi");
       break;
     case "bounced":
-      add(counts.bounced, "alıcı: adres yok");
+      add(counts.bounced, "alıcı");
       break;
     case "retry_requested":
       add(counts.requeued, "alıcı yeniden sıraya alındı");

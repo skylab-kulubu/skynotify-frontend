@@ -407,7 +407,7 @@ function figuresOf(summary: BounceSummary): StripFigure[] {
     { key: 'sent', label: `Gönderilen · ${summary.days} gün`, value: COUNT.format(summary.sent) },
     {
       key: 'hard',
-      label: 'Ulaşmayan',
+      label: 'Adres yok',
       value: COUNT.format(summary.hard),
       note: summary.sent > 0 ? RATE.format(summary.hard_rate) : undefined,
       tone: summary.hard > 0 ? 'bad' : undefined,
@@ -428,7 +428,7 @@ function figuresOf(summary: BounceSummary): StripFigure[] {
 function BounceFigures() {
   const summary = useApiLoad((api, signal) => fetchBounceSummary(api, BOUNCE_DAYS, signal), 'bounces');
   if (summary.status === 'loading') return null;
-  if (summary.status === 'error') return <p className="text-xs text-warning">Ulaşmayan oranı yüklenemedi: {summary.error.message}</p>;
+  if (summary.status === 'error') return <p className="text-xs text-warning">Geri dönme oranı yüklenemedi: {summary.error.message}</p>;
   const problems = summary.data.reader.map(readerProblem).filter((text): text is string => text !== null);
   return (
     <>
