@@ -114,9 +114,9 @@ export function detailFilters(
   return filters;
 }
 
-/** Whether the list has a Neden column: a send with failures, or one retried by hand. */
+/** Whether the list has a Neden column: a send with failures, mail that came back, or one retried by hand. */
 export function showsReasons(send: Pick<Send, "failures" | "recipient_counts" | "retry_rounds">): boolean {
-  return send.failures !== undefined && (send.recipient_counts.failed > 0 || (send.retry_rounds ?? 0) > 0);
+  return send.failures !== undefined && (send.recipient_counts.failed > 0 || Boolean(returnedCount(send.recipient_counts)) || (send.retry_rounds ?? 0) > 0);
 }
 
 export type ClickedLink = Readonly<{ link_id: number }>;

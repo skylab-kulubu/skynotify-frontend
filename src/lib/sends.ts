@@ -44,7 +44,7 @@ export type RecipientCounts = Readonly<Record<RecipientStatus, number> & { cance
 /**
  * A send's recipients by status, and what the suppression list did to them
  * (skynotify-backend QueueTotals; missing from an older backend): undelivered
- * are the addresses that do not take the mail, null when SkyNotify does not
+ * are the mail that definitely did not reach, null when SkyNotify does not
  * know them. The relay refused some while sending (`refused`, in failed too;
  * null when not known) and a report said the rest later (in sent):
  * returnedCount. suppressed were never sent (in failed); suppressed_but_sent
@@ -250,8 +250,10 @@ export type RecipientRow = Readonly<{
   attempts: number;
   next_attempt_at: string | null;
   created_at: string | null;
-  /** Sent, and a report said the address does not exist (skynotify-backend); missing from an older backend. */
+  /** It definitely did not reach: a report said so after it was sent, or the relay refused the address; missing from an older backend. */
   undelivered?: boolean;
+  /** Why it did not reach (undelivered.ts); missing from an older backend. */
+  undelivered_reason?: string | null;
   /** Why a failed row failed (send-retry.ts); null on any other row, absent from a backend before motor 04. */
   failure_class?: string | null;
   /** The error a retry by hand cleared (motor 05). */
@@ -303,7 +305,7 @@ export type RecipientShown = RecipientStatus | "skipped";
 /** The failure classes that were never tried, on purpose; the backend's `skipped`. */
 const SKIPPED_CLASSES = ["suppressed", "preference", "same_person", "reserved", "cancelled"] as const;
 
-/** The status shown for a queue row: one sent to an address that does not exist did not reach them, and one never tried was not sent. */
+/** The status shown for a queue row: one that came back did not reach them, and one never tried was not sent. */
 export function shownStatus({ status, undelivered, skipped }: Readonly<{ status: RecipientStatus; undelivered?: boolean; skipped?: boolean }>): RecipientShown {
   if (undelivered) return "failed";
   return status === "failed" && skipped ? "skipped" : status;

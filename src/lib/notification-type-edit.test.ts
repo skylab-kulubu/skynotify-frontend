@@ -16,14 +16,16 @@ import {
   insertableVariables,
   parseNotificationType,
   previewVariables,
+  pushHint,
   revisionFacts,
   textProblems,
   typeProblem,
   withChannel,
+  type InboxText,
   type NotificationTypeDetail,
   type TypeSnapshot,
 } from "./notification-type-edit";
-import { LOCK_SCREEN_FIELDS, PUSH_TYPES } from "./notification-types";
+import { FIXED_PHONE_BODY, mayGoToPhone, PUSH_TYPES } from "./notification-types";
 import type { VariableLabel } from "./variable-labels";
 
 const TITLE = "{{.EventName}} biletin hazır";
@@ -149,7 +151,7 @@ describe("the inbox text's length", () => {
 describe("a text that goes to the phone too", () => {
   const refused = (name: string) => new RegExp(`^“${name}” kullanılamaz; bu metin telefonda da görünür\\.$`);
   const pushed = templates.filter(({ meta }) => PUSH_TYPES.has(meta.key));
-  assert.equal(pushed.length, 12);
+  assert.equal(pushed.length, 28);
 
   for (const { meta } of pushed) {
     const n = meta.notification!;
@@ -160,11 +162,10 @@ describe("a text that goes to the phone too", () => {
         const type = typeOf({ key: meta.key, default_channels: n.defaultChannels, inbox: n.inbox, sample_variables: sample });
         const draft = draftOf(type);
         assert.deepEqual(textProblems(type, draft, labels), {});
-        assert.deepEqual(insertableVariables(type).filter((name) => !LOCK_SCREEN_FIELDS.has(name)), []);
-        const kept = meta.variables.filter((name) => !LOCK_SCREEN_FIELDS.has(name));
-        assert.ok(kept.length > 0);
-        for (const name of kept) {
-          for (const field of INBOX_FIELDS) {
+        assert.deepEqual(insertableVariables(type).filter((name) => !INBOX_FIELDS.some((field) => mayGoToPhone(meta.key, field, name))), []);
+        assert.ok(meta.variables.some((name) => !mayGoToPhone(meta.key, "title", name)));
+        for (const name of meta.variables) {
+          for (const field of INBOX_FIELDS.filter((part) => !mayGoToPhone(meta.key, part, name))) {
             const inbox = { ...draft.inbox, [field]: `${draft.inbox[field]}{{if .EventName}}{{.${name}}}{{end}}` };
             assert.match(textProblems(type, { ...draft, inbox }, labels)[field] ?? "", refused(name), `${field}: ${name}`);
           }
@@ -172,6 +173,22 @@ describe("a text that goes to the phone too", () => {
       });
     }
   }
+
+  it("takes an id in the link alone, and a task's title in the summary the phone does not show", () => {
+    const text = (key: string, inbox: Partial<InboxText>) => {
+      const type = typeOf({ key, sample_variables: { Serial: "S-1", TaskTitle: "Afiş", DueAt: "10.01.2027", GroupName: "YK" } });
+      return textProblems(type, { channels: ["email", "inbox", "push"], inbox: { title: "Görev", summary: "", link: "", ...inbox } });
+    };
+    assert.deepEqual(text("core.certificate", { link: "https://yildizskylab.com/sertifika/{{.Serial}}" }), {});
+    assert.match(text("core.certificate", { title: "{{.Serial}}" }).title ?? "", refused("Serial"));
+    for (const key of FIXED_PHONE_BODY) {
+      assert.deepEqual(text(key, { summary: "{{.TaskTitle}} · {{.DueAt}}" }), {});
+      assert.match(text(key, { title: "{{.TaskTitle}}" }).title ?? "", refused("TaskTitle"));
+      assert.match(text(key, { link: "/t?c={{.TaskTitle}}" }).link ?? "", refused("TaskTitle"));
+    }
+    assert.match(text("event.updated", { title: "{{.GroupName}}" }).title ?? "", refused("GroupName"));
+    assert.notEqual(pushHint(typeOf({ key: "team.task.assigned" })), pushHint(typeOf()));
+  });
 
   it("takes a feedback form's title, not its personal link", () => {
     const { meta } = templates.find((entry) => entry.meta.key === "core.feedback-request")!;

@@ -103,7 +103,7 @@ describe("mailSteps", () => {
       steps.map((step) => [step.kind, step.title, step.description, step.tone]),
       [
         ["queued", "Sıraya alındı", null, "neutral"],
-        ["sent", "Gönderildi", "Alıcının sunucusu postayı aldı.", "success"],
+        ["sent", "Gönderildi", "Posta sunucumuzdan çıktı.", "success"],
         ["bounced", "Geri döndü: adres yok", "5.1.1 · SMTP 550", "danger"],
         ["suppressed", "Adres engellendi", "Bu adrese bundan sonra posta gitmez · 5.1.1", "danger"],
       ],
@@ -125,7 +125,7 @@ describe("mailSteps", () => {
       steps.map((step) => [step.title, step.description, step.tone]),
       [
         ["Gönderilirken reddedildi", "5.1.1 · SMTP 550", "danger"],
-        ["Yumuşak ret", "4.2.2 · SMTP 452", "warning"],
+        ["Geri döndü: posta kutusu dolu", "4.2.2 · SMTP 452", "danger"],
         ["Gecikme bildirimi", "4.4.7 · rapor başka bir adres için", "warning"],
       ],
     );
@@ -270,7 +270,19 @@ describe("deliveryFacts", () => {
     assert.equal(mailReturned({ status: "sent", undelivered: true }), true);
     assert.equal(mailReturned({ status: "failed", undelivered: true }), false);
     assert.equal(mailReturned({ status: "sent", undelivered: false }), false);
-    assert.deepEqual(deliveryFacts(mail({ status: "sent", undelivered: true })).at(-1), { label: "Not", value: "Gönderildi, ama adres yok diye geri döndü." });
+    assert.deepEqual(deliveryFacts(mail({ status: "sent", undelivered: true })).at(-1), { label: "Not", value: "Gönderildi, ama geri döndü: adres yok." });
+    assert.deepEqual(deliveryFacts(mail({ status: "sent", undelivered: true, undelivered_reason: "mailbox_full" })).at(-1), {
+      label: "Not",
+      value: "Gönderildi, ama geri döndü: posta kutusu dolu.",
+    });
+  });
+
+  it("does not call the reason of a mail that may have gone a server's reply: none came", () => {
+    const facts = deliveryFacts(mail({ status: "failed", failure_class: "uncertain", error: "send failed: graph: EOF", sent_at: null }));
+    assert.deepEqual(facts.slice(-2), [
+      { label: "Neden", value: "Gitmiş olabilir" },
+      { label: "Ayrıntı", value: "send failed: graph: EOF" },
+    ]);
   });
 
   it("gives the next attempt of a mail being retried, and an earlier error once the row was put back", () => {

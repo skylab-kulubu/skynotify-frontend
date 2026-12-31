@@ -65,7 +65,7 @@ describe("the management term mail", () => {
     assert.equal(meta.contentSensitive, false);
     assert.deepEqual(
       meta.notification && { required: meta.notification.required, lane: meta.notification.lane, channels: meta.notification.defaultChannels },
-      { required: true, lane: "system", channels: ["email", "inbox"] },
+      { required: true, lane: "system", channels: ["email", "inbox", "push"] },
     );
     assert.deepEqual([...meta.variables].sort(), CORE_SENDS);
     assert.deepEqual(Object.keys(meta.sample).sort(), CORE_SENDS);

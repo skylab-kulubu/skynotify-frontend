@@ -209,6 +209,18 @@ describe("a recipient's row", () => {
     ]);
   });
 
+  it("says why a mail that went out came back, and once why one was refused", () => {
+    assert.deepEqual(rowRetryBadges({ failure_class: null, undelivered: true, undelivered_reason: "mailbox_full" }), [
+      { key: "returned", label: "Posta kutusu dolu", tone: "danger" },
+    ]);
+    // A backend before the reason counted only addresses that do not exist.
+    assert.equal(rowRetryBadges({ failure_class: null, undelivered: true })[0]?.label, "Adres yok");
+    assert.deepEqual(rowRetryBadges({ failure_class: "permanent", undelivered: true, undelivered_reason: "no_address" }), [
+      { key: "class", label: "Kalıcı ret", tone: "danger" },
+    ]);
+    assert.deepEqual(rowRetryBadges({ failure_class: null, undelivered: false, undelivered_reason: null }), []);
+  });
+
   it("tells who gave no consent, and whose account cannot be asked, from who said no", () => {
     const badge = (error: string | null) => rowRetryBadges({ failure_class: "preference", error })[0]?.label;
     assert.equal(badge("suppressed: no_announcement_consent"), "Duyuru izni yok");

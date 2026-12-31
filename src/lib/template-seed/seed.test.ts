@@ -15,7 +15,7 @@ import { inboxTypes } from "../../../emails/inbox-types";
 import type { TemplateMeta } from "../../../emails/types";
 import { json, scriptedFetch, type RecordedCall } from "../api/testing";
 import { referencedVariables } from "../mail-render/go-template";
-import { LOCK_SCREEN_FIELDS, PUSH_TYPES } from "../notification-types";
+import { FIXED_PHONE_BODY, mayGoToPhone, PUSH_TYPES } from "../notification-types";
 import { parseSeedArgs, runSeed, templateSources, type SeedRun, type RepoTemplate } from ".";
 
 const BASE_URL = "https://skynotify.example.test";
@@ -652,7 +652,7 @@ describe("the Template seed's Notification types", () => {
     assert.equal(updatedType?.inbox?.link, "/events/{{.EventId}}");
   });
 
-  it("go by push only for the event types whose inbox text may stand on a lock screen", () => {
+  it("go by push only for the types whose inbox text may stand on a lock screen", () => {
     const pushed = [...repoTemplates.map(({ meta }) => meta), ...inboxTypes].filter((meta) => (meta.notification?.defaultChannels as string[] | undefined)?.includes("push"));
     assert.deepEqual(pushed.map(({ key }) => key).sort(), [...PUSH_TYPES].sort());
     // Every name in a sample, an item's too: an operator's inbox text is
@@ -660,12 +660,17 @@ describe("the Template seed's Notification types", () => {
     const names = (value: unknown): string[] =>
       Array.isArray(value) ? value.flatMap(names) : value && typeof value === "object" ? Object.entries(value).flatMap(([name, inner]) => [name, ...names(inner)]) : [];
     for (const { key, notification } of pushed) {
-      const { title, summary, link } = notification!.inbox!;
-      assert.deepEqual(referencedVariables(title + summary).filter((name) => !LOCK_SCREEN_FIELDS.has(name)), [], key);
+      const { inbox } = notification!;
+      for (const part of ["title", "summary", "link"] as const) {
+        assert.deepEqual(referencedVariables(inbox![part]).filter((name) => !mayGoToPhone(key, part, name)), [], `${key} ${part}`);
+      }
       assert.ok(notification!.sample, `${key}: the template's whole sample would be offered`);
-      assert.deepEqual(names(notification!.sample).filter((name) => !LOCK_SCREEN_FIELDS.has(name)), [], key);
-      // The phone opens the Event, and iOS groups an Event's notifications by it.
-      assert.equal(link, "/events/{{.EventId}}", key);
+      // A task's title and date are for the summary, which the phone does not show.
+      assert.deepEqual(names(notification!.sample).filter((name) => !(["title", "link"] as const).some((part) => mayGoToPhone(key, part, name))), FIXED_PHONE_BODY.has(key) ? ["TaskTitle", "DueAt"] : [], key);
+      // The phone opens the Event, and iOS groups an Event's notifications by
+      // it; SkyNotify asks core about a task's push by the Team in its link.
+      if (/^(event\.|competition\.|core\.(event|feedback)-)/.test(key)) assert.equal(inbox!.link, "/events/{{.EventId}}", key);
+      if (FIXED_PHONE_BODY.has(key)) assert.equal(inbox!.link, "https://admin.yildizskylab.com/my-teams/{{.TeamId}}/tasks/{{.TeamTaskId}}", key);
     }
   });
 
@@ -713,7 +718,7 @@ describe("the Template seed's Notification types", () => {
     for (const key of keys) assert.match(output, new RegExp(`${key.replace(".", "\\.")}.*\\[bildirim türü\\]`));
   });
 
-  it("register the certificate, club address, management and account security mails as required, system lane types by e-mail and the inbox", () => {
+  it("register the certificate, club address, management and account security mails as required, system lane types by e-mail and the inbox, some by push too", () => {
     const keys = [
       "core.certificate", "skymail.club-address-added", "skymail.club-address-removed",
       "club.management-term", "club.privilege-change", "account.security-alert",
@@ -722,13 +727,13 @@ describe("the Template seed's Notification types", () => {
       const n = repoTemplates.find(({ meta }) => meta.key === key)?.meta.notification;
       assert.deepEqual(
         n && { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category },
-        { required: true, lane: "system", channels: ["email", "inbox"], category: null },
+        { required: true, lane: "system", channels: PUSH_TYPES.has(key) ? ["email", "inbox", "push"] : ["email", "inbox"], category: null },
         key,
       );
     }
   });
 
-  it("register the approval, problem report, app role, competition, award certificate, revoked certificate and club membership mails as required, system lane types by e-mail and the inbox", () => {
+  it("register the approval, problem report, app role, competition, award certificate, revoked certificate and club membership mails as required, system lane types by e-mail and the inbox, some by push too", () => {
     const keys = [
       "mail.approval-requested", "mail.approval-resolved", "app.problem-reported", "club.app-role",
       "competition.entry-added", "competition.entry-removed", "competition.result-published", "core.certificate-revoked",
@@ -738,19 +743,19 @@ describe("the Template seed's Notification types", () => {
       const n = repoTemplates.find(({ meta }) => meta.key === key)?.meta.notification;
       assert.deepEqual(
         n && { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category },
-        { required: true, lane: "system", channels: ["email", "inbox"], category: null },
+        { required: true, lane: "system", channels: PUSH_TYPES.has(key) ? ["email", "inbox", "push"] : ["email", "inbox"], category: null },
         key,
       );
     }
   });
 
-  it("register every team work mail as an optional type of the team work category, by e-mail and the inbox", () => {
+  it("register every team work mail as an optional type of the team work category, by e-mail and the inbox, the tasks by push too", () => {
     const teamWork = repoTemplates.filter(({ meta }) => meta.key.startsWith("team."));
     assert.equal(teamWork.length, 13);
     for (const { meta: { key, notification: n } } of teamWork) {
       assert.deepEqual(
         n && { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category },
-        { required: false, lane: "system", channels: ["email", "inbox"], category: "team.calisma" },
+        { required: false, lane: "system", channels: PUSH_TYPES.has(key) ? ["email", "inbox", "push"] : ["email", "inbox"], category: "team.calisma" },
         key,
       );
     }
@@ -777,36 +782,36 @@ describe("the seed's command line", () => {
   const keys = ["free.basic", "core.welcome", "keycloak.reset-password"];
 
   it("forces nothing, checks freshness and writes by default", () => {
-    assert.deepEqual(parseSeedArgs([], keys), { ok: true, dryRun: false, allowStale: false,
+    assert.deepEqual(parseSeedArgs([], keys, keys), { ok: true, dryRun: false, allowStale: false,
       hideNames: false, force: { all: false, keys: [] } });
   });
 
   it("reads --dry-run, --force=<key>[,<key>] (repeatable), --force-all, --allow-stale and --hide-names", () => {
-    assert.deepEqual(parseSeedArgs(["--dry-run"], keys), { ok: true, dryRun: true, allowStale: false,
+    assert.deepEqual(parseSeedArgs(["--dry-run"], keys, keys), { ok: true, dryRun: true, allowStale: false,
       hideNames: false, force: { all: false, keys: [] } });
-    assert.deepEqual(parseSeedArgs(["--force=core.welcome,keycloak.reset-password"], keys), {
+    assert.deepEqual(parseSeedArgs(["--force=core.welcome,keycloak.reset-password"], keys, keys), {
       ok: true,
       dryRun: false,
       allowStale: false,
       hideNames: false,
       force: { all: false, keys: ["core.welcome", "keycloak.reset-password"] },
     });
-    assert.deepEqual(parseSeedArgs(["--force=core.welcome", "--force=free.basic,core.welcome", "--"], keys), {
+    assert.deepEqual(parseSeedArgs(["--force=core.welcome", "--force=free.basic,core.welcome", "--"], keys, keys), {
       ok: true,
       dryRun: false,
       allowStale: false,
       hideNames: false,
       force: { all: false, keys: ["core.welcome", "free.basic"] },
     });
-    assert.deepEqual(parseSeedArgs(["--force-all", "--dry-run"], keys), {
+    assert.deepEqual(parseSeedArgs(["--force-all", "--dry-run"], keys, keys), {
       ok: true,
       dryRun: true,
       allowStale: false,
       hideNames: false,
       force: { all: true, keys: [] },
     });
-    assert.deepEqual(parseSeedArgs(["--allow-stale"], keys), { ok: true, dryRun: false, allowStale: true, hideNames: false, force: { all: false, keys: [] } });
-    assert.deepEqual(parseSeedArgs(["--hide-names"], keys), { ok: true, dryRun: false, allowStale: false, hideNames: true, force: { all: false, keys: [] } });
+    assert.deepEqual(parseSeedArgs(["--allow-stale"], keys, keys), { ok: true, dryRun: false, allowStale: true, hideNames: false, force: { all: false, keys: [] } });
+    assert.deepEqual(parseSeedArgs(["--hide-names"], keys, keys), { ok: true, dryRun: false, allowStale: false, hideNames: true, force: { all: false, keys: [] } });
   });
 
   // A mistyped key would otherwise run a seed that forces nothing, and a
@@ -818,12 +823,76 @@ describe("the seed's command line", () => {
     [["--forse=core.welcome"], /--forse/],
   ] as const) {
     it(`refuses ${argv.join(" ")}`, () => {
-      const parsed = parseSeedArgs([...argv], keys);
+      const parsed = parseSeedArgs([...argv], keys, keys);
       assert.equal(parsed.ok, false);
       assert.ok(!parsed.ok);
       assert.match(parsed.message, says);
     });
   }
+});
+
+describe("the Template seed of named templates only", () => {
+  it("writes the named template alone: no other template and no Notification type, its own included", async () => {
+    const templates = await templateSources(repoTemplates);
+    const key = "event.ticket-created";
+    assert.ok(repoTemplates.find(({ meta }) => meta.key === key)?.meta.notification);
+    assert.ok(PUSH_TYPES.size > 0);
+    const { fetch, calls } = scriptedFetch(seeded(key));
+
+    const { exitCode, output } = await run({ templates, inboxTypes, fetch, only: [key] });
+
+    assert.equal(exitCode, 0, output);
+    assert.deepEqual(calls.map((call) => `${call.method} ${call.url}`), [`PUT ${BASE_URL}/v1/templates/by-key/${key}`]);
+    for (const type of PUSH_TYPES) assert.ok(!calls.some(({ url }) => url.includes(`/notification_types/${type}`)), type);
+    assert.match(output, /^Yazılan anahtarlar: event\.ticket-created$/m);
+    assert.match(output, /^1 şablon https:/m);
+  });
+
+  it("lists the named template alone in a dry run", async () => {
+    const templates = [template("free.basic", "Serbest"), template("core.welcome", "Hoş geldin")];
+    const { fetch, calls } = scriptedFetch();
+
+    const { exitCode, output } = await run({ templates, inboxTypes, fetch, dryRun: true, only: ["core.welcome"] });
+
+    assert.equal(exitCode, 0, output);
+    assert.equal(calls.length, 0);
+    assert.deepEqual(output.split("\n").filter((line) => line.startsWith("·")).length, 1);
+    assert.match(output, /^· core\.welcome/m);
+    assert.doesNotMatch(output, /\[bildirim türü\]/);
+  });
+
+  it("names no written key for a refused template, and keeps --only in the commands that force it", async () => {
+    const { fetch } = scriptedFetch(refused("core.welcome", { rules: ["operator_subject"] }));
+
+    const { exitCode, output } = await run({ templates: [template("core.welcome", "Hoş geldin")], fetch, only: ["core.welcome"] });
+
+    assert.equal(exitCode, 1, output);
+    assert.match(output, /^Yazılan anahtarlar: yok$/m);
+    const commands = output.split("\n").filter((line) => line.includes("emails:seed"));
+    assert.equal(commands.length, 3);
+    for (const line of commands) assert.match(line, /emails:seed --only=core\.welcome --force/);
+    assert.match(output, /^Seçilenlerin hepsini zorlamak için:/m);
+    assert.doesNotMatch(output, /Her şablonu/);
+  });
+
+  it("reads --only=<key>[,<key>] (repeatable), with a force inside it", () => {
+    const keys = ["free.basic", "core.welcome", "core.inbox-alone"];
+    const read = (...argv: string[]) => {
+      const parsed = parseSeedArgs(argv, keys, ["free.basic", "core.welcome"]);
+      return parsed.ok ? parsed.only : parsed.message;
+    };
+    assert.deepEqual(read("--only=core.welcome"), ["core.welcome"]);
+    assert.deepEqual(read("--only=core.welcome,core.welcome", "--only=free.basic,core.welcome"), ["core.welcome", "free.basic"]);
+    assert.deepEqual(read("--only=core.welcome", "--force=core.welcome"), ["core.welcome"]);
+    assert.equal(read(), undefined);
+    for (const empty of ["--only", "--only=", "--only=,", "--only=core.welcome,", "--only=core.welcome,,free.basic"]) {
+      assert.match(String(read(empty)), /boş anahtar/, empty);
+    }
+    assert.match(String(read("--only=core.welcom")), /core\.welcom/);
+    // A type without a template is no template: the run writes no type.
+    assert.match(String(read("--only=core.inbox-alone")), /core\.inbox-alone/);
+    assert.match(String(read("--only=core.welcome", "--force=free.basic")), /free\.basic/);
+  });
 });
 
 describe("the sources the seed sends", () => {

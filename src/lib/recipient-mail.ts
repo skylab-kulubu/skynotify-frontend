@@ -14,12 +14,13 @@ import { viewerName } from "./content-views";
 import { formatClubTime } from "./format";
 import { failureClassLabel } from "./send-retry";
 import { sendHref, shownStatus, type RecipientShown, type RecipientStatus } from "./sends";
+import { reportReason, undeliveredClause } from "./undelivered";
 import { mailButtons, linkNames, linkTarget, type LinkFacts } from "@/components/common/links";
 
 export type RecipientMailEvent = Readonly<{
   kind: "queued" | "sent" | "bounced" | "suppressed" | "skipped" | "open" | "click" | "content_viewed" | (string & {});
   at: string;
-  /** bounced: hard (the address does not exist), soft or delay. */
+  /** bounced: hard (the address does not exist), soft (any other failed delivery) or delay (not a failure yet). */
   bounce_kind?: "hard" | "soft" | "delay" | null;
   /** bounced: the enhanced status code, "5.1.1". */
   status?: string | null;
@@ -66,6 +67,8 @@ export type RecipientMail = Readonly<{
   queued_at: string | null;
   sent_at: string | null;
   undelivered: boolean;
+  /** Why it did not reach (undelivered.ts); absent from an older backend. */
+  undelivered_reason?: string | null;
   suppressed_but_sent?: boolean;
   tracked: boolean;
   tracking_skip_reason: string | null;
@@ -208,12 +211,6 @@ export function sourceLabel(source: string | null | undefined): string {
   return SOURCE[source] ?? source;
 }
 
-const BOUNCE: Readonly<Record<string, string>> = {
-  hard: "Geri döndü: adres yok",
-  soft: "Yumuşak ret",
-  delay: "Gecikme bildirimi",
-};
-
 function failureLabel(value: string | null | undefined, error: string | null | undefined): string | null {
   if (!value) return null;
   return failureClassLabel(value, error) ?? value;
@@ -238,13 +235,14 @@ export function mailSteps(mail: Pick<RecipientMail, "events"> & Partial<Pick<Rec
       case "queued":
         return step("queued", "Sıraya alındı", "neutral");
       case "sent":
-        return step("sent", "Gönderildi", "success", "Alıcının sunucusu postayı aldı.");
+        return step("sent", "Gönderildi", "success", "Posta sunucumuzdan çıktı.");
       case "bounced": {
         const kind = event.bounce_kind ?? "hard";
+        const late = kind === "delay";
         return step(
           "bounced",
-          event.source === "smtp" ? "Gönderilirken reddedildi" : (BOUNCE[kind] ?? BOUNCE.hard),
-          kind === "hard" ? "danger" : "warning",
+          event.source === "smtp" ? "Gönderilirken reddedildi" : late ? "Gecikme bildirimi" : `Geri döndü: ${undeliveredClause(reportReason(kind, event.status))}`,
+          late ? "warning" : "danger",
           join([event.status, event.smtp_code ? `SMTP ${event.smtp_code}` : null, event.recipient_matched === false ? "rapor başka bir adres için" : null]),
         );
       }
@@ -293,7 +291,7 @@ export function deliveryFacts(mail: RecipientMail, now: Date = new Date()): Mail
   if (mail.next_attempt_at && mailShownStatus(mail) === "pending" && new Date(mail.next_attempt_at).getUTCFullYear() < 2999 && new Date(mail.next_attempt_at) > now) {
     facts.push({ label: "Sonraki deneme", value: formatClubTime(mail.next_attempt_at) });
   }
-  if (mailReturned(mail)) facts.push({ label: "Not", value: "Gönderildi, ama adres yok diye geri döndü." });
+  if (mailReturned(mail)) facts.push({ label: "Not", value: `Gönderildi, ama geri döndü: ${undeliveredClause(mail.undelivered_reason)}.` });
   if (mail.suppressed_but_sent) facts.push({ label: "Engel", value: "Adres engelli, hesap postası olarak yine gitti." });
   const reason = mail.status === "failed" || mail.skipped ? failureLabel(mail.failure_class, mail.error) : null;
   if (reason) facts.push({ label: "Neden", value: reason });
@@ -306,8 +304,8 @@ export function deliveryFacts(mail: RecipientMail, now: Date = new Date()): Mail
   return facts;
 }
 
-/** The failure classes whose error is the relay's own reply; the others carry the backend's reason. */
-const RELAY_CLASSES: ReadonlySet<string> = new Set(["transient", "permanent", "uncertain"]);
+/** The failure classes whose error is the relay's own reply; the others carry the backend's reason (an uncertain mail's: no answer came). */
+const RELAY_CLASSES: ReadonlySet<string> = new Set(["transient", "permanent"]);
 
 /** The classes whose error is a code Neden already says in words ("suppressed: same_person", "preference: opted_out", "cancelled"). */
 const CODE_CLASSES: ReadonlySet<string> = new Set(["preference", "same_person", "reserved", "cancelled"]);

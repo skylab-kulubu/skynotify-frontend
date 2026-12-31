@@ -18,12 +18,19 @@ export const meta: TemplateMeta = {
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     inbox: {
       title: `${ifFits("AwardName")}${v("AwardName")} sertifikan hazır${elseBranch}Derece sertifikan hazır${end}`,
       summary: `${ifTooLong("AwardName")}${v("AwardName")} · ${end}${v("CompetitionName")}`,
       link: `https://yildizskylab.com/sertifika/${v("Serial")}`,
+    },
+    sample: {
+      AwardName: "Birincilik",
+      CompetitionName: "Haftalık Yarışma 5",
+      EventName: "GECEKODU 2026",
+      Serial: "9F86D081884C7D659A2FEAA0C55AD015",
+      OwnerTeam: "SKY LAB: Bilgisayar Bilimleri Kulübü",
     },
   },
   sample: {

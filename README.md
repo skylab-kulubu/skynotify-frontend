@@ -254,7 +254,7 @@ token'ıyla çağırır. Kullandığı kaynaklar: `/templates` (ve `/templates/b
 `/mail_approvals`, `/news_sends`, `/form_mail_sources`, `/suppressions`,
 `/recipients/history`, `/notification_types`, `/me/team_audiences`. Uçların
 sözleşmesi ve OpenAPI belgesi [skynotify-backend](https://github.com/skylab-kulubu/skynotify-backend#readme)'dedir;
-API'lerin ortak belge sayfası (Scalar) `api.yildizskylab.com` kökünde hazırlanıyor.
+API'lerin ortak belge sayfası (Scalar) `https://api.yildizskylab.com` kökündedir.
 
 Panelin kendi uçları yalnız Auth.js'in `/api/auth/*` uçları, Keycloak'ın arka kanal çıkışı
 (`POST /api/auth/backchannel-logout`) ve `/api/health`'tir.
@@ -396,6 +396,9 @@ gh workflow run seed-templates.yml --ref main -f environment=sandbox -f dry_run=
 * `force`: operatörün değiştirdiği şablonun ya da bildirim türünün üstüne yazmak için:
   boş, `all`, ya da `anahtar[,anahtar]`. Zorlanmayan ve operatörün değiştirdiği şablon ya
   da tür atlanır; ötekiler yazılır, çalışma sonunda atlananları sayar ve kırmızı biter.
+* `only`: yalnız adı verilen şablonları yazmak için `anahtar[,anahtar]`. Başka şablon ve hiçbir
+  bildirim türü (o şablonunki de) yazılmaz. Boşsa hepsi yazılır; bilinmeyen anahtar hiçbir şey
+  yazmadan hata verir. `force` ile birlikteyse `force` yalnız bu anahtarları zorlar.
 
 Yalnız `main`'den koşar. Çıktı çalışmanın Summary sayfasındadır. Seed, Keycloak'taki
 `skynotify-seed` servis hesabıyla yazar (`skynotify:access` + `skynotify:templates:write`).
@@ -405,12 +408,11 @@ görmez. Kurulumu ve secret'ın yenilenmesi operatör adımıdır.
 Şablonların görünümü `emails/theme.tsx`'tedir (SKY LAB Forms'un mail düzeni). Logolar
 Notify'ın kendi sitesinden, `public/mail/` altından (`https://notify.yildizskylab.com/mail/…`)
 oturumsuz gelir; bu dosyalara dokunan bir değişiklik, seed'den önce production'a çıkmalıdır.
-Eski `iletisim.` ve `mail.` adları yönlendirme olarak tutulmaz, geçişle birlikte silinir
+Notify'ın eski `iletisim.` ve `mail.` adları yönlendirilmez
 ([ADR 0090](https://github.com/skylab-kulubu/e-skylab/blob/main/docs/adr/0090-product-hostnames-are-english-proper-names-stay-old-names-are-deleted.md)); daha önce gönderilmiş postalardaki logolar ve konsol bağlantıları açılmaz.
-Yeni adla seed, alan adı ve sertifika canlıya çıktıktan **sonra** koşulur.
 
 Elle koşmak için yerelde `corepack yarn emails:seed`: seçenekler (`--dry-run`,
-`--force=<anahtar>`, `--force-all`, `--allow-stale`, `--hide-names`) ve ortam
+`--force=<anahtar>`, `--force-all`, `--only=<anahtar>`, `--allow-stale`, `--hide-names`) ve ortam
 değişkenleri (`SKYNOTIFY_URL`, `SKYNOTIFY_TOKEN` ya da `KEYCLOAK_TOKEN_URL` +
 `KEYCLOAK_CLIENT_ID` + `KEYCLOAK_CLIENT_SECRET`) `scripts/seed-templates.ts`'in başında.
 

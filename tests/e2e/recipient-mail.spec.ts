@@ -159,8 +159,29 @@ test.describe("Posta takibi", () => {
     await expect(timeline.getByText("Adres engellendi")).toBeVisible();
     const aside = details(page);
     await expect(aside.getByText("2 · 1 kez elle")).toBeVisible();
-    await expect(aside.getByText("Gönderildi, ama adres yok diye geri döndü.")).toBeVisible();
+    await expect(aside.getByText("Gönderildi, ama geri döndü: adres yok.")).toBeVisible();
     await expect(aside.getByText("Görülmedi", { exact: true })).toBeVisible();
+  });
+
+  test("a mail the recipient's server refused for a full mailbox did not reach them, and says so", async ({ page, skynotify, signIn }) => {
+    await signIn("yk");
+    const { send, row } = seed(skynotify);
+    skynotify.setRecipient(row(1), {
+      sent_at: "2026-09-20T09:15:20Z",
+      undelivered: true,
+      undelivered_reason: "mailbox_full",
+      events: [
+        { kind: "queued", at: "2026-09-20T09:15:01Z" },
+        { kind: "sent", at: "2026-09-20T09:15:20Z" },
+        { kind: "bounced", at: "2026-09-20T09:16:05Z", bounce_kind: "soft", status: "5.2.2", smtp_code: 552, source: "dsn", recipient_matched: true },
+      ],
+    });
+    await page.goto(mailPath(send, row(1)));
+
+    await expect(page.getByText("Ulaşmadı", { exact: true })).toBeVisible();
+    await expect(events(page).getByText("Posta sunucumuzdan çıktı.")).toBeVisible();
+    await expect(events(page).getByText("Geri döndü: posta kutusu dolu")).toBeVisible();
+    await expect(details(page).getByText("Gönderildi, ama geri döndü: posta kutusu dolu.")).toBeVisible();
   });
 
   test("a mail refused while it was being sent never went: it did not come back", async ({ page, skynotify, signIn }) => {
