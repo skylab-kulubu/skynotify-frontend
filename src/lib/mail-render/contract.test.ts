@@ -102,6 +102,8 @@ const CONTRACTS: Record<string, string[]> = {
   "account.deletion-requested": ["Deadline"],
   "account.deletion-completed": [],
   "account.deletion-in-progress": [],
+  // yildizplace-backend SkyNotifyManager: the only variable it sends.
+  "account.place-login-link": ["loginLink"],
   "forms.status-changed": ["formTitle", "status"],
   "forms.attempt-update": ["formTitle", "formId", "kind"],
   "forms.form-copy": ["formTitle", "answers"],

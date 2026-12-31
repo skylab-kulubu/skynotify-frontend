@@ -55,6 +55,7 @@ const LISTS: Record<string, string[]> = {
   "account.deletion-requested": [],
   "account.deletion-completed": [],
   "account.deletion-in-progress": [],
+  "account.place-login-link": ["loginLink"],
   "event.ticket-created": ["TicketCode", "TicketQrUrl", "TicketUrl"],
   "event.reminder": ["TicketCode", "TicketQrUrl", "TicketUrl"],
   "event.updated": ["TicketCode", "TicketQrUrl", "TicketUrl"],
