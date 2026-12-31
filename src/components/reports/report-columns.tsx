@@ -22,7 +22,7 @@ const FIGURES: ReadonlyArray<Readonly<{ id: string; label: string; width: string
   { id: 'open_rate', label: 'Açılma', width: '6rem', sortable: true, read: openedFigure },
   { id: 'clicked', label: 'Tıklama', width: '6rem', read: clickedFigure },
   { id: 'unsubscribed', label: 'Çıkış', width: '5rem', read: unsubscribedFigure },
-  { id: 'undelivered', label: 'Kalıcı ret', width: '5rem', read: undeliveredFigure },
+  { id: 'undelivered', label: 'Ulaşmayan', width: '5rem', read: undeliveredFigure },
 ];
 
 function FigureCell({ value, note, unknown }: ReportFigure) {

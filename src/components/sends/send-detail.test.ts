@@ -100,6 +100,9 @@ describe("the Neden column", () => {
     assert.equal(showsReasons({ ...base, failures, recipient_counts: { ...base.recipient_counts, failed: 1 } }), true);
     assert.equal(showsReasons({ ...base, failures, retry_rounds: 1 }), true);
     assert.equal(showsReasons({ ...base, failures }), false);
+    // Mail that came back says why too; one refused while sending is in failed already.
+    assert.equal(showsReasons({ ...base, failures, recipient_counts: { ...base.recipient_counts, undelivered: 1, refused: 0 } }), true);
+    assert.equal(showsReasons({ ...base, failures, recipient_counts: { ...base.recipient_counts, undelivered: null } }), false);
     assert.equal(showsReasons({ ...base, recipient_counts: { ...base.recipient_counts, failed: 1 } }), false);
   });
 });

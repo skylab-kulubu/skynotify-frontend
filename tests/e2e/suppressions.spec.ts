@@ -96,6 +96,7 @@ test("YK removes a bounce, reverses an unsubscribe with a reason, and reads ever
   const figures = page.getByRole("region", { name: "Son 30 gün" });
   await expect(figures.getByText("1.240")).toBeVisible();
   await expect(figures.getByText("%0,5")).toBeVisible();
+  await expect(figures.getByText("Adres yok")).toBeVisible();
   await expect(figures.getByText("3 gecikme")).toBeVisible();
   await expect(figures.getByText("Çalışıyor")).toBeVisible();
 

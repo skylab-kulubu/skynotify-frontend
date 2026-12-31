@@ -668,10 +668,10 @@ export function approvalResultFacts(
   if (!result) return null;
   const facts: { term: string; value: string; note?: string; wide?: boolean }[] = [];
   if (mail) {
-    // None refused for good is none come back, whatever the backend.
+    // None undelivered is none come back, whatever the backend.
     const returned = result.undelivered === 0 ? 0 : (result.returned ?? null);
     const notes = [
-      ...(result.undelivered ? [`${formatCount(result.undelivered)} kalıcı ret`] : []),
+      ...(returned ? [`${formatCount(returned)} geri döndü`] : []),
       ...(returned === null && result.sent > 0 ? [RETURNED_UNKNOWN] : []),
     ];
     facts.push(

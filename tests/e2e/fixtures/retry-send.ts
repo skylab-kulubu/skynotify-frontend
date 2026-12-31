@@ -11,7 +11,8 @@
  * retry is refused. `retryable_uncertain` (#166) unless a test turns it off.
  * With `waiting()` some rows still wait to go out, and `POST …/pause`,
  * `…/resume` and `…/cancel` answer as the task controls do (each records
- * its name in `controls`). Every person here is made up.
+ * its name in `controls`). With `comesBack()` a sent row's mail is refused
+ * later. Every person here is made up.
  */
 import type { Page, Route } from "@playwright/test";
 import { E2E_API_URL } from "./env";
@@ -29,6 +30,8 @@ type Row = {
   last_failure: string | null;
   manual_retries: number;
   attempts: number;
+  /** Sent, then refused by the recipient's server: why (`undelivered_reason`). */
+  returned?: string;
 };
 
 /** Never tried, on purpose: the queue's `status=skipped`; its `failed` holds them too, its `not_reached` does not. */
@@ -92,6 +95,11 @@ export class RetrySend {
     }
   }
 
+  /** The mail of the row at `index` went out and was refused later, for `reason`. */
+  comesBack(index: number, reason: string) {
+    this.rows[index].returned = reason;
+  }
+
   async attach(page: Page) {
     await page.route(`${E2E_API_URL}/mail_tasks/${RETRY_SEND_ID}**`, (route) => this.handle(route));
   }
@@ -118,6 +126,7 @@ export class RetrySend {
   send() {
     const count = (status: Row["status"]) => this.rows.filter((item) => item.status === status).length;
     const failures = this.failures();
+    const returned = this.rows.filter((item) => item.returned).length;
     return {
       id: RETRY_SEND_ID,
       created_at: "2026-12-02T09:00:00Z",
@@ -129,7 +138,7 @@ export class RetrySend {
       mail_list_name: "GECEKODU üyeleri",
       audience: { kind: "mailing_list", mail_list_id: "1f000000-0000-4000-8000-000000000001", name: "GECEKODU üyeleri", source: "internal", recipient_full_name: null, recipient_email: null },
       status: count("failed") > 0 ? "failed" : count("pending") > 0 ? "sending" : "sent",
-      recipient_counts: { pending: count("pending"), processing: 0, sent: count("sent"), failed: count("failed"), skipped: this.withStatus("skipped").length, suppressed: failures.suppressed, ...(this.cancelled ? { cancelled: failures.cancelled } : {}) },
+      recipient_counts: { pending: count("pending"), processing: 0, sent: count("sent"), failed: count("failed"), skipped: this.withStatus("skipped").length, suppressed: failures.suppressed, ...(returned > 0 ? { undelivered: returned, refused: 0 } : {}), ...(this.cancelled ? { cancelled: failures.cancelled } : {}) },
       kind: "bulk",
       tracking: false,
       ...(this.contentAccess ? { content_access: this.contentAccess } : {}),
@@ -146,7 +155,9 @@ export class RetrySend {
 
   private withStatus(status: string | null) {
     if (status === "skipped" || status === "not_reached") {
-      return this.rows.filter((item) => item.status === "failed" && SKIPPED.includes(item.failure_class ?? "") === (status === "skipped"));
+      return this.rows.filter(
+        (item) => (status === "not_reached" && item.returned) || (item.status === "failed" && SKIPPED.includes(item.failure_class ?? "") === (status === "skipped")),
+      );
     }
     return status ? this.rows.filter((item) => item.status === status) : this.rows;
   }
@@ -168,6 +179,8 @@ export class RetrySend {
       failure_class: item.status === "failed" ? item.failure_class : null,
       last_failure: item.last_failure,
       manual_retries: item.manual_retries,
+      undelivered: Boolean(item.returned),
+      undelivered_reason: item.returned ?? null,
     }));
   }
 
