@@ -22,12 +22,19 @@ export const meta: TemplateMeta = {
   notification: {
     category: "team.calisma",
     required: false,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     inbox: {
       title: `${v("TeamName")}: teslimin geri döndü`,
       summary: v("TaskTitle"),
       link: `https://admin.yildizskylab.com/my-teams/${v("TeamId")}/tasks/${v("TeamTaskId")}`,
+    },
+    sample: {
+      TeamName: "Web Geliştirme",
+      TeamId: "3f0a6c1e-52b7-4d19-8c2d-7a91e4b60f35",
+      TaskTitle: "Etkinlik sayfası taslağı",
+      TeamTaskId: "b81d4f7a-0c36-4e52-9d18-65f2a3c7e940",
+      DueAt: "10.01.2027 23:59",
     },
   },
   sample: {

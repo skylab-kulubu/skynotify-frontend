@@ -15,7 +15,7 @@ import { inboxTypes } from "../../../emails/inbox-types";
 import type { TemplateMeta } from "../../../emails/types";
 import { json, scriptedFetch, type RecordedCall } from "../api/testing";
 import { referencedVariables } from "../mail-render/go-template";
-import { LOCK_SCREEN_FIELDS, PUSH_TYPES } from "../notification-types";
+import { FIXED_PHONE_BODY, mayGoToPhone, PUSH_TYPES } from "../notification-types";
 import { parseSeedArgs, runSeed, templateSources, type SeedRun, type RepoTemplate } from ".";
 
 const BASE_URL = "https://skynotify.example.test";
@@ -652,7 +652,7 @@ describe("the Template seed's Notification types", () => {
     assert.equal(updatedType?.inbox?.link, "/events/{{.EventId}}");
   });
 
-  it("go by push only for the event types whose inbox text may stand on a lock screen", () => {
+  it("go by push only for the types whose inbox text may stand on a lock screen", () => {
     const pushed = [...repoTemplates.map(({ meta }) => meta), ...inboxTypes].filter((meta) => (meta.notification?.defaultChannels as string[] | undefined)?.includes("push"));
     assert.deepEqual(pushed.map(({ key }) => key).sort(), [...PUSH_TYPES].sort());
     // Every name in a sample, an item's too: an operator's inbox text is
@@ -660,12 +660,17 @@ describe("the Template seed's Notification types", () => {
     const names = (value: unknown): string[] =>
       Array.isArray(value) ? value.flatMap(names) : value && typeof value === "object" ? Object.entries(value).flatMap(([name, inner]) => [name, ...names(inner)]) : [];
     for (const { key, notification } of pushed) {
-      const { title, summary, link } = notification!.inbox!;
-      assert.deepEqual(referencedVariables(title + summary).filter((name) => !LOCK_SCREEN_FIELDS.has(name)), [], key);
+      const { inbox } = notification!;
+      for (const part of ["title", "summary", "link"] as const) {
+        assert.deepEqual(referencedVariables(inbox![part]).filter((name) => !mayGoToPhone(key, part, name)), [], `${key} ${part}`);
+      }
       assert.ok(notification!.sample, `${key}: the template's whole sample would be offered`);
-      assert.deepEqual(names(notification!.sample).filter((name) => !LOCK_SCREEN_FIELDS.has(name)), [], key);
-      // The phone opens the Event, and iOS groups an Event's notifications by it.
-      assert.equal(link, "/events/{{.EventId}}", key);
+      // A task's title and date are for the summary, which the phone does not show.
+      assert.deepEqual(names(notification!.sample).filter((name) => !(["title", "link"] as const).some((part) => mayGoToPhone(key, part, name))), FIXED_PHONE_BODY.has(key) ? ["TaskTitle", "DueAt"] : [], key);
+      // The phone opens the Event, and iOS groups an Event's notifications by
+      // it; SkyNotify asks core about a task's push by the Team in its link.
+      if (/^(event\.|competition\.|core\.(event|feedback)-)/.test(key)) assert.equal(inbox!.link, "/events/{{.EventId}}", key);
+      if (FIXED_PHONE_BODY.has(key)) assert.equal(inbox!.link, "https://admin.yildizskylab.com/my-teams/{{.TeamId}}/tasks/{{.TeamTaskId}}", key);
     }
   });
 
@@ -713,7 +718,7 @@ describe("the Template seed's Notification types", () => {
     for (const key of keys) assert.match(output, new RegExp(`${key.replace(".", "\\.")}.*\\[bildirim türü\\]`));
   });
 
-  it("register the certificate, club address, management and account security mails as required, system lane types by e-mail and the inbox", () => {
+  it("register the certificate, club address, management and account security mails as required, system lane types by e-mail and the inbox, some by push too", () => {
     const keys = [
       "core.certificate", "skymail.club-address-added", "skymail.club-address-removed",
       "club.management-term", "club.privilege-change", "account.security-alert",
@@ -722,13 +727,13 @@ describe("the Template seed's Notification types", () => {
       const n = repoTemplates.find(({ meta }) => meta.key === key)?.meta.notification;
       assert.deepEqual(
         n && { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category },
-        { required: true, lane: "system", channels: ["email", "inbox"], category: null },
+        { required: true, lane: "system", channels: PUSH_TYPES.has(key) ? ["email", "inbox", "push"] : ["email", "inbox"], category: null },
         key,
       );
     }
   });
 
-  it("register the approval, problem report, app role, competition, award certificate, revoked certificate and club membership mails as required, system lane types by e-mail and the inbox", () => {
+  it("register the approval, problem report, app role, competition, award certificate, revoked certificate and club membership mails as required, system lane types by e-mail and the inbox, some by push too", () => {
     const keys = [
       "mail.approval-requested", "mail.approval-resolved", "app.problem-reported", "club.app-role",
       "competition.entry-added", "competition.entry-removed", "competition.result-published", "core.certificate-revoked",
@@ -738,19 +743,19 @@ describe("the Template seed's Notification types", () => {
       const n = repoTemplates.find(({ meta }) => meta.key === key)?.meta.notification;
       assert.deepEqual(
         n && { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category },
-        { required: true, lane: "system", channels: ["email", "inbox"], category: null },
+        { required: true, lane: "system", channels: PUSH_TYPES.has(key) ? ["email", "inbox", "push"] : ["email", "inbox"], category: null },
         key,
       );
     }
   });
 
-  it("register every team work mail as an optional type of the team work category, by e-mail and the inbox", () => {
+  it("register every team work mail as an optional type of the team work category, by e-mail and the inbox, the tasks by push too", () => {
     const teamWork = repoTemplates.filter(({ meta }) => meta.key.startsWith("team."));
     assert.equal(teamWork.length, 13);
     for (const { meta: { key, notification: n } } of teamWork) {
       assert.deepEqual(
         n && { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category },
-        { required: false, lane: "system", channels: ["email", "inbox"], category: "team.calisma" },
+        { required: false, lane: "system", channels: PUSH_TYPES.has(key) ? ["email", "inbox", "push"] : ["email", "inbox"], category: "team.calisma" },
         key,
       );
     }

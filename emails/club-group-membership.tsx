@@ -19,13 +19,17 @@ export const meta: TemplateMeta = {
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     // Who made the change stays in the e-mail.
     inbox: {
       title: `${v("GroupName")} ${ifEq("Action", "added")}grubuna eklendin${elseBranch}grubundan çıkarıldın${end}`,
       summary: "",
       link: "https://my.yildizskylab.com/permissions",
+    },
+    sample: {
+      GroupName: "ARGE · Ar-Ge",
+      Action: "added",
     },
   },
   sample: {

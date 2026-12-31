@@ -30,7 +30,7 @@ export const meta: TemplateMeta = {
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     // The holder's name stays in the e-mail. The link's host cannot depend on
     // Self (SkyNotify wants it written out), so everyone gets the Group's page
@@ -44,6 +44,14 @@ export const meta: TemplateMeta = {
       ].join(""),
       summary: "",
       link: `https://admin.yildizskylab.com/groups${cond("GroupId", `/${v("GroupId")}`)}`,
+    },
+    sample: {
+      Notice: "warning",
+      Self: "yes",
+      GroupName: "YK · Yönetim Kurulu",
+      GroupId: "6f3d2c61-8a1e-4f5b-9f21-2b7c4de90a13",
+      EndsAt: "31.05.2027",
+      Count: "",
     },
   },
   sample: {

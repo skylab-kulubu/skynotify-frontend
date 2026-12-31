@@ -28,13 +28,17 @@ export const meta: TemplateMeta = {
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     // Who made the change stays in the e-mail.
     inbox: {
       title: `${v("GroupName")} ${ifEq("Action", "added")}grubuna eklendin${elseBranch}grubundan çıkarıldın${end}`,
       summary: `${ifEq("Action", "added")}Yönetim yetkilerin tanımlandı${elseBranch}Bu gruptan gelen yönetim yetkilerin kaldırıldı${end}`,
       link: "https://my.yildizskylab.com/permissions",
+    },
+    sample: {
+      GroupName: "YK · Yönetim Kurulu",
+      Action: "added",
     },
   },
   sample: {

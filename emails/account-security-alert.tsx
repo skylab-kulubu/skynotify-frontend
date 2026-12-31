@@ -47,7 +47,7 @@ export const meta: TemplateMeta = {
   notification: {
     category: null,
     required: true,
-    defaultChannels: ["email", "inbox"],
+    defaultChannels: ["email", "inbox", "push"],
     lane: "system",
     // Device, place and IP address stay in the e-mail.
     inbox: {
@@ -55,11 +55,8 @@ export const meta: TemplateMeta = {
       summary: `${byAdministrator}Beklemiyorsan info@yildizskylab.com adresine yaz${elseBranch}Haberin yoksa hesabını güvene al${end}`,
       link: SECURITY_PAGE,
     },
-    // core never sends DeviceLabel, IpAddress, Location or SecureAccountUrl.
     sample: {
       EventTitle: "Geçiş anahtarı eklendi",
-      EventDetail: "Hesabına yeni bir geçiş anahtarı (passkey) eklendi.",
-      OccurredAt: "22.09.2026 16:04",
     },
   },
   sample: {

@@ -49,7 +49,7 @@ describe("the membership mails", () => {
       const n = meta.notification;
       assert.deepEqual(
         n && { required: n.required, lane: n.lane, channels: n.defaultChannels, category: n.category, link: n.inbox?.link },
-        { required: true, lane: "system", channels: ["email", "inbox"], category: null, link: PERMISSIONS },
+        { required: true, lane: "system", channels: ["email", "inbox", "push"], category: null, link: PERMISSIONS },
       );
       assert.ok(html.includes(`href="${PERMISSIONS}"`), "the button");
     });
