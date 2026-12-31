@@ -90,6 +90,12 @@ export interface SeedRun {
   inboxTypes?: InboxTypeMeta[];
   dryRun: boolean;
   force: ForceOption;
+  /**
+   * Writes only the templates of these keys: no other template and no
+   * Notification type, not even a named template's own. Left out, the run
+   * writes everything.
+   */
+  only?: string[];
   fetch: typeof globalThis.fetch;
   /** Prints one line of the run's report. */
   print: (line: string) => void;
@@ -101,21 +107,24 @@ export interface SeedRun {
 }
 
 export type SeedArgs =
-  | { ok: true; dryRun: boolean; allowStale: boolean; hideNames: boolean; force: ForceOption }
+  | { ok: true; dryRun: boolean; allowStale: boolean; hideNames: boolean; force: ForceOption; only?: string[] }
   | { ok: false; message: string };
 
 /**
  * Reads the command line: --dry-run, --force=<key>[,<key>] (repeatable),
- * --force-all and --allow-stale (seed from a checkout behind origin/main).
+ * --force-all, --only=<key>[,<key>] (repeatable) and --allow-stale (seed from
+ * a checkout behind origin/main).
  * keys are the templates and types the run seeds; forcing any other is a mistake, since
- * it would run a seed that forces nothing.
+ * it would run a seed that forces nothing. templateKeys are the templates among
+ * them: --only takes no other, and none that is empty.
  */
-export function parseSeedArgs(argv: string[], keys: string[]): SeedArgs {
+export function parseSeedArgs(argv: string[], keys: string[], templateKeys: string[]): SeedArgs {
   let dryRun = false;
   let allowStale = false;
   let hideNames = false;
   let all = false;
   const forced: string[] = [];
+  const only: string[] = [];
   for (const arg of argv) {
     if (arg === "--") {
       continue;
@@ -144,14 +153,34 @@ export function parseSeedArgs(argv: string[], keys: string[]): SeedArgs {
         };
       }
       forced.push(...named.filter((key) => !forced.includes(key)));
+    } else if (arg === "--only" || arg.startsWith("--only=")) {
+      const named = arg.slice("--only=".length).split(",");
+      if (named.includes("")) {
+        return {
+          ok: false,
+          message: "--only yazılacak şablonları boş anahtar bırakmadan söylemeli: --only=<anahtar>[,<anahtar>].",
+        };
+      }
+      const unknown = named.filter((key) => !templateKeys.includes(key));
+      if (unknown.length > 0) {
+        return {
+          ok: false,
+          message: `--only bilinmeyen şablon anahtarı: ${unknown.join(", ")}. Şablonların anahtarları emails/CATALOG.md'de.`,
+        };
+      }
+      only.push(...named.filter((key, index) => !only.includes(key) && named.indexOf(key) === index));
     } else {
       return {
         ok: false,
-        message: `Bilinmeyen seçenek: ${arg}. Seçenekler: --dry-run, --force=<anahtar>[,<anahtar>], --force-all, --allow-stale, --hide-names.`,
+        message: `Bilinmeyen seçenek: ${arg}. Seçenekler: --dry-run, --force=<anahtar>[,<anahtar>], --force-all, --only=<anahtar>[,<anahtar>], --allow-stale, --hide-names.`,
       };
     }
   }
-  return { ok: true, dryRun, allowStale, hideNames, force: { all, keys: all ? [] : forced } };
+  const outside = only.length > 0 ? forced.filter((key) => !only.includes(key)) : [];
+  if (outside.length > 0) {
+    return { ok: false, message: `--force, --only'de olmayan bir anahtarı zorlayamaz: ${outside.join(", ")}.` };
+  }
+  return { ok: true, dryRun, allowStale, hideNames, force: { all, keys: all ? [] : forced }, ...(only.length > 0 && { only }) };
 }
 
 /** A version a refusal or a force names: its summary, as skynotify-backend's version routes serve it. */
@@ -295,9 +324,12 @@ export function seedVariableLabels(meta: TemplateMeta, html: string): SeedVariab
 export async function runSeed(run: SeedRun): Promise<number> {
   // Every template renders before anything is sent: a broken one stops the
   // run with nothing half-written.
-  const inboxTypes = run.inboxTypes ?? [];
+  const { only } = run;
+  const inboxTypes = only ? [] : (run.inboxTypes ?? []);
+  const templates = only ? run.templates.filter(({ meta }) => only.includes(meta.key)) : run.templates;
+  const typeOf = (meta: TemplateMeta) => (only ? undefined : meta.notification);
   const payloads: { meta: TemplateMeta; payload: SeedPayload }[] = [];
-  for (const { meta, source } of run.templates) {
+  for (const { meta, source } of templates) {
     const rendered = await renderSource({ mode: "jsx", source });
     if (!rendered.ok) {
       run.print(`${meta.key}: ${rendered.message}`);
@@ -331,12 +363,16 @@ export async function runSeed(run: SeedRun): Promise<number> {
     });
   }
 
+  if (only) {
+    run.print(`Yalnız şu şablonlar: ${only.join(", ")}. Başka şablon ve hiçbir bildirim türü yazılmaz.\n`);
+  }
+
   if (run.dryRun) {
     run.print(`[kuru çalışma] ${run.baseUrl} üzerine hiçbir şey yazılmayacak.\n`);
     for (const { meta } of payloads) {
       const marks = [
         meta.system && "[sistem]",
-        meta.notification && "[bildirim türü]",
+        typeOf(meta) && "[bildirim türü]",
         isForced(run.force, meta.key) && "[zorla]",
       ]
         .filter(Boolean)
@@ -349,7 +385,7 @@ export async function runSeed(run: SeedRun): Promise<number> {
     return 0;
   }
 
-  let written = 0;
+  const written: string[] = [];
   let types = 0;
   let failed = false;
   const refusals: Refusal[] = [];
@@ -375,7 +411,7 @@ export async function runSeed(run: SeedRun): Promise<number> {
     const forced = isForced(run.force, meta.key);
     const outcome = await upsert(run, meta.key, payload, forced);
     if (outcome.kind === "written") {
-      written += 1;
+      written.push(meta.key);
       run.print(`✓ ${meta.key.padEnd(34)} ${outcome.id}${forced ? `  (${forceNote(outcome.overrode, run.hideNames ?? false)})` : ""}`);
     } else if (outcome.kind === "refused") {
       refusals.push({ key: meta.key, conflict: outcome.conflict });
@@ -383,8 +419,9 @@ export async function runSeed(run: SeedRun): Promise<number> {
     }
     // The Notification type is written whether or not the template was
     // refused: a refused template still exists, with the operator's text.
-    if (outcome.kind !== "failed" && meta.notification) {
-      if (await seedType(meta.key, notificationTypePayload(meta.notification, meta.sample))) {
+    const notification = typeOf(meta);
+    if (outcome.kind !== "failed" && notification) {
+      if (await seedType(meta.key, notificationTypePayload(notification, meta.sample))) {
         continue;
       }
       const untried = [...payloads.slice(index + 1).map(({ meta }) => meta.key), ...inboxTypes.map(({ key }) => key)];
@@ -417,8 +454,13 @@ export async function runSeed(run: SeedRun): Promise<number> {
     break;
   }
 
-  run.print(`\n${written} şablon${types > 0 ? ` ve ${types} bildirim türü` : ""} ${run.baseUrl} üzerine yazıldı.`);
-  reportRefusals(run.print, refusals, run.hideNames ?? false);
+  run.print(`\n${written.length} şablon${types > 0 ? ` ve ${types} bildirim türü` : ""} ${run.baseUrl} üzerine yazıldı.`);
+  if (only) {
+    run.print(`Yazılan anahtarlar: ${written.join(", ") || "yok"}`);
+  }
+  // The commands a refusal names keep the run's --only: without it they would
+  // seed everything.
+  reportRefusals(run.print, refusals, run.hideNames ?? false, only);
   reportTypeRefusals(run.print, typeRefusals, run.hideNames ?? false);
   run.print(
     "\nRepoda olmayan anahtarlar silinmedi — canlı bir servisin çağırdığı şablonu arşivlemek postayı sessizce durdurur.",
@@ -522,10 +564,11 @@ function reportTypeRefusals(print: (line: string) => void, refusals: TypeRefusal
   print("\nZorlamak aynı anahtarlı şablonu da zorlar. Operatörün sürümü Notify'da türün geçmişinde kalır, geri getirilebilir.");
 }
 
-function reportRefusals(print: (line: string) => void, refusals: Refusal[], hideNames: boolean): void {
+function reportRefusals(print: (line: string) => void, refusals: Refusal[], hideNames: boolean, only?: string[]): void {
   if (refusals.length === 0) {
     return;
   }
+  const command = only ? `${SEED_COMMAND} --only=${only.join(",")}` : SEED_COMMAND;
   print(
     `\n${refusals.length} şablon reddedildi: son seed'den sonra bir operatör değiştirmiş, üzerlerine hiçbir şey yazılmadı.`,
   );
@@ -534,11 +577,11 @@ function reportRefusals(print: (line: string) => void, refusals: Refusal[], hide
     for (const reason of reasons(conflict, hideNames)) {
       print(`    ${reason}`);
     }
-    print(`    Zorlamak için: ${SEED_COMMAND} --force=${key}`);
+    print(`    Zorlamak için: ${command} --force=${key}`);
   }
   const keys = refusals.map(({ key }) => key).join(",");
-  print(`\nReddedilenlerin hepsini zorlamak için: ${SEED_COMMAND} --force=${keys}`);
-  print(`Her şablonu zorlamak için: ${SEED_COMMAND} --force-all`);
+  print(`\nReddedilenlerin hepsini zorlamak için: ${command} --force=${keys}`);
+  print(`${only ? "Seçilenlerin hepsini" : "Her şablonu"} zorlamak için: ${command} --force-all`);
   print(
     "Zorlamak operatörün çalışmasını silmez: sürümleri Notify'da şablonun geçmişinde kalır ve oradan geri getirilebilir.",
   );
